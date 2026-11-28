@@ -1009,7 +1009,7 @@ a pool entry able to carry a difference not fixed there, emitted as the data dir
 `.quad _e - _f` with `.subsections_via_symbols` (the word 4), where bnas (fixedDistance's subsections rule) writes
 a SUBTRACTOR pair; check that rule against clang on each architecture before changing either.
 
-### native: folded-away values still take part in LinearScan — 🔴 OPEN, unclaimed (found 2026-09-25; the dispatcher silent-return part DONE binate `d9e2d82b3`, PlanFrame's slots for them DONE binate `724184214`, see the done log)
+### native: folded-away values still take part in LinearScan — 🟡 IN PROGRESS (claimed 2026-11-28, work-3; user: "go ahead and take on the new open items"), after the x64 no-value-id entry (found 2026-09-25; the dispatcher silent-return part DONE binate `d9e2d82b3`, PlanFrame's slots for them DONE binate `724184214`, see the done log)
 
 (`getOperand` fails loud on any fold-flagged id since `f0a7f78fe`, see done log.)  PlanFrame no longer gives a
 folded-away value a slot (needsSpillSlot, binate `724184214`).  Still open: the values a fold elides that the GP
@@ -1449,7 +1449,7 @@ C/C++/Rust/Go/Java/Python on shared problems, so it feeds the native↔LLVM gap
 work below. Added as the workspace's `benchmarks/` submodule. Plan and benchmark
 list: `plan-benchmarks.md`. Direction: add benchmarks a couple at a time.
 
-### Native x64: an indirect call with no value id keeps its target nowhere — 🔴 OPEN (found 2026-11-26, work-3, review of the indirect-call slot change)
+### Native x64: an indirect call with no value id keeps its target nowhere — 🟡 IN PROGRESS (claimed 2026-11-28, work-3; user: "go ahead and take on the new open items") (found 2026-11-26, work-3, review of the indirect-call slot change)
 
 x64 keeps an indirect call's target (R11) in the call's own spill slot while it places the arguments
 (`emitCallIndirect`, `emitCallFuncValue`, `emitCallIfaceMethod`), but only when `ins.ID >= 0`.  For an instruction
