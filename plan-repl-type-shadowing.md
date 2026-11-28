@@ -165,9 +165,17 @@ Decisions:
   its methods and impls); anything else shadows -- claude-notes.md "Redefinition in the REPL" (a compatible
   redefinition replaces, an incompatible one shadows; for a type, compatible is the same type).
 - Runtime name (2026-11-27; user, asked whether the new type prints `main.T` or `main.T#2`: "main.T, as written
-  (Recommended)"): the new type's typeinfo name, which `%T` and an assertion panic print, is `main.T`; an old
-  value also prints `main.T` (its typeinfo is already in the VM).  Diagnostics still mark the old one "T
-  (shadowed)" (decision 6 above).
+  (Recommended)"): the new type's typeinfo name, which `reflect.TypeOf(x).Name` reads and fmt prints, is
+  `main.T`; an old value also reads `main.T` (its typeinfo is already in the VM).  Diagnostics still mark the
+  old one "T (shadowed)" (decision 6 above).
+- Two shadowed versions in one diagnostic (2026-11-28; user, asked how `o2 = o1` reads after three
+  definitions of T: "Number versions (Recommended)"): `cannot assign T (shadowed #1) to T (shadowed #2)`, #k the
+  k-th definition of T in the session, numbered only when two shadowed versions would read alike; an instance
+  with a shadowed argument reads from its arguments (`Bx[T (shadowed)]`).
+- Identity is decided by lookups (8-1 review, 2026-11-28): the shadow is bound as the declarations' type names
+  are registered, before anything in the input or retried group resolves the name, and a definition is the
+  type's when its type expression, read by lookups alone, denotes the old type's parts.  An array length other
+  than a literal or a constant's name is not read, so such a redefinition shadows.
 
 Steps:
 - 8-1: a non-generic type.  Checker: at the prompt, a `type T ...` over a session type T that is not identical
