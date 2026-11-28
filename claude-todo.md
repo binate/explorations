@@ -2915,9 +2915,8 @@ global since `438f0e242` / `6e9074441`; IR-gen's line stamping since `e82486ca6`
 `138221910`; irbuild's pending-dtor lists since `281dff253`; LLVM codegen's return-type table since `4e8613a31`;
 ir.LookupModuleFunc since `061119420` (claude-todo-done.md).  What is left grows with a package's number of
 declarations elsewhere:
-- a `.bni` build still scans its declarations for each function, method, interface and declared-name lookup
-  (findBniFuncDecl, findBniMethodDecl, bniIfaceDeclOf, bniDeclaresName): a `.bni` of 8,000 functions in a chain
-  (`func Fi() [len(Fi+1())]int8`) takes 4.7-5.5 s, most of it in findBniFuncDecl (from pushBniReadFrom).  (The
+- a `.bni` of 8,000 functions in a chain (`func Fi() [len(Fi+1())]int8`) still takes 2.6-2.8 s, growing about
+  3.3x per doubling: profile what is left.  (A `.bni` build's lookups all go through its index since `7fa539f6d`; the
   constants' lists, findConstDecl and both declaration-start stacks are linear since `2b9f00809`, ConstResolving /
   ConstResolved since `ca2b940a7`; the batch's on-demand variable and function lists since `f1cc83359`, its
   methods lists since `1171cc92e`, its checked / cycled / self-read / deferred variables since `d10469049`; a

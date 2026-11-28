@@ -18,6 +18,16 @@ generic through the VM.  Its review found two older bugs, filed open in claude-t
 resolve a declaration parked on the name it binds; a function's name compared with `==` is accepted, and IR-gen
 panics.
 
+### Checking is quadratic in a package's number of declarations: a `.bni` build's function, method, interface and name lookups -- DONE (binate `7fa539f6d`, 2026-11-28, work-1; user: "Land it"; the rest of the entry stays open)
+
+findBniFuncDecl, findBniMethodDecl, bniIfaceDeclOf's loop and bniDeclaresName scanned Checker.BniDecls per lookup;
+the `.bni` name index (check/bni_decl_index.bn) now also holds, each name's first, the top-level functions, the
+methods of non-generic types (keyed by memberKey) and the non-alias non-generic interfaces, and the declared names
+into groups; the scans are deleted.  A `.bni` of 8,000 chained functions 2.59-2.80 s from 3.08-3.31 s; cmd/bnc's IR,
+all 3,023 corpus programs and the 361 multi-package conformance tests identical to main's; the 42 `.bni` tests pass
+on the VM; bnlint-self clean; the review's 51 probes identical.  Tests: TestBniDeclIndexTopLevel,
+TestBniDeclIndexLeavesOut.
+
 ### Checking is quadratic in a package's number of declarations: IR-gen's fileHasBni -- DONE (binate `e1cec734a`, 2026-11-27, work-1; user: "Land it"; the rest of the entry stays open)
 
 privateToImport, called for every declaration by registerGenericDeclsFlat (and per impl / generic method elsewhere),
