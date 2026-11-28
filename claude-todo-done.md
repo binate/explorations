@@ -1,3 +1,85 @@
+### An array length checked while its variable's type was found took that variable's placeholder for an error: its errors were lost, and a variable read before its turn was a false cycle — DONE (binate `e0973fa62`, `cc76b7a07`, `a36355a66`, 2026-11-27 to 2026-11-28, temp-5; step 1 of plan-placeholder-reads.md; its last stage, for instance builds, landed on "wait 7 minutes, then land; then continue") (minor: a valid program rejected, and ill-typed code that is never compiled accepted; found 2026-10-28, work-5, review of the placeholder MAJOR's part 2; the false cycle since binate `4fa186628`, the rest pre-existing)
+
+Resolution, the last stage: binate `a36355a66` (after `f18355fd4`, which moves what may hold a layout not built
+yet into a file of its own) queues a `len` operand with a head in an instance's build too -- an instance's structure,
+an interface instance's methods, a generic's declaration resolved with its type parameters abstract, or a function
+literal's body there -- and checks it in full with the checker state the build set: the instance binding, the
+package, the instance namings an error's trail is found from, how deep instantiations nest, whether a signature is
+derived.  A resolution that waits for a layout not built yet drops the entries it queued, not those of an instance
+it built and kept.  Right since then: `type G[T any] struct { a [len(pick(func() int { return len(V.a) }))]int; t
+T }` with `var V G[uint8]` (was "cyclic type definition involving `G`"), a length that also depends on T, a generic
+named type over an array, a generic interface's method, and an instance built while a generic function's signature
+is derived (`var V = mk[uint8]()`): gnd, gnd2, gdep, k5g and ginst2 of the plan.  `Self` in a function literal's body
+within an interface method signature's array length is accepted again, as before `e0973fa62` (asked with the
+landing request, which recommended accepting it).  Its two reviews found shortened instance trails in errors, an
+extra "nested too deeply" error, an instance built in a derivation and generic interface instances still rejected,
+and the on-demand type collection too broad; each was fixed, with a test, before landing.  A pre-existing wrong
+accept they found is the todo entry "An instance first built while a generic function's signature is derived ..."
+(conformance spec/12 232, marked failing, and 233; binate `23ced59b7`).  Tests: check_len_head_build_test.bn,
+conformance spec/09 191-192.  The earlier stages have done entries of their own (binate `e0973fa62`, `cc76b7a07`).
+
+`var u = [len(pick(func() int { return len(u) }))]int{}` (`func pick(f @func() int) [3]int`) compiles, as
+TestVarTypeCycleFuncLitBodyNotCycle pins (the length is pick's result's, and the literal is never compiled), but
+with `var z = u` before it is "variable type cycle involving `u`".  Read before its turn, u's head type is found on
+demand (varHeadType), and u named inside it is reported at once (batchVarOnDemand's head-typing branch, since binate
+`4fa186628`); pass 2's check of u instead finds its head type again inside the check (the VarsChecking branch), where
+the literal's read is a placeholder whose error does not reach the length.  Likewise `var u = [len(w)]int{}` with
+`var w = [len(pick(func() int { return len(u) }))]int{}` is "variable type cycle" in either order, though w's length
+does not need u.
+
+And errors in an array length's operand checked against a placeholder are lost: `var u = wrap([len(pick(func() int
+{ var t bool = u[0]; _ = t; return 0 }))]int{}).arr` (`func wrap(x [3]int) S`) compiles, an int assigned to a bool
+in a literal that is never compiled; and `var z = u` with `var u = [len(pick(func() int { var t bool = u[0]; _ = t;
+return 0 }))]int{}` is "variable type cycle involving `u`" (by the report at once above), where u alone gives
+"cannot assign int to bool".  The operand's type is kept (checkerEnv.Len reuses its ResolvedTypeID), so pass 2 does
+not check it again.
+
+Tried (not landed): finding the head's type again inside the on-demand head typing, as pass 2 does.  It fixed both,
+but `func f() int { return len(u) }` with `var u = [len(w)]int{5, 6, 7}` and `var w = mk(u).arr` then blamed w and
+left u a `[0]int` (follow-on "too many elements in array literal"), and `var w = [len(pick(func() int { return
+len(u) }))]int{}` with `var u = [len(w)]int{}` stayed a cycle.  Fix (to design): once the variable has its type,
+check again the array-length operands that read its placeholder (their kept types dropped), reporting their errors,
+rather than reporting a cycle at once; unit tests of the programs above.
+
+**Tried 2026-10-30 (temp-5), not landed:** drop the head-typing branch's immediate report (define the placeholder
+only), note each package-level array-length operand whose check read a placeholder and check it again after pass 2
+with its annotations cleared (ast.ClearExprAnnotations), and find a checked variable's head type again "quietly"
+(dropping a type cycle that search reports).  It fixed the entry's programs, but the review found: (1) critical — the
+quiet search drops the errors of variables it checks on demand along the way (`var u = [len(pick(func() int { return
+len(u) })) + len(w)]int{}` with `var w = h(u, 1 + true).arr` compiled and ran; a real type cycle too); (2) the same
+drop leaves a variable the error type with nothing reported (IR-gen panic); (3) with no immediate report, a constant
+resolved during head typing that reads the placeholder (`type T [len(u)]uint8`, `var u = [len(pickN(N))]int{}`,
+`const N = len(u)`) is POISONED with no error and the enclosing length still has a value, so nothing judges it (IR-gen
+panic); (4) the re-check runs outside a const group's iota context ("undefined: iota").  A sound fix needs: a
+judgment for every declaration that read a placeholder whose value the enclosing length did not need (constants
+included), no dropping of errors that belong to other declarations, and the re-check's full context.
+
+**Also (2026-10-31, work-7, found by the review of the fix for constants resolved without a value):** with `func
+g4(x [4]int) [4]int`, `var V [len(g4(V)) + 1]int` compiles -- V is a `[5]int`, which g4's parameter rejects -- and
+so does `var V [len(cast([4]int, V)) + 1]int`.  A check made against the placeholder can also report a false error:
+`const K = len(bit_cast([3]int, V))` with `var V [K]int` is "bit_cast requires the source and target to be the same
+size", though V is a `[3]int`.  K is resolved again once V has its type (binate `930f9643c`), but the error from its first
+resolution stands.  Skipping the size comparison for an operand of the error type fixed that case, but it let `var V
+[len(bit_cast([4]int, V)) + 1]int` compile, since nothing checks V's own length again.  That case waits for this
+entry's re-check of the operands that read a placeholder.
+
+**Decided 2026-11-04** (user: "C seems ok. Go with your recs, but get focused reviews of the decisions."), on
+the three questions from the second review of the plan's v2 (F1, F2, F10):
+- F1 (a): keep the spec.  An initializer with no type at its head depends on every variable its array lengths need,
+  so the spec's `var a = len([len(b)]int{})` with `var b = h(a).arr` stays a cycle (as
+  regressions/var-type-cycle-read-in-call pins), and so does `var V [len(W)]int`, `var W = S{k:
+  len([K]int{})}.a`, `const K = len(V)` (W's type depends on K), dropped from the next entry's valid examples.
+- F2 (a): `var V [3]S` with `type S struct { x [len(V)]int }` is valid -- V's type needs only S's declaration, as
+  for a signature (decided 2026-11-01), so `len(V)` is 3 in either declaration order; `var V S` with `type S
+  [len(V)]int` stays a cycle, reported as S's.
+- F10 (a): constants in a `.bni` get entry 3's fix too, so a `.bn` and a `.bni` agree on `const K = len(F(K))`.
+
+**Progress (2026-11-27):** binate `e0973fa62` (docs `89d8f4c`) types a `len` operand that has a head by that head
+while the batch's declarations are resolved at a package's top level, and checks it in full once every declaration has
+its type; a head-less operand's placeholder read is that variable's type cycle (the plan's S1).  binate `cc76b7a07`
+does the same in a function literal's body in a package variable's initializer (fl1, fl2).  Every program above is
+now right.
+
 ### REPL: the loaded files share one import scope, which the prompt sees — DONE (binate `ead38816c`, 2026-11-27, work-7; user: "It seems like the most natural thing is for each file to have its own scope, and for the repl prompt to be its own scope too."; landed on "wait 11 minutes, then land"); its two open questions are a NEEDS DECISION entry in claude-todo.md
 
 `bni -repl` checked the loaded main program with every loaded file's imports in the session scope: a loaded file

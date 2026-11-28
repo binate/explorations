@@ -280,73 +280,7 @@ conformance runs, then close this entry.
   pointeeEmbedsOpaque stops at an instance whose type arguments cannot bring an opaque type in, a later `*G[...]`
   would not judge it again — an opaque type held by value could be accepted.  Needs a repro attempt first.
 
-### An array length checked while its variable's type is found takes that variable's placeholder for an error: its errors are lost, and a variable read before its turn is a false cycle — 🟡 IN PROGRESS (claimed 2026-11-03, temp-5; plan: explorations/plan-placeholder-reads.md, one project with the next two entries (user 2026-11-04: "go with your recs"); step 1's stages for a package's top level and a function literal's body landed 2026-11-27, binate `e0973fa62` and `cc76b7a07`; back-burnered 2026-10-30: a fix reviewed unsound, archived on binate branch `archive/20261030-dim-read-recheck`; minor: a valid program rejected, and ill-typed code that is never compiled accepted; found 2026-10-28, work-5, review of the placeholder MAJOR's part 2; reproduced; the false cycle since binate `4fa186628`, the rest pre-existing)
-
-`var u = [len(pick(func() int { return len(u) }))]int{}` (`func pick(f @func() int) [3]int`) compiles, as
-TestVarTypeCycleFuncLitBodyNotCycle pins (the length is pick's result's, and the literal is never compiled), but
-with `var z = u` before it is "variable type cycle involving `u`".  Read before its turn, u's head type is found on
-demand (varHeadType), and u named inside it is reported at once (batchVarOnDemand's head-typing branch, since binate
-`4fa186628`); pass 2's check of u instead finds its head type again inside the check (the VarsChecking branch), where
-the literal's read is a placeholder whose error does not reach the length.  Likewise `var u = [len(w)]int{}` with
-`var w = [len(pick(func() int { return len(u) }))]int{}` is "variable type cycle" in either order, though w's length
-does not need u.
-
-And errors in an array length's operand checked against a placeholder are lost: `var u = wrap([len(pick(func() int
-{ var t bool = u[0]; _ = t; return 0 }))]int{}).arr` (`func wrap(x [3]int) S`) compiles, an int assigned to a bool
-in a literal that is never compiled; and `var z = u` with `var u = [len(pick(func() int { var t bool = u[0]; _ = t;
-return 0 }))]int{}` is "variable type cycle involving `u`" (by the report at once above), where u alone gives
-"cannot assign int to bool".  The operand's type is kept (checkerEnv.Len reuses its ResolvedTypeID), so pass 2 does
-not check it again.
-
-Tried (not landed): finding the head's type again inside the on-demand head typing, as pass 2 does.  It fixed both,
-but `func f() int { return len(u) }` with `var u = [len(w)]int{5, 6, 7}` and `var w = mk(u).arr` then blamed w and
-left u a `[0]int` (follow-on "too many elements in array literal"), and `var w = [len(pick(func() int { return
-len(u) }))]int{}` with `var u = [len(w)]int{}` stayed a cycle.  Fix (to design): once the variable has its type,
-check again the array-length operands that read its placeholder (their kept types dropped), reporting their errors,
-rather than reporting a cycle at once; unit tests of the programs above.
-
-**Tried 2026-10-30 (temp-5), not landed:** drop the head-typing branch's immediate report (define the placeholder
-only), note each package-level array-length operand whose check read a placeholder and check it again after pass 2
-with its annotations cleared (ast.ClearExprAnnotations), and find a checked variable's head type again "quietly"
-(dropping a type cycle that search reports).  It fixed the entry's programs, but the review found: (1) critical — the
-quiet search drops the errors of variables it checks on demand along the way (`var u = [len(pick(func() int { return
-len(u) })) + len(w)]int{}` with `var w = h(u, 1 + true).arr` compiled and ran; a real type cycle too); (2) the same
-drop leaves a variable the error type with nothing reported (IR-gen panic); (3) with no immediate report, a constant
-resolved during head typing that reads the placeholder (`type T [len(u)]uint8`, `var u = [len(pickN(N))]int{}`,
-`const N = len(u)`) is POISONED with no error and the enclosing length still has a value, so nothing judges it (IR-gen
-panic); (4) the re-check runs outside a const group's iota context ("undefined: iota").  A sound fix needs: a
-judgment for every declaration that read a placeholder whose value the enclosing length did not need (constants
-included), no dropping of errors that belong to other declarations, and the re-check's full context.
-
-**Also (2026-10-31, work-7, found by the review of the fix for constants resolved without a value):** with `func
-g4(x [4]int) [4]int`, `var V [len(g4(V)) + 1]int` compiles -- V is a `[5]int`, which g4's parameter rejects -- and
-so does `var V [len(cast([4]int, V)) + 1]int`.  A check made against the placeholder can also report a false error:
-`const K = len(bit_cast([3]int, V))` with `var V [K]int` is "bit_cast requires the source and target to be the same
-size", though V is a `[3]int`.  K is resolved again once V has its type (binate `930f9643c`), but the error from its first
-resolution stands.  Skipping the size comparison for an operand of the error type fixed that case, but it let `var V
-[len(bit_cast([4]int, V)) + 1]int` compile, since nothing checks V's own length again.  That case waits for this
-entry's re-check of the operands that read a placeholder.
-
-**Decided 2026-11-04** (user: "C seems ok. Go with your recs, but get focused reviews of the decisions."), on
-the three questions from the second review of the plan's v2 (F1, F2, F10):
-- F1 (a): keep the spec.  An initializer with no type at its head depends on every variable its array lengths need,
-  so the spec's `var a = len([len(b)]int{})` with `var b = h(a).arr` stays a cycle (as
-  regressions/var-type-cycle-read-in-call pins), and so does `var V [len(W)]int`, `var W = S{k:
-  len([K]int{})}.a`, `const K = len(V)` (W's type depends on K), dropped from the next entry's valid examples.
-- F2 (a): `var V [3]S` with `type S struct { x [len(V)]int }` is valid -- V's type needs only S's declaration, as
-  for a signature (decided 2026-11-01), so `len(V)` is 3 in either declaration order; `var V S` with `type S
-  [len(V)]int` stays a cycle, reported as S's.
-- F10 (a): constants in a `.bni` get entry 3's fix too, so a `.bn` and a `.bni` agree on `const K = len(F(K))`.
-
-**Progress (2026-11-27):** binate `e0973fa62` (docs `89d8f4c`) types a `len` operand that has a head by that head
-while the batch's declarations are resolved at a package's top level, and checks it in full once every declaration has
-its type; a head-less operand's placeholder read is that variable's type cycle (the plan's S1).  binate `cc76b7a07`
-does the same in a function literal's body in a package variable's initializer (fl1, fl2).  Every program above is
-now right.  Open: the same in an instance's build (`type G[T any] struct { a [len(pick(func() int { return len(V.a)
-}))]int; t T }` with `var V G[uint8]` is "cyclic type definition involving `G`", though a is a `[3]int`; gnd2, gdep,
-k5g and ginst2 in the plan) -- the plan's step 1, stage (b).
-
-### An array length evaluated while a variable's type is found and left without a value by its placeholder is blamed as its type cycle, even where the variable's own length does not need it — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the entry above, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
+### An array length evaluated while a variable's type is found and left without a value by its placeholder is blamed as its type cycle, even where the variable's own length does not need it — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
 
 With `func f(x int) [3]int` (whose result type alone is a length's operand's type in `[len(f(K))]`) and `type S
 struct { a [3]int; k int }`, each of these is valid -- V's own length needs no value of what is left without one, so V
@@ -368,7 +302,7 @@ involving `V`" (k5r): the by-name walk defines f's whole signature ahead of V's 
 other order is right since binate `e0973fa62`.  Fix: the plan's 3.3, a by-name call resolving f's result type alone
 (step 2).
 
-### A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the entries above, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
+### A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
 
 With `func f(x int) [3]int` and `type S struct { a [3]int; k int }`, each of these is valid but is "constant definition
 cycle involving `K`": `var V [len(f(K))]int`, `var U [len(f(K))]int`, `const K = len(V) + len(U)` (each length needs
