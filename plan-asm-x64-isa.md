@@ -549,7 +549,21 @@ error), split by class into sub-packages as they grow, as `asm/x64/sse` already 
   modes; AVX10.2's `vmovw xmm, xmm`, left for 5f with its vmovw.s, whose direction a review doubts: llvm-objdump
   decodes F3.MAP5 7E with memory as a store, but clang's vmovw.s puts the destination in reg).
 
-Next: stage 5f, AVX10.2 and BF16: the BF16 arithmetic (vaddbf16 ..), vcvtneps2bf16's EVEX form (the last name that
-takes {vex}), vcvtne2ps2bf16 / vdpbf16ps, AVX10.2's converts (bf8 / hf8, the saturating ibs / iubs / s forms),
-vminmax, vcomx / vucomx, vmovd / vmovw between XMM registers, vmpsadbw's EVEX form, the AVX-VNNI-INT8 / INT16 EVEX
-forms (vpdpbssd ..), vdpphps, vcvt2ps2phx, the MOVRS loads, and the y-suffixed converts.
+- Stage 5f (AVX10.2 and AVX512-BF16) — landed binate `7e2250e68` (2026-11-28; user: "wait 4 minutes, then
+  land"): 322 lines, 99 new names and new forms of 16 more, cross-checked against GNU as 2.46 (a scratch docker
+  image of Ubuntu 26.04's binutils-x86-64-linux-gnu: AVX10.2 needs binutils 2.44+).  New parts
+  avx_table_evex_bf16.bn (vcvtne2ps2bf16, vdpbf16ps, AVX10.2's BF16 arithmetic, compares and saturating converts,
+  vcvtneps2bf16x / y) and avx_table_evex_avx102.bn (BF8 / HF8 converts, the saturating truncations, vcvt2ps2phx,
+  vdpphps, vminmax, vcomx / vucomx, MOVRS); EVEX forms after the VEX ones of vpdpbssd .. vpdpwuuds, vmpsadbw,
+  vcvtneps2bf16 (EVEX unless {vex}: its "takes {vex} here" error is gone) and vmovd / vmovw between XMM registers;
+  vcmp's pbf16 predicate names (clang's; GNU as has none).  As GNU as, not clang (standing rule): vmovd.s / vmovw.s
+  xmm, xmm put the destination in r/m (clang's bytes move the other way); {sae} on the six 256-bit saturating
+  truncations is rejected (clang still encodes AVX10.2's dropped YMM rounding, EVEX.U 0).  As clang: the x / y names
+  without masks (GNU as takes them only in AT&T syntax; following the 1k precedent for AT&T names, user told at
+  landing), and `.s` refused on GP / memory operands (GNU as ignores it).  Against clang 12,523 lines agree but 26
+  (15 immediates as rounding modes, the 4 store forms, the 7 YMM SAE forms); the 242,511-line v-name sweep's
+  differences went 476 -> 61, all immediates as rounding modes.  Stage 5 is done.
+
+Next: stage 6, APX and AMX: r16-r31 (REX2), the EVEX-promoted general-purpose forms (new data destination,
+no-flags), push2 / pop2, ccmp / ctest, cfcmov, the `{rex2}` / `{nf}` pseudo-prefixes, `{evex}` kmov (APX's EVEX
+forms of the k moves) and the EGPRs in EVEX memory operands (EVEX.X4 / B4); the AMX tile instructions.
