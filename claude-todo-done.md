@@ -1,3 +1,32 @@
+### A statement temporary moved into an `@Iface` parameter is freed when the callee returns, before its statement ends — DONE (binate `37e370172`, docs `90231a5`, 2026-11-29, temp-4; user: "yes to both"; landed on "wait 8 minutes, then land")
+
+Found 2026-11-28 (temp-4, the coverage review of binate `a58c0bf67` / `2a1daa93c`; MAJOR, pre-existing):
+`var v int = numOf(fresh()) + churn()` gave 7, not 14, on LLVM and native aa64 at -O0 and -O2.  `fresh()`'s
+`@Numbered`, the only reference to a new `Dog`, was moved into `numOf`'s parameter (`consumeTemp` in
+`coerceArgDelivery`) and released when `numOf` returned, so the raw `*Dog` its method kept was freed before
+`churn()` read it, inside the statement that made the temporary (§18.4 `mem.temporary`).
+
+Fix (binate `37e370172`): the caller acquires the reference it hands the callee for every `@Iface` argument and
+receiver (emitDeliveredIfaceRef, gen_call_coerce.bn; deliverMethodReceiver, gen_method.bn), and a fresh one stays a
+temporary of the statement, released at its end -- the acquire / release pair the other managed parameter kinds
+have.  A fresh value that is no registered temporary is an internal error.  The VM keeps a call's aggregate results
+on `vm.SP` until the statement's OP_SP_RESTORE, so the release after the call reads live stack there too.  Cost:
+the acquire and the branching release (about nine IR instructions) can take a small wrapper past the default
+inline threshold (15); vm's TestInlineMultiBlockPadStackCheckNoLeak sets a threshold of 40 for its wrapper.  Not
+done, and not decided: moving a fresh argument in when the call is the statement's last evaluation (a `return`'s
+deferred blocks run after it).
+
+Spec (docs `90231a5`): §18.5 `mem.param` -- the caller acquires an `@Iface` argument's reference at the call site,
+a statement temporary's too, the temporary keeping its own until the end of its statement; §18.6 `mem.move` -- a
+statement temporary is moved only into a destination that lives at least as long as the statement, never into a
+call's parameter; §18.7 `mem.no-leak` names the caller's acquire.
+
+Tests: irgen's TestFreshIfaceArgIsAcquiredAndStaysATemp and TestFreshIfaceReceiverIsAcquiredAndStaysATemp, and
+conformance spec/18-memory/152_iface_argument_temporaries (a call's, an interface method's and a function value's
+result as an argument, a call's result as a receiver, a box's reference), each failing without the fix.  Validated
+before landing on the 668 conformance tests that use interfaces: no failures on LLVM, the VM, native aa64, native
+x64 and the gen2 self-compile (builder-comp-comp).
+
 ### A constant's `len` operand with a head is checked later (plan-placeholder-reads.md step 2, stage (a)) — DONE (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`, docs `c9f8e33`, 2026-11-28, temp-5; user: "go with your recs, and continue working"; landed on "wait 4 minutes, then land; then continue")
 
 Parts of two entries still open in claude-todo.md: "An array length evaluated while a variable's type is found and
@@ -97,6 +126,10 @@ body).  Both tests fail without the change.  The review found two MAJOR bugs in 
 before landing: copying a temporary's storage into a new slot made a write through its address double-release one
 value and leak another, and the copy hid an addressed literal from the `var`-initializer rule
 (expr.composite.lifetime).  Not measured: header temporaries now hold their frame slots through the body.
+
+Coverage (binate `37994b85e`, 2026-11-29; landed on "wait 8 minutes, then land"): 151 and 193 gain a
+managed-slice's, a function value's and an interface value's temporaries -- in an `&&` right operand, an `if`
+condition, and a loop's case expressions evaluated on only some iterations -- beside the `@T` ones they had.
 
 ### native: folded-away values still take part in LinearScan — DONE (binate `20e844b79`, 2026-11-28, work-3; user: "go ahead and take on the new open items"; earlier parts `d9e2d82b3`, `724184214`)
 

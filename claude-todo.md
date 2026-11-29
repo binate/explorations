@@ -24,31 +24,6 @@ before the argument placement and read the data word and vtable through X16 (as 
 it to a slot as x64 does; add a unit test that homes the handle in X0 (and in a user-argument register) and checks
 the loads.
 
-### A statement temporary moved into an `@Iface` parameter is freed when the callee returns, before its statement ends — 🟡 IN PROGRESS (claimed 2026-11-28, temp-4; user: "yes to both") (MAJOR: a use-after-free in a valid program; found 2026-11-28, temp-4, coverage review of binate `a58c0bf67` / `2a1daa93c`; pre-existing, the same on a compiler built from main before them)
-
-`var v int = numOf(fresh()) + churn()` gives 7, not 14, on LLVM and native aa64 at -O0 and -O2: `fresh()` returns
-an `@Numbered` holding the only reference to a new `Dog` (x = 7), `numOf(n @Numbered)` calls its method, which keeps
-`raw = d` (a `*Dog`), and `churn()` allocates and drops a few Dogs, then returns `raw.x` -- freed memory.  With a
-`@Dog` parameter in place of `@Numbered` it gives 14.  The fresh value is a statement temporary, released at the
-end of its statement (§18.4 `mem.temporary`, §9.7), so a raw view of it is good until then; and a move is only an
-optimization, whose frees happen when the slow path's do (§18.6 `mem.move.optimization`).
-
-Cause: a managed interface-value parameter uses the move model.  The callee takes no reference on entry
-(gen_func.bn's note at the parameter prologue) and releases the parameter at its exit; the caller RefIncs a
-borrowed `@Iface` argument but moves a fresh one -- a call result or a `box` -- into the call with `consumeTemp`
-(`coerceArgDelivery`, gen_call_coerce.bn), so the temporary's only reference is released when the callee returns.
-The model exists because the bytecode VM passes a 2-word interface value on transient `vm.SP`, which the call
-reclaims, so a caller cleaning up its own copy after the call read freed stack.  `@T`, `@[]T` and `@func`
-parameters take their reference on entry, and their temporaries live until the end of the statement.
-
-Proposed fix: deliver a fresh `@Iface` argument as a borrowed one is delivered (a RefInc at the call site) and leave
-the temporary on the statement's list, released at the statement's end from its frame slot (gen_temp_home.bn), not
-from `vm.SP` -- the acquire / release pair each other managed parameter kind already has.  Then say in §18.6
-`mem.move` that a statement temporary is moved only into a destination that outlives the statement (a `return`'s
-result, a binding), which `mem.param`'s "the observable net contract is the same either way" then matches.  Test:
-the probe above as a conformance test (`spec/18-memory`), with a method call's interface receiver and a `box`
-argument beside the call result.
-
 ### IR-gen: a struct with a one-character name gets no injectable destructor or copy — 🟡 IN PROGRESS (claimed 2026-11-28, work-6; user: "Right after 8-1 (Recommended)") (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
 
 - **Symptom**: `isInjectableStructDtor` (pkg/binate/irgen/gen_dtor_emit.bn) is false for a struct whose name's last
