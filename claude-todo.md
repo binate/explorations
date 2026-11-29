@@ -2764,6 +2764,11 @@ every instruction, binate `8b1b4f48c`), no wrong code: bnld rejects R_X86_64_GOT
 REX_GOTPCRELX at any opcode but a MOV load (`pkg/binate/link/relocate_x64.bn`), so an object using the newly taken
 forms fails to link with `--linker bnld` (the bnld stages); and an absolute symbol before `@GOTPCREL` (`x = 5`, then
 `mov eax, [rip + x@GOTPCREL]`) is rejected ("@GOTPCREL takes a symbol") where clang relocates against it.
+Found 2026-11-29 (plan-asm-x64-isa.md stage 6a, APX's REX2, binate `94c727fc9`), no wrong code: bnld also rejects
+the relocations a REX2 instruction's GOT and thread-local references take, R_X86_64_CODE_4_GOTPCRELX /
+CODE_4_GOTTPOFF / CODE_4_GOTPC32_TLSDESC (43..45: "unsupported relocation"), so an object with `mov r16, [rip +
+x@GOTPCREL]` (any r16..r31 or `{rex2}` GOT load) fails to link with `--linker bnld`; relaxing CODE_4_GOTPCRELX's MOV
+load as REX_GOTPCRELX's is the same rewrite (8B to 8D), the REX2 left in place.
 Found 2026-11-16 (review of plan-asm-x64-isa.md stage 1i, BMI / TBM / ADX / MOVBE / CRC32), no wrong code: a
 RIP-relative operand with no symbol (`[rip]`, `mov eax, [rip + 0x40]`, `lea rax, [rip - 8]`; clang `8b 05 40 00 00
 00`) is rejected ("rip-relative operand needs a symbol"), and so are `@PLT` / `@GOT` in a memory operand (`mov eax,
