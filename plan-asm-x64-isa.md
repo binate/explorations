@@ -567,3 +567,16 @@ error), split by class into sub-packages as they grow, as `asm/x64/sse` already 
 Next: stage 6, APX and AMX: r16-r31 (REX2), the EVEX-promoted general-purpose forms (new data destination,
 no-flags), push2 / pop2, ccmp / ctest, cfcmov, the `{rex2}` / `{nf}` pseudo-prefixes, `{evex}` kmov (APX's EVEX
 forms of the k moves) and the EGPRs in EVEX memory operands (EVEX.X4 / B4); the AMX tile instructions.
+
+Stage 6 decisions (user, 2026-11-28): five commits, "Five commits (Recommended)": 6a REX2 (r16-r31 in every legacy
+instruction of opcode maps 0 / 1, `{rex2}`, jmpabs, pushp / popp), 6b r16-r31 in VEX / EVEX instructions (an EGPR
+moves a VEX form to its EVEX one; EVEX.R4 / X4 / B4) and kmov's EVEX forms, 6c the EVEX map-4 forms of the legacy
+instructions (new data destination, `{nf}`, `{evex}`, cfcmov, setzu, imulzu), 6d ccmp / ctest and push2 / pop2, 6e
+AMX.  Before 6a, "Bit instructions (Recommended)": Bt .. Bswap move out of x64 into a sub-package asm/x64/bits
+(x64.bni is at 961 of its 1,000 lines; R16..R31 need ~19).  APX's new instructions in "New package asm/x64/apx
+(Recommended)" (REX2 itself in x64's core encoder); AMX in "The avx table (Recommended)" (tile registers and a
+SIB-only memory class as operand classes).  Seen while scoping (GNU as 2.46 and clang): clang encodes `{rex2}`
+before opcodes the APX spec makes fault (rdtsc: map 1 row 3; movbe: REX2 then the 0F 38 escape; jmp rel8) and GNU as
+rejects them, but GNU as turns `{rex2} jmp lbl` into a memory-indirect `jmp [lbl]` -- bnas should reject all three;
+2-operand cfcmov between registers is clang's store form and GNU as's load form (both valid); GNU as rejects imulzu
+at 64 bits, clang takes it.
