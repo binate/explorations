@@ -2894,6 +2894,17 @@ fv @func(int) [3]int = f`, 6,000 compile.  Each V's first read, fv, has no decla
 (check_by_name_batch.bn) leaves it and every read after it in place (byNameReadStop), and the next V is checked on
 demand inside this one's length.  The fix above covers it.
 
+### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
+
+`type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
+fN() [3]int8 { ... }` crashes bnc (SIGSEGV) at 2,000 links (the review found it compiling at 1,000).  Read from a
+variable's length instead (`var V [len(f0())]int`), 20,000 links compile: the by-name walk resolves each result type
+ahead of the one reading it.  It does not while an instance is built (buildingInstances), so Box[int]'s build
+resolves f0's result type where its length is checked (definingFuncResult), which resolves f1's, and so on, a few
+frames per link.  Fix (needs investigation): resolve such a chain without recursion inside a build too.  Test: none
+yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
+do.
+
 ### A large expression is checked in time quadratic in its size — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
 
 A composite literal of n integer constants checks in 0.52 s at n = 20,000 and 2.04 s at 40,000, in a function body
@@ -2947,6 +2958,19 @@ are exponential too -- "The walks over an interface's ancestors ..." below.)  Th
 diamonds is rare in practice), or lay a shared ancestor out once, which changes the upcast from an offset into the
 source's vtable to something else (an ancestor's vtable of its own per impl, found at the upcast; or per-view
 offset tables).
+
+### A method call in a `len` operand on a receiver the check rejects also reports a constant cycle, and a `**T` receiver in a variable's length reads "cannot access field on this type" — 🔴 OPEN (minor: misleading diagnostics; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
+
+With `type T struct { z int }` and `func (t T) m(x int) [3]int`:
+- `const K = len(u.m(K))` with u undefined reports "undefined: u" and "constant definition cycle involving `K`";
+  with `var pp **T`, `const K = len(pp.m(K))` reports "m: a method's receiver is looked through one pointer level
+  only; dereference it first" and the same cycle.  The call has no head, so the constant walk takes its argument K
+  as K's dependency, and the cycle it reports follows from the receiver's error.
+- With `func (t T) m(y [len(W)]int) [3]int` and `var pp **T`, `var W [len(pp.m([3]int{}))]int` reports "cannot
+  access field on this type" at `pp.m`, where the constant's form says the receiver is looked through one pointer
+  level only.
+Fix (to design): no cycle report from a dependency the value's own error already accounts for, and the
+pointer-level message for a method selected through `**T` wherever it is read.  Test: none yet.
 
 ### A method missing on an interface value is reported as "cannot access field on this type" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-23, work-1, testing the interface-ancestor walks; pre-existing)
 
