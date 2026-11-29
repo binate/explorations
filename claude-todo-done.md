@@ -1,3 +1,20 @@
+### A package that fails to load is tried again by each package importing it in the same load, repeating its error — DONE (binate `5edd0de3e`, 2026-11-29, work-7; user: "wait 12 minutes, then land; then continue (maybe take on the newly-found bug?)"; landed on "wait 4 minutes, then land")
+
+A package that fails to load on its own -- not found, a parse error, a `#[build]` gate error, an invalid path -- is
+never registered, and nothing recorded that it failed, so within one load each package importing it loaded it again
+and reported the error again: with main importing pkg/a and pkg/b, both importing pkg/nope, bnc and bni printed
+`package "pkg/nope" not found` twice.
+
+Fix (binate `5edd0de3e`): loadPackage records such a package in the loader's private failedLoads (loader.bni) and does
+not try it again in the same load call (LoadImports, LoadImplicitDep); the reading, parsing and registering it did
+is readPackage (loader_load.bn).  finishLoad empties failedLoads, so a later load tries the package afresh, as the
+REPL's retried import needs.  Tests: loader_load_test.bn's TestMissingPackageReportedOncePerLoad and
+TestUnparsablePackageReportedOncePerLoad (both fail without the skip); TestFailedLoadIsLoadedAfreshWhenRetried
+fails without the emptying; e2e/load-error-once.sh's steps 8 (bnc) and 9 (bni) run a program whose two packages
+both import a missing one, and each printed the error twice without the skip.  The entry's proposed conformance
+`_err_` test was not added: each line of a `.error` file is a regex that need only match somewhere in the output,
+so it cannot pin how many times an error is printed; the e2e steps check the count instead.
+
 ### IR-gen: a struct with a one-character name gets no injectable destructor or copy — DONE (binate `9217c8e43`, 2026-11-29, work-6; user: "Right after 8-1 (Recommended)"; landed on "wait 16 minutes, then land") (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
 
 - **Symptom** (reproduced before the fix): bytecode dropping a compiled package's struct with a one-character name
