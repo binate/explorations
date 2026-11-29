@@ -1,3 +1,19 @@
+### IR-gen: a struct with a one-character name gets no injectable destructor or copy — DONE (binate `9217c8e43`, 2026-11-29, work-6; user: "Right after 8-1 (Recommended)"; landed on "wait 16 minutes, then land") (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
+
+- **Symptom** (reproduced before the fix): bytecode dropping a compiled package's struct with a one-character name
+  panicked with `vm: function not found: pkg/xd.__dtor_1T`, and bytecode copying one with `vm: extern not found:
+  pkg/xd.__copy_1T` (rc=134).  `isInjectableStructDtor` (pkg/binate/irgen/gen_dtor_emit.bn) took a struct as
+  synthesized unless its name's last part had at least two characters and no `__` prefix, so `main.T` / `pkg/x.T`
+  were never marked IsStructDtor / IsStructCopy, and every backend's package descriptor left the two helpers out of
+  its Functions table.
+- **Fix** (binate `9217c8e43`): the test for a synthesized leaf -- `__`-prefixed, other than a REPL shadowing
+  type's (types.IsReplShadowName) -- is irutil.IsSynthesizedStructLeaf, shared by WriteStructLeafToken (which had
+  it right) and isInjectableStructDtor.
+- **Tests**: TestIsSynthesizedStructLeaf (irutil nameutil_test.bn), TestIsInjectableStructDtorShortName (irgen
+  gen_dtor_emit_test.bn), and e2e/injected-struct-dtor.sh: a host injects a compiled package's `type T` and `type
+  Tw`, and bytecode drops them in one program and copies them in another, with the host built by LLVM and by
+  native.  Without the fix each program panics on its own missing helper.
+
 ### An array length evaluated while a variable's type is found and left without a value by its placeholder is blamed as its type cycle, even where the variable's own length does not need it — DONE (binate `5568bf8c2`, `bea49c260`, 2026-11-29, temp-5; user: "go with your recs, and continue working"; landed on "wait 12 minutes, then land") (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
 
 The programs it was filed for (e1, e2 and e4 of plan-placeholder-reads.md) compile since binate `5568bf8c2` (step

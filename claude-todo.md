@@ -24,19 +24,6 @@ before the argument placement and read the data word and vtable through X16 (as 
 it to a slot as x64 does; add a unit test that homes the handle in X0 (and in a user-argument register) and checks
 the loads.
 
-### IR-gen: a struct with a one-character name gets no injectable destructor or copy — 🟡 IN PROGRESS (claimed 2026-11-28, work-6; user: "Right after 8-1 (Recommended)") (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
-
-- **Symptom**: `isInjectableStructDtor` (pkg/binate/irgen/gen_dtor_emit.bn) is false for a struct whose name's last
-  part is one character (`main.T`, `pkg/x.T`): its guard `len(base) >= 2 && !(base[0] == '_' && base[1] == '_')`
-  reads "at least two characters, and not `__`-prefixed".  So such a struct's dtor and copy (gen_copy_emit.bn) are
-  never marked IsStructDtor / IsStructCopy, and every package descriptor (codegen emit_pkg_descriptor.bn and
-  emit_funcvals.bn, the native backends' *_pkg_descriptor.bn and *_funcvalue.bn, vm lower_pkg_descriptor.bn) leaves
-  them out of its Functions table.  Bytecode that drops an `@T` of a compiled package names `<pkg>.__dtor_T`, which
-  then does not resolve -- a load failure or a leak (not reproduced yet).
-- **Fix**: `len(base) < 2 || !(base[0] == '_' && base[1] == '_')` (keeping the REPL shadow-name exception), with a
-  unit test that `main.T`'s dtor is injectable, and a cross-mode test: a compiled package exporting `type T struct
-  { s @[]char }` whose `@T` bytecode drops.
-
 ### VM: a stack overflow in a plain call during destruction panics "recoverable fault with no cleanup pad (lowering bug)" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
 
 Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last
