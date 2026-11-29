@@ -22,13 +22,6 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
   markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
   (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
 
-### e2e: pin bni's fatal message for a release deeper than the VM's stack — 🟡 IN PROGRESS (claimed 2026-11-29, temp-4; user: "I guess we can do the e2e test")
-
-binate `76f716fbf` makes a stack overflow inside a generated destructor fatal, with "vm: recoverable fault raised
-during cleanup (destructor/copy/pad), fatal: runtime error: stack overflow" (claude-todo-done.md); the fault ends
-the process, so no unit test can check it.  A new e2e script releases a 300,000-link chain through managed-slices
-under bni and checks the message, a non-zero exit, and that nothing after the release runs.
-
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
 Chapter 21 says nothing about a program exhausting its stack at run time (deep recursion, or freeing a deep

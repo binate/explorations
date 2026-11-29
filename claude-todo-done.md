@@ -87,8 +87,9 @@ full stack.  No slowdown measured (user CPU, 15 interleaved rounds): fib(33) at 
 0.99x, against a noise floor of 1.01x / 1.00x.  Tests: vm's TestOverflowInACopyRecovers and
 TestOverflowInADestructorRecovers (each panics without the change) and
 TestCopiesAndDestructorsLeaveTheCleanupContext; irgen's TestGeneratedCopiesAndDestructorsRunAsCleanup and
-TestOtherGeneratedDestructorsRunAsCleanup (each fails without the flag).  The deep free's message is pinned by an
-e2e test (claude-todo.md).
+TestOtherGeneratedDestructorsRunAsCleanup (each fails without the flag).  The deep free's message is pinned by
+e2e/bni-deep-free-overflow.sh (binate `6ba0e65cc`; user: "I guess we can do the e2e test", landed on "wait 4
+minutes, then land"), which fails against a bni built from `76f716fbf`'s parent.
 
 ### bnas assembled `urdmsr r64, r64` with its operands swapped (clang's mis-encoding) — DONE (binate `bc0ded577`, 2026-11-29, work-2; user: "Own commit first")
 
