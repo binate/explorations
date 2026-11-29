@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### A statement temporary moved into an `@Iface` parameter is freed when the callee returns, before its statement ends — 🔴 OPEN (MAJOR: a use-after-free in a valid program; found 2026-11-28, temp-4, coverage review of binate `a58c0bf67` / `2a1daa93c`; pre-existing, the same on a compiler built from main before them)
+### A statement temporary moved into an `@Iface` parameter is freed when the callee returns, before its statement ends — 🟡 IN PROGRESS (claimed 2026-11-28, temp-4; user: "yes to both") (MAJOR: a use-after-free in a valid program; found 2026-11-28, temp-4, coverage review of binate `a58c0bf67` / `2a1daa93c`; pre-existing, the same on a compiler built from main before them)
 
 `var v int = numOf(fresh()) + churn()` gives 7, not 14, on LLVM and native aa64 at -O0 and -O2: `fresh()` returns
 an `@Numbered` holding the only reference to a new `Dog` (x = 7), `numOf(n @Numbered)` calls its method, which keeps
