@@ -236,6 +236,9 @@ shard each run; the others 36-51 min), so it is the lane's length plus runner va
 Landed binate `5041998d2` (2026-11-28; user: "Cap 60", "15 shards"): the unit builder-comp_arm32_linux lane gets
 the 60-min cap and conformance int-int runs in 15 shards.  Open: confirm on the next completed unit and
 conformance runs, then close this entry.
+2026-11-29: the unit builder-comp-comp-comp lane (29.7 min on 2026-11-27) was cut at its 30-min cap at
+30.2 min on the run at binate d86fa9204; binate `c3fbab2d1` (user: "yes") gives it 45 min.  Still to confirm
+with the rest on the next completed runs.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
