@@ -1,3 +1,44 @@
+### VM: a stack overflow in a generated copy or destructor call panicked "recoverable fault with no cleanup pad (lowering bug)" — DONE (binate `76f716fbf`, 2026-11-29, temp-4; user: "How costly would it be to make it recoverable?", then "yes"; landed on "wait 8 minutes, then land; I guess we can do the e2e test")
+
+Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last
+reference to the head dropped) overflows the VM's stack in the generated element-cleanup calls
+(`__dtor_ms_elems_Cell` -> `__dtor_Cell` -> ..., ordinary BC_CALLs, not the destructor-frame pushes that raise
+CleanupDepth), and the overflow is raised as a recoverable fault with no pad to run, so bni panics with "vm:
+recoverable fault with no cleanup pad (lowering bug)" (rc=134).  A chain through `@T` fields overflows in the
+destructor-frame pushes instead and reports "fault raised during cleanup (dtor/pad), fatal: runtime error: stack
+overflow".  Freeing a chain that deep is the program's job (spec §18 note: detach link by link); the fix here is
+the diagnostic -- a stack overflow inside a destructor's calls is fatal and says so, whichever calls it is in.
+
+Ordinary recursion reaches it too (found 2026-11-29, temp-4, checking a review note on binate `37e370172`; bni from
+binate `de0778ff1`'s tree, the function named by a scratch build whose panic names it): whenever the overflow lands
+in a call to a generated copy or destructor -- a by-value struct argument's copy in the caller (emitStructCopy, an
+EmitCall with no pad), its destructor at the callee's scope exit, or the nested copies and destructors those call.
+A recursion whose every level runs `h(fresh(), sv)`, with `func h(n @Numbered, s S) int` and S holding a `@Dog`
+twelve structs deep, panics "... (lowering bug)" (rc=134) at all 32 stack offsets tried -- in `__dtor_A10` /
+`__dtor_A11` at 31, in `__copy_A11` at one -- where S of plain ints reports "runtime error: stack overflow" (rc=1)
+at every offset; with S of 40 flat `@Dog` fields, 2 of 32 offsets panic, in `main.h` (S's destructor at its exit).
+So whether a deep recursion in the REPL recovers depends on where its overflow lands; the stack pre-checks
+(OP_STACK_CHECK) cover only the callee's own frame push.  If the fix makes such an overflow recoverable rather than
+fatal, a delivery-time copy's pad must also release what was delivered before it: an earlier `@Iface` argument's
+acquired reference, an earlier struct argument's copy.
+
+Fix (binate `76f716fbf`): IR-gen marks every generated copy and destructor (ir.Func.RunsAsCleanup, set at the ten
+ir.NewFunc sites in gen_dtor_emit_bodies.bn, gen_dtor_emit_ms.bn and gen_copy_emit.bn), and the VM runs a call of
+one in a cleanup context: pushFrame raises vm.CleanupDepth for such a function before its overflow check, and
+BC_RETURN lowers it.  Its frames may use the stack's red zone, so a copy or destructor called at the limit finishes,
+and the recursion's next ordinary call faults at a padded stack pre-check and recovers with "runtime error: stack
+overflow": none of the 96 probe runs above (32 stack offsets in each of the three variants) panics.  A free deeper
+than the stack is fatal and says so: "vm: recoverable fault raised during cleanup (destructor/copy/pad), fatal:
+runtime error: stack overflow".  A copy's call can no longer fault recoverably, so the last paragraph's pad question
+is moot, and the pads a method-value wrapper and an interface-dispatch thunk put on their receiver copy's call are
+gone (with irgen's TestWrapperCopyCallPaddedForOverflow); entryFits judges a copy or destructor the host calls by the
+full stack.  No slowdown measured (user CPU, 15 interleaved rounds): fib(33) at 0.95x, 2 million struct copies at
+0.99x, against a noise floor of 1.01x / 1.00x.  Tests: vm's TestOverflowInACopyRecovers and
+TestOverflowInADestructorRecovers (each panics without the change) and
+TestCopiesAndDestructorsLeaveTheCleanupContext; irgen's TestGeneratedCopiesAndDestructorsRunAsCleanup and
+TestOtherGeneratedDestructorsRunAsCleanup (each fails without the flag).  The deep free's message is pinned by an
+e2e test (claude-todo.md).
+
 ### bnas assembled `urdmsr r64, r64` with its operands swapped (clang's mis-encoding) — DONE (binate `bc0ded577`, 2026-11-29, work-2; user: "Own commit first")
 
 `urdmsr rax, rbx` assembled to `f2 0f 38 f8 c3`, the destination rax in ModR/M.reg and the MSR address rbx in r/m,

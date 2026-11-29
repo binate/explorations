@@ -42,29 +42,12 @@ spec/09-declarations-and-scope/203_const_len_head_layout_wait (`.xfail.all`; not
   markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
   (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
 
-### VM: a stack overflow in a generated copy or destructor call panics "recoverable fault with no cleanup pad (lowering bug)" — 🟡 IN PROGRESS (claimed 2026-11-29, temp-4; user: "yes" to running every generated copy / destructor call in cleanup context) (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
+### e2e: pin bni's fatal message for a release deeper than the VM's stack — 🟡 IN PROGRESS (claimed 2026-11-29, temp-4; user: "I guess we can do the e2e test")
 
-Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last
-reference to the head dropped) overflows the VM's stack in the generated element-cleanup calls
-(`__dtor_ms_elems_Cell` -> `__dtor_Cell` -> ..., ordinary BC_CALLs, not the destructor-frame pushes that raise
-CleanupDepth), and the overflow is raised as a recoverable fault with no pad to run, so bni panics with "vm:
-recoverable fault with no cleanup pad (lowering bug)" (rc=134).  A chain through `@T` fields overflows in the
-destructor-frame pushes instead and reports "fault raised during cleanup (dtor/pad), fatal: runtime error: stack
-overflow".  Freeing a chain that deep is the program's job (spec §18 note: detach link by link); the fix here is
-the diagnostic -- a stack overflow inside a destructor's calls is fatal and says so, whichever calls it is in.
-
-Ordinary recursion reaches it too (found 2026-11-29, temp-4, checking a review note on binate `37e370172`; bni from
-binate `de0778ff1`'s tree, the function named by a scratch build whose panic names it): whenever the overflow lands
-in a call to a generated copy or destructor -- a by-value struct argument's copy in the caller (emitStructCopy, an
-EmitCall with no pad), its destructor at the callee's scope exit, or the nested copies and destructors those call.
-A recursion whose every level runs `h(fresh(), sv)`, with `func h(n @Numbered, s S) int` and S holding a `@Dog`
-twelve structs deep, panics "... (lowering bug)" (rc=134) at all 32 stack offsets tried -- in `__dtor_A10` /
-`__dtor_A11` at 31, in `__copy_A11` at one -- where S of plain ints reports "runtime error: stack overflow" (rc=1)
-at every offset; with S of 40 flat `@Dog` fields, 2 of 32 offsets panic, in `main.h` (S's destructor at its exit).
-So whether a deep recursion in the REPL recovers depends on where its overflow lands; the stack pre-checks
-(OP_STACK_CHECK) cover only the callee's own frame push.  If the fix makes such an overflow recoverable rather than
-fatal, a delivery-time copy's pad must also release what was delivered before it: an earlier `@Iface` argument's
-acquired reference, an earlier struct argument's copy.
+binate `76f716fbf` makes a stack overflow inside a generated destructor fatal, with "vm: recoverable fault raised
+during cleanup (destructor/copy/pad), fatal: runtime error: stack overflow" (claude-todo-done.md); the fault ends
+the process, so no unit test can check it.  A new e2e script releases a 300,000-link chain through managed-slices
+under bni and checks the message, a non-zero exit, and that nothing after the release runs.
 
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
