@@ -530,7 +530,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### REPL: an import at the prompt rebinds a name a generic type or interface is stashed under, an alias's or a forward type's, leaving the name two meanings — 🔴 OPEN (minor; found 2026-11-29, work-6, review of plan-repl-type-shadowing.md 8-3; pre-existing: RegisterReplImport is as on main at binate `8145c9f42`)
+### REPL: an import at the prompt rebinds a name a generic type or interface is stashed under, an alias's or a forward type's, leaving the name two meanings — 🟡 IN PROGRESS (claimed 2026-11-29, work-6/session — user: "(then take on that older bug)") (minor; found 2026-11-29, work-6, review of plan-repl-type-shadowing.md 8-3; pre-existing: RegisterReplImport is as on main at binate `8145c9f42`)
 
 - **Symptom**: after `interface Iter[T any] { Next() T }`, `import Iter "pkg/std/strings"` is accepted (probed with a
   bni built from the 8-3 work): `Iter` then names the package, while an instantiation `Iter[...]` still reads the
