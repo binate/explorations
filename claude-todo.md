@@ -55,7 +55,7 @@ spec/09-declarations-and-scope/203_const_len_head_layout_wait (`.xfail.all`; not
   markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
   (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
 
-### VM: a stack overflow in a generated copy or destructor call panics "recoverable fault with no cleanup pad (lowering bug)" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
+### VM: a stack overflow in a generated copy or destructor call panics "recoverable fault with no cleanup pad (lowering bug)" — 🟡 IN PROGRESS (claimed 2026-11-29, temp-4; user: "yes" to running every generated copy / destructor call in cleanup context) (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
 
 Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last
 reference to the head dropped) overflows the VM's stack in the generated element-cleanup calls
