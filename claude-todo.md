@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### bnas assembles `urdmsr r64, r64` with its operands swapped (clang's mis-encoding) — 🔴 OPEN MAJOR (found 2026-11-29, work-2, during plan-asm-x64-isa.md stage 6c)
+### bnas assembles `urdmsr r64, r64` with its operands swapped (clang's mis-encoding) — 🟡 IN PROGRESS (claimed 2026-11-29, work-2; user: "Own commit first"; MAJOR, found 2026-11-29 during plan-asm-x64-isa.md stage 6c)
 
 Silent wrong code: `urdmsr rax, rbx` assembles to `f2 0f 38 f8 c3`, the destination rax in ModR/M.reg and the MSR
 address rbx in r/m, so the CPU reads the MSR rax numbers into rbx.  Intel's ISE reference (319433-052, URDMSR) gives
