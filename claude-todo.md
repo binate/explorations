@@ -504,7 +504,7 @@ CFA rules between them (`.cfi_def_cfa*`, `.cfi_offset`, `.cfi_restore`, `.cfi_re
 as assembler completeness (every directive clang accepts), each target's output verified against clang's
 objects; bnld already links the ELF forms.
 
-### Spec gap: when are a compound statement's header temporaries released? — 🔴 NEEDS DECISION (found 2026-10-12, work-4, spec review of the `defer { … }` change; pre-existing)
+### Spec gap: when are a compound statement's header temporaries released? — 🟡 IN PROGRESS (claimed 2026-11-28, temp-4; user: "let's do option 1": a header's temporaries live until the body it selects finishes -- the end of the statement for `if` / `switch`, the end of that iteration's body for a `for` condition) (found 2026-10-12, work-4, spec review of the `defer { … }` change; pre-existing)
 
 §9.7 says a statement's temporaries last "until the end of that statement", but the review's probe shows a
 `switch` tag's temporaries released before the case body runs: a deferred block in the case body sees
