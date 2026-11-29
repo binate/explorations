@@ -1061,7 +1061,7 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### After an import that fails to load, the REPL never orders a later import's packages, and the session aborts — 🔴 OPEN (MAJOR: a REPL session aborts with an internal error; found 2026-11-28, work-7, probing the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix, and with one from before the fix)
+### After an import that fails to load, the REPL never orders a later import's packages, and the session aborts — 🟡 IN PROGRESS (claimed 2026-11-28, work-7/session; user: "wait 11 minutes, then land; then continue") (MAJOR: a REPL session aborts with an internal error; found 2026-11-28, work-7, probing the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix, and with one from before the fix)
 
 At the REPL, after an import that fails to load (a path not found), the next import of a package that declares a
 type aborts the session:
