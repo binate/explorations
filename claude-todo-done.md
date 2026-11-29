@@ -1,3 +1,31 @@
+### A package's name used as a value is accepted by the checker and crashes IR-gen — DONE (binate `a59e20485`, 2026-11-29, work-7; user: "take on both #1 and #2; you can batch up the commits"; landed on "wait 12 minutes, then land; for 3. file both as todos. for 2: yes, I think so. for 1: that's fine I think")
+
+An import's name read as an expression -- `var v = testing`, `w := testing`, `take(testing)` -- passed the
+checker, which gave it the import symbol's type, nil; IR-gen aborted ("IR-gen has no a value that the checker
+resolved testing to"), ending a REPL session too, `testing == testing` segfaulted the checker, and an argument for a
+`*any` parameter read "cannot assign nil to *any".  Fix (binate `a59e20485`): notAValue (checker_errors.bn), which
+already rejected a type's and an interface's name read as a value, rejects an import's (SYM_PKG) too: "testing is a
+package, not a value".  A package's scope does not expose its imports (`pa.testing` is "undefined: testing").
+Tests: checker_errors_test.bn's TestNotAValueImportName (fails without the fix); conformance spec/16-packages
+131_err_import_name_not_a_value; e2e/repl.sh's package-name-not-a-value.  The user chose to give the spec a rule
+saying so ("for 2: yes, I think so"): docs `6297bd6` adds §16.3 `pkg.import.qualifier`; binate's citation of it
+follows (claude-todo.md).
+
+### A function's name compared with `==` / `!=` is accepted by the checker and crashes IR-gen — DONE (binate `214b8e127`, 2026-11-29, work-7; user: "take on both #1 and #2; you can batch up the commits"; landed on "wait 12 minutes, then land; for 3. file both as todos. for 2: yes, I think so. for 1: that's fine I think")
+
+A function's name has its own type kind, TYP_FUNC, which checkEqOperands neither accepted nor rejected: `q == q`,
+`q == f` (f a function-value variable; `f == q` was already rejected), `pa.F == pa.F`, `gen[int] == gen[int]`,
+`panic == panic` and `switch q { case q: }` passed the checker and IR-gen aborted, ending a REPL session too; `q !=
+nil` was rejected, but as "mismatched types func()int and nil".  Fix (binate `214b8e127`): checkBinaryOp rejects
+== / != with a function's name on either side, whatever the other operand, and checkEqOperands rejects TYP_FUNC
+with the function-value kinds (a switch on a function's name reaches it): "function values cannot be compared with
+== or !=" (func.ref.decay, func.value.equality).  Method values and method expressions were already rejected (their
+type is a function value's).  Tests: check_compare_test.bn's TestCompareFuncNameRejected (the nil cases fail without
+the early rejection, the switch without the TYP_FUNC case) and TestCompareImportedFuncNameRejected; conformance
+spec/10-functions 224_err_func_name_compared, beside the function-value comparison tests (150-152) rather than in
+spec/13 as first proposed (reported to the user), listing expr.compare.incomparable too.  Found in its review, filed
+in claude-todo.md: `present` of a function's name (NEEDS DECISION).
+
 ### Native allocator: LinearScan has no argument-register preference — DONE (binate `4889d7a4c`, 2026-11-29, work-3; user: "yes, and take it on")
 
 RegClassDesc carries the argument registers (x64 RDI RSI RDX RCX R8 R9; aarch64 X0..X7 via aarch64GpClassDesc;

@@ -1117,27 +1117,12 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### A package's name used as a value is accepted by the checker and crashes IR-gen — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "take on both #1 and #2; you can batch up the commits") (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-28, work-7, review of the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix)
+### binate: cite spec `pkg.import.qualifier` (the vendored rule-ids.txt, the import-name test's `.rules`) — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "for 2: yes, I think so")
 
-`var v = testing`, with `testing` an import's name -- at package level, as a local, or at the prompt -- passes the
-checker, and IR-gen aborts: "internal error: IR-gen has no a value that the checker resolved testing to (compiler
-bug)".  As the argument of a `...*any` parameter (`testing.Println(testing)`) it is "cannot assign nil to *any", a
-misleading message.  The spec uses an import's name only as the qualifier of `name.Member` (§13.1 `expr.primary`,
-§13.8 `expr.member`, §16.3), and never makes one a value, though no rule says so in as many words.  Fix: the
-checker rejects an import's name anywhere but as a selector's qualifier (e.g. "use of package testing without a
-selector"); whether the spec gets a rule saying so is the user's call.  Test: `_err_` conformance tests (a
-package-level variable, a local, an argument), and an e2e/repl.sh case.
-
-### A function's name compared with `==` / `!=` is accepted by the checker and crashes IR-gen — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "take on both #1 and #2; you can batch up the commits") (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-27, work-7, review of the REPL's prompt import scope; reproduced on main as of binate `16aa03afe`)
-
-Spec §13 `expr.compare.incomparable`: function values are never comparable, not even to nil.  The checker rejects
-two function-typed variables ("function values cannot be compared with == or !="), but not an operand that is a
-function's name: with `func q() int { return 1 }`, `testing.Println(q == q)` reaches IR-gen, which panics
-("internal error: IR-gen has no a value that the checker resolved q to (compiler bug)"), in bni and the REPL alike;
-`pa.F == pa.F`, a package's function, panics with "unresolved selector in IR-gen: pa.F" and ends the REPL session.
-Fix: the checker rejects `==` / `!=` with an operand that is a function (a function declaration or a package's
-function named as a value, and likely a method value), as it does a function-typed variable.  Test: a conformance
-error test (spec/13) for each operand form, and a check unit test.
+docs `6297bd6` adds §16.3 `pkg.import.qualifier` (an import's name is not a value).  binate's vendored
+scripts/spec-coverage/rule-ids.txt lacks it (spec-coverage warns that it differs from docs), and
+conformance/spec/16-packages/131_err_import_name_not_a_value.rules and notAValue's comment (checker_errors.bn) cite
+`pkg.import`.  Fix: vendor the regenerated rule-ids.txt, add the rule to the `.rules`, cite it in the comment.
 
 ### `present` of a function's name is rejected, though the name is a function value — 🔴 NEEDS DECISION (found 2026-11-29, work-7, review of the checker's rejection of a compared function's name; reproduced on main as of binate `5edd0de3e`)
 
