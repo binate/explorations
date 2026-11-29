@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### Native aarch64: a handle call reads its target through an argument register it has already written — 🔴 OPEN MAJOR (found 2026-11-28, work-3, testing the argument-register hints)
+### Native aarch64: a handle call reads its target through an argument register it has already written — 🟡 IN PROGRESS MAJOR (claimed 2026-11-29, work-3; user: "yes") (found 2026-11-28, work-3, testing the argument-register hints)
 
 Silent miscompile, latent on main.  aarch64's `emitCallFuncValue` (aarch64_call_indirect.bn), which also lowers
 `OP_CALL_HANDLE`, takes the target's address with `getOperand` and, after placing the user arguments
