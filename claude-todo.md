@@ -1076,13 +1076,6 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### binate: cite spec `pkg.import.qualifier` (the vendored rule-ids.txt, the import-name test's `.rules`) — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "for 2: yes, I think so")
-
-docs `6297bd6` adds §16.3 `pkg.import.qualifier` (an import's name is not a value).  binate's vendored
-scripts/spec-coverage/rule-ids.txt lacks it (spec-coverage warns that it differs from docs), and
-conformance/spec/16-packages/131_err_import_name_not_a_value.rules and notAValue's comment (checker_errors.bn) cite
-`pkg.import`.  Fix: vendor the regenerated rule-ids.txt, add the rule to the `.rules`, cite it in the comment.
-
 ### `present` of a function's name is rejected, though the name is a function value — 🔴 NEEDS DECISION (found 2026-11-29, work-7, review of the checker's rejection of a compared function's name; reproduced on main as of binate `5edd0de3e`)
 
 With `func q() int { return 1 }`, `present(q)` is rejected -- "present argument must be an interface value,

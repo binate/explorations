@@ -1,3 +1,10 @@
+### binate: cite spec `pkg.import.qualifier` (the vendored rule-ids.txt, the import-name test's `.rules`) — DONE (binate `187fa7bc1`, 2026-11-29, work-7; user: "for 2: yes, I think so"; landed on "wait 20 minutes, then land")
+
+docs `6297bd6` added §16.3 `pkg.import.qualifier` (an import's name is not a value).  binate `187fa7bc1` vendors the
+regenerated rule-ids.txt into scripts/spec-coverage/, lists the rule in
+conformance/spec/16-packages/131_err_import_name_not_a_value.rules beside `pkg.import`, and cites it in notAValue's
+comment (checker_errors.bn).
+
 ### A constant read in its own `len` operand while its resolution waits for a layout was left with no type: IR-gen panicked on a valid program — DONE MAJOR (binate `2c3e5a4a3`, 2026-11-29, temp-5; user: "Fix the crash first (Recommended)"; landed on "wait 12 minutes, then land; then take on that one piece, and then the things you filed") (the compiler crashed on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
 
 With `func f(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8
