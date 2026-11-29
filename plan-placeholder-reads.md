@@ -283,12 +283,12 @@ Each lands on its own, with the tree green and its tests seen to fail before it 
    a head in a package constant's own value -- its initializer, its operators' operands and its conversions'
    arguments, outside another `len`'s operand -- is typed by its head and checked later, and the walks resolve ahead
    only what such an operand's head reads, telling a head by the declarations it names (walkLenHead); c1, c2, cv2,
-   e1, e2, e4, e5, k5c, x1, x3 (cv1 kept, x2 a cycle); both regressions lose their xfails.  Left (on binate main
-   `2a8626bea`):
-   - k5r, and a method's call at a constant's head: `const K = len(v.m(K))`, with `var v T` and `func (t T) m(x
-     int) [3]int`, is "constant definition cycle involving `K`" (a variable's length reading itself there is
-     right).  The walk cannot tell v.m's call has a head before v is resolved.  Stage (b): 3.3's by-name call for
-     a function's or a method's result type alone.
+   e1, e2, e4, e5, k5c, x1, x3 (cv1 kept, x2 a cycle); both regressions lose their xfails.  Stage (b) landed
+   2026-11-29 (binate `bea49c260`): 3.3's by-name call for a function's or a method's result type alone (the walk
+   reads a function called at a head for its result type, and decides a method's call on a batch variable once
+   the variable is resolved); k5r, its method form and mh1 (`const K = len(v.m(K))` with `var v T` and `func (t
+   T) m(x int) [3]int`, through a value or pointer receiver or one with no declared type) compile.  Left (on binate
+   main `bea49c260`), stage (c):
    - A group member that later bare members repeat with checked copies of their own (an iota in a type in it) has
      its operands checked at once (repeatedByCopies), since the copies claim the errors they share: `A =
      len([iota + 1]int{}) + len(f(B))`, or `+ len(f(A))`, followed by a bare `B`, is "constant definition cycle

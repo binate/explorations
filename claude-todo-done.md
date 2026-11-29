@@ -1,3 +1,34 @@
+### An array length evaluated while a variable's type is found and left without a value by its placeholder is blamed as its type cycle, even where the variable's own length does not need it — DONE (binate `5568bf8c2`, `bea49c260`, 2026-11-29, temp-5; user: "go with your recs, and continue working"; landed on "wait 12 minutes, then land") (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
+
+The programs it was filed for (e1, e2 and e4 of plan-placeholder-reads.md) compile since binate `5568bf8c2` (step
+2's stage (a), below).  The last, k5r -- with `func f(y [len(V)]int) [3]int` after `var V [len(f([3]int{}))]int`,
+V's length was "variable type cycle involving `V`", since the by-name walk defined f's whole signature ahead of
+V's length and f's parameter reads V -- compiles since binate `bea49c260` (plan-placeholder-reads.md step 2,
+stage (b)).  That commit also settles the method-head part of "A constant read while it is being resolved, where
+its value is not needed, is a false constant definition cycle", left open in claude-todo.md for a group member
+repeated by copies.
+
+Checker (binate `bea49c260`): the by-name walk reads a function called at a `len` operand's head for its result
+type alone (readResult), through a call of its own (byNameResult, check_by_name_results.bn) that resolves what
+the result type reads ahead, then the result type, and keeps it (lenHeadState.Results) for definingFuncResult --
+not when the resolution waited for a layout, read a placeholder, or was made while an instance is built or
+derived.  A function or method being defined, or a result type already being resolved alone (AloneDecls, a set,
+so a long chain stays linear), stops the walk as a self-read does.  A method called on a batch variable as a
+`len` operand is decided once the variable is resolved (readMethodHead, methodHeadDecl, as calleeResult
+decides); with a head, the reads of its arguments are passed over.  A constant's walk resolves such receivers
+first (byNameLoopHeads, stepConstHeads), typing one with no declared type on demand; a call with no head makes
+its arguments the constant's dependencies, as before.  Now valid: k5r, its method form, an argument calling a
+function that reads V, and `const K = len(v.m(K))` through a value or pointer receiver or one with no declared
+type (mh1).  Tests: check_by_name_results_test.bn, TestExprReadsLenHeads, spec/09 200 and 201.
+
+A review of the first draft found two regressions, fixed before landing: a bogus "undefined: f" beside a real
+cycle (in one case in place of a real error) when the callee was being defined, and chains of result types
+checked in quadratic time.  20,000 functions whose result types each call the next compile in about 1.3 s, as on
+main; 20,000 such methods of one type in 7.9 s against main's 6.8 s, from main's own quadratic method lookup
+(claude-todo.md, "Checking is quadratic in a package's number of declarations").  Found by the review and
+filed, pre-existing: the instance-build segfault of such a function chain at 2,000 links, and the misleading
+diagnostics of a method call on a rejected or `**T` receiver.
+
 ### A statement temporary moved into an `@Iface` parameter is freed when the callee returns, before its statement ends — DONE (binate `37e370172`, docs `90231a5`, 2026-11-29, temp-4; user: "yes to both"; landed on "wait 8 minutes, then land")
 
 Found 2026-11-28 (temp-4, the coverage review of binate `a58c0bf67` / `2a1daa93c`; MAJOR, pre-existing):

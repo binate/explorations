@@ -310,25 +310,16 @@ conformance runs, then close this entry.
   pointeeEmbedsOpaque stops at an instance whose type arguments cannot bring an opaque type in, a later `*G[...]`
   would not judge it again — an opaque type held by value could be accepted.  Needs a repro attempt first.
 
-### An array length evaluated while a variable's type is found and left without a value by its placeholder is blamed as its type cycle, even where the variable's own length does not need it — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
-
-The programs it was filed for (e1, e2 and e4 of explorations/plan-placeholder-reads.md) compile since binate
-`5568bf8c2` (claude-todo-done.md).  Left, on binate main `2a8626bea`: with `func f(y [len(V)]int) [3]int` after
-`var V [len(f([3]int{}))]int`, V's length is "variable type cycle involving `V`" (k5r): the by-name walk defines
-f's whole signature ahead of V's length, and its parameter reads V.  The other order is right since binate
-`e0973fa62`.  Fix: the plan's 3.3, a by-name call resolving f's result type alone (step 2's stage (b)).
-
 ### A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
 
 The programs it was filed for (x1-x3 of explorations/plan-placeholder-reads.md) are right since binate
-`5568bf8c2` (claude-todo-done.md): x1 and x3 compile, and x2 is a cycle (spec decl.const.acyclic).  Left, on
-binate main `2a8626bea`, each "constant definition cycle" though the value needs only a result type:
-- `const K = len(v.m(K))` with `var v T` and `func (t T) m(x int) [3]int`: the walk cannot tell v.m's call has a
-  head before v is resolved, so it resolves the argument K ahead.  Fix: the plan's step 2, stage (b).
-- A constant group's member `A = len([iota + 1]int{}) + len(f(B))` (or `+ len(f(A))`), with `func f(x int)
-  [3]int`, followed by a bare member `B`: a member that later bare members repeat with checked copies of their
-  own has its operands checked at once (repeatedByCopies, check_const.bn).  Without the bare member, A is 4.
-  Fix: the plan's step 2.
+`5568bf8c2`: x1 and x3 compile, and x2 is a cycle (spec decl.const.acyclic).  `const K = len(v.m(K))` with `var
+v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260` (claude-todo-done.md).  Left, on binate
+main `bea49c260`: a constant group's member `A = len([iota + 1]int{}) + len(f(B))` (or `+ len(f(A))`), with
+`func f(x int) [3]int`, followed by a bare member `B`, is "constant definition cycle involving `A`" though its
+value needs only f's result type: a member that later bare members repeat with checked copies of their own has
+its operands checked at once (repeatedByCopies, check_const.bn).  Without the bare member, A is 4.  Fix: the
+plan's step 2, stage (c).
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
 
@@ -2852,7 +2843,7 @@ declarations elsewhere:
 - the checker's batchMethodDecl walks a type's methods to find one by name, so a chain of N methods of one type
   whose result types each call the next (`func (t T) m0(x int) [len(v.m1(1))]int8`, ...) is checked in time
   quadratic in N: 5,000, 10,000 and 20,000 take 1.0, 2.3 and 6.8 s on binate main `2a8626bea`.  A `len`
-  operand's method head, read ahead by the walk (temp-5, 2026-11-28), adds a lookup per link: 7.9 s at 20,000.
+  operand's method head, read ahead by the walk since binate `bea49c260`, adds a lookup per link: 7.9 s at 20,000.
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
