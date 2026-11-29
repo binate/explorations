@@ -1135,6 +1135,30 @@ Fix: the checker rejects `==` / `!=` with an operand that is a function (a funct
 function named as a value, and likely a method value), as it does a function-typed variable.  Test: a conformance
 error test (spec/13) for each operand form, and a check unit test.
 
+### `present` of a function's name is rejected, though the name is a function value — 🔴 NEEDS DECISION (found 2026-11-29, work-7, review of the checker's rejection of a compared function's name; reproduced on main as of binate `5edd0de3e`)
+
+With `func q() int { return 1 }`, `present(q)` is rejected -- "present argument must be an interface value,
+function value, pointer, or slice" (pkg/binate/check/check_builtin.bn) -- while `present(f)`, with `var f *func()
+int = q`, is accepted; `present(pa.F)`, `present(gen[int])` and `present(panic)` are rejected the same way.  Spec
+§10.9 `func.ref.decay`: a reference to a named function decays to a function value (with no function-value
+destination, to its default `@func(…)`), and §15 `builtin.present` is defined on function values, but neither says
+whether a function's name is one there.  A function's name is never unset, so `present(q)` would always be true.
+Options: (a) accept it, true, as the decay suggests; (b) keep rejecting it, with a message saying that a function's
+name is always set, and say so in `builtin.present`.  Test: a check unit test and a conformance test in
+conformance/spec/15-builtins for whichever is chosen.
+
+### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — 🔴 OPEN (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
+
+At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =
+"s"` ("warning: variable x shadowed (incompatible type); existing references retain the old variable"); `func g()
+int { return 2 }` ("function f still parked (it does not check)", "arithmetic op requires numeric operands").  A
+parked declaration resolves against the new binding when it completes, as decided (plan-irgen-checker-types.md
+decision 7, 2026-10-14: "A parked declaration was never accepted, so it resolves when it completes and sees the new
+T"), so f, checked against the `@[]char` x, fails; an f that does not park (`return x`) keeps the old x and prints 1.
+The behavior is the decided one, but the warning, saying that existing references retain the old variable, does
+not say that a parked declaration's do not.  Fix: when a parked declaration uses the shadowed name, the warning says
+so (e.g. "...; parked declarations will see the new one: f").  Test: an e2e/repl.sh case.
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
