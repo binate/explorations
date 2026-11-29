@@ -7,6 +7,23 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
+### Native aarch64: a handle call reads its target through an argument register it has already written — 🔴 OPEN MAJOR (found 2026-11-28, work-3, testing the argument-register hints)
+
+Silent miscompile, latent on main.  aarch64's `emitCallFuncValue` (aarch64_call_indirect.bn), which also lowers
+`OP_CALL_HANDLE`, takes the target's address with `getOperand` and, after placing the user arguments
+(`emitShimUserArgsAA64`), writes the data word (and the retbuf) into X0 / X1, then loads the vtable through that
+address (`LDR X17, [fvAddr]`).  For a handle call the target is a scalar `*uint8` pointer, which the allocator can
+home in X0..X7; when it is homed in a register the user arguments or the data word overwrite, the vtable load reads
+through garbage (a crash, or a call to the wrong place).  Its comment assumes the operand "is never
+register-allocated" -- true of a func value (an aggregate), not of a handle; binate `9099f9c0a` removed the
+save/reload around it on that reasoning.  x64 handles the case (emitCallFuncValue saves a handle to its own slot,
+`fvSaveSlot`); the aarch64 interface call keeps its address in X16, which survives the argument loop.  Found when the
+argument-register hints (not yet landed) homed rt.Free's handle in X0: 488 of 593 tests crashed on native aa64
+(self-compiled), in `rt.Free` (`ldr x0, [x0, #8]` then `ldr x17, [x0]`).  Fix: copy the target's address into X16
+before the argument placement and read the data word and vtable through X16 (as emitCallIfaceMethod does), or save
+it to a slot as x64 does; add a unit test that homes the handle in X0 (and in a user-argument register) and checks
+the loads.
+
 ### A statement temporary moved into an `@Iface` parameter is freed when the callee returns, before its statement ends — 🟡 IN PROGRESS (claimed 2026-11-28, temp-4; user: "yes to both") (MAJOR: a use-after-free in a valid program; found 2026-11-28, temp-4, coverage review of binate `a58c0bf67` / `2a1daa93c`; pre-existing, the same on a compiler built from main before them)
 
 `var v int = numOf(fresh()) + churn()` gives 7, not 14, on LLVM and native aa64 at -O0 and -O2: `fresh()` returns
