@@ -1,3 +1,14 @@
+### bnas assembled `urdmsr r64, r64` with its operands swapped (clang's mis-encoding) — DONE (binate `bc0ded577`, 2026-11-29, work-2; user: "Own commit first")
+
+`urdmsr rax, rbx` assembled to `f2 0f 38 f8 c3`, the destination rax in ModR/M.reg and the MSR address rbx in r/m,
+so the CPU would read the MSR rax numbers into rbx.  Intel's ISE reference (319433-052) gives URDMSR r64, r64 as `F2
+0F 38 F8 11:rrr:bbb`, Op/En MR: the destination is ModRM:r/m and the address ModRM:reg.  GNU as 2.46 writes `d8`;
+clang 22 swaps the registers, and bnas had followed it since binate `387ee9af8`.  Found during plan-asm-x64-isa.md
+stage 6c, where APX's map-4 form splits the same way.  Fix (binate `bc0ded577`): sys_msr.bn's emitMsrReg takes the
+address (reg) and the data register (r/m) for URDMSR and UWRMSR alike (UWRMSR, Op/En RM, was right in all three);
+sys_msr_test.bn's TestMsrInstructions and parse/x64_sysext_test.bn's TestX64MsrOperands hold Intel's and GNU as's
+bytes.
+
 ### A package's name used as a value is accepted by the checker and crashes IR-gen — DONE (binate `a59e20485`, 2026-11-29, work-7; user: "take on both #1 and #2; you can batch up the commits"; landed on "wait 12 minutes, then land; for 3. file both as todos. for 2: yes, I think so. for 1: that's fine I think")
 
 An import's name read as an expression -- `var v = testing`, `w := testing`, `take(testing)` -- passed the

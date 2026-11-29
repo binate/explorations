@@ -7,19 +7,6 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### bnas assembles `urdmsr r64, r64` with its operands swapped (clang's mis-encoding) — 🟡 IN PROGRESS (claimed 2026-11-29, work-2; user: "Own commit first"; MAJOR, found 2026-11-29 during plan-asm-x64-isa.md stage 6c)
-
-Silent wrong code: `urdmsr rax, rbx` assembles to `f2 0f 38 f8 c3`, the destination rax in ModR/M.reg and the MSR
-address rbx in r/m, so the CPU reads the MSR rax numbers into rbx.  Intel's ISE reference (319433-052, URDMSR) gives
-`F2 0F 38 F8 11:rrr:bbb URDMSR r64, r64`, Op/En MR: operand 1, the destination, is ModRM:r/m and operand 2, the MSR
-address, ModRM:reg ("Load into register bbb the value of the MSR with address in rrr").  GNU as 2.46 writes `... f8
-d8` (right); clang 22 writes `c3`, and bnas followed clang (`pkg/binate/asm/x64/sys/sys_msr.bn` Urdmsr / emitMsrReg,
-since binate `387ee9af8`).  UWRMSR's register form (Op/En RM) is right in all three.  Tests pinning the wrong bytes:
-sys/sys_msr_test.bn TestMsrInstructions ("urdmsr / uwrmsr") and parse/x64_sysext_test.bn (`urdmsr rax, rbx` -> `f2
-0f 38 f8 c3`).  APX's EVEX map-4 form splits the same way (clang: reg = destination; GNU as: r/m).  Fix: URDMSR's
-register form puts the destination in r/m and the address in reg, as Intel and GNU as (clang mis-encodes); both
-tests take Intel's bytes.  The native backends do not emit URDMSR.
-
 ### A constant read in its own `len` operand while its resolution waits for a layout is left with no type: IR-gen panics on a valid program — 🟡 IN PROGRESS MAJOR (claimed 2026-11-29, temp-5; user: "Fix the crash first (Recommended)") (the compiler crashes on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
 
 With `func f(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8
