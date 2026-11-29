@@ -515,6 +515,14 @@ runs, which matches the compiler for `switch` (unverified for `if`) — and give
 statement the same answer (each evaluation's temporaries); then state it in §9.7 / §18.4 `mem.temporary`, with
 a conformance test.
 
+Probed 2026-11-28 (binate main `7fa539f6d`, LLVM and native, and bnc-0.0.17's VM alike): a `switch` tag's, a case
+expression's, an `if` / `else if` condition's and a `for` condition's temporaries are all released before the body
+runs; a `for x in` collection and a type switch's subject live through the body.  So it is observable without
+`rt.Refcount`: a header call that keeps a raw view of a managed temporary argument (`switch note(mk('a')) {`, where
+`note(s @[]char)` sets `view = s`) leaves the body reading freed memory -- 16 zero bytes, not `aaaa…` -- though under
+§9.7 as written the borrow does not outlive its statement.  A `for` condition's temporaries cannot last to the loop's
+end without piling up one set per iteration, so it needs a per-evaluation rule whichever way `if` / `switch` go.
+
 ### Neither backend probes the stack for a large frame — a frame past the guard page can step over it — 🔴 OPEN MAJOR (found 2026-10-18, work-1, review of the native aa64 16 MiB fix; pre-existing; needs a decision)
 
 A function's prologue moves SP down by its whole frame in one step (native: `sub sp, sp, #frame`, now also past 16
