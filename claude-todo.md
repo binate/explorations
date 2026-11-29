@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### IR-gen: a struct with a one-character name gets no injectable destructor or copy — 🔴 OPEN (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
+### IR-gen: a struct with a one-character name gets no injectable destructor or copy — 🟡 IN PROGRESS (claimed 2026-11-28, work-6; user: "Right after 8-1 (Recommended)") (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
 
 - **Symptom**: `isInjectableStructDtor` (pkg/binate/irgen/gen_dtor_emit.bn) is false for a struct whose name's last
   part is one character (`main.T`, `pkg/x.T`): its guard `len(base) >= 2 && !(base[0] == '_' && base[1] == '_')`
