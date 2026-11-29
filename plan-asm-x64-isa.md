@@ -594,3 +594,23 @@ at 64 bits, clang takes it.
   clang's REX2 + C7 F8, which GNU as drops silently (follow clang, flag it).  GNU as 2.46 segfaults on `uwrmsr byte
   ptr [r16], 1` (gassurvey.py now runs in chunks and isolates such lines).  AH..BH (20..23) must move out of 16..31
   for R16..R31, to numbers 4..7 mod 8 (68..71), as the encoders take a register's field bits from its number.
+- Stage 6a (APX's REX2, R16..R31, `{rex2}`, jmpabs, pushp / popp) — landed binate `94c727fc9` (2026-11-29; user:
+  "yes"): R16..R31 = 16..31, AH..BH moved to 92..95 (68..71 collided with x87's ST4..ST7 at 64..71; the low three
+  bits must stay 4..7); emitRexF writes REX2 (x64_rex2.bn) and the generic byte emitter (asm_mapping.bn x64Rex2Byte;
+  asm.Assembler.X64Rex2 / X64Rex2Next / X64Rex2Done) folds the 0F escape into M0 and rejects the opcodes REX2 cannot
+  precede (map 0 rows 4, 7, A, E; map 1 rows 3, 8; 0F 38 / 0F 3A).  The VEX / EVEX encoders, the avx table's general
+  classes and gpext's BMI / 0F 38 instructions refuse R16..R31 until 6b / 6c.  APX's CODE_4 relocations (ELF 43..45,
+  Mach-O GOT for a REX2 MOV load; x64.FIX_CODE4_*); bnld lacks them (claude-todo note, no wrong code).  New package
+  asm/x64/apx (jmpabs with a number or a symbol as GNU as; pushp / popp), in the workspace CLAUDE.md's cone list
+  (`8c2e3fb`).  As GNU as: {rex2} errors before no-REX2 opcodes and the xsave family, `{rex2} test rax, imm` F7 /0,
+  rex64 / {rex} folded into REX2, data16 / rex64 before jmpabs rejected.  Against both (user told at landing, said
+  yes): `{rex2}` before prefixes alone is an error (both write a faulting D5 00 + prefix).  As clang: 3DNow! takes
+  no R16..R31; `{rex2} xbegin` keeps the prefix; {rex} before jmpabs folds (both).  Review (one agent, ~600
+  three-way probe lines): no wrong bytes; its findings fixed before landing.  Against clang: 394,930 of the
+  397,134-line sweep agree; the rest are EVEX forms (6b / 6c), unresolved-label ??s, the r8..r15 twin's own
+  differences and decided {rex2} lines; the twin differs from the previous bnas only on {rex2} lines; the vector
+  sweep's 61, none new.
+
+Next: 6b, r16..r31 in VEX / EVEX instructions: an EGPR moves a VEX form to its EVEX one (the avx table's GP classes,
+gpext's BMI, vmovd / vpextr* / kmov ..), EVEX.R4 / X4 / B4 (B4 at P0[3], X4 the inverted P1[2] the U bit held, R4
+for a GPR reg), kmov's EVEX forms and `{evex}` kmov.
