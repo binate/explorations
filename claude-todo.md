@@ -1080,26 +1080,6 @@ Fix: recompute the order when the call itself added no errors (count them on ent
 of a package whose dependency failed to load does then (the loader keeps that package, which GetPackage finds, so
 the retry loads nothing).  Test: an e2e/repl.sh session (the transcript above, then a use of the package).
 
-### A prompt import does not resolve a declaration parked on the name it binds — 🟡 IN PROGRESS (claimed 2026-11-27, work-7/session; user: "yes") (minor: valid REPL sessions rejected; found 2026-11-27, work-7, review of the REPL's prompt import scope; reproduced on main as of binate `16aa03afe`, with a bni built from it plus the REPL change since landed as `ead38816c`, which leaves this path alone)
-
-At the REPL a declaration naming a package not yet imported parks on the package's name, and the import that then
-binds the name does not resolve it:
-
-    > var x pa.T
-    variable x parked (pending: pa)
-    > import "pkg/pa"
-    package pkg/pa loaded
-    > x.A = 5
-    <repl>:1:1: variable x is unresolved (pending: )
-
-The pending list prints empty, so the import cleared the missing name without resolving the declaration; the root
-cause is not traced yet (a declaration that binds a parked one's missing name resolves it; the prompt import path,
-repl mid_session_import.bn / Checker.RegisterReplImport, apparently does not).  It reproduces with a loaded file that
-imports nothing.  Since the prompt no longer sees a loaded file's imports (binate `ead38816c`), a session
-that names a package before importing it at the prompt hits this more often.  Fix: resolve the parked declarations
-waiting on the names a prompt import binds, as a declaration's resolution does.  Test: an e2e/repl.sh session (the
-transcript above).
-
 ### A package's name used as a value is accepted by the checker and crashes IR-gen — 🔴 OPEN (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-28, work-7, review of the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix)
 
 `var v = testing`, with `testing` an import's name -- at package level, as a local, or at the prompt -- passes the

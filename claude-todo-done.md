@@ -1,3 +1,22 @@
+### A prompt import does not resolve a declaration parked on the name it binds — DONE (binate `a5b4dad19`, 2026-11-28, work-7; user: "yes"; landed on "wait 11 minutes, then land; then continue")
+
+At `bni -repl` a declaration naming a package not imported yet parks on the package's name (`var x pa.T`: "variable
+x parked (pending: pa)"), and `import "pkg/pa"` at the prompt did not resolve it: x stayed "unresolved (pending: )"
+until the next declaration.  Only a declaration retried the parked declarations; a prompt import never did.
+
+Fix (binate `a5b4dad19`): evalReplImport retries them after the import, as evalReplOneDecl does after a declaration.
+The import's own success, which ends a unit of several entries when false, is judged before the retry, so a retried
+declaration that fails to check is reported without ending the unit.  Its review found the same bug for a generic
+type named through such a package (`var c pa.Cell[int]`, or the type argument of `size[pa.Cell[int]]()`): the
+checker reported a generic head it did not find as undefined by its name, so the declaration parked on the type's
+name, which no import binds.  It now reports the qualifier when it names no package (errUndefinedHead), as for a
+non-generic `pa.T`; in a program, `var b nosuch.Box[int]` is "undefined: nosuch" where it was "undefined: Box".
+Tests: e2e/repl.sh's pending-resolves-on-prompt-import (fails without the retry) and
+pending-generic-type-resolves-on-prompt-import; check's TestPendingQualifiedGenericWaitsOnPackage and
+TestQualifiedGenericHeadUndefinedQualifier (each fails with either error site reverted).  Testing it found two
+other bugs, filed open in claude-todo.md: after an import that fails to load, the REPL never orders a later
+import's packages (MAJOR); a package's name used as a value is accepted, and IR-gen panics.
+
 ### An array length checked while its variable's type was found took that variable's placeholder for an error: its errors were lost, and a variable read before its turn was a false cycle — DONE (binate `e0973fa62`, `cc76b7a07`, `a36355a66`, 2026-11-27 to 2026-11-28, temp-5; step 1 of plan-placeholder-reads.md; its last stage, for instance builds, landed on "wait 7 minutes, then land; then continue") (minor: a valid program rejected, and ill-typed code that is never compiled accepted; found 2026-10-28, work-5, review of the placeholder MAJOR's part 2; the false cycle since binate `4fa186628`, the rest pre-existing)
 
 Resolution, the last stage: binate `a36355a66` (after `f18355fd4`, which moves what may hold a layout not built
