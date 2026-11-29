@@ -1221,7 +1221,7 @@ signature needs only T's declaration, not its definition.  Fix: the `.bn` check'
 V makes T's layout wait on itself and let the read need only T's declaration; say so in the spec (beside
 `type.named.value-acyclic`); conformance and unit tests, `.bn` and `.bni`, for each shape above.
 
-### A `.bni` constant read while its resolution waits for a layout is never resolved: "undefined" for a valid program, and a real cycle unreported — 🔴 OPEN (minor: a valid program rejected, a cycle misreported; found 2026-11-29, temp-5, review of the fix for a constant read while its resolution waits; reproduced on binate main `bea49c260`; pre-existing)
+### A `.bni` constant read while its resolution waits for a layout is never resolved: "undefined" for a valid program, and a real cycle unreported — 🟡 IN PROGRESS (claimed 2026-11-29, temp-5; user: "then take on that one piece") (minor: a valid program rejected, a cycle misreported; found 2026-11-29, temp-5, review of the fix for a constant read while its resolution waits; reproduced on binate main `bea49c260`; pre-existing)
 
 In a `.bni` of a package q that main imports: `func F(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type
 Box[T any] struct { a [sizeof(T)]uint8 }`, `type X struct { b [K]uint8 }`, `type T1 struct { c [sizeof(N)]uint8
