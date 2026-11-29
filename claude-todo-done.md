@@ -110,6 +110,11 @@ result as an argument, a call's result as a receiver, a box's reference), each f
 before landing on the 668 conformance tests that use interfaces: no failures on LLVM, the VM, native aa64, native
 x64 and the gen2 self-compile (builder-comp-comp).
 
+Coverage (binate `11ee501f6`, 2026-11-29; landed on "wait 8 minutes, then land"): 152 also passes a fresh `@Iface`
+to a function value, an interface method and a method on a struct (each delivered from its own call path), and as a
+variadic argument, each beside a reference-count check; without the fix the three call paths give 7 and 1, not 14
+and 2.
+
 ### A constant's `len` operand with a head is checked later (plan-placeholder-reads.md step 2, stage (a)) — DONE (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`, docs `c9f8e33`, 2026-11-28, temp-5; user: "go with your recs, and continue working"; landed on "wait 4 minutes, then land; then continue")
 
 Parts of two entries still open in claude-todo.md: "An array length evaluated while a variable's type is found and
