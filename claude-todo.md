@@ -2873,6 +2873,10 @@ declarations elsewhere:
   lengths, then 16,000 more) spends about a quarter of its time in LLVM codegen's collectStructTypes, and grows
   superlinearly in FuncSigEq.Equal (irdata's function-signature table: hash collisions?) and in Scope.LookupLocal /
   the scope-name table's equality;
+- the checker's batchMethodDecl walks a type's methods to find one by name, so a chain of N methods of one type
+  whose result types each call the next (`func (t T) m0(x int) [len(v.m1(1))]int8`, ...) is checked in time
+  quadratic in N: 5,000, 10,000 and 20,000 take 1.0, 2.3 and 6.8 s on binate main `2a8626bea`.  A `len`
+  operand's method head, read ahead by the walk (temp-5, 2026-11-28), adds a lookup per link: 7.9 s at 20,000.
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
