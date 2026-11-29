@@ -287,12 +287,12 @@ Each lands on its own, with the tree green and its tests seen to fail before it 
    2026-11-29 (binate `bea49c260`): 3.3's by-name call for a function's or a method's result type alone (the walk
    reads a function called at a head for its result type, and decides a method's call on a batch variable once
    the variable is resolved); k5r, its method form and mh1 (`const K = len(v.m(K))` with `var v T` and `func (t
-   T) m(x int) [3]int`, through a value or pointer receiver or one with no declared type) compile.  Left (on binate
-   main `bea49c260`), stage (c):
-   - A group member that later bare members repeat with checked copies of their own (an iota in a type in it) has
-     its operands checked at once (repeatedByCopies), since the copies claim the errors they share: `A =
-     len([iota + 1]int{}) + len(f(B))`, or `+ len(f(A))`, followed by a bare `B`, is "constant definition cycle
-     involving `A`" (without the bare member, `A` alone is 4).  S2 makes both valid (A 4, B 5).
+   T) m(x int) [3]int`, through a value or pointer receiver or one with no declared type) compile.  Stage (c)
+   landed 2026-11-29 (binate `e2f9c012c`, after `2c3e5a4a3`, the fix for a constant read while its resolution
+   waits, which a review of the stage found): a group member that later bare members repeat with checked copies of
+   their own queues its operands, and so do the copies, whose operands' errors are claimed for the member; `A =
+   len([iota + 1]int{}) + len(f(B))`, or `+ len(f(A))`, followed by a bare `B` is valid (A 4, B 5).  Step 2 is
+   done.
 3. 3.4: a1, a3, F2', f2u, lay1 (lay2, lay3 kept), th1, th2, ginst1, ginst2.
    Also th0 (found in step 2): `type T [K]int` with `const K = len(T{})` is "len argument must be slice or array"
    and "the initializer of constant `K` is not a constant expression"; K's value needs T, T{}'s head type, whose

@@ -7,26 +7,6 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### A constant read in its own `len` operand while its resolution waits for a layout is left with no type: IR-gen panics on a valid program — 🟡 IN PROGRESS MAJOR (claimed 2026-11-29, temp-5; user: "Fix the crash first (Recommended)") (the compiler crashes on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
-
-With `func f(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8
-}` and `type X struct { b [K]uint8 }`, `const K = cast(int, sizeof(N)) + len(f(K))` makes bnc panic: "the checker
-kept no record of the type at ... for IR-gen (compiler bug)".  The program is valid: K's value needs only f's
-result type past its `len` operand's head (spec decl.const.acyclic), so K is sizeof(N) + 3; with `len(f(J))`, J
-another constant, it compiles.  A const group's form -- `A = cast(int, sizeof(M)) + len([iota + 1]int{}) +
-len(f(B))`, a bare `B`, and `type Y struct { b [B]uint8 }` with M holding a `*Box[Y]` -- panics with "IR-gen has
-no type for the checker's <error>".
-Likely cause (from reading the code; to confirm): K's resolution reads N's layout, which waits for X's (N's
-`*Box[X]`, Box[X]'s `sizeof(X)`).  In a resolution that waits, a `len` operand is checked at once (lenChecksQueue:
-resolutionWaits), so f(K) reads K while K is being resolved; declReadWaits does not take that read for a wait,
-and startConstByName reports a cycle.  The report is dropped with the undone frame, but markConstCycle and
-ConstResolved.push(K) stay, so K is never resolved again and is left with no type.  The same stale marks make
-an error a bare member's copy shares with its explicit member reported twice once a copy's `len` operands are
-queued (that plan's step 2, stage (c), not landed).
-Fix (to confirm): leave no cycle mark from a read made in a frame that is undone, or roll the marks back when
-it is; or make such a read wait with the frame.  Test: conformance
-spec/09-declarations-and-scope/203_const_len_head_layout_wait (`.xfail.all`; not landed yet).
-
 ### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🔴 OPEN (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
 
 - **Symptom**: on the arm32 conformance lanes (CI at binate `20e844b79` and `8e7bf670a`:
@@ -315,13 +295,9 @@ conformance runs, then close this entry.
 
 The programs it was filed for (x1-x3 of explorations/plan-placeholder-reads.md) are right since binate
 `5568bf8c2`: x1 and x3 compile, and x2 is a cycle (spec decl.const.acyclic).  `const K = len(v.m(K))` with `var
-v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260` (claude-todo-done.md).  Left, on binate
-main `bea49c260`: a constant group's member `A = len([iota + 1]int{}) + len(f(B))` (or `+ len(f(A))`), with
-`func f(x int) [3]int`, followed by a bare member `B`, is "constant definition cycle involving `A`" though its
-value needs only f's result type: a member that later bare members repeat with checked copies of their own has
-its operands checked at once (repeatedByCopies, check_const.bn).  Without the bare member, A is 4.  Fix: the
-plan's step 2, stage (c).
-Also left (found 2026-11-29, review of the fix for a constant read while its resolution waits; on binate main
+v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260`, and a group's member `A = len([iota +
+1]int{}) + len(f(B))` followed by a bare member `B` since binate `e2f9c012c` (claude-todo-done.md).
+Left (found 2026-11-29, review of the fix for a constant read while its resolution waits; on binate main
 `bea49c260`): with `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M`, `type N struct { v int64;
 p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8 }` and `type X struct { b [K]uint8 }`, `const K = 16 +
 len(mv.h(K))` is "constant definition cycle involving `K`"; with `p *X` in place of `p *Box[X]` it compiles (19).
@@ -1203,7 +1179,7 @@ Cause (from the review's reading): X's build resolves K on demand, T1's `sizeof(
 (stepBniType, which has no skipDemand guard) then reads K while K is being resolved.  startBniConst takes that for
 a cycle; the report is dropped with the build that waits, but K stays in ConstResolved and is never resolved
 again.  This is the `.bni` side of the stale marks that "check: a constant read while its resolution waits is
-judged later" (not landed) fixes for the batch's constants.  The same guard in startBniConst (`||
+judged later" (binate `2c3e5a4a3`) fixes for the batch's constants.  The same guard in startBniConst (`||
 layoutFrameBlocked(c)`, tried) reports the real cycle, but the valid program then gets "constant definition
 cycle involving `K`" and "array length must be a constant integer" at T2's length: T2, resolved inside the build
 that waits, is kept with K unresolved.  Fix (to design): leave no cycle mark from a read inside a build that waits,

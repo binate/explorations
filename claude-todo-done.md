@@ -1,3 +1,47 @@
+### A constant read in its own `len` operand while its resolution waits for a layout was left with no type: IR-gen panicked on a valid program — DONE MAJOR (binate `2c3e5a4a3`, 2026-11-29, temp-5; user: "Fix the crash first (Recommended)"; landed on "wait 12 minutes, then land; then take on that one piece, and then the things you filed") (the compiler crashed on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
+
+With `func f(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8
+}` and `type X struct { b [K]uint8 }`, `const K = cast(int, sizeof(N)) + len(f(K))` made bnc panic: "the checker
+kept no record of the type at ... for IR-gen (compiler bug)".  The program is valid: K's value needs only f's
+result type past its `len` operand's head (spec decl.const.acyclic), so K is sizeof(N) + 3; with `len(f(J))`, J
+another constant, it compiles.  A const group's form -- `A = cast(int, sizeof(M)) + len([iota + 1]int{}) +
+len(f(B))`, a bare `B`, and `type Y struct { b [B]uint8 }` with M holding a `*Box[Y]` -- panicked with "IR-gen has
+no type for the checker's <error>".
+
+Cause: K's resolution reads N's layout, which waits for X's (N's `*Box[X]`, Box[X]'s `sizeof(X)`).  In a
+resolution that waits, a `len` operand is checked at once (lenChecksQueue: resolutionWaits), so f(K) read K while
+K was being resolved, and startConstByName took it for a cycle.  The report was dropped with the build that
+waits, but markConstCycle and ConstResolved.push(K) stayed, so the build done again never resolved K.
+
+Fix (binate `2c3e5a4a3`): a constant read while it is being resolved, inside a build that waits
+(layoutFrameBlocked), is judged when the build is done again -- startConstByName leaves no mark -- as a variable
+read so already was (check_decl_batch_var.bn).  A real cycle read inside such a build is still reported, once,
+at the right constant.  Tests: TestConstReadWhileLayoutWaits (also through a variable's type, and a layout cycle,
+which crashed the same way) and conformance spec/09-declarations-and-scope/203_const_len_head_layout_wait.  The
+same stale marks made an error a bare member's copy shares with its explicit member reported twice once the
+copy's `len` operands were queued (the next entry); that is gone with the fix.  The `.bni` walk's version of the
+bug is open (claude-todo.md, "A `.bni` constant read while its resolution waits for a layout is never
+resolved").
+
+### A const-group member repeated by bare members with checked copies had its `len` operands checked at once: a false constant definition cycle — DONE (binate `e2f9c012c`, 2026-11-29, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", still open in claude-todo.md; plan-placeholder-reads.md step 2's stage (c); landed on "wait 12 minutes, then land; then take on that one piece, and then the things you filed")
+
+With `func f(x int) [3]int`, `const ( A = len([iota + 1]int{}) + len(f(B)); B )`, or `+ len(f(A))`, was
+"constant definition cycle involving `A`", though A's value needs only f's result type (spec
+decl.const.acyclic): a member that later bare members repeat with checked copies of their own (iota shapes a
+type in it) had its operands checked at once (repeatedByCopies), so that an error a copy shares with it was
+reported once, at the initializer.  A bare member's copy of a float initializer that names iota, checked for
+IR-gen, had the same false cycle.
+
+Fix (binate `e2f9c012c`): the explicit member's operands are typed by their heads and queued, as any constant's
+are, and a bare member's copy is checked as a constant's value (checkBareCopy), its queued operands carrying the
+member as the target of their errors (lenHeadState.Claim, kept in the operand's declContext): the drain claims
+those errors for the member (claimErrors), as the copy's own check claims its errors.  The explicit member
+queues its operands first, so a shared error is still reported once, at the initializer.  Now A is 4 and B 5.  Tests:
+TestLenHeadConstBareCopiesByHead, TestLenHeadConstBareFloatCopy, TestLenHeadConstBareCopyLayoutWait and
+conformance spec/09-declarations-and-scope/202_const_len_head_bare_copies.  A declaration resolved on demand
+inside a copy's check claims nothing for the member (enterPackageDecl); no test can tell that guard from its
+absence.
+
 ### VM: a stack overflow in a generated copy or destructor call panicked "recoverable fault with no cleanup pad (lowering bug)" — DONE (binate `76f716fbf`, 2026-11-29, temp-4; user: "How costly would it be to make it recoverable?", then "yes"; landed on "wait 8 minutes, then land; I guess we can do the e2e test")
 
 Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last
