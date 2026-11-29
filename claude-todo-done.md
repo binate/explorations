@@ -1,3 +1,11 @@
+### Native x64: an indirect call with no value id keeps its target nowhere — DONE (binate `fd5d2901d`, 2026-11-28, work-3; user: "go ahead and take on the new open items")
+
+emitCallIndirect, emitCallFuncValue and emitCallIfaceMethod take the call's stash slot unconditionally (NeedSpill,
+which fails loud without one); the two recompute fallbacks are gone.  The one unit test that built such a call with
+ID -1 gets an id, and a new test (x64_call_indirect_test.bn) checks that each of the three fails loud without one.
+The native objects of parser, irgen, check and cmd/bnc were byte-identical on all three targets, and 460 interface
+/ func-value / closure / dtor conformance tests passed on native x64 (self-compiled).
+
 ### A prompt import does not resolve a declaration parked on the name it binds — DONE (binate `a5b4dad19`, 2026-11-28, work-7; user: "yes"; landed on "wait 11 minutes, then land; then continue")
 
 At `bni -repl` a declaration naming a package not imported yet parks on the package's name (`var x pa.T`: "variable
