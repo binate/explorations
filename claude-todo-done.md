@@ -35,6 +35,13 @@ instance taken for no head, a local constant's `len` taken as the outer constant
 declarations resolved on demand, and a qualified head in a package of several files.  Validation found a stale
 error type left on a function's result (regressions/bni-instance-method-not-ready).
 
+### Checking is quadratic in a package's number of declarations: the parser's statement lists -- DONE (binate `29706ffd5`, 2026-11-28, work-1; user: "wait 16 minutes, then land"; the rest of the entry stays open)
+
+parseBlock, parseCaseBody and ParseStmtList appended each statement by copying; each pushes onto a local vec and
+keeps its Items() (an empty list is the no-backing empty slice, type.slice.len0-no-backing).  A function body of
+32,000 statements 0.36-0.40 s from 2.86-3.05 s; cmd/bnc's IR, all 3,027 corpus programs and the 361 multi-package
+conformance tests identical to main's; the parser's and formatter's tests pass.
+
 ### A driver that goes on loading after a failed load can print a load error twice — DONE (binate `f236813b8`, 2026-11-28, work-7; user: "1. is fine, but then take care of the issue next"; landed on "wait 12 minutes, then land; then continue (maybe take on the newly-found bug?)")
 
 Since binate `98b6c0b11` a load that adds an error keeps none of the packages it loaded (loader.bn, finishLoad).  A

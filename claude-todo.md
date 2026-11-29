@@ -2845,9 +2845,11 @@ ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface 
 fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`
 (claude-todo-done.md).  What is left grows with a package's number of
 declarations elsewhere:
-- the parser's statement lists are appended by copying (`slices.Append[@ast.Stmt]` in parseBlock, parse_stmt.bn,
-  and in parse_repl.bn), so a block is parsed in time quadratic in its statements.  (Its error list takes constant
-  time per error since `8d414cea5`.)
+- the parser's other lists are built in loops by copying (slices.Append): composite-literal elements
+  (parseElementList: a 64,000-element table literal takes 2.75 s, nearly all there), switch cases, grouped
+  declarations, struct fields, interface methods and parents, expression, parameter and type-argument lists, import
+  specs, adjacent string-literal parts.  (Its error list takes constant time per error since `8d414cea5`, its
+  statement lists grow vecs since `29706ffd5`.)
 - LLVM codegen's collectPackageGlobals appends a PkgGlobalEntry per global by copying (the package descriptor), so
   a package of 16,000 variables spends most of its own time there.
 - past the checker, a 32,000-method package (16,000 types with a method each, read by later variables' array
