@@ -1,3 +1,20 @@
+### IR-gen: an alias of an opaque type gets a destructor of its own — DONE (binate `44b02ea5e`, 2026-11-29, work-6; user: "you should take care of that bug after 5c-2"; landed on "wait 12 minutes, then land") (dead definitions and unreferenced extern declarations; found 2026-11-26, work-6, review of plan-irgen-checker-types 5c-2c; pre-existing on main as of binate `20871c49a`)
+
+- **Symptom**: generateOpaqueNamedDtors (pkg/binate/irgen/gen_dtor_opaque.bn) walks Module.TypeAliases, and an
+  alias's entry carries the opaque type itself under the alias's name, so each alias was taken as an opaque type
+  of its own: `type A0 = X` beside an opaque X defined `__dtor_A0` (with its shims and a row in the package
+  descriptor's Functions table) next to `__dtor_X`, and an alias of an opaque type nothing defines, or of another
+  package's, declared `<pkg>.__dtor_<alias>` extern.  Nothing called or defined them: dropping an `@A0` calls
+  `__dtor_X`, and an `@` of a REPL alias of a forward type was released correctly before the fix too.
+- **Fix** (binate `44b02ea5e`): only the entry under the type's own name gets a destructor (`irutil.Streq(name,
+  t.Name)`).  Every non-alias registration gives its entry the type's own name, and type.opaque.alias-rejection
+  keeps an alias from defining an opaque type.  An IR A/B over the 42 opaque-type conformance tests (89 modules)
+  showed only the new test's pkg/op differing: its three alias destructors, their shims and their descriptor
+  rows gone, `__dtor_SL` kept.
+- **Tests**: TestGenerateOpaqueNamedDtorsSkipsAliases (irgen gen_dtor_opaque_test.bn) and conformance
+  1773_opaque_alias_release.  No conformance test or e2e builds an importer against a package's `.bni` alone, so
+  an importer's opaque path (its extern declarations) is covered by the unit tests only.
+
 ### Native aarch64: a handle call reads its target through an argument register it has already written — DONE (binate `1b166a219`, 2026-11-29, work-3; user: "yes")
 
 emitCallFuncValue (which also lowers OP_CALL_HANDLE) copies a handle homed in an argument register X0..X7 into X16
