@@ -603,6 +603,10 @@ a conversion dispatched through the stale interface (wrong code).  These are rej
 a todo" — (b) being cross-kind shadowing, like type shadowing).  Shadowing them needs the same
 generation-distinct identity through the checker's and IR-gen's registries.
 
+Progress (plan-repl-type-shadowing.md stage 8): a non-generic type (8-1, binate `6ceafe09c`) and an
+interface (8-2, binate `8145c9f42`) redefined at the prompt shadow the old one now; across kinds (8-3) and
+generic types (8-4) are still rejected.
+
 ### The conformance runner has no compile-size / compile-memory guard — one pathological test can exhaust the machine — 🔴 OPEN (split out of the 1301 whole-array-load entry, 2026-09-28, work-1; user: "yes, keep the 1301 suggestion as its own todo")
 
 Conformance 1301 used to make clang -cc1 pass 4.5 GB RSS, and an unwatched `builder-comp-comp` run on

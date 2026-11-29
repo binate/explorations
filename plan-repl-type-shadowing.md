@@ -190,7 +190,13 @@ Steps:
   old type").  IR-gen: the audit of names treated as compiler-generated (`__`), and a method expression `T.M`
   named from its record (5d-1 review note a).  Tests: e2e/repl.sh cases with values, methods, impls, helpers
   (destructors) and `%T` of both definitions.
-- 8-2: interfaces (an identical method set and parents keep the interface; otherwise a new identity).
+- 8-2: interfaces -- DONE (binate 8145c9f42, 2026-11-29).  An interface declared again with the same methods (names
+  and signatures) and parents, each in any order, keeps it; any other shadows it under an internal name, decided by
+  lookups in 8-1's fixed point, so an interface whose parent the input shadows is shadowed too.  Uses of a session
+  interface are recorded (a declaration typed after a parked redefinition waits for it); an impl key names a
+  session interface as written and a shadowed one by none (a use needing an impl of it is an error, not a wait).
+  Open, asked 2026-11-29: whether an `any` parent counts (`interface I : any { M() int }` over `interface I { M()
+  int }` shadows today).
 - 8-3: across kinds (a type over another kind of name, and the reverse, as ordinary shadows).
 - 8-4: generic types (decision 7 above: in scope; the instance cache and stashes key by declaration --
   stashedGenericDecl's identity match, 5d-2 review note).
