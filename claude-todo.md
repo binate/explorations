@@ -7,6 +7,21 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
+### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🔴 OPEN (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
+
+- **Symptom**: on the arm32 conformance lanes (CI at binate `20e844b79` and `8e7bf670a`:
+  builder-comp_native_arm32_linux, builder-comp_native_arm32_baremetal, builder-comp_arm32_linux,
+  builder-comp_arm32_linux_int, builder-comp_arm32_baremetal, and -O2's two native arm32 lanes) the test expects
+  `the results are too large together` and gets `233_err_build_literal_iface_too_large.bn:18:15: array length is too
+  large`.  It is the only failure in each of those lanes.
+- **Cause**: a 32-bit `int` cannot hold the length of `[1 << 62]T`, so the element type of `@I[[1 << 62]T]` is
+  rejected before the instance's method results are summed.  232_err_derived_build_literal_iface_too_large (its
+  twin, marked failing everywhere) has the same `[1 << 62]T` and will fail the same way on 32-bit once it passes.
+- **Fix**: no one length is too large together on both widths (two results of `[1 << 62]uint8` overflow a 64-bit
+  `int`; on 32-bit each must fit 2^31 - 1), so the 32-bit targets need their own expectation: `.error.<mode>`
+  markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
+  (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
+
 ### Native aarch64: a handle call reads its target through an argument register it has already written — 🟡 IN PROGRESS MAJOR (claimed 2026-11-29, work-3; user: "yes") (found 2026-11-28, work-3, testing the argument-register hints)
 
 Silent miscompile, latent on main.  aarch64's `emitCallFuncValue` (aarch64_call_indirect.bn), which also lowers
