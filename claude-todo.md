@@ -1223,6 +1223,26 @@ signature needs only T's declaration, not its definition.  Fix: the `.bn` check'
 V makes T's layout wait on itself and let the read need only T's declaration; say so in the spec (beside
 `type.named.value-acyclic`); conformance and unit tests, `.bn` and `.bni`, for each shape above.
 
+### A `.bni` constant read while its resolution waits for a layout is never resolved: "undefined" for a valid program, and a real cycle unreported — 🔴 OPEN (minor: a valid program rejected, a cycle misreported; found 2026-11-29, temp-5, review of the fix for a constant read while its resolution waits; reproduced on binate main `bea49c260`; pre-existing)
+
+In a `.bni` of a package q that main imports: `func F(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type
+Box[T any] struct { a [sizeof(T)]uint8 }`, `type X struct { b [K]uint8 }`, `type T1 struct { c [sizeof(N)]uint8
+}`, `type T2 struct { d [K]uint8 }` and `const K = cast(int, sizeof(T1)) + len([3]T2{})` give "array length must be
+a constant integer" and "undefined: K" at X's and T2's lengths, and "undefined: K" at main's use of q.K.  The
+same declarations in a `.bn` compile (K is 19), and so does the `.bni` with X not reading K.  With `+ cast(int,
+sizeof(T2))` in K's value, a real cycle, the errors are the same and the cycle is not reported.
+Cause (from the review's reading): X's build resolves K on demand, T1's `sizeof(N)` waits, and T2's walk
+(stepBniType, which has no skipDemand guard) then reads K while K is being resolved.  startBniConst takes that for
+a cycle; the report is dropped with the build that waits, but K stays in ConstResolved and is never resolved
+again.  This is the `.bni` side of the stale marks that "check: a constant read while its resolution waits is
+judged later" (not landed) fixes for the batch's constants.  The same guard in startBniConst (`||
+layoutFrameBlocked(c)`, tried) reports the real cycle, but the valid program then gets "constant definition
+cycle involving `K`" and "array length must be a constant integer" at T2's length: T2, resolved inside the build
+that waits, is kept with K unresolved.  Fix (to design): leave no cycle mark from a read inside a build that waits,
+as the batch's walk does, and resolve no `.bni` type inside such a build (a skipDemand guard in stepBniType?) or
+undo it with the build.  Test: none yet; the two programs, each against its `.bn` twin, as unit tests
+(bni_by_name_walk_test.bn).
+
 ### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`, and one reading such a variable without needing its type is rejected — 🔴 OPEN (minor: a valid program rejected, and cycles reported with other or extra errors; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
