@@ -39,7 +39,7 @@ before the argument placement and read the data word and vtable through X16 (as 
 it to a slot as x64 does; add a unit test that homes the handle in X0 (and in a user-argument register) and checks
 the loads.
 
-### VM: a stack overflow in a plain call during destruction panics "recoverable fault with no cleanup pad (lowering bug)" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
+### VM: a stack overflow in a generated copy or destructor call panics "recoverable fault with no cleanup pad (lowering bug)" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
 
 Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last
 reference to the head dropped) overflows the VM's stack in the generated element-cleanup calls
@@ -49,6 +49,19 @@ recoverable fault with no cleanup pad (lowering bug)" (rc=134).  A chain through
 destructor-frame pushes instead and reports "fault raised during cleanup (dtor/pad), fatal: runtime error: stack
 overflow".  Freeing a chain that deep is the program's job (spec §18 note: detach link by link); the fix here is
 the diagnostic -- a stack overflow inside a destructor's calls is fatal and says so, whichever calls it is in.
+
+Ordinary recursion reaches it too (found 2026-11-29, temp-4, checking a review note on binate `37e370172`; bni from
+binate `de0778ff1`'s tree, the function named by a scratch build whose panic names it): whenever the overflow lands
+in a call to a generated copy or destructor -- a by-value struct argument's copy in the caller (emitStructCopy, an
+EmitCall with no pad), its destructor at the callee's scope exit, or the nested copies and destructors those call.
+A recursion whose every level runs `h(fresh(), sv)`, with `func h(n @Numbered, s S) int` and S holding a `@Dog`
+twelve structs deep, panics "... (lowering bug)" (rc=134) at all 32 stack offsets tried -- in `__dtor_A10` /
+`__dtor_A11` at 31, in `__copy_A11` at one -- where S of plain ints reports "runtime error: stack overflow" (rc=1)
+at every offset; with S of 40 flat `@Dog` fields, 2 of 32 offsets panic, in `main.h` (S's destructor at its exit).
+So whether a deep recursion in the REPL recovers depends on where its overflow lands; the stack pre-checks
+(OP_STACK_CHECK) cover only the callee's own frame push.  If the fix makes such an overflow recoverable rather than
+fatal, a delivery-time copy's pad must also release what was delivered before it: an earlier `@Iface` argument's
+acquired reference, an earlier struct argument's copy.
 
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
