@@ -7,6 +7,26 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
+### A constant read in its own `len` operand while its resolution waits for a layout is left with no type: IR-gen panics on a valid program — 🔴 OPEN MAJOR (the compiler crashes on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
+
+With `func f(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8
+}` and `type X struct { b [K]uint8 }`, `const K = cast(int, sizeof(N)) + len(f(K))` makes bnc panic: "the checker
+kept no record of the type at ... for IR-gen (compiler bug)".  The program is valid: K's value needs only f's
+result type past its `len` operand's head (spec decl.const.acyclic), so K is sizeof(N) + 3; with `len(f(J))`, J
+another constant, it compiles.  A const group's form -- `A = cast(int, sizeof(M)) + len([iota + 1]int{}) +
+len(f(B))`, a bare `B`, and `type Y struct { b [B]uint8 }` with M holding a `*Box[Y]` -- panics with "IR-gen has
+no type for the checker's <error>".
+Likely cause (from reading the code; to confirm): K's resolution reads N's layout, which waits for X's (N's
+`*Box[X]`, Box[X]'s `sizeof(X)`).  In a resolution that waits, a `len` operand is checked at once (lenChecksQueue:
+resolutionWaits), so f(K) reads K while K is being resolved; declReadWaits does not take that read for a wait,
+and startConstByName reports a cycle.  The report is dropped with the undone frame, but markConstCycle and
+ConstResolved.push(K) stay, so K is never resolved again and is left with no type.  The same stale marks make
+an error a bare member's copy shares with its explicit member reported twice once a copy's `len` operands are
+queued (that plan's step 2, stage (c), not landed).
+Fix (to confirm): leave no cycle mark from a read made in a frame that is undone, or roll the marks back when
+it is; or make such a read wait with the frame.  Test: conformance
+spec/09-declarations-and-scope/203_const_len_head_layout_wait (`.xfail.all`; not landed yet).
+
 ### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🔴 OPEN (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
 
 - **Symptom**: on the arm32 conformance lanes (CI at binate `20e844b79` and `8e7bf670a`:
@@ -363,6 +383,16 @@ whose length needs W's type, and W's initializer spells no type at its head, so 
 which resolves K again once W has its type; check_const_pending_test.bn's TestPendingConstVarCheckedAgain pins it.
 Fix: the plan's step 5 (3.6), with that test made to expect the cycle; a conformance error test, xfailed until
 then.
+
+### A bare const-group member's copy checked inside its explicit member's own check reports a shared error twice — 🔴 OPEN (minor: a duplicated diagnostic on an invalid program; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
+
+With `func gi[T any](x T) [3]int`, `const ( A = len([iota + 1]int{}) + len(gi(B)); B )` reports "constant
+definition cycle involving `A`" and "generic function requires type arguments" twice: at B and at A's
+initializer.  The cycle and the error are right (`gi(B)` names no type arguments, so it has no head, and A's
+value needs B, which repeats A).  B's copy of A's initializer is checked inside A's own check, before A's
+operand reports its error, so the copy's error is not dropped as one the initializer reported
+(claimErrors, check_const_bare.bn).  Fix (to design): an error a copy shares with its explicit member is
+reported once whichever is reported first.  Test: none yet.
 
 ### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🔴 OPEN (minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
