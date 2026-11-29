@@ -504,31 +504,6 @@ CFA rules between them (`.cfi_def_cfa*`, `.cfi_offset`, `.cfi_restore`, `.cfi_re
 as assembler completeness (every directive clang accepts), each target's output verified against clang's
 objects; bnld already links the ELF forms.
 
-### Spec gap: when are a compound statement's header temporaries released? — 🟡 IN PROGRESS (claimed 2026-11-28, temp-4; user: "let's do option 1": a header's temporaries live until the body it selects finishes -- the end of the statement for `if` / `switch`, the end of that iteration's body for a `for` condition) (found 2026-10-12, work-4, spec review of the `defer { … }` change; pre-existing)
-
-§9.7 says a statement's temporaries last "until the end of that statement", but the review's probe shows a
-`switch` tag's temporaries released before the case body runs: a deferred block in the case body sees
-`switch asNamed(d).name()`'s temporary already released (observable with `rt.Refcount`).  For a compound
-statement, "the end of the statement" would keep them alive through the whole body.  Decide — the review
-suggests pinning that `if` conditions' and `switch` tags' temporaries are released before the selected body
-runs, which matches the compiler for `switch` (unverified for `if`) — and give the `for` condition and post
-statement the same answer (each evaluation's temporaries); then state it in §9.7 / §18.4 `mem.temporary`, with
-a conformance test.
-
-Probed 2026-11-28 (binate main `7fa539f6d`, LLVM and native, and bnc-0.0.17's VM alike): a `switch` tag's, a case
-expression's, an `if` / `else if` condition's and a `for` condition's temporaries are all released before the body
-runs; a `for x in` collection and a type switch's subject live through the body.  So it is observable without
-`rt.Refcount`: a header call that keeps a raw view of a managed temporary argument (`switch note(mk('a')) {`, where
-`note(s @[]char)` sets `view = s`) leaves the body reading freed memory -- 16 zero bytes, not `aaaa…` -- though under
-§9.7 as written the borrow does not outlive its statement.  A `for` condition's temporaries cannot last to the loop's
-end without piling up one set per iteration, so it needs a per-evaluation rule whichever way `if` / `switch` go.
-Found while starting it (2026-11-28, main `7fa539f6d`, LLVM and native): an `&&` / `||` operand's temporaries are
-released at the end of the operand, not of the statement, in any statement (genShortCircuitAnd / Or release the left
-operand's before the branch and the right operand's at its end): `var ok bool = note(mk('a')) == 16 && seen() ==
-'a'` gives false, the view freed before the right operand reads it.  Option 1 needs it fixed for a header's condition
-too; a right operand runs on only some paths, so its temporaries need slots every path reaches (zero-filled entry
-slots, released and cleared at the statement's end), as a case expression's do.
-
 ### Neither backend probes the stack for a large frame — a frame past the guard page can step over it — 🔴 OPEN MAJOR (found 2026-10-18, work-1, review of the native aa64 16 MiB fix; pre-existing; needs a decision)
 
 A function's prologue moves SP down by its whole frame in one step (native: `sub sp, sp, #frame`, now also past 16

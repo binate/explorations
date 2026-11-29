@@ -1,3 +1,31 @@
+### Spec gap: when are a compound statement's header temporaries released? — DONE (binate `a58c0bf67`, `2a1daa93c`, docs `6b126bb`, 2026-11-28, temp-4; user: "let's do option 1", then "yes" to fixing `&&` / `||` operands' temporaries in the same work; landed on "yes")
+
+Decided (option 1) and specified in §9.7 `decl.scope.statement.header` and §18.4 `mem.temporary` (docs `6b126bb`):
+a compound statement's header temporaries -- an `if` / `else if` condition's, a `switch` tag's and case
+expressions', a type switch's subject's -- live until the end of the statement, its body included; a `for`
+condition's live until the end of the iteration it begins (after the body, before the post statement) or until the
+loop exits.  They are released once on every exit, after the deferred blocks of the blocks left.  An `&&` / `||`
+operand's temporaries live until the end of the statement whether or not the other operand runs.
+
+Short-circuit operands (binate `a58c0bf67`): the left operand's temporaries stay on the statement's list.  The right
+operand runs on only some paths, so what its temporaries own moves into entry-block slots (gen_temp_entry.bn),
+which the statement's end releases and then zeroes, so a loop condition's next evaluation finds them empty.  A
+temporary that is a slot, or that has a home, moves itself (irbuild.MoveAllocToEntry), so a write through its
+address is what the release sees.  irbuild.EmitEntryAlloc now zeroes a pointer or integer slot (the backends
+zero-fill only aggregate allocas) and panics for any other scalar.  Test: conformance
+spec/18-memory/151_short_circuit_temporaries.
+
+Headers (binate `2a1daa93c`): each header opens a scope that holds its temporaries as hidden variables
+(gen_header_temps.bn), and the header's statement scope becomes that scope's id, so its frame slots end wherever
+control leaves the scope -- the statement's end, a `break` / `continue`, a `return` after its deferred blocks.  A
+case expression's temporaries move to entry slots first, since only some cases are evaluated.  Test: conformance
+spec/09-declarations-and-scope/193_header_temporaries (`if` / `else if`, `switch` tags and cases, a type switch,
+`for` conditions with `break` / `continue`, a `return` from a loop, and raw views of header temporaries read in the
+body).  Both tests fail without the change.  The review found two MAJOR bugs in the first slot move, both fixed
+before landing: copying a temporary's storage into a new slot made a write through its address double-release one
+value and leak another, and the copy hid an addressed literal from the `var`-initializer rule
+(expr.composite.lifetime).  Not measured: header temporaries now hold their frame slots through the body.
+
 ### native: folded-away values still take part in LinearScan — DONE (binate `20e844b79`, 2026-11-28, work-3; user: "go ahead and take on the new open items"; earlier parts `d9e2d82b3`, `724184214`)
 
 The GP liveness leaves out the values a fold elides (LivenessInfo.Elided, RegMap.elidedValues: FoldedImm, FusedCmp,
