@@ -2865,11 +2865,10 @@ global since `438f0e242` / `6e9074441`; IR-gen's line stamping since `e82486ca6`
 ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface and `.bni` lists and lookups since
 `2b9f00809`, `ca2b940a7`, `f1cc83359`, `1171cc92e`, `d10469049`, `38bc19280`, `bf7609b18` and `7fa539f6d`; IR-gen's
 fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`; the parser's
-error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`
+error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`; every
+backend's package descriptor since `0f50a7857`
 (claude-todo-done.md).  What is left grows with a package's number of
 declarations elsewhere:
-- LLVM codegen's collectPackageGlobals appends a PkgGlobalEntry per global by copying (the package descriptor), so
-  a package of 16,000 variables spends most of its own time there.
 - past the checker, a 32,000-method package (16,000 types with a method each, read by later variables' array
   lengths, then 16,000 more) spends about a quarter of its time in LLVM codegen's collectStructTypes, and grows
   superlinearly in FuncSigEq.Equal (irdata's function-signature table: hash collisions?) and in Scope.LookupLocal /

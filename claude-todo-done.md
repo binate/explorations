@@ -15,6 +15,17 @@ both import a missing one, and each printed the error twice without the skip.  T
 `_err_` test was not added: each line of a `.error` file is a regex that need only match somewhere in the output,
 so it cannot pin how many times an error is printed; the e2e steps check the count instead.
 
+### Checking is quadratic in a package's number of declarations: the package descriptor -- DONE (binate `0f50a7857`, 2026-11-29, work-1; user: "Consolidate", then "Land it"; the rest of the entry stays open)
+
+LLVM codegen and the three native backends each chose the descriptor's functions / globals / vtables with their own
+filters and built every list by copying.  irgather.CollectPkgDescriptorRows chooses the rows once
+(DescriptorListsFunc, LookupFuncValueType moved from native/common, the accessor last; exported defined globals;
+impls not of a generic instantiation), and each backend maps them to its own symbols in vecs; the `__handle` set
+(LLVM's addExportedFuncsToSeen, native/common's CollectFuncValueRefs) uses the same DescriptorListsFunc, and LLVM
+codegen's lookupFuncValueType copy is gone.  A `.bni` of 16,000 typed constants and variables 0.64-0.68 s from
+0.95-1.00 s (native -c); cmd/bnc's LLVM IR, all 3,038 corpus programs and the 361 multi-package tests identical;
+cmd/bnc's native objects on four targets and 270 function-value programs' on three byte-identical.
+
 ### IR-gen: a struct with a one-character name gets no injectable destructor or copy — DONE (binate `9217c8e43`, 2026-11-29, work-6; user: "Right after 8-1 (Recommended)"; landed on "wait 16 minutes, then land") (MAJOR: cross-mode; found 2026-11-28, work-6, a unit test of plan-repl-type-shadowing stage 8-1; pre-existing on main as of binate `a5b4dad19`)
 
 - **Symptom** (reproduced before the fix): bytecode dropping a compiled package's struct with a one-character name
