@@ -2901,10 +2901,10 @@ declarations elsewhere:
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
-- the checker's batchMethodDecl walks a type's methods to find one by name, so a chain of N methods of one type
-  whose result types each call the next (`func (t T) m0(x int) [len(v.m1(1))]int8`, ...) is checked in time
-  quadratic in N: 5,000, 10,000 and 20,000 take 1.0, 2.3 and 6.8 s on binate main `2a8626bea`.  A `len`
-  operand's method head, read ahead by the walk since binate `bea49c260`, adds a lookup per link: 7.9 s at 20,000.
+- a chain of N methods of one type whose result types each call the next (`func (t T) m0(x int)
+  [len(v.m1(1))]int8`, ...) is still superlinear after the batch's method index (binate `d8d1b017a`: 5,000,
+  10,000 and 20,000 take 0.46, 1.06 and 2.75 s): types.Type's LookupMethod scans the type's method list, and
+  AddMethod copy-appends to it (slices.Append), together most of the time left at 20,000.
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)

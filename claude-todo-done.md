@@ -11,6 +11,17 @@ Tests: checker_errors_test.bn's TestNotAValueImportName (fails without the fix);
 saying so ("for 2: yes, I think so"): docs `6297bd6` adds §16.3 `pkg.import.qualifier`; binate's citation of it
 follows (claude-todo.md).
 
+### Checking is quadratic in a package's number of declarations: the batch's method lookup -- DONE (binate `d8d1b017a`, 2026-11-29, work-1; user: "Land it"; the rest of the entry stays open)
+
+A declaration batch indexed its methods by their receiver's base type name, and batchMethodDecl walked all of a
+type's methods to find one by name, so N methods of one type, each selected during collection, cost N^2 name
+comparisons.  The index is keyed on (receiver base type name, method name) (methodKey, borrowing the declarations'
+names; the review's suggestion over a first version that allocated a string key per lookup), so a lookup walks only
+that name's methods, in declaration order as before.  20,000 methods 2.70-2.80 s from 6.63-7.90 s, 10,000 1.05-1.10
+from 1.96-2.45; cmd/bnc's IR, all 3,041 corpus programs and 362 multi-package tests identical; the 78 method
+conformance tests pass, bnlint-self clean.  Tests: TestBatchMethodsByTypeAndName,
+TestBatchLaterMethodsOfOneNameOnSeveralTypes (fails with a key that ignores the name).
+
 ### A function's name compared with `==` / `!=` is accepted by the checker and crashes IR-gen — DONE (binate `214b8e127`, 2026-11-29, work-7; user: "take on both #1 and #2; you can batch up the commits"; landed on "wait 12 minutes, then land; for 3. file both as todos. for 2: yes, I think so. for 1: that's fine I think")
 
 A function's name has its own type kind, TYP_FUNC, which checkEqOperands neither accepted nor rejected: `q == q`,
