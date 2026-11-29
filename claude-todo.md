@@ -522,6 +522,12 @@ runs; a `for x in` collection and a type switch's subject live through the body.
 `note(s @[]char)` sets `view = s`) leaves the body reading freed memory -- 16 zero bytes, not `aaaa…` -- though under
 §9.7 as written the borrow does not outlive its statement.  A `for` condition's temporaries cannot last to the loop's
 end without piling up one set per iteration, so it needs a per-evaluation rule whichever way `if` / `switch` go.
+Found while starting it (2026-11-28, main `7fa539f6d`, LLVM and native): an `&&` / `||` operand's temporaries are
+released at the end of the operand, not of the statement, in any statement (genShortCircuitAnd / Or release the left
+operand's before the branch and the right operand's at its end): `var ok bool = note(mk('a')) == 16 && seen() ==
+'a'` gives false, the view freed before the right operand reads it.  Option 1 needs it fixed for a header's condition
+too; a right operand runs on only some paths, so its temporaries need slots every path reaches (zero-filled entry
+slots, released and cleared at the statement's end), as a case expression's do.
 
 ### Neither backend probes the stack for a large frame — a frame past the guard page can step over it — 🔴 OPEN MAJOR (found 2026-10-18, work-1, review of the native aa64 16 MiB fix; pre-existing; needs a decision)
 
