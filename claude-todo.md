@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### A constant read in its own `len` operand while its resolution waits for a layout is left with no type: IR-gen panics on a valid program — 🔴 OPEN MAJOR (the compiler crashes on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
+### A constant read in its own `len` operand while its resolution waits for a layout is left with no type: IR-gen panics on a valid program — 🟡 IN PROGRESS MAJOR (claimed 2026-11-29, temp-5; user: "Fix the crash first (Recommended)") (the compiler crashes on valid code; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
 
 With `func f(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8
 }` and `type X struct { b [K]uint8 }`, `const K = cast(int, sizeof(N)) + len(f(K))` makes bnc panic: "the checker
