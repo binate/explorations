@@ -547,6 +547,19 @@ call (CI wiring).
   import shadows them (for a stashed generic: the name's later lookups no longer reach its stash).  Rejecting
   matches 8-3's rule that a generic, an alias and a forward type are not redefined across kinds.
 
+### REPL: an import at the prompt does not replace a declaration parked under its name, which, retried later, rebinds the name over the import — 🔴 OPEN (minor; found 2026-11-29, work-6, review of the REPL import-rejection fix; on main as of binate `a5770dc2f`)
+
+- **Symptom**: `type Gp struct { a int; b Und }` parks (pending: Und), `import Gp "pkg/std/strings"` binds Gp
+  to the package, and `type Und int` then resolves the parked Gp, which shadows the import ("warning: import Gp
+  shadowed; existing references retain the old package"): the import loses to a declaration typed before it.
+  With `var Gp int = 1` in the import's place, the parked Gp is dropped.  Over a parked generic type or alias, the
+  retried declaration fails instead ("cannot redefine package Gp as a type").
+- **Cause**: dropSupersededPending (check/check_pending.bn) runs for a declaration that resolves or parks
+  (CheckDeclInScope), not for an import (Checker.RegisterReplImport) -- its comment: "Otherwise a stale parked
+  declaration, retried later, would rebind its name over d's."
+- **Fix**: an import that binds a name drops the declarations parked before it under that name (their direct
+  keys), as a declaration does, in the checker and in the REPL's own record of what is parked.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
