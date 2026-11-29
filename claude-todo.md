@@ -584,6 +584,19 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
+### REPL: an import at the prompt rebinds a name a generic type or interface is stashed under, an alias's or a forward type's, leaving the name two meanings — 🔴 OPEN (minor; found 2026-11-29, work-6, review of plan-repl-type-shadowing.md 8-3; pre-existing: RegisterReplImport is as on main at binate `8145c9f42`)
+
+- **Symptom**: after `interface Iter[T any] { Next() T }`, `import Iter "pkg/std/strings"` is accepted (probed with a
+  bni built from the 8-3 work): `Iter` then names the package, while an instantiation `Iter[...]` still reads the
+  stashed generic interface.  By the code, an import over a generic type's name, an alias's or a forward-declared
+  type's is accepted the same way.
+- **Cause**: `Checker.RegisterReplImport` (check/checker_persistent.bn) rebinds the alias whatever the session binds
+  or stashes under it; the prompt's declarations go through rejectRedefinitions, which rejects redefining a generic,
+  an alias or a forward type (across kinds too, since 8-3).
+- **Fix**: reject such an import as rejectRedefinitions rejects a declaration over those names, or decide that an
+  import shadows them (for a stashed generic: the name's later lookups no longer reach its stash).  Rejecting
+  matches 8-3's rule that a generic, an alias and a forward type are not redefined across kinds.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
