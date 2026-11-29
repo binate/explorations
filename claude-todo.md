@@ -1078,19 +1078,7 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### A driver that goes on loading after a failed load can print a load error twice — 🟡 IN PROGRESS (claimed 2026-11-28, work-7/session; user: "1. is fine, but then take care of the issue next") (minor: an error message repeated; found 2026-11-28, work-7, review of the loader's failed-load fix, binate `98b6c0b11`)
-
-Since binate `98b6c0b11` a load that adds an error keeps none of the packages it loaded (loader.bn, finishLoad).  A
-driver that loads again before it reports the loader's errors may load a dropped package afresh, and the load fails
-the same way: `bni --test` (cmd/bni/test.bn) and bnlint (cmd/bnlint/main.bn) load the implicit dependencies (rt,
-lang, reflect) after the packages to test or lint, so `bni --test pkg/builtins/rt` with one of rt's test files
-importing a missing package prints its "not found" twice.  The interpreter (interp.bn, after each LoadRoot) and the
-REPL's startup (repl session.bn) load the same way.  bnc already stops after each load call that adds an error
-(cmd/bnc/util.bn, failOnLoaderErrors).  Fix: each of those drivers reports the loader's errors and stops after the
-first load call that adds one.  Test: a driver run (e.g. an e2e `bni --test` of a package whose test file imports
-a missing package) that prints the error once.
-
-### A package that fails to load is tried again by each package importing it in the same load, repeating its error — 🔴 OPEN (minor: an error message repeated; found 2026-11-28, work-7, review of the drivers' stop at the first failed load; reproduced with a bni built from binate `ead38816c` plus the parked-declaration fix, before a failed load dropped its packages)
+### A package that fails to load is tried again by each package importing it in the same load, repeating its error — 🟡 IN PROGRESS (claimed 2026-11-28, work-7/session; user: "wait 12 minutes, then land; then continue (maybe take on the newly-found bug?)") (minor: an error message repeated; found 2026-11-28, work-7, review of the drivers' stop at the first failed load; reproduced with a bni built from binate `ead38816c` plus the parked-declaration fix, before a failed load dropped its packages)
 
 A package that fails to load on its own -- not found, a parse error, a `#[build]` gate error -- is never registered
 (pkg/binate/loader/loader_load.bn, loadPackage returns before `l.Packages = ...`), and nothing records that it

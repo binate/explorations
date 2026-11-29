@@ -1,3 +1,21 @@
+### A driver that goes on loading after a failed load can print a load error twice — DONE (binate `f236813b8`, 2026-11-28, work-7; user: "1. is fine, but then take care of the issue next"; landed on "wait 12 minutes, then land; then continue (maybe take on the newly-found bug?)")
+
+Since binate `98b6c0b11` a load that adds an error keeps none of the packages it loaded (loader.bn, finishLoad).  A
+driver that went on loading before it reported the loader's errors loaded such a package afresh and, when the
+package depended on the failure, failed the same way and printed the error twice: bni, bni --test, the REPL's
+startup and an embedder's interp.LoadCallable load rt, lang and reflect after the program's packages, bnlint loads
+lang and reflect, and bnc --test loads the test runner's pkg/std/errors, then pkg/std/os, which imports errors.
+
+Fix (binate `f236813b8`): each stops at the first load that reports an error, as bnc's other loads already did.
+interp.EnsureImplicitDepsLoaded (and the REPL's ensureImplicitDepsLoaded) loads rt, lang and reflect unless the
+loader has an error already, stopping at the first that reports one; bnlint guards its two loads; bnc --test checks
+after each of the runner's loads (cmd/bnc/test.bn).  Tests: e2e/load-error-once.sh runs seven drivers (bnc, bnc
+--test, bni, bni --test, the REPL, LoadCallable, bnlint) over a pkg/builtins/lang (for bnc --test, a pkg/std/errors)
+that imports a missing package, and checks that each prints the error once -- before the fix bni, bni --test, the
+REPL, LoadCallable and bnlint printed it twice, and with only cmd/bnc/test.bn reverted bnc --test did; interp's and
+repl's TestEnsureImplicitDepsLoadedStopsAtAnError (each fails without its helper's stop).  Its review found that,
+within one load, a package that fails to load is tried again by each package importing it; filed in claude-todo.md.
+
 ### Spec gap: when are a compound statement's header temporaries released? — DONE (binate `a58c0bf67`, `2a1daa93c`, docs `6b126bb`, 2026-11-28, temp-4; user: "let's do option 1", then "yes" to fixing `&&` / `||` operands' temporaries in the same work; landed on "yes")
 
 Decided (option 1) and specified in §9.7 `decl.scope.statement.header` and §18.4 `mem.temporary` (docs `6b126bb`):
