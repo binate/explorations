@@ -15,6 +15,17 @@
   1773_opaque_alias_release.  No conformance test or e2e builds an importer against a package's `.bni` alone, so
   an importer's opaque path (its extern declarations) is covered by the unit tests only.
 
+### Checking is quadratic in a package's number of declarations: the name tables' hash -- DONE (binate `b3cca6f72`, 2026-11-29, work-1; user: "Land it"; the rest of the entry stays open)
+
+The checker's scope names, irdata's FuncSig index (functions, structs, globals, aliases, LLVM's struct index), the
+linker's, the loader's and the VM's name tables each hashed with their own djb2; table probes linearly from `hash &
+mask`, and djb2's low bits cluster for names differing in a numbered suffix (16,000 struct names: 78 probes per
+insert, worst run 680).  buf.HashName is djb2 plus ir.AddrHasher's final mix (1.48 probes on 64- and 32-bit); the
+five hashers call it.  A 32,000-method package 5.62-6.09 s from 7.08-8.11 s (the struct-index time the 32,000-method
+profile showed); cmd/bnc's IR, all 3,041 corpus programs, the 361 multi-package tests and cmd/bnc's native objects
+on four targets identical; 26 conformance tests pass on LLVM, native aa64 and the VM.  Tests: TestHashName (fails
+with djb2 alone), TestLinkNameHasherDistinguishes.
+
 ### Native aarch64: a handle call reads its target through an argument register it has already written — DONE (binate `1b166a219`, 2026-11-29, work-3; user: "yes")
 
 emitCallFuncValue (which also lowers OP_CALL_HANDLE) copies a handle homed in an argument register X0..X7 into X16

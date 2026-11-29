@@ -2859,13 +2859,13 @@ ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface 
 `2b9f00809`, `ca2b940a7`, `f1cc83359`, `1171cc92e`, `d10469049`, `38bc19280`, `bf7609b18` and `7fa539f6d`; IR-gen's
 fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`; the parser's
 error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`; every
-backend's package descriptor since `0f50a7857`
+backend's package descriptor since `0f50a7857`; the name tables' hash since `b3cca6f72`
 (claude-todo-done.md).  What is left grows with a package's number of
 declarations elsewhere:
-- past the checker, a 32,000-method package (16,000 types with a method each, read by later variables' array
-  lengths, then 16,000 more) spends about a quarter of its time in LLVM codegen's collectStructTypes, and grows
-  superlinearly in FuncSigEq.Equal (irdata's function-signature table: hash collisions?) and in Scope.LookupLocal /
-  the scope-name table's equality;
+- djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
+  (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
+  changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
+  (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
 - the checker's batchMethodDecl walks a type's methods to find one by name, so a chain of N methods of one type
   whose result types each call the next (`func (t T) m0(x int) [len(v.m1(1))]int8`, ...) is checked in time
   quadratic in N: 5,000, 10,000 and 20,000 take 1.0, 2.3 and 6.8 s on binate main `2a8626bea`.  A `len`
