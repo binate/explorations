@@ -6,6 +6,17 @@ ID -1 gets an id, and a new test (x64_call_indirect_test.bn) checks that each of
 The native objects of parser, irgen, check and cmd/bnc were byte-identical on all three targets, and 460 interface
 / func-value / closure / dtor conformance tests passed on native x64 (self-compiled).
 
+### Checking is quadratic in a package's number of declarations: the native backends' function-value collection -- DONE (binate `69058c254`, 2026-11-28, work-1; user: "Consolidate (Recommended)", then "Land it"; the rest of the entry stays open)
+
+Each native backend had its own collectFuncValueRefs, lookupFuncValueType and lookupClosureFunc (the same logic,
+dedup by scanning the list so far, linear lookups over Module.Funcs, run 2-3 times per object).  One copy is in
+native/common (common_funcvalue.bn): a name set for the dedup, ir.LookupModuleFunc for the lookups; the copies and
+the helpers only they used are deleted, net ~600 lines fewer.  A `.bni` of 8,000 chained functions 0.78-0.85 s from
+2.63-2.89 s, linear now; cmd/bnc's native objects on aarch64-darwin, x86_64-darwin, x86_64-linux and arm32-linux and
+270 function-value / closure / interface programs' objects on aarch64, x86-64 and arm32 byte-identical to main's.  A
+review found the moved tests not compiling (a missing fail), an unused helper and a dedup test that no longer
+covered the IsLinkOnce pre-pass; all fixed before landing.
+
 ### A prompt import does not resolve a declaration parked on the name it binds — DONE (binate `a5b4dad19`, 2026-11-28, work-7; user: "yes"; landed on "wait 11 minutes, then land; then continue")
 
 At `bni -repl` a declaration naming a package not imported yet parks on the package's name (`var x pa.T`: "variable
