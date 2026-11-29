@@ -1,3 +1,15 @@
+### Native allocator: LinearScan has no argument-register preference — DONE (binate `4889d7a4c`, 2026-11-29, work-3; user: "yes, and take it on")
+
+RegClassDesc carries the argument registers (x64 RDI RSI RDX RCX R8 R9; aarch64 X0..X7 via aarch64GpClassDesc;
+arm32 none, its calls take no operand from a home).  argRegHints gives each value passed to a direct, non-variadic
+C, indirect, func-value, handle or interface-method call the argument register of its last such call, and
+LinearScan takes it first among the free registers the interval may hold (pickHint, after a tie partner's).
+check's native register moves -7,948 on x64 (instructions -7,846) and -7,836 on aarch64; irgen's -4,703 / -5,256;
+stack traffic and frames unchanged; arm32 identical.  The hints exposed a latent aarch64 handle-call bug, fixed
+first (binate `1b166a219`).  Not done (the review's notes, not filed): a parameter homed in its own arrival
+register is still stored and reloaded by the prologue, and a call's result cannot take the argument register an
+operand still holds (`g(f(x))` keeps a move).
+
 ### IR-gen: an alias of an opaque type gets a destructor of its own — DONE (binate `44b02ea5e`, 2026-11-29, work-6; user: "you should take care of that bug after 5c-2"; landed on "wait 12 minutes, then land") (dead definitions and unreferenced extern declarations; found 2026-11-26, work-6, review of plan-irgen-checker-types 5c-2c; pre-existing on main as of binate `20871c49a`)
 
 - **Symptom**: generateOpaqueNamedDtors (pkg/binate/irgen/gen_dtor_opaque.bn) walks Module.TypeAliases, and an

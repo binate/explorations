@@ -1410,17 +1410,6 @@ C/C++/Rust/Go/Java/Python on shared problems, so it feeds the native↔LLVM gap
 work below. Added as the workspace's `benchmarks/` submodule. Plan and benchmark
 list: `plan-benchmarks.md`. Direction: add benchmarks a couple at a time.
 
-### Native allocator: LinearScan has no argument-register preference — 🟡 IN PROGRESS (claimed 2026-11-28, work-3; user: "yes, and take it on") (found 2026-11-28, work-3, measuring binate `20e844b79`)
-
-LinearScan (native/common/regalloc_linear_scan.bn) picks a free register for an interval without regard to where
-the value goes next: a value whose last use is a call argument is not steered to that argument's register, so the
-call moves it there.  Seen when `20e844b79` freed the registers folded values had held: on x64 check's native
-object gained 814 register moves (instructions +184) while its stack loads / stores fell by 659 / 96 -- values
-that used to land in RDI by elimination now take the first free register (R8) and the call needs `mov r8, rdi`.
-Fix: prefer, for an interval whose value is passed in an argument register (and is not live across a point that
-clobbers it), that register when it is free for the whole interval; likewise a call result's return register and
-an incoming parameter's argument register.  Measure moves, stack traffic and instructions on all three targets.
-
 ### Native codegen quality — closing the native↔LLVM gap — 🔵 OPEN
 
 **x64 suite baseline (2026-09-24, host x86-64 Linux — a 4-vCPU Firecracker VM, Xeon @ 2.1GHz,
