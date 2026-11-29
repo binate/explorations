@@ -304,6 +304,14 @@ len(mv.h(K))` is "constant definition cycle involving `K`"; with `p *X` in place
 K is first resolved inside Box[X]'s build, where the constant walk does not decide a method call's head
 (stepConstByName collects the reads of heads only outside an instance's build), so the call's arguments are
 taken as K's dependencies (likely; not traced).  Fix: decide such a head inside a build too.
+Also left (found 2026-11-29, temp-5, probing the `.bni` fix for a constant undone with a build that waits; on
+binate main `e2f9c012c`): with `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order,
+`const K = 16 + len([3]T2{})` is "constant definition cycle involving `K`", though K's value needs only its
+`len` operand's head type, `[3]T2`, which needs T2's declaration, not its definition (as a signature needs only a
+named type's declaration: the user's decision of 2026-11-01, in "A type whose array length reads a variable of
+that type"); with T2 declared before U it compiles (19).  A `.bni` rejects and accepts them alike.  Likely (not
+traced): U's length resolves K first, and the walk of K's operand's head, or the operand's later check, resolves
+T2's definition, whose length reads K being resolved.  Fix: the head and its check need T2's declaration only.
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
 
