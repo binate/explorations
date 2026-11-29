@@ -1,3 +1,14 @@
+### native: folded-away values still take part in LinearScan — DONE (binate `20e844b79`, 2026-11-28, work-3; user: "go ahead and take on the new open items"; earlier parts `d9e2d82b3`, `724184214`)
+
+The GP liveness leaves out the values a fold elides (LivenessInfo.Elided, RegMap.elidedValues: FoldedImm, FusedCmp,
+TstFoldedAnd, FoldedDtor), so they have no def, use or interval and take no register in LinearScan; their operands'
+uses still count at their own positions.  The lazy-spill cursor reuses the allocator's liveness only when the
+elided set matches.  The home loop's per-flag skips and dropFoldedTies, which nothing could reach any more, went.
+Across check's native object: stack stores / loads -188 / -598 on aarch64 (instructions -719), -96 / -659 on x64,
+but x64 register moves +814 (instructions +184) -- with the folded values' registers free, values that used to land
+in a call's argument register by elimination now take the first free one; LinearScan has no argument-register
+preference.
+
 ### After an import that fails to load, the REPL never orders a later import's packages, and the session aborts — DONE (binate `98b6c0b11`, 2026-11-28, work-7; user: "wait 11 minutes, then land; then continue"; landed on "1. is fine, but then take care of the issue next")
 
 At `bni -repl`, after an import that failed to load (`import "pkg/nosuch"`: package "pkg/nosuch" not found), the
