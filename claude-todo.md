@@ -42,23 +42,6 @@ spec/09-declarations-and-scope/203_const_len_head_layout_wait (`.xfail.all`; not
   markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
   (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
 
-### Native aarch64: a handle call reads its target through an argument register it has already written — 🟡 IN PROGRESS MAJOR (claimed 2026-11-29, work-3; user: "yes") (found 2026-11-28, work-3, testing the argument-register hints)
-
-Silent miscompile, latent on main.  aarch64's `emitCallFuncValue` (aarch64_call_indirect.bn), which also lowers
-`OP_CALL_HANDLE`, takes the target's address with `getOperand` and, after placing the user arguments
-(`emitShimUserArgsAA64`), writes the data word (and the retbuf) into X0 / X1, then loads the vtable through that
-address (`LDR X17, [fvAddr]`).  For a handle call the target is a scalar `*uint8` pointer, which the allocator can
-home in X0..X7; when it is homed in a register the user arguments or the data word overwrite, the vtable load reads
-through garbage (a crash, or a call to the wrong place).  Its comment assumes the operand "is never
-register-allocated" -- true of a func value (an aggregate), not of a handle; binate `9099f9c0a` removed the
-save/reload around it on that reasoning.  x64 handles the case (emitCallFuncValue saves a handle to its own slot,
-`fvSaveSlot`); the aarch64 interface call keeps its address in X16, which survives the argument loop.  Found when the
-argument-register hints (not yet landed) homed rt.Free's handle in X0: 488 of 593 tests crashed on native aa64
-(self-compiled), in `rt.Free` (`ldr x0, [x0, #8]` then `ldr x17, [x0]`).  Fix: copy the target's address into X16
-before the argument placement and read the data word and vtable through X16 (as emitCallIfaceMethod does), or save
-it to a slot as x64 does; add a unit test that homes the handle in X0 (and in a user-argument register) and checks
-the loads.
-
 ### VM: a stack overflow in a generated copy or destructor call panics "recoverable fault with no cleanup pad (lowering bug)" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-03, work-1, review of the queued-destruction change; reproduced with bni from binate `311d4b282`; pre-existing)
 
 Freeing a long chain through managed-slices (`type Cell struct { rest @[]Cell; v int }`, 300,000 links, the last

@@ -1,3 +1,11 @@
+### Native aarch64: a handle call reads its target through an argument register it has already written — DONE (binate `1b166a219`, 2026-11-29, work-3; user: "yes")
+
+emitCallFuncValue (which also lowers OP_CALL_HANDLE) copies a handle homed in an argument register X0..X7 into X16
+before the user arguments and the data word are written, and reads the data word and vtable through X16 (as
+emitCallIfaceMethod keeps its handle); any other operand is handled as before.  Latent on main (the native objects
+of parser, irgen, check and cmd/bnc were byte-identical with and without it); it showed when the argument-register
+hints homed rt.Free's handle in X0.  A unit test homes a handle in X0 and pins the five instructions.
+
 ### A package that fails to load is tried again by each package importing it in the same load, repeating its error — DONE (binate `5edd0de3e`, 2026-11-29, work-7; user: "wait 12 minutes, then land; then continue (maybe take on the newly-found bug?)"; landed on "wait 4 minutes, then land")
 
 A package that fails to load on its own -- not found, a parse error, a `#[build]` gate error, an invalid path -- is
