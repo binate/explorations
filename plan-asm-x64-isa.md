@@ -611,6 +611,24 @@ at 64 bits, clang takes it.
   differences and decided {rex2} lines; the twin differs from the previous bnas only on {rex2} lines; the vector
   sweep's 61, none new.
 
-Next: 6b, r16..r31 in VEX / EVEX instructions: an EGPR moves a VEX form to its EVEX one (the avx table's GP classes,
-gpext's BMI, vmovd / vpextr* / kmov ..), EVEX.R4 / X4 / B4 (B4 at P0[3], X4 the inverted P1[2] the U bit held, R4
-for a GPR reg), kmov's EVEX forms and `{evex}` kmov.
+- Stage 6b (r16..r31 in VEX / EVEX instructions) — landed binate `d86fa9204` (2026-11-29; user: "wait 8 minutes,
+  then land"): evex.Emit carries APX's bits (a GPR r/m's bit 4 in B4 = P0[3], a base's in B4, an index's in X4 =
+  inverted P1[2]; a vector r/m, told by rm.Size >= 128, keeps X; map 7 allowed); apx.HasEgpr; the avx table's VEX /
+  XOP lines refuse EGPR operands (operandOk), so the EVEX line is chosen, else "has no EVEX form for these operands"
+  (GNU as: "no EVEX encoding"), and "in its EVEX form only (not after {vex})" where an EVEX line fits; kmov's EVEX
+  lines (s8: unscaled disp); gpext's BMI1 / BMI2 / CMPccXADD and sys's MSR-immediate forms (map 7) take EVEX for
+  EGPR or `{evex}` (EVEX.LZ, unscaled disp); TBM / LWP refuse EGPR.  Review fixes before landing: the 0F 38 legacy
+  forms (ADX, MOVBE, CRC32, MOVRS, RAO, URDMSR / UWRMSR's register forms) refuse EGPR and `{rex2}` emitting nothing
+  (gpext emit0F38, sys emitMsrReg); `data16` before a VEX / EVEX / XOP prefix is an error in vex / evex fieldsOk, as
+  GNU as (clang writes a faulting 66; this changed the VEX forms of gpext / sys too, user told at landing).  Against
+  clang: the 4,982 clang-valid lines of a 1,638,624-line sweep: 4,954 agree (the rest URDMSR / UWRMSR's register
+  forms, map 4, and `vcvtss2si r16d, xmm2, 1`); its 147,056 non-vector lines differ only on those 16 URDMSR / UWRMSR
+  lines; a 698,940-line sweep derived from the vector sweep (6,394 clang-valid) agrees on every line; the vector
+  sweep's 61 unchanged.  GNU as and clang agree on every EGPR encoding.  Interim until 6c: the 0F 38 legacy forms
+  reject EGPR / `{rex2}` (sse's 0F 38 / 0F 3A legacy forms, and sys / virt's, still error from the byte emitter
+  after the REX2 it wrote — the parser drops the bytes, the API leaves them).
+
+Next: 6c, the EVEX map-4 forms: NDD, `{nf}`, `{evex}` before legacy instructions, cfcmov, setzu, imulzu, and the
+map-4 promotions of the legacy 0F 38 instructions (ADX, MOVBE, CRC32, MOVRS, RAO, URDMSR / UWRMSR's register forms
+— clang and GNU as swap the URDMSR / UWRMSR register operands between reg and r/m; decide which), and invpcid /
+movdiri / movdir64b / enqcmd(s) / invept / invvpid / sha* / Key Locker if APX promotes them.
