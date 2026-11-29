@@ -628,7 +628,19 @@ at 64 bits, clang takes it.
   reject EGPR / `{rex2}` (sse's 0F 38 / 0F 3A legacy forms, and sys / virt's, still error from the byte emitter
   after the REX2 it wrote — the parser drops the bytes, the API leaves them).
 
-Next: 6c, the EVEX map-4 forms: NDD, `{nf}`, `{evex}` before legacy instructions, cfcmov, setzu, imulzu, and the
-map-4 promotions of the legacy 0F 38 instructions (ADX, MOVBE, CRC32, MOVRS, RAO, URDMSR / UWRMSR's register forms
-— clang and GNU as swap the URDMSR / UWRMSR register operands between reg and r/m; decide which), and invpcid /
-movdiri / movdir64b / enqcmd(s) / invept / invvpid / sha* / Key Locker if APX promotes them.
+Stage 6c, EVEX map 4 (decided 2026-11-29).  Survey (apx6c/: 1,104,048 lines over the 869 legacy names, cfcmov,
+setzu, imulzu, 1-4 operands at 8..64 bits with and without EGPRs, plain / `{nf}` / `{evex}`): clang takes 22,545,
+17,258 of them in map 4 over 110 mnemonics.  GNU as differs on 3,454, decided: `{nf}` cfcmov rejected (GNU as: NF
+there selects cfcmov's store form); `{evex}` / `{nf}` one-operand shifts and NDD shifts with the implicit count 1
+taken (clang; GNU as lacks them); cfcmov / movbe between registers take clang's store form (both valid); `{evex}`
+setcc's memory takes an unscaled disp8 (GNU as; clang compresses it by 16, a mis-encoding); setzu with memory and
+imulzu at 32 / 64 bits rejected (user: "Reject, as GNU as (Recommended)" -- Intel's spec allows them, ZU ignored,
+GNU as rejects them as meaningless); URDMSR's operand order: clang's legacy form was wrong and bnas had it too --
+fixed first on its own (user: "Own commit first (Recommended)"; binate `bc0ded577`), and the map-4 form follows
+Intel / GNU as.  No EVEX form (both tools reject EGPRs): SHA, Key Locker.  AMX's EVEX map-2 tile forms go with 6e;
+`{evex} cmp` / `{evex} test` (CCMP / CTEST with SCC true; clang drops `{evex}` before the accumulator forms, GNU as
+does not) with 6d.  Split in two commits (user: "Two commits (Recommended)"): 6c1, the map-4 prefix and NDD / `{nf}`
+/ `{evex}` for x64's integer instructions (ALU, inc / dec / neg / not, mul / div / imul / imulzu, the shifts and
+rotates, shld / shrd, cmov / cfcmov, setcc / setzu, popcnt / lzcnt / tzcnt); 6c2, the 0F 38 / CET / MSR / VMX
+promotions (ADX, MOVBE, CRC32, MOVRS, the remote atomics, URDMSR / UWRMSR, INVPCID / INVEPT / INVVPID, MOVDIRI /
+MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
