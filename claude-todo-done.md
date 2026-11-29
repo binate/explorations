@@ -35,6 +35,16 @@ instance taken for no head, a local constant's `len` taken as the outer constant
 declarations resolved on demand, and a qualified head in a package of several files.  Validation found a stale
 error type left on a function's result (regressions/bni-instance-method-not-ready).
 
+### Checking is quadratic in a package's number of declarations: the parser's loop-built lists -- DONE (binate `ffdfb9f9d`, 2026-11-29, work-1; user: "wait 4 minutes, then land"; the rest of the entry stays open)
+
+Composite-literal elements, switch cases and assertion targets, grouped declarations, struct fields, interface
+methods and parents, impl lists, parameter / type-parameter / type-argument / expression lists, bracket arguments,
+annotations, __c_call arguments and a file's imports were appended by copying; each pushes onto a local vec and
+stores Items(), and a run of adjacent string literals makes its parts vec only for a second literal (addStrPart).  A
+64,000-element table literal 0.44-0.51 s from 4.72-4.83 s; cmd/bnc's IR, all 3,038 corpus programs and the 361
+multi-package conformance tests identical to main's; whole-compile timing of cmd/bnc too noisy on a loaded machine
+to resolve a small change (means old 26.3 s, A/A 25.2 s, new 25.5 s).
+
 ### Checking is quadratic in a package's number of declarations: the parser's statement lists -- DONE (binate `29706ffd5`, 2026-11-28, work-1; user: "wait 16 minutes, then land"; the rest of the entry stays open)
 
 parseBlock, parseCaseBody and ParseStmtList appended each statement by copying; each pushes onto a local vec and

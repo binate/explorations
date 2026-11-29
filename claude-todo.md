@@ -2864,14 +2864,10 @@ global since `438f0e242` / `6e9074441`; IR-gen's line stamping since `e82486ca6`
 `138221910`; irbuild's pending-dtor lists since `281dff253`; LLVM codegen's return-type table since `4e8613a31`;
 ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface and `.bni` lists and lookups since
 `2b9f00809`, `ca2b940a7`, `f1cc83359`, `1171cc92e`, `d10469049`, `38bc19280`, `bf7609b18` and `7fa539f6d`; IR-gen's
-fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`
+fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`; the parser's
+error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`
 (claude-todo-done.md).  What is left grows with a package's number of
 declarations elsewhere:
-- the parser's other lists are built in loops by copying (slices.Append): composite-literal elements
-  (parseElementList: a 64,000-element table literal takes 2.75 s, nearly all there), switch cases, grouped
-  declarations, struct fields, interface methods and parents, expression, parameter and type-argument lists, import
-  specs, adjacent string-literal parts.  (Its error list takes constant time per error since `8d414cea5`, its
-  statement lists grow vecs since `29706ffd5`.)
 - LLVM codegen's collectPackageGlobals appends a PkgGlobalEntry per global by copying (the package descriptor), so
   a package of 16,000 variables spends most of its own time there.
 - past the checker, a 32,000-method package (16,000 types with a method each, read by later variables' array
