@@ -197,6 +197,14 @@ Steps:
   session interface as written and a shadowed one by none (a use needing an impl of it is an error, not a wait).
   Open, asked 2026-11-29: whether an `any` parent counts (`interface I : any { M() int }` over `interface I { M()
   int }` shadows today).
-- 8-3: across kinds (a type over another kind of name, and the reverse, as ordinary shadows).
+- 8-3: across kinds -- DONE (binate a5770dc2f, 2026-11-29).  A type or an interface over a variable, a constant, a
+  function or an import, a type over an interface or the reverse, and a variable, a constant or a function over a
+  type or an interface shadow the old binding; values and code made before keep it, and the REPL warns "<old>
+  shadowed (redeclared as a <kind>)".  A type or an interface takes the name unless the session ever bound it to a
+  type or an interface, whose registrations have it (then an internal name).  Still rejected across kinds: an alias,
+  a forward declaration, a generic function, a name a generic type or interface is stashed under.  A use of a name
+  as a type or a receiver is recorded even when the name is a value now, so a declaration typed after a parked
+  redefinition across kinds waits for it.  Open, asked 2026-11-29: whether a function shadowed by a type or an
+  interface should warn (it does not, as when an import, a variable or a constant shadows one).
 - 8-4: generic types (decision 7 above: in scope; the instance cache and stashes key by declaration --
   stashedGenericDecl's identity match, 5d-2 review note).

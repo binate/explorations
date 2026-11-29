@@ -735,7 +735,8 @@ IR-gen cannot map is an internal error, never `int`.
          homedQualifier uses.
    Then 5c-2 (stage 5's merged, lazy type registration) -- DONE (2026-11-27; the steps under 5c-2 above).
 8. **REPL type / interface shadowing** (plan-repl-type-shadowing.md) -- IN PROGRESS (work-6, 2026-11-27); 8-1
-   (a non-generic type) DONE (binate 6ceafe09c, 2026-11-28); 8-2 (interfaces) DONE (binate 8145c9f42, 2026-11-29).
+   (a non-generic type) DONE (binate 6ceafe09c, 2026-11-28); 8-2 (interfaces) DONE (binate 8145c9f42, 2026-11-29);
+   8-3 (across kinds) DONE (binate a5770dc2f, 2026-11-29).
 
 ## Stage 0 results (2026-10-15, work-6)
 
