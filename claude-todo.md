@@ -1110,7 +1110,7 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### A package's name used as a value is accepted by the checker and crashes IR-gen — 🔴 OPEN (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-28, work-7, review of the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix)
+### A package's name used as a value is accepted by the checker and crashes IR-gen — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "take on both #1 and #2; you can batch up the commits") (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-28, work-7, review of the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix)
 
 `var v = testing`, with `testing` an import's name -- at package level, as a local, or at the prompt -- passes the
 checker, and IR-gen aborts: "internal error: IR-gen has no a value that the checker resolved testing to (compiler
@@ -1121,7 +1121,7 @@ checker rejects an import's name anywhere but as a selector's qualifier (e.g. "u
 selector"); whether the spec gets a rule saying so is the user's call.  Test: `_err_` conformance tests (a
 package-level variable, a local, an argument), and an e2e/repl.sh case.
 
-### A function's name compared with `==` / `!=` is accepted by the checker and crashes IR-gen — 🔴 OPEN (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-27, work-7, review of the REPL's prompt import scope; reproduced on main as of binate `16aa03afe`)
+### A function's name compared with `==` / `!=` is accepted by the checker and crashes IR-gen — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "take on both #1 and #2; you can batch up the commits") (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-27, work-7, review of the REPL's prompt import scope; reproduced on main as of binate `16aa03afe`)
 
 Spec §13 `expr.compare.incomparable`: function values are never comparable, not even to nil.  The checker rejects
 two function-typed variables ("function values cannot be compared with == or !="), but not an operand that is a
