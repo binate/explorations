@@ -1,3 +1,40 @@
+### A constant's `len` operand with a head is checked later (plan-placeholder-reads.md step 2, stage (a)) — DONE (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`, docs `c9f8e33`, 2026-11-28, temp-5; user: "go with your recs, and continue working"; landed on "wait 4 minutes, then land; then continue")
+
+Parts of two entries still open in claude-todo.md: "An array length evaluated while a variable's type is found and
+left without a value by its placeholder ..." (its programs e1, e2 and e4) and "A constant read while it is being
+resolved, where its value is not needed, is a false constant definition cycle" (x1-x3).
+
+Spec (docs `c9f8e33`): decl.const.acyclic -- a constant's value depends on the constants its initializer names
+outside `len` operands, and on what each `len(e)` in it, not within another's operand, needs: e's head type when e
+spells its type at its head, else the types and values e names outside its array lengths.  decl.var.type-acyclic
+names constants' values beside variables' types.
+
+Checker (binate `5568bf8c2`): a `len` operand with a head in a package constant's own value (constValueLens: the
+initializer, its operators' operands and its cast / bit_cast / unsafe_* arguments, not inside another `len`'s
+operand) is typed by its head and checked in full at the drain (lenArgType, check_len_head_const.bn); lenIsConstant
+and the constant evaluator take a queued operand's head (queuedLenHead).  The constant walk resolves ahead only what
+such an operand's head reads (collectConstDeps, lenHeadConstDeps), and the by-name walk only what a head reads in a
+declaration's type (collectLenHeadReads), telling a head by the declarations it names (walkLenHead: a batch
+function's call, a function already defined, a qualified function, a function literal's call, a composite literal,
+a cast), in the constant's own file scope (enterConstFileScope).  A declaration resolved on demand types its own
+operands by their heads (declContext.atOnce); a function's result type resolved alone while a layout waits clears
+what it recorded (definingFuncResult); a group member repeated by checked copies checks its operands at once.  c1,
+c2, cv2, e1, e2, e4, e5, k5c, x1 and x3 of the plan are right; conformance regressions/const-read-as-arg-while-
+resolved and regressions/type-reads-const-while-var-typed lose their xfails.  Tests: spec/09 194-197 and
+check_len_head_const_test.bn.
+
+Two crashes already on main ("internal error: a len operand's type differs from its head's"), fixed first (binate
+`bffe20de4`): a call of a field with a method's name, the receiver's type declared after the use, and a call, in a
+function literal's body, of a local hiding a package function -- calleeResult now names the callee the call's check
+finds (readyMemberBase, shadowedByLocal).  Test: spec/09 199.  spec/09 198 (binate `2a8626bea`, xfailed) is an
+interface method's call as a head, open in claude-todo.md.
+
+Three review rounds; their findings were fixed before landing: a deep chain of function-value calls overflowing
+the stack, a `len` nested in another's operand accepted, a bare member's duplicate error, a qualified generic
+instance taken for no head, a local constant's `len` taken as the outer constant's, the at-once count leaking into
+declarations resolved on demand, and a qualified head in a package of several files.  Validation found a stale
+error type left on a function's result (regressions/bni-instance-method-not-ready).
+
 ### A driver that goes on loading after a failed load can print a load error twice — DONE (binate `f236813b8`, 2026-11-28, work-7; user: "1. is fine, but then take care of the issue next"; landed on "wait 12 minutes, then land; then continue (maybe take on the newly-found bug?)")
 
 Since binate `98b6c0b11` a load that adds an error keeps none of the packages it loaded (loader.bn, finishLoad).  A

@@ -7,7 +7,9 @@ and v3.1 takes in its findings (section 9); its two questions are decided (secti
 and 3.2 at a package's top level, outside builds and function literals -- landed 2026-11-27 (binate `e0973fa62`, docs
 `89d8f4c`), with entries 4 and 5; its stage for a function literal's body (fl1, fl2) landed the same day (binate
 `cc76b7a07`), and its stage for instance builds (b) on 2026-11-28 (binate `f18355fd4`, `a36355a66`),
-completing step 1 and entry 1.  Next: step 2, the constant case.  Covers six `claude-todo.md` entries:
+completing step 1 and entry 1.  Step 2's first stage -- 3.1's constant case, the walk's narrowing (3.3) for
+functions, and S2's rule (docs `c9f8e33`) -- landed 2026-11-28 (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`).
+Next: the rest of step 2 (section 5).  Covers six `claude-todo.md` entries:
 
 1. "An array length checked while its variable's type is found takes that variable's placeholder for an error: its
    errors are lost, and a variable read before its turn is a false cycle".
@@ -277,9 +279,28 @@ Each lands on its own, with the tree green and its tests seen to fail before it 
 2. 3.1's constant case (`checkExpr`'s `len` arm and `lenIsConstant`), 3.3 with the by-name call for a result type
    alone, and S2's spec rule: c1, c2, cv1 (kept), cv2, k5c, k5r, e1, e2, e4, e5, x1, x2 (a cycle), x3; conformance
    regressions/const-read-as-arg-while-resolved and regressions/type-reads-const-while-var-typed lose their xfails.
+   Stage (a) landed 2026-11-28 (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`; docs `c9f8e33`): a `len` operand with
+   a head in a package constant's own value -- its initializer, its operators' operands and its conversions'
+   arguments, outside another `len`'s operand -- is typed by its head and checked later, and the walks resolve ahead
+   only what such an operand's head reads, telling a head by the declarations it names (walkLenHead); c1, c2, cv2,
+   e1, e2, e4, e5, k5c, x1, x3 (cv1 kept, x2 a cycle); both regressions lose their xfails.  Left (on binate main
+   `2a8626bea`):
+   - k5r, and a method's call at a constant's head: `const K = len(v.m(K))`, with `var v T` and `func (t T) m(x
+     int) [3]int`, is "constant definition cycle involving `K`" (a variable's length reading itself there is
+     right).  The walk cannot tell v.m's call has a head before v is resolved.  Stage (b): 3.3's by-name call for
+     a function's or a method's result type alone.
+   - A group member that later bare members repeat with checked copies of their own (an iota in a type in it) has
+     its operands checked at once (repeatedByCopies), since the copies claim the errors they share: `A =
+     len([iota + 1]int{}) + len(f(B))`, or `+ len(f(A))`, followed by a bare `B`, is "constant definition cycle
+     involving `A`" (without the bare member, `A` alone is 4).  S2 makes both valid (A 4, B 5).
 3. 3.4: a1, a3, F2', f2u, lay1 (lay2, lay3 kept), th1, th2, ginst1, ginst2.
+   Also th0 (found in step 2): `type T [K]int` with `const K = len(T{})` is "len argument must be slice or array"
+   and "the initializer of constant `K` is not a constant expression"; K's value needs T, T{}'s head type, whose
+   length needs K: a cycle, as th1.
 4. 3.5: q1.
-5. 3.6.
+5. 3.6.  Also pc1 (found in step 2): `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z [K]int`
+   compiles (K 3), through the pending constant 3.6 removes, as TestPendingConstVarCheckedAgain pins; S2 makes it a
+   cycle, as x2 (claude-todo.md).
 
 ## 6. Tests
 

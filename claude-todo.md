@@ -320,39 +320,23 @@ conformance runs, then close this entry.
 
 ### An array length evaluated while a variable's type is found and left without a value by its placeholder is blamed as its type cycle, even where the variable's own length does not need it — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
 
-With `func f(x int) [3]int` (whose result type alone is a length's operand's type in `[len(f(K))]`) and `type S
-struct { a [3]int; k int }`, each of these is valid -- V's own length needs no value of what is left without one, so V
-is a `[3]int` and K is 3 (spec decl.var.type-acyclic) -- but is "variable type cycle involving `V`": `func f2(x T)
-[3]int`, `var V [len(f2(T{}))]int`, `type T [K]int`, `const K = len(V)` (f2's parameter type T, resolved while V's type
-is found; with `type T` declared before V it compiles and prints 3); `var V [len(f(K))]int` with `const K = cast(int,
-sizeof([len(V)]int))` (a length in the constant's own initializer); and `var V [len(f(K))]int`, `var W [L]int`, `const K =
-len(W)`, `const L = len(V)` (another variable's declared type).  An array length evaluated while V's placeholder
-stands that the placeholder leaves without a value, directly or through a constant (placeholderPoisoned,
-notePoisonedConst), is V's cycle wherever it is; the constant is resolved again once V has its type, but a type, a
-signature or another variable's type resolved meanwhile keeps the error.  Fix (to design): blame V only for a length
-whose value V's own length needs (f2's result type does not need T's layout), and otherwise resolve what holds it
-again once V has its type, as a pending constant is (compare the back-burnered entry on array lengths checked against
-a placeholder, whose design needs the same judgment); conformance regressions/type-reads-const-while-var-typed
-(xfailed until then) and a unit test per shape.
-
-Also (2026-11-27): `var V [len(f([3]int{}))]int` before `func f(y [len(V)]int) [3]int` is "variable type cycle
-involving `V`" (k5r): the by-name walk defines f's whole signature ahead of V's length, and its parameter reads V.  The
-other order is right since binate `e0973fa62`.  Fix: the plan's 3.3, a by-name call resolving f's result type alone
-(step 2).
+The programs it was filed for (e1, e2 and e4 of explorations/plan-placeholder-reads.md) compile since binate
+`5568bf8c2` (claude-todo-done.md).  Left, on binate main `2a8626bea`: with `func f(y [len(V)]int) [3]int` after
+`var V [len(f([3]int{}))]int`, V's length is "variable type cycle involving `V`" (k5r): the by-name walk defines
+f's whole signature ahead of V's length, and its parameter reads V.  The other order is right since binate
+`e0973fa62`.  Fix: the plan's 3.3, a by-name call resolving f's result type alone (step 2's stage (b)).
 
 ### A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
 
-With `func f(x int) [3]int` and `type S struct { a [3]int; k int }`, each of these is valid but is "constant definition
-cycle involving `K`": `var V [len(f(K))]int`, `var U [len(f(K))]int`, `const K = len(V) + len(U)` (each length needs
-only f's result type: K is 6); `var D = S{k: K}.a`, `const K = len(D)` (decided 2026-11-26, S2 of the plan: a cycle,
-D's head-less initializer naming K); and
-`var V = [len(f(K))]int{}`, `const K = len(V)`.  K's resolution reads a variable whose type it needs (U, D, V), whose
-type is found then, and that reads K -- as f's argument, a field's value -- while K is on the resolution stack
-(ConstResolving); resolveConstByName reports any such read as a cycle, though only K's type is needed there.  (The
-first is resolved on demand by V's length, the others by finishTopLevelConsts, which takes K before the variable.)
-Fix (to design): a read of a constant being resolved where its value is not needed could take it as a variable's
-placeholder is taken, the reading declaration resolved again once the constant is resolved; conformance
-regressions/const-read-as-arg-while-resolved (xfailed until then) and a unit test per shape.
+The programs it was filed for (x1-x3 of explorations/plan-placeholder-reads.md) are right since binate
+`5568bf8c2` (claude-todo-done.md): x1 and x3 compile, and x2 is a cycle (spec decl.const.acyclic).  Left, on
+binate main `2a8626bea`, each "constant definition cycle" though the value needs only a result type:
+- `const K = len(v.m(K))` with `var v T` and `func (t T) m(x int) [3]int`: the walk cannot tell v.m's call has a
+  head before v is resolved, so it resolves the argument K ahead.  Fix: the plan's step 2, stage (b).
+- A constant group's member `A = len([iota + 1]int{}) + len(f(B))` (or `+ len(f(A))`), with `func f(x int)
+  [3]int`, followed by a bare member `B`: a member that later bare members repeat with checked copies of their
+  own has its operands checked at once (repeatedByCopies, check_const.bn).  Without the bare member, A is 4.
+  Fix: the plan's step 2.
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
 
@@ -361,6 +345,26 @@ Arr[T any] [sizeof(T)]uint8`, `var V Arr[N]` is "array length must be a constant
 is an instance whose build waits for N, which is being collected, and `len(V)` reads it unbuilt.  It is valid: with V
 declared first, or with `type Arr [sizeof(N)]uint8`, it compiles and prints 16 16.  Fix: `len` of such a variable waits
 for the instance (`waitForLayoutHere`), as a layout read does (the plan's 3.4).  Test: lay1 (a run test).
+
+### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
+
+With `interface I { M(x int) [3]int }` and `var iv @I`, `var V [len(iv.M(len(V)))]int` is "variable type cycle
+involving `V`", though V's length needs only M's result type; `var V [len(iv.M(1))]int` compiles and prints 3.
+calleeResult (check/check_var_head.bn) looks for a method call's head among the methods declared for the
+receiver's named type (methodNotDefined, lookupVisibleMethod), and an interface's methods are not among them, so the
+operand has no head and is checked at once, reading V.  Fix: take an interface method's result type from the
+interface's methods (resolved ahead when the interface is one of the batch's not yet collected).  Test: conformance
+spec/09-declarations-and-scope/198_var_type_len_head_iface_method (`.xfail.all`).
+
+### A constant whose value needs itself through a variable read in an array length is accepted — 🟡 IN PROGRESS (claimed 2026-11-28, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: an invalid program accepted; found 2026-11-28, temp-5, implementing spec decl.const.acyclic; reproduced on binate main `2a8626bea`; pre-existing)
+
+With `type S struct { a [3]int; k int }`, `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z
+[K]int` compiles and prints K 3, len(Z) 3.  Spec decl.const.acyclic makes it a cycle: K's value needs V's type,
+whose length needs W's type, and W's initializer spells no type at its head, so W's type needs K's value -- as
+`const K = len(D)` with `var D = S{k: K}.a`, which is reported.  It is accepted through the pending-constant code,
+which resolves K again once W has its type; check_const_pending_test.bn's TestPendingConstVarCheckedAgain pins it.
+Fix: the plan's step 5 (3.6), with that test made to expect the cycle; a conformance error test, xfailed until
+then.
 
 ### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🔴 OPEN (minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
@@ -2863,6 +2867,13 @@ of stack each.  The deep-nesting stage 3a walk (check_by_name_vars.bn) resolves 
 declared type or a function.  Fix (needs investigation): resolve what an inferred-type variable's initializer reads
 ahead, in the walk, before checking it.  No test yet: a deep unit test would crash the package's test binary; a
 generated conformance chain (`.xfail.all`) would do.
+
+Also (2026-11-28, temp-5, on binate main `2a8626bea`): a chain of variables with declared types whose lengths call an
+inferred-type function value -- `var fv = f` (`func f(x int) [3]int`), `var V0 [len(fv(len(V1)))]int`, `var V1
+[len(fv(len(V2)))]int`, ..., `var VN [1]int` -- compiles at 100 links and crashes bnc (SIGSEGV) at 2,000; with `var
+fv @func(int) [3]int = f`, 6,000 compile.  Each V's first read, fv, has no declared type, so pushReadFrom
+(check_by_name_batch.bn) leaves it and every read after it in place (byNameReadStop), and the next V is checked on
+demand inside this one's length.  The fix above covers it.
 
 ### A large expression is checked in time quadratic in its size — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
 
