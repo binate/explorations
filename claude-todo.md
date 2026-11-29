@@ -1090,6 +1090,17 @@ REPL's startup (repl session.bn) load the same way.  bnc already stops after eac
 first load call that adds one.  Test: a driver run (e.g. an e2e `bni --test` of a package whose test file imports
 a missing package) that prints the error once.
 
+### A package that fails to load is tried again by each package importing it in the same load, repeating its error — 🔴 OPEN (minor: an error message repeated; found 2026-11-28, work-7, review of the drivers' stop at the first failed load; reproduced with a bni built from binate `ead38816c` plus the parked-declaration fix, before a failed load dropped its packages)
+
+A package that fails to load on its own -- not found, a parse error, a `#[build]` gate error -- is never registered
+(pkg/binate/loader/loader_load.bn, loadPackage returns before `l.Packages = ...`), and nothing records that it
+failed, so within one load each package importing it loads it again and reports the error again: with main
+importing pkg/a and pkg/b, both importing pkg/nope, `bni main.bn` prints `package "pkg/nope" not found` twice, and
+every driver does the same (bnc too, by reading cmd/bnc).  Fix: the loader records the paths that failed during a
+load call and does not try them again in that call (a failed call keeps none of its packages anyway, finishLoad); a
+later call tries them afresh, as the REPL's retried import needs.  Test: a loader unit test (two packages importing
+one missing package: one error), and a conformance `_err_` test whose expected output has the error once.
+
 ### A package's name used as a value is accepted by the checker and crashes IR-gen — 🔴 OPEN (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-28, work-7, review of the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix)
 
 `var v = testing`, with `testing` an import's name -- at package level, as a local, or at the prompt -- passes the
