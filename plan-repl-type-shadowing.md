@@ -176,9 +176,13 @@ Decisions:
   are registered, before anything in the input or retried group resolves the name, and a definition is the
   type's when its type expression, read by lookups alone, denotes the old type's parts.  An array length other
   than a literal or a constant's name is not read, so such a redefinition shadows.
+- A prompt `type ( ... )` group (2026-11-28; user, asked how a group whose members redefine session types
+  reads: "Members in order (Recommended)"): its members are checked one per line, in order, so a later member
+  reads an earlier member's new definition (e2e type-redefinition-group-in-order).
 
 Steps:
-- 8-1: a non-generic type.  Checker: at the prompt, a `type T ...` over a session type T that is not identical
+- 8-1: a non-generic type -- DONE (binate 6ceafe09c, 2026-11-28).  Checker: at the prompt, a `type T ...` over
+  a session type T that is not identical
   mints the internal name `__repl<N>_T` (no '.': checkerBareName cuts at the last one), binds T to it, and the
   type-over-type rejection (check_redefinition.bn) goes for that case; an identical one is a no-op.  Display:
   diagnostics print the internal name as `T` and an old shadowed type as "T (shadowed)"; typeinfo names drop the
