@@ -1227,6 +1227,18 @@ collectConstDeps collects no head reads), so `const K = 16 + len(F(K))`, with `f
 "constant definition cycle involving `K`" and "undefined: K"; `len(Pick(func() int { return K }))` is "undefined:
 K"; and `len([3]T2{})` with `type T2 struct { d [J]uint8 }` and `const J = K + 1` is a false cycle -- each compiles
 in a `.bn`.
+Also (found 2026-11-29, temp-5, review of the fix for a `.bni` constant undone with a build that waits; on binate
+main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, once:
+- `func G() [K]int` with `const K = 16 + len(G())` is "undefined: G" besides the K cycle: the function
+  counterpart of the first group.
+- With `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8 }`, `type T2 struct {
+  d [J]uint8 }` and `type X struct { b [K]uint8 }`, `const J = 16 + K` and `const K = J` report the cycle at both
+  J and K (and a length error at T2 and at X), where the `.bn` reports it at K; without T2, or without N and Box,
+  the `.bni` reports one cycle.
+- With `var V [K]uint8` declared first, so that V's length resolves K with no instance being built, and `type T1
+  struct { c [sizeof(N)]uint8 }` (N as above), `const K = cast(int, sizeof(T1)) + cast(int, sizeof(T2))` gets a
+  length error at X besides the K cycle and T2's: Box[X]'s build, done again, reads K's error.  The same
+  declarations with no layout wait (T1 a `[16]uint8`) get the cycle and T2's alone.
 
 Related, in a `.bn`: `const K = len(V); var V T; type T [K]int` (the variable before the type) is "len argument must
 be slice or array" and "the initializer of constant `K` is not a constant expression" (V's type T is still being
