@@ -1082,24 +1082,17 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### After an import that fails to load, the REPL never orders a later import's packages, and the session aborts — 🟡 IN PROGRESS (claimed 2026-11-28, work-7/session; user: "wait 11 minutes, then land; then continue") (MAJOR: a REPL session aborts with an internal error; found 2026-11-28, work-7, probing the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix, and with one from before the fix)
+### A driver that goes on loading after a failed load can print a load error twice — 🟡 IN PROGRESS (claimed 2026-11-28, work-7/session; user: "1. is fine, but then take care of the issue next") (minor: an error message repeated; found 2026-11-28, work-7, review of the loader's failed-load fix, binate `98b6c0b11`)
 
-At the REPL, after an import that fails to load (a path not found), the next import of a package that declares a
-type aborts the session:
-
-    > import "pkg/nosuch"
-    package "pkg/nosuch" not found
-    > import "pkg/builtins/testing"
-    panic: internal error: the checker kept no record of the type at .../testing.bni:16:1 for IR-gen (compiler bug)
-
-An import that fails after a good one does it no harm.  Cause: `Loader.LoadImports` (and `LoadImplicitDep`)
-recompute the package order only while the loader's error list is empty (pkg/binate/loader/loader.bn, `if
-len(l.Errors) == 0 { l.computeOrder() }`), and the REPL's loader keeps its errors for the whole session.  A later
-import's packages are loaded but never enter `Ldr.Order`; the REPL's import (repl mid_session_import.bn,
-importSpecs) walks the order, so it neither checks nor lowers them, and IR-gen then meets their types unrecorded.
-Fix: recompute the order when the call itself added no errors (count them on entry); and check what a retried import
-of a package whose dependency failed to load does then (the loader keeps that package, which GetPackage finds, so
-the retry loads nothing).  Test: an e2e/repl.sh session (the transcript above, then a use of the package).
+Since binate `98b6c0b11` a load that adds an error keeps none of the packages it loaded (loader.bn, finishLoad).  A
+driver that loads again before it reports the loader's errors may load a dropped package afresh, and the load fails
+the same way: `bni --test` (cmd/bni/test.bn) and bnlint (cmd/bnlint/main.bn) load the implicit dependencies (rt,
+lang, reflect) after the packages to test or lint, so `bni --test pkg/builtins/rt` with one of rt's test files
+importing a missing package prints its "not found" twice.  The interpreter (interp.bn, after each LoadRoot) and the
+REPL's startup (repl session.bn) load the same way.  bnc already stops after each load call that adds an error
+(cmd/bnc/util.bn, failOnLoaderErrors).  Fix: each of those drivers reports the loader's errors and stops after the
+first load call that adds one.  Test: a driver run (e.g. an e2e `bni --test` of a package whose test file imports
+a missing package) that prints the error once.
 
 ### A package's name used as a value is accepted by the checker and crashes IR-gen — 🔴 OPEN (minor: an invalid program crashes the compiler, and ends a REPL session; found 2026-11-28, work-7, review of the parked-declaration fix; reproduced with a bni built from binate `ead38816c` plus that fix)
 

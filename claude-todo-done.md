@@ -1,3 +1,21 @@
+### After an import that fails to load, the REPL never orders a later import's packages, and the session aborts — DONE (binate `98b6c0b11`, 2026-11-28, work-7; user: "wait 11 minutes, then land; then continue"; landed on "1. is fine, but then take care of the issue next")
+
+At `bni -repl`, after an import that failed to load (`import "pkg/nosuch"`: package "pkg/nosuch" not found), the
+next import of a package declaring a type aborted the session: "the checker kept no record of the type ... for
+IR-gen".  `Loader.LoadImports` and `LoadImplicitDep` recomputed the package order only while the loader had no
+error at all, and the REPL's loader keeps its errors for the whole session, so a later import's packages never
+entered the order, which the REPL walks to check and lower what an import loaded.
+
+Fix (binate `98b6c0b11`): each load recomputes the order when it added no error itself (finishLoad).  A load that did
+add one keeps its errors but drops the packages it registered, and leaves the order as it was: a package is
+registered before its dependencies load, so a failed load could leave one whose dependency never loaded, which the
+next import checked (and failed) along with its own packages, and which an import of it tried again did not load
+afresh.  Tests: loader_order_test.bn's TestLoadAfterFailedLoadIsOrdered, TestFailedLoadIsLoadedAfreshWhenRetried
+and TestImplicitDepAfterFailedLoadIsOrdered (each fails with either part reverted); e2e/repl.sh's
+import-after-failed-import and failed-import-keeps-no-package (both abort without the fix; the second fails without
+the drop too).  Its review found a driver that goes on loading after a failed load can now print a load error
+twice; filed in claude-todo.md.
+
 ### Native x64: an indirect call with no value id keeps its target nowhere — DONE (binate `fd5d2901d`, 2026-11-28, work-3; user: "go ahead and take on the new open items")
 
 emitCallIndirect, emitCallFuncValue and emitCallIfaceMethod take the call's stash slot unconditionally (NeedSpill,
