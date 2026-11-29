@@ -351,6 +351,13 @@ main `bea49c260`: a constant group's member `A = len([iota + 1]int{}) + len(f(B)
 value needs only f's result type: a member that later bare members repeat with checked copies of their own has
 its operands checked at once (repeatedByCopies, check_const.bn).  Without the bare member, A is 4.  Fix: the
 plan's step 2, stage (c).
+Also left (found 2026-11-29, review of the fix for a constant read while its resolution waits; on binate main
+`bea49c260`): with `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M`, `type N struct { v int64;
+p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8 }` and `type X struct { b [K]uint8 }`, `const K = 16 +
+len(mv.h(K))` is "constant definition cycle involving `K`"; with `p *X` in place of `p *Box[X]` it compiles (19).
+K is first resolved inside Box[X]'s build, where the constant walk does not decide a method call's head
+(stepConstByName collects the reads of heads only outside an instance's build), so the call's arguments are
+taken as K's dependencies (likely; not traced).  Fix: decide such a head inside a build too.
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
 
@@ -1212,6 +1219,12 @@ the `.bni` build the batch's judgment -- a read of a variable being defined has 
 when a length is left without a value by it, directly or through a constant -- skip a variable being defined in the
 pre-walk, and report nothing more for a length reading a constant whose error is reported; a unit test per shape
 against its `.bn` twin.
+Also (found 2026-11-29, review of the fix for a constant read while its resolution waits; on binate main
+`bea49c260`): a `.bni` constant's walk does not take a `len` operand's head as all its value needs (stepBniConst's
+collectConstDeps collects no head reads), so `const K = 16 + len(F(K))`, with `func F(x int) [3]int`, is
+"constant definition cycle involving `K`" and "undefined: K"; `len(Pick(func() int { return K }))` is "undefined:
+K"; and `len([3]T2{})` with `type T2 struct { d [J]uint8 }` and `const J = K + 1` is a false cycle -- each compiles
+in a `.bn`.
 
 Related, in a `.bn`: `const K = len(V); var V T; type T [K]int` (the variable before the type) is "len argument must
 be slice or array" and "the initializer of constant `K` is not a constant expression" (V's type T is still being
