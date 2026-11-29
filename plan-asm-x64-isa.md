@@ -580,3 +580,17 @@ before opcodes the APX spec makes fault (rdtsc: map 1 row 3; movbe: REX2 then th
 rejects them, but GNU as turns `{rex2} jmp lbl` into a memory-indirect `jmp [lbl]` -- bnas should reject all three;
 2-operand cfcmov between registers is clang's store form and GNU as's load form (both valid); GNU as rejects imulzu
 at 64 bits, clang takes it.
+
+- Stage 6, before 6a: the bit instructions move into asm/x64/bits — landed binate `8e7bf670a` (2026-11-28; user:
+  "wait 20 minutes, then land"): Bt .. Bswap with their tests (and the cases of x64's other tests that used them);
+  x64 exports RegOk, OpSize, EmitSizePrefix and Imm8FieldOk (the imm8 check the shift counts share) for its
+  sub-packages; x64.bni 961 -> 934 lines.  Workspace CLAUDE.md's cone list has asm/x64/bits (`b7a1ed5`).  Next: 6a.
+  Seen scoping 6a (397,134-line sweep of 869 legacy mnemonics with r16-r31 in each operand and `{rex2}`, against the
+  same lines with r8-r15 to set aside the differences clang and GNU as already have): beyond the `{rex2}` cases
+  above, clang encodes `lods / stos / scas byte ptr [r16]` as the implicit [rsi] form (GNU as rejects; bnas should),
+  rejects 3DNow! with r16-r31 memory (GNU as takes it; AMD-only beside Intel-only APX: follow clang), and both
+  reject r16-r31 in the xsave family's memory, while clang still takes `{rex2} xsave` (GNU as rejects: follow GNU
+  as); `{rex2} test rax, 1` is clang's A9 (row A, faults) and GNU as's F7 /0 (follow GNU as); `{rex2} xbegin` is
+  clang's REX2 + C7 F8, which GNU as drops silently (follow clang, flag it).  GNU as 2.46 segfaults on `uwrmsr byte
+  ptr [r16], 1` (gassurvey.py now runs in chunks and isolates such lines).  AH..BH (20..23) must move out of 16..31
+  for R16..R31, to numbers 4..7 mod 8 (68..71), as the encoders take a register's field bits from its number.
