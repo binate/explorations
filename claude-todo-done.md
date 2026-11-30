@@ -7,6 +7,24 @@ across kinds shadows the old binding) the import shadows the type ("warning: typ
 import); existing values and code keep the old type"), and `g[int](1)` prints 3 (probed with bnis built from binate
 `a5770dc2f` and `b06d70bda`).  An import over a name a value may not take is rejected (binate `b06d70bda`).
 
+### Checking is quadratic in a package's number of declarations: types.Type's methods -- DONE (binate `cbe1d6227` + `3fcad9b54`, 2026-11-29, work-1; user chose "Split, then index", then "Land it" for each; the rest of the entry stays open)
+
+LookupMethod, AddMethod's duplicate check and SetOrAppendMethod scanned a type's Methods, and AddMethod
+copy-appended, so N methods on one type cost N^2.  types.bni was at 964 of its 1,000-line cap, so first `cbe1d6227`
+moved the REPL's internal-name functions (ReplShadowName, IsReplShadowName, ReplWrittenName, ReplDisplayName) into a
+leaf package, replname (ShadowName, IsShadowName, WrittenName, DisplayName; workspace CLAUDE.md lists it in the
+BUILDER cone), freeing 15 lines.  Then `3fcad9b54`: past 16 methods a type keeps a MethodIndex (opaque in types.bni,
+defined in types_method_index.bn): owned name copy -> place, appends through a vec the list views (amortized); valid
+for one Methods {data, len} view and one generation of the method sets, which the new types.RenameMethod advances --
+the four REPL sites that assigned a method's Name in place (supersession, undo, generic instance renames) call it.
+A list cut to 16 or fewer drops its index (the review found the old list kept alive otherwise);
+ResetPrimitiveMethods drops the primitives'.  20,000-method chain 1.29-1.42 s from 2.70-2.79 (about 7 s before the
+batch index), now about linear; cmd/bnc's IR, all 3,046 corpus programs and 362 multi-package tests identical;
+method conformance on LLVM and the VM, bnlint-self clean.  Tests: 8 types tests (TestMethodIndex*,
+TestResetPrimitiveMethodsDropsIndex), TestReplMethodVersionsOfManyMethods,
+TestReplGenericMethodVersionsOfManyMethods; checked to fail without RenameMethod's generation and with the
+supersession assigning Name.
+
 ### REPL: an import at the prompt rebound a name a generic type or interface is stashed under, an alias's or a forward type's, leaving the name two meanings — DONE (binate `b06d70bda`, 2026-11-29, work-6; user: "(then take on that older bug)"; landed on "wait 11 minutes, then land") (minor; found 2026-11-29, work-6, review of plan-repl-type-shadowing.md 8-3)
 
 After `interface Iter[T any] { Next() T }`, `import Iter "pkg/std/strings"` was accepted: `Iter.X` then named the
