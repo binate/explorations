@@ -677,6 +677,12 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   (legacy CODE_5 with a REX, CODE_4 without; map-4 CODE_6 at 16..64 bits; GNU ld relaxes them to mov r, imm32), in a
   commit of their own (user: "GNU as's, own commit (Recommended)").
 
+- x64.bni split before the MOVRS relocation commit (it stood at 976 / 1000) -- landed binate `d7be62a48`
+  (2026-11-30; user: "Atomics + mul/div (Recommended)", then "wait 4 minutes, then land"): asm/x64/atomic (XADD,
+  CMPXCHG, CMPXCHG8B / 16B) and asm/x64/muldiv (one-operand MUL / IMUL, DIV / IDIV, CBW .. CQO; x64 exports
+  EmitUnaryRM for it), LockNext staying in x64 (x64_lock.bn); x64.bni now 933 lines.  CLAUDE.md's cone list updated
+  (workspace 6e09ab3).
+
 Next: the MOVRS relocation commit (FIX_CODE5_* in x64.bni and the ELF writer: R_X86_64_CODE_5_GOTPCRELX 46,
 CODE_5_GOTTPOFF 47, CODE_5_GOTPC32_TLSDESC 48; Mach-O's X86_64_RELOC_GOT for the GOT one; MOVRS marking its GOT load
 relaxable at 32 / 64 bits (16 in map 4); tests against GNU as's output), then 6d (CCMP / CTEST, PUSH2 / POP2).
