@@ -7,6 +7,20 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
+### An untyped integer constant made an interface value is not checked against `int`: `testing.Println(1 << 63)` compiles and prints -9223372036854775808 — 🔴 OPEN (major: an ill-typed program accepted and run with a silently wrapped value; found 2026-11-29, temp-5, by a review of the fix for a bare member's shared error reported twice; reproduced on binate main `159501766`; pre-existing)
+
+`testing.Println(1 << 63)` (its parameter is `...*any`) and `testing.Println(9223372036854775808)` compile and
+print -9223372036854775808, `testing.Println(0xFFFFFFFFFFFFFFFF)` prints -1, and `var a *any = 1 << 63`
+compiles.  An untyped constant made an interface value takes its default type (spec §6.2 `const.default`), and
+one whose value does not fit the target's `int` cannot use that default and shall be given an explicit type
+(`const.default.int-width`): `x := 1 << 63` is rejected so ("cannot assign untyped int to int").  Likely cause
+(not traced): checkDefaultIntFits (checker_util.bn) runs only where a declaration's type is inferred (`x := e`,
+`var x = e`, `box(e)`, a switch tag), not where an untyped constant becomes an interface value (an argument, an
+assignment, a return, a composite literal's element).  On a 32-bit target, where `int` is 32 bits, a constant
+past 2^31 - 1 would wrap the same way (not checked).  Fix: check the default's fit wherever an untyped constant
+takes its default type for an interface value.  Test: none yet; a conformance error test per site, xfail until
+the fix.
+
 ### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🔴 OPEN (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
 
 - **Symptom**: on the arm32 conformance lanes (CI at binate `20e844b79` and `8e7bf670a`:
