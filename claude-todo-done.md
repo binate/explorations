@@ -1,3 +1,11 @@
+### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target — DONE (binate `8b15afd95`, 2026-11-30, work-3; user: "yes, and take on the arm32 failures")
+
+Instead of per-mode .error markers, 233 and its twin 232 size their element by the word: `[1 << (sizeof(int) * 8 -
+2)]T`, a quarter of the target's address space, so the two results are too large together on a 32-bit target as on
+a 64-bit one and one program keeps the test's point on both widths.  233 passed on builder-comp,
+builder-comp_native_arm32_baremetal and builder-comp_arm32_linux_int; 232 stays marked failing everywhere (its own
+bug).
+
 ### asm/parse's TestX64Apx fails on the 32-bit unit lanes: a 64-bit `jmpabs` immediate is "out of range" on a 32-bit host — DONE (binate `77a76fab9`, 2026-11-30, work-3; user: "yes, and take on the arm32 failures")
 
 parseX64Imm rejected an immediate that did not fit the host's int (intFits), a guard for IMUL's third operand only,
