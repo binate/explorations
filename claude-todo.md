@@ -2765,6 +2765,10 @@ the relocations a REX2 instruction's GOT and thread-local references take, R_X86
 CODE_4_GOTTPOFF / CODE_4_GOTPC32_TLSDESC (43..45: "unsupported relocation"), so an object with `mov r16, [rip +
 x@GOTPCREL]` (any r16..r31 or `{rex2}` GOT load) fails to link with `--linker bnld`; relaxing CODE_4_GOTPCRELX's MOV
 load as REX_GOTPCRELX's is the same rewrite (8B to 8D), the REX2 left in place.
+Found 2026-11-29 (plan-asm-x64-isa.md stage 6c1, APX's map 4, binate `e679947b8`), no wrong code: the same for the
+map-4 EVEX forms' R_X86_64_CODE_6_GOTPCRELX / CODE_6_GOTTPOFF (49, 50), which a relaxable GOT load (`{evex} add rax,
+[rip + x@GOTPCREL]`, an NDD one, IMUL's AF form) and `@GOTTPOFF` there take; a linker relaxing one must rewrite the
+map-4 opcode, the 62 prefix left in place.
 Found 2026-11-16 (review of plan-asm-x64-isa.md stage 1i, BMI / TBM / ADX / MOVBE / CRC32), no wrong code: a
 RIP-relative operand with no symbol (`[rip]`, `mov eax, [rip + 0x40]`, `lea rax, [rip - 8]`; clang `8b 05 40 00 00
 00`) is rejected ("rip-relative operand needs a symbol"), and so are `@PLT` / `@GOT` in a memory operand (`mov eax,
