@@ -583,9 +583,11 @@ call (CI wiring).
 - **Cause**: the REPL checks the declarations of a group (and of a line) one at a time, so shadowRedefinedTypes
   (check/check_repl_shadow.bn), whose loop reads each redefinition with the others' names bound to the new
   types, never sees two together: P's definition is read, and resolved, with Q still the old type.
-- **Fix**: run the shadowing pass over all of a group's (a line's) type and interface declarations before any
-  member is checked, so each redefinition reads the others as redefined -- the plan's "comparator modulo
-  mutual references (groups)" risk.
+- **Fix**: run the shadowing pass over all of a group's type and interface declarations before any member is
+  checked, so each redefinition reads the others as redefined -- the plan's "comparator modulo mutual
+  references (groups)" risk.  Decided 2026-11-30 (user: "option 1 sounds right"; plan-repl-type-shadowing.md):
+  a group's members are read together, as in a file, revising "Members in order" -- e2e
+  type-redefinition-group-in-order changes (U is shadowed too); a line's declarations stay entries of their own.
 
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 

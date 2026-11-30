@@ -178,7 +178,12 @@ Decisions:
   than a literal or a constant's name is not read, so such a redefinition shadows.
 - A prompt `type ( ... )` group (2026-11-28; user, asked how a group whose members redefine session types
   reads: "Members in order (Recommended)"): its members are checked one per line, in order, so a later member
-  reads an earlier member's new definition (e2e type-redefinition-group-in-order).
+  reads an earlier member's new definition (e2e type-redefinition-group-in-order).  Revised 2026-11-30 (user,
+  shown that in order a mutually recursive pair cannot be redefined -- each member reads the later ones' old
+  definitions, and retyping the group shadows both again every time -- and asked between members together, also
+  a line's type declarations together, or in order: "option 1 sounds right"): a group's members are read
+  together, as in a file -- a name of another member means its new definition -- and still checked one by one;
+  a line's declarations stay entries of their own.
 
 Steps:
 - 8-1: a non-generic type -- DONE (binate 6ceafe09c, 2026-11-28).  Checker: at the prompt, a `type T ...` over
