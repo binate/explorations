@@ -225,7 +225,10 @@ Steps:
     name.  The checker records each member's type when it resolves the member's receiver (GenericMethodEntry.
     TypeDecl; c.Generics.ImplDecls / ImplTypes for impls, kept past a .bni build's dropBniImpls) and answers
     Checker.GenericMemberType; IR-gen asks it once per stashed member (GenericMethodTypes / GenericImplTypes).
-  - 8-4b: a generic type over a generic type: an identical one keeps it; any other shadows it -- the new
+  - 8-4b -- DONE (binate 8cb1b5b0c, 2026-11-30; its review's two parked-declaration bugs fixed in it: a use of
+    `B[int]` waits for a parked redefinition of B, and a declaration parked on a field `B.x` is retried when a
+    redefinition adds it): a generic type over a generic type: an identical one keeps it; any other shadows it --
+    the new
     declaration is stashed under an internal name its instances are named from (`__repl<N>_Box[int]`), the
     session name's lookups find it, and the old one stays stashed for the records naming it (its instances, the
     generics declared before the shadow: decision 7).  Display `Box[int]`, `Box[int] (shadowed)`; the REPL warns
