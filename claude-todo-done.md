@@ -1,3 +1,15 @@
+### A constant first resolved inside an instance's build took its `len` operand's method call's arguments as dependencies: a false constant definition cycle — DONE (binate `897297bf8`, 2026-11-30, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", still open in claude-todo.md; landed on "wait 8 minutes, then land; let's fix the MAJOR next (go ahead after landing)")
+
+With `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M`, `type N struct { v int64; p *Box[X] }`,
+`type Box[T any] struct { a [sizeof(T)]uint8 }` and `type X struct { b [K]uint8 }`, `const K = 16 + len(mv.h(K))`
+was "constant definition cycle involving `K`"; with `p *X` it compiled (19).  K was first resolved inside
+Box[X]'s build, where stepConstByName did not collect the reads of its `len` operands' heads, so the method call's
+arguments were taken as K's dependencies.  Fix (binate `897297bf8`): the constant's walk decides those heads inside
+a build too; the layout reads it skips there and the result-alone path are unchanged.  Tests:
+TestResultAloneConstMethodHeadInBuild (a variable's method, one through a pointer, one of a variable with no
+declared type, an instance's method; a field's function value stays a cycle) and conformance
+spec/09-declarations-and-scope/204_const_len_head_method_in_build.
+
 ### `present` of a function's name or of a string literal is rejected, though its default type is one `present` takes — DONE (binate `c79378a6a` and `7d7aadc41`, docs `3b5fcb5`, 2026-11-30, work-7; user: "(a) sounds correct and consistent", "yes" to string literals; landed on "wait 12 minutes, then land" and "wait 4 minutes, then land")
 
 `present(q)` of a function `q`, `present(pa.F)`, `present(gen[int])`, `present(panic)` and `present("abc")` /

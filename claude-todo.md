@@ -322,16 +322,10 @@ asm/parse's TestX64Apx, entries of their own), not on time.
 
 The programs it was filed for (x1-x3 of explorations/plan-placeholder-reads.md) are right since binate
 `5568bf8c2`: x1 and x3 compile, and x2 is a cycle (spec decl.const.acyclic).  `const K = len(v.m(K))` with `var
-v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260`, and a group's member `A = len([iota +
-1]int{}) + len(f(B))` followed by a bare member `B` since binate `e2f9c012c` (claude-todo-done.md).
-Left (found 2026-11-29, review of the fix for a constant read while its resolution waits; on binate main
-`bea49c260`): with `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M`, `type N struct { v int64;
-p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8 }` and `type X struct { b [K]uint8 }`, `const K = 16 +
-len(mv.h(K))` is "constant definition cycle involving `K`"; with `p *X` in place of `p *Box[X]` it compiles (19).
-K is first resolved inside Box[X]'s build, where the constant walk does not decide a method call's head
-(stepConstByName collects the reads of heads only outside an instance's build), so the call's arguments are
-taken as K's dependencies (likely; not traced).  Fix: decide such a head inside a build too.
-Also left (found 2026-11-29, temp-5, probing the `.bni` fix for a constant undone with a build that waits; on
+v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260`, a group's member `A = len([iota +
+1]int{}) + len(f(B))` followed by a bare member `B` since binate `e2f9c012c`, and `const K = 16 + len(mv.h(K))`
+first resolved inside an instance's build since binate `897297bf8` (claude-todo-done.md).
+Left (found 2026-11-29, temp-5, probing the `.bni` fix for a constant undone with a build that waits; on
 binate main `e2f9c012c`): with `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order,
 `const K = 16 + len([3]T2{})` is "constant definition cycle involving `K`", though K's value needs only its
 `len` operand's head type, `[3]T2`, which needs T2's declaration, not its definition (as a signature needs only a
