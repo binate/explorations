@@ -596,35 +596,6 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### REPL: a group redefining mutually recursive types at the prompt binds one's field to the other's OLD type — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session — user: "then fix the group bug") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4b; reproduced with a bni built from main on 2026-11-29)
-
-- **Symptom**: after `type ( P struct { q @Q }; Q struct { p @P } )`, the group `type ( P struct { q @Q; x
-  int }; Q struct { p @P; y int } )` shadows both, but the new P's field q is the OLD Q: `var np @P = make(P)`
-  then `np.q = make(Q)` fails "cannot assign @Q to @Q (shadowed)", and `np.q.y` "undefined: y".  Declaring the
-  identical pair again shadows both again instead of keeping them.  The same for a pair on one line (`type P
-  ...; type Q ...`) and for generic pairs (`B[T]` / `C[T]`, since 8-4b).
-- **Cause**: the REPL checks the declarations of a group (and of a line) one at a time, so shadowRedefinedTypes
-  (check/check_repl_shadow.bn), whose loop reads each redefinition with the others' names bound to the new
-  types, never sees two together: P's definition is read, and resolved, with Q still the old type.
-- **Fix**: run the shadowing pass over all of a group's type and interface declarations before any member is
-  checked, so each redefinition reads the others as redefined -- the plan's "comparator modulo mutual
-  references (groups)" risk.  Decided 2026-11-30 (user: "option 1 sounds right"; plan-repl-type-shadowing.md):
-  a group's members are read together, as in a file, revising "Members in order" -- e2e
-  type-redefinition-group-in-order changes (U is shadowed too); a line's declarations stay entries of their own.
-
-### REPL: a declaration parked on a generic interface's name never resolves — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session, with plan-repl-type-shadowing.md 8-4c — user: "then work on 8-4c and 8-4d") (found 2026-11-30, work-6, designing 8-4c; reproduced with a bni built from main's tree)
-
-- **Symptom**: at the prompt, `func f(x *J[int]) int { return x.Get() }` parks (pending: J); after `interface J[T
-  any] { Get() T }` it stays parked, and a call `f(&s)` fails "function f is unresolved (pending: J)".  A bare
-  `var x I` over a generic interface I parks (pending: I) for good, where a file reports it undefined.
-- **Cause**: a generic interface binds no name in the package scope (only the generic stash holds it;
-  bni_view.bn's bniViewNames says so), and the retry sweep's keyBound (check/check_pending_retry.bn) asks the
-  scope, so the name a parked declaration misses is never bound.  A generic type binds a placeholder, so the
-  same with `type J[T any]` resolves.
-- **Fix**: 8-4c binds a session generic interface's name in the session scope (its versions are what keep code
-  declared before a shadow on the old interface), which binds the key; a bare use of the binding is rejected,
-  as a generic type's placeholder's is.  Tests with 8-4c.
-
 ### Checker: a generic interface declaring two methods of one name is accepted — 🔴 OPEN (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
 
 - **Symptom**: `interface Z[T any] { Get() T; Get() int }` compiles, used (`func use(z *Z[int]) int`) or not;
@@ -671,29 +642,6 @@ call (CI wiring).
 - **Fix**: give an instance of a session generic its generic's version (the placeholder's ReplVersion, numbered 1
   when it is first shadowed, as shadowSessionType does), and write ` #k` after "shadowed" when
   ReplVersionedTypeName writes it.
-
-### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
-
-claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
-type: "existing instances retain the old layout/type definition".  Until binate `8ba473042` a
-redefinition was silently ignored by the checker (collectTypeDecl returned early on a filled named type)
-while IR-gen registered a second `main.T`; since then `type T …` over a bound type is rejected ("cannot
-redefine type T", check/check_pending_tentative.bn rejectTypeRedefinitions; user chose this until
-shadowing lands).  Shadowing needs a type identity that tells the two T's apart through the checker
-(named-type identity is by qualified name today), IR-gen's type registries (lookupStructIdx returns the
-first `main.T`) and the destructor / copy helper names.
-
-The same holds for interfaces, and for a declaration of another kind over a type's or an interface's
-name, or a type or interface over another kind of name (`interface Sizer {…}`, `const Sizer = 1`,
-`interface Sizer {…}` again): IR-gen's registries keep the first registration, so without the rejection
-a conversion dispatched through the stale interface (wrong code).  These are rejected at the prompt too
-("cannot redefine interface Sizer as a constant"; user: "(a) is fine for now, though maybe (b) should be
-a todo" — (b) being cross-kind shadowing, like type shadowing).  Shadowing them needs the same
-generation-distinct identity through the checker's and IR-gen's registries.
-
-Progress (plan-repl-type-shadowing.md stage 8): a non-generic type (8-1, binate `6ceafe09c`) and an
-interface (8-2, binate `8145c9f42`) redefined at the prompt shadow the old one now, and so does a
-redefinition across kinds (8-3, binate `a5770dc2f`); generic types (8-4) are still rejected.
 
 ### The conformance runner has no compile-size / compile-memory guard — one pathological test can exhaust the machine — 🔴 OPEN (split out of the 1301 whole-array-load entry, 2026-09-28, work-1; user: "yes, keep the 1301 suggestion as its own todo")
 

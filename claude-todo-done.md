@@ -1,3 +1,53 @@
+### REPL: a group redefining mutually recursive types at the prompt bound one's field to the other's OLD type — DONE (binate `6cf3a8d2e`, 2026-11-30, work-6; user: "then fix the group bug")
+
+After `type ( P struct { q @Q }; Q struct { p @P } )`, the group `type ( P struct { q @Q; x int }; Q struct { p @P;
+y int } )` shadowed both, but the new P's field q was the OLD Q (`np.q = make(Q)`: "cannot assign @Q to @Q
+(shadowed)"), and the identical pair typed again shadowed both again.  The REPL checked a group's members one at a
+time, so each read the later members' old definitions.  Decided 2026-11-30 (user: "option 1 sounds right";
+plan-repl-type-shadowing.md): a group's members are read together, as in a file.  Fix (binate `6cf3a8d2e`): while
+a prompt type group is checked, the checker knows the later members' names (Checker.SetGroupLater); a member that
+uses one parks until it is declared (checkOrPark, retryGroup), a member waits for a later one that shadows a
+predeclared name, and a group that stops at a failing member retries the members waiting on it.  A line's
+declarations stay entries of their own.  Tests: check_repl_group_test.bn, repl decl_group_test.bn, e2e
+type-redefinition-group-together (in place of type-redefinition-group-in-order) and type-redefinition-group-mutual.
+
+### REPL: a declaration parked on a generic interface's name never resolved — DONE (binate `f91babd0e`, 2026-11-30, work-6, with plan-repl-type-shadowing.md 8-4c; user: "then work on 8-4c and 8-4d")
+
+At the prompt `func f(x *J[int]) int { return x.Get() }` parked (pending: J) and stayed parked after `interface
+J[T any] { Get() T }`, and a bare `var x I` over a generic interface parked for good: a generic interface bound no
+name in the package scope, and the retry sweep asks the scope.  Fix (binate `f91babd0e`, 8-4c): the session binds a
+generic interface's name to a placeholder (bindGenericIface), which binds the key, and a bare use is rejected
+("generic interface used without type arguments").  Tests: TestReplGenericIfaceForwardResolves and
+TestReplGenericIfaceBareRejected (check_repl_shadow_generic_iface_test.bn).  In a file a generic interface still
+binds no name (open entry "in a file a generic interface binds no name").
+
+### REPL redefinition of types and interfaces, and across kinds, was rejected: shadowing (the design) was not implemented — DONE (binate `6ceafe09c`, `8145c9f42`, `a5770dc2f`, `495e60106`, `8cb1b5b0c`, `f91babd0e`, `04461a0f8` and `36b765ba9`, 2026-11-28 .. 2026-11-30, work-6; user: "let's do item 7 then")
+
+claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
+type: "existing instances retain the old layout/type definition".  Until binate `8ba473042` a
+redefinition was silently ignored by the checker (collectTypeDecl returned early on a filled named type)
+while IR-gen registered a second `main.T`; since then `type T …` over a bound type is rejected ("cannot
+redefine type T", check/check_pending_tentative.bn rejectTypeRedefinitions; user chose this until
+shadowing lands).  Shadowing needs a type identity that tells the two T's apart through the checker
+(named-type identity is by qualified name today), IR-gen's type registries (lookupStructIdx returns the
+first `main.T`) and the destructor / copy helper names.
+
+The same holds for interfaces, and for a declaration of another kind over a type's or an interface's
+name, or a type or interface over another kind of name (`interface Sizer {…}`, `const Sizer = 1`,
+`interface Sizer {…}` again): IR-gen's registries keep the first registration, so without the rejection
+a conversion dispatched through the stale interface (wrong code).  These are rejected at the prompt too
+("cannot redefine interface Sizer as a constant"; user: "(a) is fine for now, though maybe (b) should be
+a todo" — (b) being cross-kind shadowing, like type shadowing).  Shadowing them needs the same
+generation-distinct identity through the checker's and IR-gen's registries.
+
+Done (plan-repl-type-shadowing.md, plan-irgen-checker-types.md stage 8): a non-generic type (8-1, binate
+`6ceafe09c`), an interface (8-2, binate `8145c9f42`), a redefinition across kinds (8-3, binate `a5770dc2f`) and
+generic types and interfaces (8-4: 8-4a `495e60106`, 8-4b `8cb1b5b0c`, 8-4c `f91babd0e`, 8-4d `04461a0f8` and
+`36b765ba9`) redefined at the prompt shadow the old definition, or keep it when identical; values and code made
+before keep the old one.  Aliases and forward declarations stay rejected.  Two questions asked 2026-11-29 are open
+in the plan: whether an `any` parent counts for an interface's identity, and whether a function shadowed by a type
+or an interface should warn.
+
 ### A constant first resolved inside an instance's build took its `len` operand's method call's arguments as dependencies: a false constant definition cycle — DONE (binate `897297bf8`, 2026-11-30, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", still open in claude-todo.md; landed on "wait 8 minutes, then land; let's fix the MAJOR next (go ahead after landing)")
 
 With `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M`, `type N struct { v int64; p *Box[X] }`,

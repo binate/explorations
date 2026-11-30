@@ -183,7 +183,9 @@ Decisions:
   definitions, and retyping the group shadows both again every time -- and asked between members together, also
   a line's type declarations together, or in order: "option 1 sounds right"): a group's members are read
   together, as in a file -- a name of another member means its new definition -- and still checked one by one;
-  a line's declarations stay entries of their own.
+  a line's declarations stay entries of their own.  Done (binate 6cf3a8d2e, 2026-11-30): a member that uses a
+  later member's name waits for it, so a mutually recursive pair is redefined together, and the same group typed
+  again keeps both.
 
 Steps:
 - 8-1: a non-generic type -- DONE (binate 6ceafe09c, 2026-11-28).  Checker: at the prompt, a `type T ...` over
@@ -211,7 +213,8 @@ Steps:
   as a type or a receiver is recorded even when the name is a value now, so a declaration typed after a parked
   redefinition across kinds waits for it.  Open, asked 2026-11-29: whether a function shadowed by a type or an
   interface should warn (it does not, as when an import, a variable or a constant shadows one).
-- 8-4: generic types (decision 7 above: in scope; the instance cache and stashes key by declaration --
+- 8-4: generic types -- DONE (2026-11-30: 8-4a .. 8-4d below; "today" below means before 8-4)
+  (decision 7 above: in scope; the instance cache and stashes key by declaration --
   stashedGenericDecl's identity match, 5d-2 review note).  Today every generic redefinition is rejected, an
   identical one too ("cannot redefine type Box"), and so is every across-kinds case naming a generic type or
   interface; a method of a generic type typed again replaces it.  Decisions (2026-11-29; user, asked whether
@@ -257,10 +260,12 @@ Steps:
       reading the old's parameter at its position; the constraints likewise.  A kept declaration is not stashed
       again.  Display: the old generic's instances are marked shadowed (`Box[int] (shadowed)`), those made of
       it after the shadow too.
-  - 8-4c: a generic interface over a generic interface, as 8-2 (the same methods and parents, each in any
-    order, keep it).
-  - 8-4d: across kinds: a generic type or interface over a value, an import, a non-generic type or interface or
-    the other generic kind, and the reverse (an import over a stashed generic, rejected since binate
+  - 8-4c -- DONE (binate f91babd0e, 2026-11-30): a generic interface over a generic interface, as 8-2 (the
+    same methods and parents, each in any order, keep it).  The session binds a generic interface's name to a
+    placeholder (bindGenericIface), so a declaration parked on it resolves, and a bare use is rejected.
+  - 8-4d -- DONE (binate 04461a0f8 and 36b765ba9, 2026-11-30): across kinds: a generic type or interface over
+    a value, an import, a non-generic type or interface or the other generic kind, and the reverse (an import
+    over a stashed generic, rejected since binate
     `b06d70bda`, shadows it then); a type or an interface over a generic function's name and a generic function
     over a type's or an interface's.  Aliases and forward declarations stay rejected (8-1).
     Today each of these is rejected ("cannot redefine type B as a variable", "... interface G as a type",
@@ -284,5 +289,6 @@ Steps:
       function and its instances out of the way: ShadowReplFunc), and a generic function over a type or an
       interface shadows it as a function does (valueShadowsType).  "Type" read to include a generic type or
       interface here, both ways.
-    Commits: 8-4d-1, generic types and interfaces across kinds (values, imports, types, interfaces, the other
-    generic kind); 8-4d-2, generic functions with types, interfaces and generics of either kind.
+    Commits: 8-4d-1 (binate 04461a0f8), generic types and interfaces across kinds (values, imports, types,
+    interfaces, the other generic kind); 8-4d-2 (binate 36b765ba9), generic functions with types, interfaces
+    and generics of either kind.
