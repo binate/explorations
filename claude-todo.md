@@ -644,6 +644,21 @@ call (CI wiring).
 - **Fix**: a head whose name resolves to a local or a type parameter is not that generic: report it (as for a
   non-generic name used as a head), in a file and at the REPL alike.
 
+### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced with a bni built from main's tree)
+
+- **Symptom**: a file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiles, `x` the
+  predeclared `int`; `decl.scope.levels` makes a top-level name visible throughout the package, shadowing a
+  universe name (so `int` should name the generic interface there, and `var x int` be an error).  A generic
+  type of that name does bind its name (preRegisterTypeNames), and the use is "generic type used without type
+  arguments".  A bare use of a generic interface's name in a file reports "undefined: I".  At the REPL the
+  session's program now binds its generic interfaces (8-4c, bindGenericIface), so the same main file runs with
+  `bni ff.bn` but fails with `bni --repl -main-file ff.bn` ("generic interface used without type arguments").
+- **Cause**: preRegisterInterfaces only stashes a generic interface; bniViewNames (check/bni_view.bn) documents
+  the gap ("A generic interface has no package-scope binding to reach").
+- **Fix**: bind a generic interface's name in every package scope, as a generic type's is, bare uses rejected
+  -- 8-4c's bindGenericIface outside the REPL too, and bniViewNames defining the generic interfaces as it does
+  the generic types.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
