@@ -422,6 +422,24 @@ struct with `[0]uint8` (`n.p = &x`, x an A[int], is "cannot assign *struct { a [
 frame that can wait, unlike a generic type's instance (check/check_layout_wait.bn).  Fix: let the alias target's
 resolution wait as an instance's build does, and be resolved again once the layout is built, with a unit test.
 
+### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
+
+With a package `pkg/gq` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int)
+[3]int`, a main package declaring, in this order, `type N struct { v int64; p *gq.Box[X] }`, `type X struct { b
+[K]uint8 }`, `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M` and `const K = 16 + len(mv.h(0))`
+is "undefined: h" at the call.  With `p *X` it compiles (19), and so does the program with Box declared in main, or
+with a function `hf` called in place of the method.  K is first resolved inside gq.Box[X]'s build, which sets
+`c.curPkgPath` to pkg/gq (check_generic_populate.bn), and enterPackageDecl does not set it back for the constant
+resolved on demand there; batchMethodOnDemand (check_decl_batch_method.bn) defines a method on demand only while
+`curPkgPath` is the batch's package, so h is not found (likely, from reading those lines; not traced).  With
+`len(mv.h(K))` it is "constant definition cycle involving `K`" as well.  With the receiver the instance being
+built, `var bw gq.Box[X]`, `len(bw.H(0))` is "cyclic type definition involving `Box`" and `len(bw.H(K))` a constant
+cycle; both compile without the build and with Box declared in main (cause not traced; it may differ).  The note
+about `curPkgPath` at the end of "A deferred early read of a variable leaves the function instances its check built
+cached" is the first case.  Fix: resolving one of the batch's declarations on demand makes the batch's package
+current (enterPackageDecl, leavePackageDecl), then trace the instance-receiver case; a conformance test of each
+form, with the package under the test.
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
