@@ -611,6 +611,19 @@ call (CI wiring).
   a group's members are read together, as in a file, revising "Members in order" -- e2e
   type-redefinition-group-in-order changes (U is shadowed too); a line's declarations stay entries of their own.
 
+### REPL: a declaration parked on a generic interface's name never resolves — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session, with plan-repl-type-shadowing.md 8-4c — user: "then work on 8-4c and 8-4d") (found 2026-11-30, work-6, designing 8-4c; reproduced with a bni built from main's tree)
+
+- **Symptom**: at the prompt, `func f(x *J[int]) int { return x.Get() }` parks (pending: J); after `interface J[T
+  any] { Get() T }` it stays parked, and a call `f(&s)` fails "function f is unresolved (pending: J)".  A bare
+  `var x I` over a generic interface I parks (pending: I) for good, where a file reports it undefined.
+- **Cause**: a generic interface binds no name in the package scope (only the generic stash holds it;
+  bni_view.bn's bniViewNames says so), and the retry sweep's keyBound (check/check_pending_retry.bn) asks the
+  scope, so the name a parked declaration misses is never bound.  A generic type binds a placeholder, so the
+  same with `type J[T any]` resolves.
+- **Fix**: 8-4c binds a session generic interface's name in the session scope (its versions are what keep code
+  declared before a shadow on the old interface), which binds the key; a bare use of the binding is rejected,
+  as a generic type's placeholder's is.  Tests with 8-4c.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
