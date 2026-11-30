@@ -267,12 +267,13 @@ Steps:
     "... type Q" for `type Q[T any]` over `type Q struct`, "... function gf as a type", "... type W as an
     import").  Design (2026-11-30):
     - At the REPL a generic's unqualified lookup (lookupGenericTypeDeclPkg, lookupGenericIfaceDeclPkg) is decided
-      by the name's session binding when the name resolves to it (in the scope being checked, a view as of a
-      generation included): a placeholder of a generic of the kind looked up names its stash entry, by the
-      placeholder's name, plain or internal; any other binding -- a value, an import, a type, an interface, the
-      other generic kind -- means no generic of that kind (the one it shadowed stays stashed for the code
-      declared before, whose view reads the old placeholder).  A local or a type parameter of the name, or no
-      binding, keep today's lookup by name.
+      by the session's binding of the name as the scope being checked sees it (a view as of a generation
+      included; sessionScopeLookup): a placeholder of a generic of the kind looked up names its stash entry, by
+      the placeholder's name, plain or internal; any other binding -- a value, an import, a type, an interface,
+      the other generic kind -- means no generic of that kind (the one it shadowed stays stashed for the code
+      declared before, whose view reads the old placeholder).  A local or a type parameter of the name is passed
+      over, as a head is in a file (8-4c's review: a local led the old lookup by name to a shadowed version; the
+      file behavior is itself a bug, filed 2026-11-30); no binding keeps the lookup by name.
     - A generic type or interface over another kind binds the name to its placeholder as a type over another kind
       does (shadowAcrossKinds): under an internal name when the session ever bound the name to a type or an
       interface (a generic's placeholder included: everSessionTypeName), and is stashed under that name.  Another
