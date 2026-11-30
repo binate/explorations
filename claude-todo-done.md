@@ -1,3 +1,12 @@
+### asm/parse's TestX64Apx fails on the 32-bit unit lanes: a 64-bit `jmpabs` immediate is "out of range" on a 32-bit host — DONE (binate `77a76fab9`, 2026-11-30, work-3; user: "yes, and take on the arm32 failures")
+
+parseX64Imm rejected an immediate that did not fit the host's int (intFits), a guard for IMUL's third operand only,
+which Imul3 narrowed to an int; every other caller passes the value on in an int64 operand whose encoder checks its
+range, as it already did on a 64-bit host.  The check went and IMUL takes its immediate as an operand (Imul3Op with
+Imm64), so a 32-bit host reads and checks every x86-64 immediate as a 64-bit one does.  A new test (jmpabs with a
+64-bit address, IMUL / INT immediates past 32 bits) and TestX64Apx failed on the arm32 Linux unit lane without the
+change and passed with it.
+
 ### An untyped integer constant made an interface value, or passed to `__c_call`, was not checked against `int`: `testing.Println(1 << 63)` printed -9223372036854775808 — DONE (binate `252d2b31f`, 2026-11-30, temp-5; part of "An untyped integer constant in an index, a slice bound, ... is not checked against `int`", still open in claude-todo.md; landed on "wait 4 minutes, then land; we'll talk about shift count next")
 
 `testing.Println(1 << 63)` (its parameter is `...*any`) printed -9223372036854775808,

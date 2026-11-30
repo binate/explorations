@@ -37,17 +37,6 @@ there (a question for the user).
   markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
   (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
 
-### asm/parse's TestX64Apx fails on the 32-bit unit lanes: a 64-bit `jmpabs` immediate is "out of range" on a 32-bit host — 🟡 IN PROGRESS (claimed 2026-11-30, work-3; user: "yes, and take on the arm32 failures") (MAJOR: main's CI is red on the unit arm32 lanes, which hides any other arm32 failure; found 2026-11-30, work-3, reading CI)
-
-- **Symptom**: on the unit builder-comp_arm32_linux and builder-comp_arm32_baremetal lanes (every completed run since
-  binate `6ba0e65cc`, 2026-11-29), pkg/binate/asm/parse's TestX64Apx fails with ``jmpabs 0x1122334455667788`:
-  rejected: test.s:1: error: jmpabs immediate out of range`; it is the only failure in each lane.  The test came in
-  with APX's REX2 (binate `94c727fc9`, plan-asm-x64-isa.md stage 6a).
-- **Cause (likely, not yet read through)**: the immediate is parsed or range-checked at the host's `int` width
-  (parseX64ImmOperand, asm/parse/x64_apx.bn), which is 32 bits when the assembler runs on a 32-bit host, so it
-  cannot take jmpabs's 64-bit address there -- an assembler bug on 32-bit hosts, not only a test one.
-- **Fix**: parse and check the immediate as int64 / uint64 whatever the host, and run the test on a 32-bit lane.
-
 ### A 16-bit map-4 MOVRS with `@GOTTPOFF` is relocated R_X86_64_CODE_6_GOTTPOFF, which GNU ld relaxes into a 32-bit
 MOV -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Reject, in MOVRS commit (Recommended)") (MAJOR: silent
 wrong code at link time; found 2026-11-30, work-2, the MOVRS relocation work; on
