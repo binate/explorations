@@ -58,7 +58,8 @@ pins that as a defined overshift (`expr.shift.overshift`): the two rules disagre
 - **Fix**: parse and check the immediate as int64 / uint64 whatever the host, and run the test on a 32-bit lane.
 
 ### A 16-bit map-4 MOVRS with `@GOTTPOFF` is relocated R_X86_64_CODE_6_GOTTPOFF, which GNU ld relaxes into a 32-bit
-MOV -- 🔴 OPEN (MAJOR: silent wrong code at link time; found 2026-11-30, work-2, the MOVRS relocation work; on
+MOV -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Reject, in MOVRS commit (Recommended)") (MAJOR: silent
+wrong code at link time; found 2026-11-30, work-2, the MOVRS relocation work; on
 binate main since `cae022243`, through `e679947b8`'s map-4 relocation rule)
 - Symptom: `movrs r16w, word ptr [rip + x@GOTTPOFF]` (or `{evex} movrs ax, word ptr [rip + x@GOTTPOFF]`) assembles
   with R_X86_64_CODE_6_GOTTPOFF, and GNU ld 2.46, linking an executable that defines x, relaxes it into `mov r16d,
