@@ -230,6 +230,25 @@ Steps:
     receiver re-resolved in the defining scope (copyGenericMethod, resolveImplForArgs), batchGenericOf,
     sessionTypeName's pending keys, and in IR-gen the source-level instantiation (lookupGenericTypeDeclPkg)
     and instMethodDecl's receiver copy.
+    Design (2026-11-30):
+    - The session name binds a generic type's placeholder (preRegisterTypeNames), a scope binding the session
+      versions (noteRebinding), so the shadow rebinds the name, as 8-1 does a type's (shadowRedefinedTypes): to
+      a new placeholder named `__repl<N>_Box` (ShadowName), which the new declaration is stashed under.  The REPL
+      then warns as for a type (ShadowedBinding: "type Box shadowed (incompatible definition); ...").
+    - The generic type stash gets a name per entry (beside TypeDeclPkgs): the name its instances are named from
+      (mangleInstantiatedName) and lookups match -- d.Name, or the internal name.  An unqualified lookup at the
+      REPL (lookupGenericTypeDeclPkg, so lookupGenericHead and the sites above that go through it) reads the
+      name's binding in the scope it resolves in: a placeholder with an internal name names the stash entry of
+      that name.  As the binding is versioned, a generic declared before the shadow (its view) reads the old
+      placeholder, so the old declaration: decision 7 with no more machinery.  isGenericTypePlaceholder accepts a
+      placeholder whose written name (replname.WrittenName) is the binding's.
+    - IR-gen names an instance from the checker's name for the generic (genericRegName: RegisteredDeclName
+      answers for a type too, the stash name).
+    - Identical (kept): read by lookups alone, as 8-1 does (typeExprIs), the new definition against the old
+      declaration's resolved with its type parameters abstract, each of the new declaration's parameter names
+      reading the old's parameter at its position; the constraints likewise.  A kept declaration is not stashed
+      again.  Display: the old generic's instances are marked shadowed (`Box[int] (shadowed)`), those made of
+      it after the shadow too.
   - 8-4c: a generic interface over a generic interface, as 8-2 (the same methods and parents, each in any
     order, keep it).
   - 8-4d: across kinds: a generic type or interface over a value, an import, a non-generic type or interface or
