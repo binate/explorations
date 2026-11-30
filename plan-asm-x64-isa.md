@@ -662,7 +662,24 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   bnas takes (GNU as's `{nf}` imul r, imm and `{nf} imulzu`, the clr alias, earlier stages'), 29 differ (setcc's
   disp8, URDMSR, earlier stages').  x64.bni is at 976 / 1000 lines: its split was put to the user at landing.
 
-Next: 6c2, the map-4 forms of the legacy 0F 38 / CET / MSR / VMX instructions (ADX with NDD, MOVBE incl. its
-register-register form, CRC32, MOVRS, the remote atomics, URDMSR / UWRMSR's register forms (Intel's operand order),
-INVPCID / INVEPT / INVVPID, MOVDIRI / MOVDIR64B, ENQCMD(S), WRSS / WRUSS): table entries in x64Map4Form (map 2), and
-the encoders' R16..R31 / `{rex2}` refusals (gpext emit0F38, sys emitMsrReg ..) giving way to the map-4 form.
+- Stage 6c2 (map 4 for the legacy 0F 38 instructions) -- landed binate `cae022243` (2026-11-30; user: "yes"):
+  x64Map4Form38 (map 2, the instructions of one opcode told apart by their legacy prefixes), x64Map4Form taking the
+  prefixes as a set; apx.Map4Egpr / Map4Only (R16..R31 ask for the form; `{rex2}` refused, clearing the request; a
+  66 written before refused) called from gpext emit0F38, CET's WRSS / WRUSS, MOVDIRI / MOVDIR64B / ENQCMD(S),
+  INVPCID, INVEPT / INVVPID and the MSR register forms; MOVBE between registers (61, clang's store form); ADCX /
+  ADOX NDD in the parser; data16 folded into pp before the implicit forms (x64Map4LegacyAhead), as GNU as.  A 66
+  before a byte operation's map-4 form (MOVRS r8, CRC32 r/m8, and 6c1's byte ALU / shift / unary forms) is now the
+  operand-size error (GNU as writes pp 66 there, which neither objdump decodes).  Review (one agent): data16's 66
+  written before the EVEX prefix of an implicit form (fixed), the byte forms' 66 (fixed), a reject test passing for
+  the wrong reason, the request left after a `{rex2}` refusal, docs.  Against clang, 27,343 of the 27,394 sweep
+  lines for these instructions agree; the rest are decided (URDMSR's operand order, MOVDIR64B / ENQCMD(S) `zmmword
+  ptr`, `{rex2}`).  Decided at review time: MOVRS's GOT / GOTTPOFF loads to take GNU as's relaxable relocations
+  (legacy CODE_5 with a REX, CODE_4 without; map-4 CODE_6 at 16..64 bits; GNU ld relaxes them to mov r, imm32), in a
+  commit of their own (user: "GNU as's, own commit (Recommended)").
+
+Next: the MOVRS relocation commit (FIX_CODE5_* in x64.bni and the ELF writer: R_X86_64_CODE_5_GOTPCRELX 46,
+CODE_5_GOTTPOFF 47, CODE_5_GOTPC32_TLSDESC 48; Mach-O's X86_64_RELOC_GOT for the GOT one; MOVRS marking its GOT load
+relaxable at 32 / 64 bits (16 in map 4); tests against GNU as's output), then 6d (CCMP / CTEST, PUSH2 / POP2).
+Note: a GOTTPOFF reference on a map-4 instruction other than ADD / MOVRS takes CODE_6_GOTTPOFF by encoding (clang
+plain; GNU as rejects @GOTTPOFF there); GNU ld rejects either in an executable and links both in a shared object, so
+it is no link-breaking difference.
