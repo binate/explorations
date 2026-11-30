@@ -351,16 +351,6 @@ which resolves K again once W has its type; check_const_pending_test.bn's TestPe
 Fix: the plan's step 5 (3.6), with that test made to expect the cycle; a conformance error test, xfailed until
 then.
 
-### A bare const-group member's copy checked inside its explicit member's own check reports a shared error twice — 🟡 IN PROGRESS (claimed 2026-11-29, temp-5; user: "then take on that one piece, and then the things you filed") (minor: a duplicated diagnostic on an invalid program; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
-
-With `func gi[T any](x T) [3]int`, `const ( A = len([iota + 1]int{}) + len(gi(B)); B )` reports "constant
-definition cycle involving `A`" and "generic function requires type arguments" twice: at B and at A's
-initializer.  The cycle and the error are right (`gi(B)` names no type arguments, so it has no head, and A's
-value needs B, which repeats A).  B's copy of A's initializer is checked inside A's own check, before A's
-operand reports its error, so the copy's error is not dropped as one the initializer reported
-(claimErrors, check_const_bare.bn).  Fix (to design): an error a copy shares with its explicit member is
-reported once whichever is reported first.  Test: none yet.
-
 ### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🔴 OPEN (minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
 `var V S` with `type S struct { y uint8; x [len(bit_cast([8]uint8, V))]uint8 }` compiles and prints 8 and 9: a

@@ -1,3 +1,19 @@
+### A bare const-group member's copy checked inside its explicit member's own check reported a shared error twice — DONE (binate `51ec64e9f`, 2026-11-29, temp-5)
+
+With `func gi[T any](x T) [3]int`, `const ( A = len([iota + 1]int{}) + len(gi(B)); B )` reported "constant
+definition cycle involving `A`" and "generic function requires type arguments" twice: at B and at A's initializer.
+A's check resolves B, so B's copy of A's initializer was checked first, claimed the shared error at B
+(claimErrors, check_const_bare.bn), and A then reported it at its own node.  The same happened for an operand
+checked later that B's copy queued first (`undefined: u` twice) and on the `.bni` path.  Since `51ec64e9f` an
+error a copy claims records the nodes it was found at (CheckError.ClaimedFrom); two reports of one error merge
+their nodes, and a merge with a report not claimed is not claimed (mergedClaims).  settleClaimedErrors, run once a
+batch's `len` operands are drained (drainLenChecks) and once a `.bni` is built (endBniBuild), drops a claimed error
+the explicit member reported at each of those nodes.  So a shared error is reported once, at the initializer,
+whichever member is checked first, and an error of B's own stays at B (the review found that the first version
+dropped it when its message matched a shared one).  Tests: TestBareMemberSharedErrorOnce and
+TestBareMemberOwnErrorBesideShared (check_const_bare_test.bn).  The rule that a merge with a report not claimed is
+not claimed has no test: neither the review nor I found a program where it changes the output.
+
 ### REPL: an import silently replaced a session type of the same name — DONE (fixed by binate `a5770dc2f`, plan-repl-type-shadowing.md 8-3, 2026-11-29, work-6; found 2026-11-22, work-6, review of the import-name versioning)
 
 At the prompt `type qb struct { v int }`, `func g[X any](x X) int { var q qb; q.v = 3; return q.v }`, then an
