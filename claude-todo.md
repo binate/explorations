@@ -21,7 +21,7 @@ past 2^31 - 1 would wrap the same way (not checked).  Fix: check the default's f
 takes its default type for an interface value.  Test: none yet; a conformance error test per site, xfail until
 the fix.
 
-### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🔴 OPEN (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
+### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🟡 IN PROGRESS (claimed 2026-11-30, work-3; user: "yes, and take on the arm32 failures") (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
 
 - **Symptom**: on the arm32 conformance lanes (CI at binate `20e844b79` and `8e7bf670a`:
   builder-comp_native_arm32_linux, builder-comp_native_arm32_baremetal, builder-comp_arm32_linux,
@@ -36,7 +36,7 @@ the fix.
   markers for the 32-bit modes (run.sh's per-mode overrides), keeping the test's point there if the program can
   (results of `[1 << 30]T` are too large together on 32-bit only).  Do 232 the same way.
 
-### asm/parse's TestX64Apx fails on the 32-bit unit lanes: a 64-bit `jmpabs` immediate is "out of range" on a 32-bit host — 🔴 OPEN (MAJOR: main's CI is red on the unit arm32 lanes, which hides any other arm32 failure; found 2026-11-30, work-3, reading CI)
+### asm/parse's TestX64Apx fails on the 32-bit unit lanes: a 64-bit `jmpabs` immediate is "out of range" on a 32-bit host — 🟡 IN PROGRESS (claimed 2026-11-30, work-3; user: "yes, and take on the arm32 failures") (MAJOR: main's CI is red on the unit arm32 lanes, which hides any other arm32 failure; found 2026-11-30, work-3, reading CI)
 
 - **Symptom**: on the unit builder-comp_arm32_linux and builder-comp_arm32_baremetal lanes (every completed run since
   binate `6ba0e65cc`, 2026-11-29), pkg/binate/asm/parse's TestX64Apx fails with ``jmpabs 0x1122334455667788`:
