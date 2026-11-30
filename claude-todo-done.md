@@ -1,3 +1,18 @@
+### REPL: an import at the prompt rebound a name a generic type or interface is stashed under, an alias's or a forward type's, leaving the name two meanings — DONE (binate `b06d70bda`, 2026-11-29, work-6; user: "(then take on that older bug)"; landed on "wait 11 minutes, then land") (minor; found 2026-11-29, work-6, review of plan-repl-type-shadowing.md 8-3)
+
+After `interface Iter[T any] { Next() T }`, `import Iter "pkg/std/strings"` was accepted: `Iter.X` then named the
+package while `Iter[int]` still read the stashed generic interface.  Over an alias or a forward-declared type the
+import shadowed it, where a variable declaration over either is rejected.  Checker.RegisterReplImport rebound the
+alias whatever the session bound or stashed under it.
+
+Fix: an import takes its name as a variable does, so it is rejected where a variable declaration would be ("cannot
+redefine interface Iter as an import"), before anything loads; an import group with a rejected spec binds none of
+its specs.  Checker.ReplImportError (check_redefinition.bn) gives the error by the rule a value declared over a
+type or an interface follows (valueShadowsType, shared with redefinesAcrossKinds); the REPL's importSpecs reports
+it (rejectImports) before loading.  Over any other name -- a type or an interface a value may shadow, a variable,
+a constant, a function (a generic one too), an import -- an import still shadows the binding.  Tests:
+TestReplImportRedefinition, TestImportAlias, e2e/repl.sh case import-rejected-where-a-variable-is.
+
 ### A `.bni` constant read while its resolution waits for a layout was never resolved: "undefined" for a valid program, and a real cycle unreported — DONE (binate `159501766`, 2026-11-29, temp-5; user: "then take on that one piece"; landed on "wait 7 minutes, then land")
 
 In a `.bni` of a package q that main imports: `func F(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type
