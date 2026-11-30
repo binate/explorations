@@ -221,7 +221,7 @@ IR-gen cannot map is an internal error, never `int`.
    BC_DATA_SYM_ADDR, swapIfaceSuffix), LowerOneFunc's same-name replacement, interp FindInterfaceMethodSlot,
    injected-package RegisterPackageVtables / RegisterPackageSatEntries, FuncSig callee lookup, separate
    `bnc --pkg` builds.
-   Increments — IN PROGRESS (work-6, 2026-11-10; proposed from a survey of the registration sites):
+   Increments — DONE (work-6, 2026-11-10 to 2026-11-27; proposed from a survey of the registration sites):
    - 5a DONE (binate `9b990f0a1`, 2026-11-10; user: "yes"): the checker records the Type each type declaration declares — `Decl.ResolvedTypeID` on a DECL_TYPE
      (struct, distinct, alias, interface, generic), as DECL_VAR / DECL_FUNC already have — so IR-gen holds a
      declaration's identity without its name.  Check unit tests; no IR change.  A blank `interface _` records
