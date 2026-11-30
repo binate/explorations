@@ -1,3 +1,33 @@
+### A `.bni` constant read while its resolution waits for a layout was never resolved: "undefined" for a valid program, and a real cycle unreported — DONE (binate `159501766`, 2026-11-29, temp-5; user: "then take on that one piece"; landed on "wait 7 minutes, then land")
+
+In a `.bni` of a package q that main imports: `func F(x int) [3]int`, `type N struct { v int64; p *Box[X] }`, `type
+Box[T any] struct { a [sizeof(T)]uint8 }`, `type X struct { b [K]uint8 }`, `type T1 struct { c [sizeof(N)]uint8
+}`, `type T2 struct { d [K]uint8 }` and `const K = cast(int, sizeof(T1)) + len([3]T2{})` gave "array length must be
+a constant integer" and "undefined: K" at X's and T2's lengths, and "undefined: K" at main's use of q.K; the same
+declarations in a `.bn` compile (K is 19).  With `+ cast(int, sizeof(T2))` in K's value, a real cycle, the errors
+were the same and the cycle was not reported.
+
+Cause: X's build resolves K on demand, T1's `sizeof(N)` waits for X's layout (N's `*Box[X]`, Box[X]'s
+`sizeof(X)`), and T2's walk then reads K while K is being resolved.  startBniConst took that for a cycle and
+marked K resolved (ConstResolved); the report was dropped with the build that waits, and finishBniConst undid K's
+definition, to be made when K is next read, but the mark stayed, so K was never defined again.  This is the `.bni`
+side of the stale marks binate `2c3e5a4a3` removed from the batch's constants.
+
+Fix (binate `159501766`): finishBniConst drops K's mark when it undoes K's definition (ConstResolved.removeAll),
+so K is resolved when it is next read, once the wait is over, and a real cycle is reported then, once, at K.  The
+entry proposed the batch's fix, startBniConst leaving no mark from a read inside a build that waits (`||
+layoutFrameBlocked(c)`), and it was tried; with the mark dropped it changes no result -- a read takes the cycle
+path only when no build has been entered since K's resolution started (bniDeclReadWaits), so when the read's
+frame waits, K's resolution waits with it and is undone -- and it was left out (a review agreed).  Test:
+TestBniConstReadWhileLayoutWaits: K = sizeof(T1) + 3 is 19; with T2's size, or K itself, in its value, the cycle
+is reported once, at K, and no read of K is undefined.
+
+The entry's guess, that the valid program was left a false cycle under that guard because T2 was resolved inside
+the build that waits, was wrong.  The program now gets "constant definition cycle involving `K`" and a length
+error at T2, and so does its form with no layout wait (`type T1 struct { c [16]uint8 }`, no N or Box): that is
+the `.bni` walk's missing `len` head rule, open in claude-todo.md ("A `.bni` constant reading a variable whose
+type names the constant ...", its first "Also" paragraph).
+
 ### binate: cite spec `pkg.import.qualifier` (the vendored rule-ids.txt, the import-name test's `.rules`) — DONE (binate `187fa7bc1`, 2026-11-29, work-7; user: "for 2: yes, I think so"; landed on "wait 20 minutes, then land")
 
 docs `6297bd6` added §16.3 `pkg.import.qualifier` (an import's name is not a value).  binate `187fa7bc1` vendors the
@@ -27,8 +57,8 @@ at the right constant.  Tests: TestConstReadWhileLayoutWaits (also through a var
 which crashed the same way) and conformance spec/09-declarations-and-scope/203_const_len_head_layout_wait.  The
 same stale marks made an error a bare member's copy shares with its explicit member reported twice once the
 copy's `len` operands were queued (the next entry); that is gone with the fix.  The `.bni` walk's version of the
-bug is open (claude-todo.md, "A `.bni` constant read while its resolution waits for a layout is never
-resolved").
+bug was fixed by binate `159501766` ("A `.bni` constant read while its resolution waits for a layout was
+never resolved", above).
 
 ### A const-group member repeated by bare members with checked copies had its `len` operands checked at once: a false constant definition cycle — DONE (binate `e2f9c012c`, 2026-11-29, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", still open in claude-todo.md; plan-placeholder-reads.md step 2's stage (c); landed on "wait 12 minutes, then land; then take on that one piece, and then the things you filed")
 
