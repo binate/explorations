@@ -20,6 +20,16 @@ assignment, a return, a composite literal's element).  On a 32-bit target, where
 past 2^31 - 1 would wrap the same way (not checked).  Fix: check the default's fit wherever an untyped constant
 takes its default type for an interface value.  Test: none yet; a conformance error test per site, xfail until
 the fix.
+Fixed on the work branch, not yet landed: a raw interface value's argument, local initializer and composite
+element, and a `__c_call` argument (`__c_call("labs", int64, 0xFFFFFFFFFFFFFFFF)` passed -1), which takes the
+default type too.  Also unchecked (found 2026-11-30, temp-5, review of that fix; reproduced with it): the other
+positions spec §13.5 `expr.shift.untyped-value.typing` lists as taking the default `int` -- an index
+(`s[0xFFFFFFFFFFFFFFFF]`, and of an array), a sub-slice bound (`s[0xFFFFFFFFFFFFFFFF:]`), `make_slice`'s length,
+`unsafe_index`'s index, a blank `_ = 1 << 63`, and a constant compared with an untyped non-constant shift (`var n
+uint = 63`, `(1 << n) == 0x8000000000000000` is true) -- all compile; the indexes fail at run time as index -1,
+`unsafe_index` silently reads `s[-1]`.  Fix: checkDefaultIntFits at each, a test per position.  The same list
+names a shift count, but `x << 0xFFFFFFFFFFFFFFFF` compiles to 0, and conformance 798_const_shift_overshift_2_63
+pins that as a defined overshift (`expr.shift.overshift`): the two rules disagree there (a question for the user).
 
 ### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target: its `[1 << 62]T` is too large an array length there — 🟡 IN PROGRESS (claimed 2026-11-30, work-3; user: "yes, and take on the arm32 failures") (MAJOR: main's CI is red on the arm32 conformance lanes, which hides any other arm32 failure; a test defect, not a compiler bug; found 2026-11-29, work-6, reading main's CI; fails on main since binate `23ced59b7`)
 
