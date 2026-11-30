@@ -534,7 +534,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### REPL: an import at the prompt does not replace a declaration parked under its name, which, retried later, rebinds the name over the import — 🔴 OPEN (minor; found 2026-11-29, work-6, review of the REPL import-rejection fix; on main as of binate `a5770dc2f`)
+### REPL: an import at the prompt does not replace a declaration parked under its name, which, retried later, rebinds the name over the import — 🟡 IN PROGRESS (claimed 2026-11-29, work-6/session — user, asked when: "Now, before 8-4 (Recommended)") (minor; found 2026-11-29, work-6, review of the REPL import-rejection fix; on main as of binate `a5770dc2f`)
 
 - **Symptom**: `type Gp struct { a int; b Und }` parks (pending: Und), `import Gp "pkg/std/strings"` binds Gp
   to the package, and `type Und int` then resolves the parked Gp, which shadows the import ("warning: import Gp

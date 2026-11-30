@@ -207,4 +207,26 @@ Steps:
   redefinition across kinds waits for it.  Open, asked 2026-11-29: whether a function shadowed by a type or an
   interface should warn (it does not, as when an import, a variable or a constant shadows one).
 - 8-4: generic types (decision 7 above: in scope; the instance cache and stashes key by declaration --
-  stashedGenericDecl's identity match, 5d-2 review note).
+  stashedGenericDecl's identity match, 5d-2 review note).  Today every generic redefinition is rejected, an
+  identical one too ("cannot redefine type Box"), and so is every across-kinds case naming a generic type or
+  interface; a method of a generic type typed again replaces it.  Decisions (2026-11-29; user, asked whether
+  `type Box[U any] struct { a U }` over `type Box[T any] struct { a T }` keeps the type: "Same type, kept
+  (Recommended)"; asked whether a type over a generic function's name and a generic function over a type's,
+  rejected today, go into 8-4d: "Include in 8-4d (Recommended)"): a generic is identical when it has the same
+  number of type parameters with the same constraints and the same definition, its parameters matched by
+  position (their names do not count).  Steps:
+  - 8-4a: a generic type's methods and parameterized impls are associated with it by declaration, not by the
+    receiver's name text (checker: genericMethodOf, recordGenericMethod's replacement match; IR-gen:
+    ensureInstantiatedMethods, the generic impl rows), with no change in behavior -- so two declarations can
+    share a name.
+  - 8-4b: a generic type over a generic type: an identical one keeps it; any other shadows it -- the new
+    declaration is stashed under an internal name its instances are named from (`__repl<N>_Box[int]`), the
+    session name's lookups find it, and the old one stays stashed for the records naming it (its instances, the
+    generics declared before the shadow: decision 7).  Display `Box[int]`, `Box[int] (shadowed)`; the REPL warns
+    as for a type.
+  - 8-4c: a generic interface over a generic interface, as 8-2 (the same methods and parents, each in any
+    order, keep it).
+  - 8-4d: across kinds: a generic type or interface over a value, an import, a non-generic type or interface or
+    the other generic kind, and the reverse (an import over a stashed generic, rejected since binate
+    `b06d70bda`, shadows it then); a type or an interface over a generic function's name and a generic function
+    over a type's or an interface's.  Aliases and forward declarations stay rejected (8-1).
