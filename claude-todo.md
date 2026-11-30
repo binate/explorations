@@ -2872,11 +2872,11 @@ declarations elsewhere:
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
-- the checker's method-set code is still quadratic in a type's or interface's method count (the backends'
-  vtables are linear since binate `275352dcb`): removeMethodNamed (check_generic_backfill.bn) builds the kept
-  list by slices.Append per method; ifaceFullMethods' appendUniqueMethods and appendIfaceMethodWithConflictCheck
-  (check_iface_extends.bn) look each method up in the merged list by a scan and copy-append to it, so an
-  interface extending parents with N methods in all costs N^2 (two parents of 8,000 methods: 1.7 s).
+- IR-gen's registry of the module's interfaces (Module.Interfaces) grows by slices.Append (registerIfaceStub
+  and five other sites) and is looked up by a scan (iriface.LookupModuleInterfaceIndex, from IR-gen per
+  interface), as irgather's ifaceIdSymSeen scans its ids, so a package of N interfaces costs N^2: 8,000
+  interfaces each extending one base take 2.0 s, 16,000 6.6 s on binate `d4d9481b7`.  Its elements are
+  replaced in place keeping their keys (completeInterface), and the REPL truncates it (gen_repl_entry.bn).
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)

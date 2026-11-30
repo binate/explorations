@@ -7,6 +7,17 @@ Imm64), so a 32-bit host reads and checks every x86-64 immediate as a 64-bit one
 64-bit address, IMUL / INT immediates past 32 bits) and TestX64Apx failed on the arm32 Linux unit lane without the
 change and passed with it.
 
+### Checking is quadratic in a package's number of declarations: the checker's interface method sets -- DONE (binate `d4d9481b7`, 2026-11-30, work-1; user: "wait 12 minutes, then land; then continue"; the rest of the entry stays open)
+
+ifaceFullMethods (per impl check) and checkInterfaceMethodConflicts (per extending declaration) built an interface's
+method set by a scan and a copy-append per method; they build a methodSet (check_method_set.bn: vec + name -> place,
+first of a name kept), removeMethodNamed fills an exact-size list, an interface's parent list is a vec + identity
+set (typeVisits), and the package's deferred conflict checks are one vec of (decl, interface)
+(Checker.DeferredIfaceConflicts) -- the last two from the review.  One interface of 16,000 methods 0.56-0.59 s from
+1.03-1.12 (5.5 s before `275352dcb`); two parents of 8,000 merged 0.63-0.64 from 1.59-1.61 (10.5 s before);
+cmd/bnc's own compile unchanged; cmd/bnc's IR, 3,050 corpus programs, 362 multi-package tests identical; interface
+conformance on LLVM and the VM, bnlint-self clean.  Tests: TestMethodSetFirstOfEachName, TestMethodSetManyNames.
+
 ### An untyped integer constant made an interface value, or passed to `__c_call`, was not checked against `int`: `testing.Println(1 << 63)` printed -9223372036854775808 — DONE (binate `252d2b31f`, 2026-11-30, temp-5; part of "An untyped integer constant in an index, a slice bound, ... is not checked against `int`", still open in claude-todo.md; landed on "wait 4 minutes, then land; we'll talk about shift count next")
 
 `testing.Println(1 << 63)` (its parameter is `...*any`) printed -9223372036854775808,
