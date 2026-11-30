@@ -55,7 +55,8 @@ binate main since `cae022243`, through `e679947b8`'s map-4 relocation rule)
   the parser's and gpext's, and a GNU ld link of the relaxed forms.
 
 ### x86-64: an alias with an addend reaches a REX2 / map-4 GOT or GOTTPOFF reference unchecked: relocated past the
-slot -- 🔴 OPEN (MAJOR: silent wrong relocation; found 2026-11-30, work-2, review of the MOVRS relocation commit;
+slot -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Own commits first (Recommended)") (MAJOR: silent
+wrong relocation; found 2026-11-30, work-2, review of the MOVRS relocation commit;
 on binate main since `94c727fc9` (REX2) and `e679947b8` (map 4))
 - Symptom: with `y = x + 8` (x not defined here), `mov rax, qword ptr [rip + y@GOTPCREL]` is rejected ("a symbol not
   defined here plus an addend, which a GOT-slot ... reference to it cannot take"), but `mov r16, qword ptr [rip +
@@ -70,7 +71,8 @@ on binate main since `94c727fc9` (REX2) and `e679947b8` (map 4))
   that lands) too; REX2, map-4 and MOVRS lines in TestAliasAddendOnSlotRejected.
 
 ### x86-64: `data16` before a 32-bit relaxable GOT load marks it R_X86_64_GOTPCRELX, which GNU ld relaxes into a
-16-bit operation and two stray bytes -- 🔴 OPEN (MAJOR: silent wrong code at link time; found 2026-11-30, work-2,
+16-bit operation and two stray bytes -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Own commits first
+(Recommended)") (MAJOR: silent wrong code at link time; found 2026-11-30, work-2,
 review of the MOVRS relocation commit; on binate main, pre-existing; clang alike)
 - Symptom: `data16 mov eax, dword ptr [rip + x@GOTPCREL]` (66 8B 05 disp32) takes R_X86_64_GOTPCRELX, and GNU ld
   2.46 relaxes it into `66 c7 c0 imm32`: `mov ax, imm16` followed by the immediate's other two bytes, decoded as
