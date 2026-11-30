@@ -337,7 +337,7 @@ which resolves K again once W has its type; check_const_pending_test.bn's TestPe
 Fix: the plan's step 5 (3.6), with that test made to expect the cycle; a conformance error test, xfailed until
 then.
 
-### A bare const-group member's copy checked inside its explicit member's own check reports a shared error twice — 🔴 OPEN (minor: a duplicated diagnostic on an invalid program; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
+### A bare const-group member's copy checked inside its explicit member's own check reports a shared error twice — 🟡 IN PROGRESS (claimed 2026-11-29, temp-5; user: "then take on that one piece, and then the things you filed") (minor: a duplicated diagnostic on an invalid program; found 2026-11-29, temp-5, review of plan-placeholder-reads.md step 2's stage (c); reproduced on binate main `bea49c260`; pre-existing)
 
 With `func gi[T any](x T) [3]int`, `const ( A = len([iota + 1]int{}) + len(gi(B)); B )` reports "constant
 definition cycle involving `A`" and "generic function requires type arguments" twice: at B and at A's
