@@ -624,6 +624,26 @@ call (CI wiring).
   declared before a shadow on the old interface), which binds the key; a bare use of the binding is rejected,
   as a generic type's placeholder's is.  Tests with 8-4c.
 
+### Checker: a generic interface declaring two methods of one name is accepted — 🔴 OPEN (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
+
+- **Symptom**: `interface Z[T any] { Get() T; Get() int }` compiles, used (`func use(z *Z[int]) int`) or not;
+  the same in a non-generic interface is rejected ("duplicate method `Get` in interface Y").
+- **Cause**: unknown -- the duplicate-method check (collectInterfaceDecl) runs for a non-generic interface,
+  and a generic one is only stashed at its declaration; an instance's method set is built without it.
+- **Fix**: reject the duplicate at the generic interface's declaration, as for a non-generic one.  Also find
+  what an instance with both methods emits (a vtable slot each?) -- if it is wrong code, this is MAJOR.
+
+### Checker: a local of a generic's name is passed over in an instantiation head — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
+
+- **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a
+  + Bx }` compiles and returns 5: the head `Bx[int]` names the package's generic though the parameter `Bx`
+  shadows it.  The same for a generic interface (`I[int]` past a parameter `I`).
+- **Cause**: a head is looked up in the generic stash by name (lookupGenericTypeDeclPkg,
+  lookupGenericIfaceDeclPkg), whatever the name is bound to in the scope; at the REPL by the session's binding
+  of it, passing over locals the same way (sessionScopeLookup), so that a head never names a shadowed version.
+- **Fix**: a head whose name resolves to a local or a type parameter is not that generic: report it (as for a
+  non-generic name used as a head), in a file and at the REPL alike.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
