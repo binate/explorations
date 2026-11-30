@@ -223,7 +223,12 @@ Steps:
     declaration is stashed under an internal name its instances are named from (`__repl<N>_Box[int]`), the
     session name's lookups find it, and the old one stays stashed for the records naming it (its instances, the
     generics declared before the shadow: decision 7).  Display `Box[int]`, `Box[int] (shadowed)`; the REPL warns
-    as for a type.
+    as for a type.  Found by the name still, after 8-4a (its review, 2026-11-30), which 8-4b must move to
+    the declaration or to the session name's current one: the generic's placeholder (methodBaseTypeForDecl,
+    lookupMethodFuncType, resolveGenericReceiverDecl's), a copied method signature's or an impl instance's
+    receiver re-resolved in the defining scope (copyGenericMethod, resolveImplForArgs), batchGenericOf,
+    sessionTypeName's pending keys, and in IR-gen the source-level instantiation (lookupGenericTypeDeclPkg)
+    and instMethodDecl's receiver copy.
   - 8-4c: a generic interface over a generic interface, as 8-2 (the same methods and parents, each in any
     order, keep it).
   - 8-4d: across kinds: a generic type or interface over a value, an import, a non-generic type or interface or
