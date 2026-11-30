@@ -1,3 +1,12 @@
+### REPL: an import silently replaced a session type of the same name — DONE (fixed by binate `a5770dc2f`, plan-repl-type-shadowing.md 8-3, 2026-11-29, work-6; found 2026-11-22, work-6, review of the import-name versioning)
+
+At the prompt `type qb struct { v int }`, `func g[X any](x X) int { var q qb; q.v = 3; return q.v }`, then an
+import binding qb loaded with no diagnostic, and `g[int](1)`, an instance made after it, failed "qb is not a type":
+the import's binding replaced the type's, and types were not versioned.  Since 8-3 (a name redefined at the prompt
+across kinds shadows the old binding) the import shadows the type ("warning: type qb shadowed (redeclared as an
+import); existing values and code keep the old type"), and `g[int](1)` prints 3 (probed with bnis built from binate
+`a5770dc2f` and `b06d70bda`).  An import over a name a value may not take is rejected (binate `b06d70bda`).
+
 ### REPL: an import at the prompt rebound a name a generic type or interface is stashed under, an alias's or a forward type's, leaving the name two meanings — DONE (binate `b06d70bda`, 2026-11-29, work-6; user: "(then take on that older bug)"; landed on "wait 11 minutes, then land") (minor; found 2026-11-29, work-6, review of plan-repl-type-shadowing.md 8-3)
 
 After `interface Iter[T any] { Next() T }`, `import Iter "pkg/std/strings"` was accepted: `Iter.X` then named the
