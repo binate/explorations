@@ -644,3 +644,25 @@ does not) with 6d.  Split in two commits (user: "Two commits (Recommended)"): 6c
 rotates, shld / shrd, cmov / cfcmov, setcc / setzu, popcnt / lzcnt / tzcnt); 6c2, the 0F 38 / CET / MSR / VMX
 promotions (ADX, MOVBE, CRC32, MOVRS, the remote atomics, URDMSR / UWRMSR, INVPCID / INVEPT / INVVPID, MOVDIRI /
 MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
+
+- Stage 6c1 (map 4 for the integer instructions: NDD, `{nf}`, `{evex}`, CFCMOVcc, SETZUcc, IMULZU) — landed
+  binate `e679947b8` (2026-11-29; user: "wait 4 minutes, then land"): the byte emitter's map-4 transform
+  (asm_x64map4.bn, asm.Assembler.X64Map4 / X64Nf / X64Ndd / X64Zu; emitRexF records the REX bits in X64Map4Rex) with
+  its opcode table and group checks; the accumulator's group form in map 4; Setcc's SPL..DIL REX through emitRexF;
+  Cmovcc refuses map 4 without NDD or with NF (CFCMOVcc's); VEX / EVEX / XOP clear the request and refuse the EVEX
+  bits; BMI's `{nf}` (ANDN, BEXTR, BLSI, BLSMSK, BLSR, BZHI); apx's Cfcmovcc / CfcmovccNdd / Setzucc / Imulzu; the
+  parser's `{nf}`, NDD (x64_ndd.bn, by operand count), cfcmov<cc> / setzu<cc> / imulzu, and the map-4 request set
+  ahead of a prefix written as an instruction (data16 folded into pp).  Relocations: CODE_6_GOTPCRELX for a 16 / 32
+  / 64-bit ALU load and IMUL's AF form, CODE_6_GOTTPOFF (user: "CODE_6_GOTPCRELX, as GNU as (Recommended)"); bnld
+  lacks them (claude-todo note).  Review (one agent): a silent mis-encoding fixed before landing (after a 0F escape
+  an opcode equal to a prefix's value was read as a prefix: `{evex} ucomiss xmm0, [rax + 8]` became a map-4 CMOV),
+  data16 before NDD / cfcmov forms, imulzu's unsized memory, 16-bit GOT loads.  From the sweep, as clang / both:
+  `shl al, bl` (8-bit register, implicit count) and `{nf}` / `{evex}` two-operand SHLD / SHRD rejected.  Against
+  clang, of the 1,104,048-line sweep 1,101,054 agree; 2,895 bnas rejects (decided, 6c2, 6d, earlier stages'), 70
+  bnas takes (GNU as's `{nf}` imul r, imm and `{nf} imulzu`, the clr alias, earlier stages'), 29 differ (setcc's
+  disp8, URDMSR, earlier stages').  x64.bni is at 976 / 1000 lines: its split was put to the user at landing.
+
+Next: 6c2, the map-4 forms of the legacy 0F 38 / CET / MSR / VMX instructions (ADX with NDD, MOVBE incl. its
+register-register form, CRC32, MOVRS, the remote atomics, URDMSR / UWRMSR's register forms (Intel's operand order),
+INVPCID / INVEPT / INVVPID, MOVDIRI / MOVDIR64B, ENQCMD(S), WRSS / WRUSS): table entries in x64Map4Form (map 2), and
+the encoders' R16..R31 / `{rex2}` refusals (gpext emit0F38, sys emitMsrReg ..) giving way to the map-4 form.
