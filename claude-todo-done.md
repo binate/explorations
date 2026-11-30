@@ -1,3 +1,18 @@
+### `present` of a function's name or of a string literal is rejected, though its default type is one `present` takes — DONE (binate `c79378a6a` and `7d7aadc41`, docs `3b5fcb5`, 2026-11-30, work-7; user: "(a) sounds correct and consistent", "yes" to string literals; landed on "wait 12 minutes, then land" and "wait 4 minutes, then land")
+
+`present(q)` of a function `q`, `present(pa.F)`, `present(gen[int])`, `present(panic)` and `present("abc")` /
+`present("")` were rejected ("present argument must be an interface value, function value, pointer, or slice"),
+though the operand has no type context and each has a default type `present` takes.  Decided (a): accept them.
+binate `c79378a6a`: the checker's present arm gives the operand its default type (`defaultType`, as `box` does: a
+function's name its `@func(…)`, a string literal `@[]readonly char`); IR-gen folds `present` of a function's name
+to true (genExpr has no value to load for one) and of a bare string literal (OP_CONST_STRING, no length word) to
+its length being nonzero.  Tests: check_builtin_present_test.bn, conformance 167_present_func_name_string_lit.
+docs `3b5fcb5` says it in spec §15.5 `builtin.present` (user: "yes, I think builtin.present should say that
+explicitly (get a focused review of any spec update though)"; the review's rewording was taken).  binate `7d7aadc41`
+vendors the regenerated rule-ids.txt (`builtin.present` becomes `constraint-candidate`) and adds conformance
+168_err_present_nil and 169_err_present_untyped_int.  Not done, offered: `func.ref.decay` does not say a generic
+function's instance decays; cross-references from `func.ref.decay` and `type.nil.literal` to `present`.
+
 ### REPL: an import at the prompt did not replace a declaration parked under its name, which, retried later, rebound the name over the import — DONE (binate `1dbec86ca`, 2026-11-29, work-6; user, asked when: "Now, before 8-4 (Recommended)"; landed on "wait 8 minutes, then land; then continue") (minor; found 2026-11-29, work-6, review of the REPL import-rejection fix)
 
 `type Gp struct { a int; b Und }` parked (pending: Und), `import Gp "pkg/std/strings"` bound Gp to the package, and

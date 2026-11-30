@@ -1089,28 +1089,6 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### `present` of a function's name or of a string literal is rejected, though its default type is one `present` takes — 🟡 IN PROGRESS (claimed 2026-11-29, work-7/session; user: "(a) sounds correct and consistent", then "yes" to taking string literals with it; found 2026-11-29, work-7, review of the checker's rejection of a compared function's name; reproduced on main as of binate `5edd0de3e`)
-
-With `func q() int { return 1 }`, `present(q)` is rejected -- "present argument must be an interface value,
-function value, pointer, or slice" (pkg/binate/check/check_builtin.bn) -- while `present(f)`, with `var f *func()
-int = q`, is accepted; `present(pa.F)`, `present(gen[int])` and `present(panic)` are rejected the same way.  So are
-`present("abc")` and `present("")`, though `s := "abc"`, `take("abc")` for `take(v *any)` and `box("abc")` give the
-literal its default `@[]readonly char` (spec §6.2 `const.default`, §6.6 `const.string.types`).  `present`'s operand
-has no type context, so a function's name decays to its default `@func(…)` (§10.9 `func.ref.decay`) and a string
-literal takes `@[]readonly char`.  Decided: (a) accept both -- `present(q)` and `present("abc")` always true,
-`present("")` false -- as a function literal (`present(func() int { return 2 })`) and slice and pointer literals
-(`present(@[]int{1})`, `present(&P{x: 1})`) already are; not (b), keeping the rejection with a better message.  The
-other literals are right as they are: numeric, boolean and character literals, struct and array literals, and `nil`
-(no default type, §7.7 `type.nil.literal`) are rejected.  Fix: give `present`'s operand its default type.  Test:
-check unit tests and a conformance test in conformance/spec/15-builtins.
-
-Landed: binate `c79378a6a` (the checker gives the operand its default type; IR-gen folds `present` of a
-function's name to true and of a string literal to its length being nonzero; check_builtin_present_test.bn and
-conformance 167_present_func_name_string_lit).  Left: the sentence in spec §15.5 `builtin.present` saying the
-operand takes its default type (user: "yes, I think builtin.present should say that explicitly (get a focused
-review of any spec update though)"), and vendoring the regenerated rule-ids.txt into binate, where
-`builtin.present` becomes `constraint-candidate`.
-
 ### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — 🔴 OPEN (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
 
 At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =
