@@ -263,3 +263,25 @@ Steps:
     the other generic kind, and the reverse (an import over a stashed generic, rejected since binate
     `b06d70bda`, shadows it then); a type or an interface over a generic function's name and a generic function
     over a type's or an interface's.  Aliases and forward declarations stay rejected (8-1).
+    Today each of these is rejected ("cannot redefine type B as a variable", "... interface G as a type",
+    "... type Q" for `type Q[T any]` over `type Q struct`, "... function gf as a type", "... type W as an
+    import").  Design (2026-11-30):
+    - At the REPL a generic's unqualified lookup (lookupGenericTypeDeclPkg, lookupGenericIfaceDeclPkg) is decided
+      by the name's session binding when the name resolves to it (in the scope being checked, a view as of a
+      generation included): a placeholder of a generic of the kind looked up names its stash entry, by the
+      placeholder's name, plain or internal; any other binding -- a value, an import, a type, an interface, the
+      other generic kind -- means no generic of that kind (the one it shadowed stays stashed for the code
+      declared before, whose view reads the old placeholder).  A local or a type parameter of the name, or no
+      binding, keep today's lookup by name.
+    - A generic type or interface over another kind binds the name to its placeholder as a type over another kind
+      does (shadowAcrossKinds): under an internal name when the session ever bound the name to a type or an
+      interface (a generic's placeholder included: everSessionTypeName), and is stashed under that name.  Another
+      kind over a generic binds the name as it does over a type (8-3), a type or an interface under an internal
+      name; the old generic's instances are marked shadowed (unmarked when undone: dropReplVersions).
+    - An import over a stashed generic: ReplImportError stops rejecting it, and the import binds the name.
+    - Generic functions: a type or an interface over one shadows it as over a function (the REPL renames the
+      function and its instances out of the way: ShadowReplFunc), and a generic function over a type or an
+      interface shadows it as a function does (valueShadowsType).  "Type" read to include a generic type or
+      interface here, both ways.
+    Commits: 8-4d-1, generic types and interfaces across kinds (values, imports, types, interfaces, the other
+    generic kind); 8-4d-2, generic functions with types, interfaces and generics of either kind.
