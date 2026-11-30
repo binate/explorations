@@ -47,6 +47,22 @@ the fix.
   cannot take jmpabs's 64-bit address there -- an assembler bug on 32-bit hosts, not only a test one.
 - **Fix**: parse and check the immediate as int64 / uint64 whatever the host, and run the test on a 32-bit lane.
 
+### A 16-bit map-4 MOVRS with `@GOTTPOFF` is relocated R_X86_64_CODE_6_GOTTPOFF, which GNU ld relaxes into a 32-bit
+MOV -- 🔴 OPEN (MAJOR: silent wrong code at link time; found 2026-11-30, work-2, the MOVRS relocation work; on
+binate main since `cae022243`, through `e679947b8`'s map-4 relocation rule)
+- Symptom: `movrs r16w, word ptr [rip + x@GOTTPOFF]` (or `{evex} movrs ax, word ptr [rip + x@GOTTPOFF]`) assembles
+  with R_X86_64_CODE_6_GOTTPOFF, and GNU ld 2.46, linking an executable that defines x, relaxes it into `mov r16d,
+  0xfffffff8`: a 32-bit write where the load wrote 16 bits, the rest of r16 cleared.  The 8-bit form fails the link
+  ("must be used in ADD or MOVRS only"); the 32- and 64-bit forms relax correctly.
+- Root cause: x64's code6Kind gives every FIX_GOTTPOFF in a map-4 form CODE_6_GOTTPOFF, whatever the instruction and
+  size.  GNU as writes it only beside a 64-bit register (it rejects `@GOTTPOFF` beside a narrower one, on MOV and
+  ADD too), so GNU ld's MOVRS relaxation assumes 32 or 64 bits and drops the 66 in pp.  Checked: ld keeps the width
+  of a 16-bit REX2 / map-4 MOV and ADD (`mov r16w, 0xfff8`), a 16-bit GOT load stays unrelaxed, and the legacy
+  forms' plain GOTTPOFF fails the link loudly ("TLS transition ... failed").
+- Proposed fix: reject `@GOTTPOFF` beside a MOVRS destination narrower than 64 bits, as GNU as (clang writes a plain
+  GOTTPOFF there, which GNU ld cannot relax in an executable either); or keep such a load's GOTTPOFF plain.  Tests:
+  the parser's and gpext's, and a GNU ld link of the relaxed forms.
+
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
 Chapter 21 says nothing about a program exhausting its stack at run time (deep recursion, or freeing a deep
