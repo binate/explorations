@@ -556,7 +556,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### REPL: a group redefining mutually recursive types at the prompt binds one's field to the other's OLD type — 🔴 OPEN (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4b; reproduced with a bni built from main on 2026-11-29)
+### REPL: a group redefining mutually recursive types at the prompt binds one's field to the other's OLD type — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session — user: "then fix the group bug") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4b; reproduced with a bni built from main on 2026-11-29)
 
 - **Symptom**: after `type ( P struct { q @Q }; Q struct { p @P } )`, the group `type ( P struct { q @Q; x
   int }; Q struct { p @P; y int } )` shadows both, but the new P's field q is the OLD Q: `var np @P = make(P)`
