@@ -659,6 +659,18 @@ call (CI wiring).
   -- 8-4c's bindGenericIface outside the REPL too, and bniViewNames defining the generic interfaces as it does
   the generic types.
 
+### REPL: two shadowed versions of a generic's instances read alike in one diagnostic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4d-1; since binate 8cb1b5b0c)
+
+- **Symptom**: after `type C[T any] struct { a T }`, `var o1 C[int]`, `type C[T any] struct { b T }`, `var o2
+  C[int]`, `type C[T any] struct { c T }`, the assignment `o2 = o1` reports `cannot assign C[int] (shadowed) to
+  C[int] (shadowed)`; the decision of 2026-11-28 (plan-repl-type-shadowing.md, "Number versions") numbers two
+  shadowed versions that would read alike, `T (shadowed #1)` / `T (shadowed #2)`.  The same across kinds (8-4d).
+- **Cause**: an instance of a shadowed generic displays as `C[int] (shadowed)` (types/repl_names.bn
+  writeInstanceName) with no version: an instance has no ReplVersion of its own, its generic's placeholder has.
+- **Fix**: give an instance of a session generic its generic's version (the placeholder's ReplVersion, numbered 1
+  when it is first shadowed, as shadowSessionType does), and write ` #k` after "shadowed" when
+  ReplVersionedTypeName writes it.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
