@@ -1,3 +1,17 @@
+### An untyped integer constant made an interface value, or passed to `__c_call`, was not checked against `int`: `testing.Println(1 << 63)` printed -9223372036854775808 — DONE (binate `252d2b31f`, 2026-11-30, temp-5; part of "An untyped integer constant in an index, a slice bound, ... is not checked against `int`", still open in claude-todo.md; landed on "wait 4 minutes, then land; we'll talk about shift count next")
+
+`testing.Println(1 << 63)` (its parameter is `...*any`) printed -9223372036854775808,
+`testing.Println(0xFFFFFFFFFFFFFFFF)` printed -1, `var a *any = 0xFFFFFFFFFFFFFFFF` held -1, and
+`__c_call("labs", int64, 0xFFFFFFFFFFFFFFFF)` passed -1 and returned 1.  An untyped constant made a raw interface
+value is materialized into a temporary of its default type (§11.4 `iface.construct.value-borrow`, §6.2
+`const.default`), and a `__c_call` argument, which has no parameter type, takes the default type too; one whose
+value does not fit the target's `int` shall be given an explicit type (`const.default.int-width`).  Fix (binate
+`252d2b31f`): canBorrowValueIntoRawIface (check_addr.bn) and checkCCall (check_c_interop.bn) call
+checkDefaultIntFits, as `x := e` does, so each is rejected with "cannot assign untyped int to int"; on a 32-bit
+target the bound is 2^31 - 1.  The storing positions (an assignment, a return, a package-level var) already reject
+an rvalue borrow.  Tests: check_default_int_fit_test.bn (TestIfaceValueOversizedIntRejected,
+TestIfaceValueIntFitsTargetInt, TestCCallArgOversizedIntRejected), conformance spec/06-constants 136-138.
+
 ### REPL: a group redefining mutually recursive types at the prompt bound one's field to the other's OLD type — DONE (binate `6cf3a8d2e`, 2026-11-30, work-6; user: "then fix the group bug")
 
 After `type ( P struct { q @Q }; Q struct { p @P } )`, the group `type ( P struct { q @Q; x int }; Q struct { p @P;
