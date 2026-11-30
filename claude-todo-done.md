@@ -1,3 +1,19 @@
+### REPL: an import at the prompt did not replace a declaration parked under its name, which, retried later, rebound the name over the import — DONE (binate `1dbec86ca`, 2026-11-29, work-6; user, asked when: "Now, before 8-4 (Recommended)"; landed on "wait 8 minutes, then land; then continue") (minor; found 2026-11-29, work-6, review of the REPL import-rejection fix)
+
+`type Gp struct { a int; b Und }` parked (pending: Und), `import Gp "pkg/std/strings"` bound Gp to the package, and
+`type Und int` then resolved the parked Gp, which shadowed the import ("warning: import Gp shadowed; ..."): the
+import lost to a declaration typed before it.  A declaration typed at the prompt drops the declarations parked
+before it under its name (dropSupersededPending, check/check_pending.bn); an import did not.
+
+Fix: Checker.RegisterReplImport drops them as a declaration does, through dropPendingWithKeys
+(dropSupersededPending's loop, split out).  It first marks everything parked so far as parked before it
+(PendingMark), since the import is an input of its own (a declaration parked by the input just before it would
+otherwise not count), and it drops them also when the name already names the package.  A parked method or impl of
+the name is kept, as for a variable.  The fix is checker-only: the REPL keeps no record of its own of what is
+parked (it reads Checker.Pending()), so the entry's "and in the REPL's own record" had nothing to fix.  Tests:
+TestPendingDroppedByImportOfItsName, TestPendingDroppedByReimportOfItsName, e2e/repl.sh case
+import-drops-parked-declaration-of-its-name.
+
 ### A bare const-group member's copy checked inside its explicit member's own check reported a shared error twice — DONE (binate `51ec64e9f`, 2026-11-29, temp-5)
 
 With `func gi[T any](x T) [3]int`, `const ( A = len([iota + 1]int{}) + len(gi(B)); B )` reported "constant
