@@ -7,6 +7,20 @@ Imm64), so a 32-bit host reads and checks every x86-64 immediate as a 64-bit one
 64-bit address, IMUL / INT immediates past 32 bits) and TestX64Apx failed on the arm32 Linux unit lane without the
 change and passed with it.
 
+### Checking is quadratic in a package's number of declarations: the module's interface registry -- DONE (binate `244c56ecb`, 2026-11-30, work-1; user: "Land it"; the rest of the entry stays open)
+
+Module.Interfaces grew by slices.Append at six sites and was looked up by a scan
+(iriface.LookupModuleInterfaceIndex), and irgather's marker lists deduplicated by a scan, so N interfaces cost N^2.
+A module keeps an InterfaceIndex (opaque in ir.bni, defined in ir/iface_index.bn): (package, name), by its own
+copies, -> the first entry's place, of one Interfaces view (same(); the REPL undo's cut makes it stale); every
+append goes through ir.AddModuleInterface (vec backing, amortized), lookups through ir.ModuleInterfaceIndex (panics
+if an entry changed package or name in place, as LookupModuleFunc does); irgather dedups through a table; a generic
+interface instance's method names go into a vec.  The review found Module's doc split from its struct (fixed) and
+two test gaps (filled; each new test fails against its mutant).  16,000 interfaces each extending one: 0.41-0.45 s
+from 6.25-6.76; 8,000 0.19-0.24 from 1.82-2.43; cmd/bnc's IR and native objects (4 targets), 3,054 corpus programs,
+362 multi-package tests, the 148 interface programs' native objects (3 targets) identical; interface conformance on
+LLVM, native aarch64, the VM.
+
 ### Checking is quadratic in a package's number of declarations: the checker's interface method sets -- DONE (binate `d4d9481b7`, 2026-11-30, work-1; user: "wait 12 minutes, then land; then continue"; the rest of the entry stays open)
 
 ifaceFullMethods (per impl check) and checkInterfaceMethodConflicts (per extending declaration) built an interface's

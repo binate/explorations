@@ -2908,18 +2908,14 @@ ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface 
 `2b9f00809`, `ca2b940a7`, `f1cc83359`, `1171cc92e`, `d10469049`, `38bc19280`, `bf7609b18` and `7fa539f6d`; IR-gen's
 fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`; the parser's
 error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`; every
-backend's package descriptor since `0f50a7857`; the name tables' hash since `b3cca6f72`
-(claude-todo-done.md).  What is left grows with a package's number of
-declarations elsewhere:
+backend's package descriptor since `0f50a7857`; the name tables' hash since `b3cca6f72`; the batch's method lookup
+since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtables and method sets since `275352dcb`
+/ `d4d9481b7`; the module's interface registry since `244c56ecb` (claude-todo-done.md).  What is left grows with a
+package's number of declarations elsewhere:
 - djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
-- IR-gen's registry of the module's interfaces (Module.Interfaces) grows by slices.Append (registerIfaceStub
-  and five other sites) and is looked up by a scan (iriface.LookupModuleInterfaceIndex, from IR-gen per
-  interface), as irgather's ifaceIdSymSeen scans its ids, so a package of N interfaces costs N^2: 8,000
-  interfaces each extending one base take 2.0 s, 16,000 6.6 s on binate `d4d9481b7`.  Its elements are
-  replaced in place keeping their keys (completeInterface), and the REPL truncates it (gen_repl_entry.bn).
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
