@@ -2903,6 +2903,18 @@ package's number of declarations elsewhere:
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
+- a survey of declaration shapes at 8,000 and 16,000 (binate `244c56ecb`, `--emit-llvm` / native `-c`; funcs, call
+  chains, types, globals, consts and strings are linear) found four still superlinear:
+  - types each with an impl of one interface: 10.3 / 34.4 s (LLVM), 8.9 / 30.6 s (native): irgather's
+    CollectTypeInfoDescs (a symSeen scan + copy-append per entry, from codegen's collectDefinedDataSyms), IR-gen's
+    moduleImplRow (a scan of the module's impls per impl: moduleHasImpl, collectImplsFromDecl), ir.RegisterTypeInfo;
+  - generic instances (`var b<i> Box[[<i>]int8]`): 12.4 / 60.1 s: the checker's lookupCachedInstantiationEntry
+    scans the instantiation cache with IdenticalStrict per entry (from instantiateGenericDeclWithArgs,
+    replayPendingChecks, queueFieldInstances);
+  - a struct of N fields: 0.35 / 1.08 s: the checker's buildStructType (copy-append per field) and
+    checkStructFieldNamesDistinct, IR-gen's structFieldsFromRecord;
+  - a switch of N cases (a function's size, not declarations): 0.47 / 1.48 s LLVM, 0.55 / 1.90 s native: LLVM
+    codegen's assignBlockExitLabels (copy-append per block, from emitFuncDbg); native not yet profiled.
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
