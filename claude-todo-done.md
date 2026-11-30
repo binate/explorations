@@ -1,3 +1,18 @@
+### REPL: an instance of a non-generic type parks the declaration with an empty pending list — DONE (binate `4f596b89e`, 2026-11-30, work-6; user: "wait 8 minutes, then land")
+
+Type arguments after a name bound to something other than a generic type or interface -- `Box[int]` over `type Box
+struct`, a variable, a generic function, a non-generic interface -- were reported "undefined: Box"; at the REPL
+that report parked the declaration on a name already bound (captureMissing), so it waited for nothing.  A qualified
+head (`strings.Builder[int]`, `strings.Nope[int]`) was reported undefined under the member's bare name.
+errNotGenericHead (check/resolve_type_named.bn) now reports "Box is not a generic type" / "strings.Builder is not a
+generic type", in a file and at the REPL (the entry asked for the file's error, which was itself wrong; called out
+when landing), and a member the package lacks with errNoMember ("undefined: Nope", never waited for).  It reads an
+unqualified name at package level, past locals and type parameters, as the head's lookup does, so a local named
+like a generic declared later still lets the declaration wait (the review found the first version failing there);
+and it records the name's use, so a declaration typed after a parked generic redefinition waits for it.  check
+(2360) and repl (194) unit tests, e2e/repl.sh (202, new case type-arguments-after-a-name-not-generic), a revert
+check of each part.  A qualifier bound to something other than a package has the same bug; its entry stays open.
+
 ### Conformance spec/12-generics/233_err_build_literal_iface_too_large fails on every 32-bit target — DONE (binate `8b15afd95`, 2026-11-30, work-3; user: "yes, and take on the arm32 failures")
 
 Instead of per-mode .error markers, 233 and its twin 232 size their element by the word: `[1 << (sizeof(int) * 8 -

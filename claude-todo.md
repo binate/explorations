@@ -1297,16 +1297,7 @@ the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
   `_func_handle(pkg.F)` and `__c_entry(pkg.F)` (cEntryFuncSym) look up the same way.
 - **Fix:** look a qualified name up in the package's own scope only (`LookupLocal` on the package scope).
 
-### REPL: an instance of a non-generic type parks the declaration with an empty pending list — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session — user: "yes, go ahead; then continue") MINOR (wrong diagnostic; found 2026-11-21, work-6, writing an e2e case for plan-irgen-checker-types 6b-3b; pre-existing: a bni from main as of binate `26767b035`)
-
-- Symptom: with a main file declaring `type Box struct { V int }`, `var bx Box[int]` at the prompt prints
-  "variable bx parked (pending: )" and never resolves (a use reports "variable bx is unresolved (pending: )"), where
-  the instantiation of a type that is not generic should be rejected.  Met after `type Box[T any] struct { v T }`
-  was rejected ("cannot redefine type Box").
-- Cause: unknown; a miss recorded with an empty key (captureMissing, check_pending.bn) is the likely path.
-- Fix: reject the declaration with the error a file gets.  Test: an e2e/repl.sh case of the session above.
-
-### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of the fix for the entry above; pre-existing: a bni from main as of binate `36b765ba9`)
+### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of binate `4f596b89e`; pre-existing: a bni from main as of binate `36b765ba9`)
 
 - Symptom: at the prompt, after `type Box struct { v int }`, `var y Box.Q` and `var x Box.Q[int]` print "variable y
   parked (pending: )" (and x likewise) and never resolve; in a file the same report "undefined: Box", though Box
@@ -1314,9 +1305,9 @@ the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
 - Cause: a type's qualifier (resolveNamedTypeExpr, check/resolve_type_named.bn) and an instantiation head's
   qualifier are reported with errUndefined when the qualifier is bound to something other than a package; at the
   REPL errUndefined parks the declaration on the name (captureMissing), which is already bound, so it waits for
-  nothing -- the same class as the entry above.
+  nothing -- the class binate `4f596b89e` fixed for an instantiation head.
 - Fix: report a bound qualifier that is not a package as such ("Box is not a package"), in a file and at the REPL,
-  as the fix for the entry above reports a head bound to something that is not generic; an unbound qualifier stays
+  as binate `4f596b89e` reports a head bound to something that is not generic; an unbound qualifier stays
   undefined (waited for at the REPL, for an import).  Tests: check unit tests and an e2e/repl.sh case of the
   session above.
 
