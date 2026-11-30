@@ -215,10 +215,11 @@ Steps:
   rejected today, go into 8-4d: "Include in 8-4d (Recommended)"): a generic is identical when it has the same
   number of type parameters with the same constraints and the same definition, its parameters matched by
   position (their names do not count).  Steps:
-  - 8-4a: a generic type's methods and parameterized impls are associated with it by declaration, not by the
-    receiver's name text (checker: genericMethodOf, recordGenericMethod's replacement match; IR-gen:
-    ensureInstantiatedMethods, the generic impl rows), with no change in behavior -- so two declarations can
-    share a name.
+  - 8-4a -- DONE (binate 495e60106, 2026-11-30): a generic type's methods and parameterized impls are its by
+    declaration, not by the receiver's name text, with no change in behavior -- so two declarations can share a
+    name.  The checker records each member's type when it resolves the member's receiver (GenericMethodEntry.
+    TypeDecl; c.Generics.ImplDecls / ImplTypes for impls, kept past a .bni build's dropBniImpls) and answers
+    Checker.GenericMemberType; IR-gen asks it once per stashed member (GenericMethodTypes / GenericImplTypes).
   - 8-4b: a generic type over a generic type: an identical one keeps it; any other shadows it -- the new
     declaration is stashed under an internal name its instances are named from (`__repl<N>_Box[int]`), the
     session name's lookups find it, and the old one stays stashed for the records naming it (its instances, the
