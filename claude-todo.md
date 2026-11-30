@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### An untyped integer constant made an interface value is not checked against `int`: `testing.Println(1 << 63)` compiles and prints -9223372036854775808 — 🔴 OPEN (major: an ill-typed program accepted and run with a silently wrapped value; found 2026-11-29, temp-5, by a review of the fix for a bare member's shared error reported twice; reproduced on binate main `159501766`; pre-existing)
+### An untyped integer constant made an interface value is not checked against `int`: `testing.Println(1 << 63)` compiles and prints -9223372036854775808 — 🟡 IN PROGRESS (claimed 2026-11-30, temp-5; user: "let's fix the MAJOR next") (major: an ill-typed program accepted and run with a silently wrapped value; found 2026-11-29, temp-5, by a review of the fix for a bare member's shared error reported twice; reproduced on binate main `159501766`; pre-existing)
 
 `testing.Println(1 << 63)` (its parameter is `...*any`) and `testing.Println(9223372036854775808)` compile and
 print -9223372036854775808, `testing.Println(0xFFFFFFFFFFFFFFFF)` prints -1, and `var a *any = 1 << 63`
