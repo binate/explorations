@@ -1086,6 +1086,13 @@ other literals are right as they are: numeric, boolean and character literals, s
 (no default type, §7.7 `type.nil.literal`) are rejected.  Fix: give `present`'s operand its default type.  Test:
 check unit tests and a conformance test in conformance/spec/15-builtins.
 
+Landed: binate `c79378a6a` (the checker gives the operand its default type; IR-gen folds `present` of a
+function's name to true and of a string literal to its length being nonzero; check_builtin_present_test.bn and
+conformance 167_present_func_name_string_lit).  Left: the sentence in spec §15.5 `builtin.present` saying the
+operand takes its default type (user: "yes, I think builtin.present should say that explicitly (get a focused
+review of any spec update though)"), and vendoring the regenerated rule-ids.txt into binate, where
+`builtin.present` becomes `constraint-candidate`.
+
 ### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — 🔴 OPEN (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
 
 At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =
