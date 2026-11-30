@@ -13,6 +13,19 @@ vendors the regenerated rule-ids.txt (`builtin.present` becomes `constraint-cand
 168_err_present_nil and 169_err_present_untyped_int.  Not done, offered: `func.ref.decay` does not say a generic
 function's instance decays; cross-references from `func.ref.decay` and `type.nil.literal` to `present`.
 
+### Checking is quadratic in a package's number of declarations: an interface's vtables -- DONE (binate `275352dcb`, 2026-11-30, work-1; user: "Land it"; the rest of the entry stays open)
+
+An interface with N methods spent N^2 building its vtables: each backend's slot builder (LLVM codegen's
+collectImplVtableSlots, the native collectImplVtableSlotsNative / _x64) copy-appended each slot and copied each
+parent's list back, codegen looked each slot's function up by a scan of the module (a private lookupModuleFunc), and
+irdata.BuildImplVtable copy-appended each term.  The slot builders push into one vec passed down their recursion
+(push* helpers), the lookups (and the native copies, for the destructor slot) are ir.LookupModuleFunc, and
+BuildImplVtable, BuildPkgSatFrag, the type info's field table (a struct of N fields was N^2 too) and IR-gen's
+interface method names / impl method funcs fill exact-size lists.  One interface of 16,000 methods 1.10-1.15 s from
+5.25-5.74; two parents of 8,000 merged 1.66-1.75 from 10.0-11.1; cmd/bnc's IR and native objects (4 targets), all
+3,046 corpus programs, 362 multi-package tests and the native objects of the 148 interface programs (3 targets)
+identical; interface conformance on LLVM and native aarch64.
+
 ### REPL: an import at the prompt did not replace a declaration parked under its name, which, retried later, rebound the name over the import — DONE (binate `1dbec86ca`, 2026-11-29, work-6; user, asked when: "Now, before 8-4 (Recommended)"; landed on "wait 8 minutes, then land; then continue") (minor; found 2026-11-29, work-6, review of the REPL import-rejection fix)
 
 `type Gp struct { a int; b Und }` parked (pending: Und), `import Gp "pkg/std/strings"` bound Gp to the package, and
