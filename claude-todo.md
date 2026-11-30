@@ -556,6 +556,20 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
+### REPL: a group redefining mutually recursive types at the prompt binds one's field to the other's OLD type — 🔴 OPEN (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4b; reproduced with a bni built from main on 2026-11-29)
+
+- **Symptom**: after `type ( P struct { q @Q }; Q struct { p @P } )`, the group `type ( P struct { q @Q; x
+  int }; Q struct { p @P; y int } )` shadows both, but the new P's field q is the OLD Q: `var np @P = make(P)`
+  then `np.q = make(Q)` fails "cannot assign @Q to @Q (shadowed)", and `np.q.y` "undefined: y".  Declaring the
+  identical pair again shadows both again instead of keeping them.  The same for a pair on one line (`type P
+  ...; type Q ...`) and for generic pairs (`B[T]` / `C[T]`, since 8-4b).
+- **Cause**: the REPL checks the declarations of a group (and of a line) one at a time, so shadowRedefinedTypes
+  (check/check_repl_shadow.bn), whose loop reads each redefinition with the others' names bound to the new
+  types, never sees two together: P's definition is read, and resolved, with Q still the old type.
+- **Fix**: run the shadowing pass over all of a group's (a line's) type and interface declarations before any
+  member is checked, so each redefinition reads the others as redefined -- the plan's "comparator modulo
+  mutual references (groups)" risk.
+
 ### REPL redefinition of types and interfaces, and across kinds: shadowing (the design) is not implemented; such a redefinition is rejected meanwhile — 🟡 IN PROGRESS (claimed 2026-10-09, work-6/session — user: "let's do item 7 then") (found 2026-09-29, work-6, review of the REPL forward-reference plan; widened 2026-09-30)
 
 claude-notes.md ("Redefinition in the REPL") says an incompatible type redefinition shadows the old
