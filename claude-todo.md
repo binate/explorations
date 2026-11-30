@@ -1319,6 +1319,20 @@ the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
 - Cause: unknown; a miss recorded with an empty key (captureMissing, check_pending.bn) is the likely path.
 - Fix: reject the declaration with the error a file gets.  Test: an e2e/repl.sh case of the session above.
 
+### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of the fix for the entry above; pre-existing: a bni from main as of binate `36b765ba9`)
+
+- Symptom: at the prompt, after `type Box struct { v int }`, `var y Box.Q` and `var x Box.Q[int]` print "variable y
+  parked (pending: )" (and x likewise) and never resolve; in a file the same report "undefined: Box", though Box
+  is defined.
+- Cause: a type's qualifier (resolveNamedTypeExpr, check/resolve_type_named.bn) and an instantiation head's
+  qualifier are reported with errUndefined when the qualifier is bound to something other than a package; at the
+  REPL errUndefined parks the declaration on the name (captureMissing), which is already bound, so it waits for
+  nothing -- the same class as the entry above.
+- Fix: report a bound qualifier that is not a package as such ("Box is not a package"), in a file and at the REPL,
+  as the fix for the entry above reports a head bound to something that is not generic; an unbound qualifier stays
+  undefined (waited for at the REPL, for an import).  Tests: check unit tests and an e2e/repl.sh case of the
+  session above.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
