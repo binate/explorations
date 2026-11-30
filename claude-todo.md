@@ -263,6 +263,8 @@ int-int's longest shard 50.8-58.0 min (cap 60), builder-comp-comp 18.9-32.4 and 
 56.2-59.7 min (cap 60, every run passing but with little room) and conformance builder-comp-comp 21.5-23.2 min
 but once cut at 30.3 (cap 30).  The arm32 lanes fail on their own (233_err_build_literal_iface_too_large and
 asm/parse's TestX64Apx, entries of their own), not on time.
+Landed binate `dd4b71d92` (2026-11-30; user: "yes"): conformance builder-comp-comp gets 45 min and int-int runs
+in 18 shards.  Open: confirm all of it on the next completed unit and conformance runs, then close this entry.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
