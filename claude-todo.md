@@ -557,7 +557,7 @@ call (CI wiring).
   once, at the declaration, and one that does at the use that makes it (spec iface.extend, gen.mono.check).
   Tests: check unit tests for both wordings and for the generic interface's single report.
 
-### Checker: a local of a generic's name is passed over in an instantiation head — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
+### Checker: a local of a generic's name is passed over in an instantiation head — 🟡 IN PROGRESS MINOR (claimed 2026-11-30, work-6/session — user: "yes") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
 
 - **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a
   + Bx }` compiles and returns 5: the head `Bx[int]` names the package's generic though the parameter `Bx`
