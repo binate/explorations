@@ -2869,6 +2869,11 @@ package's number of declarations elsewhere:
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
   - a struct of N fields: 0.35 / 1.08 s: the checker's buildStructType (copy-append per field) and
     checkStructFieldNamesDistinct, IR-gen's structFieldsFromRecord;
+  - a struct of N fields each used once (`b.f<i> = <i>`, or a composite literal naming each; found 2026-12-01):
+    6.0 / 23.5 s LLVM, 0.62 / 2.29 s native at 4,000 / 8,000: LLVM codegen re-checks the struct's shape on each
+    rediscovery (addStructDef -> structShapesMatch, an llvmType per field), native lays the whole struct out for
+    each field access (types.Offset; the layout memo lasts one query), and the checker's FieldByName and IR-gen's
+    lookupFieldIndex / lookupFieldType scan the fields by name;
   - a switch of N cases (a function's size, not declarations): 0.47 / 1.48 s LLVM, 0.55 / 1.90 s native: LLVM
     codegen's assignBlockExitLabels (copy-append per block, from emitFuncDbg); native not yet profiled.
 Fix: index what these scan by name, and build the lists with vec.
