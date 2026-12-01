@@ -1,3 +1,13 @@
+### A 16-bit map-4 MOVRS with `@GOTTPOFF` was relocated R_X86_64_CODE_6_GOTTPOFF, which GNU ld relaxes into a 32-bit
+MOV -- DONE (binate `8b2c14fed`, 2026-11-30, work-2; user: "Reject, in MOVRS commit (Recommended)", then "wait 4
+minutes, then land")
+
+`movrs r16w, word ptr [rip + x@GOTTPOFF]` took CODE_6_GOTTPOFF (6c1's map-4 rule), and GNU ld relaxed it into `mov
+r16d, imm32`, a 32-bit write.  A `@GOTTPOFF` load into a MOVRS register narrower than 64 bits is now an error, as
+GNU as ("@GOTTPOFF operator requires 64-bit dest register"), in the commit that gives MOVRS GNU as's relaxable
+relocations (CODE_5 / CODE_4 legacy, CODE_6 map 4).  MOV and ADD keep taking a narrow GOTTPOFF, as clang: GNU ld
+keeps their width.
+
 ### x86-64: an alias with an addend reaches a REX2 / map-4 GOT or GOTTPOFF reference unchecked -- DONE (binate
 `414ff1ebd`, 2026-11-30, work-2; user: "Own commits first (Recommended)", then "yes")
 

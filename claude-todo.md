@@ -22,23 +22,6 @@ case.  The same list names a shift count, but `x << 0xFFFFFFFFFFFFFFFF` compiles
 798_const_shift_overshift_2_63 pins that as a defined overshift (`expr.shift.overshift`): the two rules disagree
 there (a question for the user).
 
-### A 16-bit map-4 MOVRS with `@GOTTPOFF` is relocated R_X86_64_CODE_6_GOTTPOFF, which GNU ld relaxes into a 32-bit
-MOV -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Reject, in MOVRS commit (Recommended)") (MAJOR: silent
-wrong code at link time; found 2026-11-30, work-2, the MOVRS relocation work; on
-binate main since `cae022243`, through `e679947b8`'s map-4 relocation rule)
-- Symptom: `movrs r16w, word ptr [rip + x@GOTTPOFF]` (or `{evex} movrs ax, word ptr [rip + x@GOTTPOFF]`) assembles
-  with R_X86_64_CODE_6_GOTTPOFF, and GNU ld 2.46, linking an executable that defines x, relaxes it into `mov r16d,
-  0xfffffff8`: a 32-bit write where the load wrote 16 bits, the rest of r16 cleared.  The 8-bit form fails the link
-  ("must be used in ADD or MOVRS only"); the 32- and 64-bit forms relax correctly.
-- Root cause: x64's code6Kind gives every FIX_GOTTPOFF in a map-4 form CODE_6_GOTTPOFF, whatever the instruction and
-  size.  GNU as writes it only beside a 64-bit register (it rejects `@GOTTPOFF` beside a narrower one, on MOV and
-  ADD too), so GNU ld's MOVRS relaxation assumes 32 or 64 bits and drops the 66 in pp.  Checked: ld keeps the width
-  of a 16-bit REX2 / map-4 MOV and ADD (`mov r16w, 0xfff8`), a 16-bit GOT load stays unrelaxed, and the legacy
-  forms' plain GOTTPOFF fails the link loudly ("TLS transition ... failed").
-- Proposed fix: reject `@GOTTPOFF` beside a MOVRS destination narrower than 64 bits, as GNU as (clang writes a plain
-  GOTTPOFF there, which GNU ld cannot relax in an executable either); or keep such a load's GOTTPOFF plain.  Tests:
-  the parser's and gpext's, and a GNU ld link of the relaxed forms.
-
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
 Chapter 21 says nothing about a program exhausting its stack at run time (deep recursion, or freeing a deep
@@ -2774,6 +2757,11 @@ Found 2026-11-29 (plan-asm-x64-isa.md stage 6c1, APX's map 4, binate `e679947b8`
 map-4 EVEX forms' R_X86_64_CODE_6_GOTPCRELX / CODE_6_GOTTPOFF (49, 50), which a relaxable GOT load (`{evex} add rax,
 [rip + x@GOTPCREL]`, an NDD one, IMUL's AF form) and `@GOTTPOFF` there take; a linker relaxing one must rewrite the
 map-4 opcode, the 62 prefix left in place.
+Found 2026-11-30 (plan-asm-x64-isa.md, the MOVRS relocation commit, binate `8b2c14fed`), no wrong code: the same for
+a legacy MOVRS's R_X86_64_CODE_5_GOTPCRELX / CODE_5_GOTTPOFF (46, 47; and CODE_4_GOTPCRELX for a 32-bit one without
+a REX), which GNU ld relaxes into `mov r, imm32`.  GNU ld also rewrites the 8B of a legacy 16-bit MOVRS GOT load
+(plain R_X86_64_GOTPCREL, GNU as's and bnas's) into 8D as for a MOV, leaving no MOVRS: bnld's relaxation, when it
+has one, must not do the same.
 Found 2026-11-16 (review of plan-asm-x64-isa.md stage 1i, BMI / TBM / ADX / MOVBE / CRC32), no wrong code: a
 RIP-relative operand with no symbol (`[rip]`, `mov eax, [rip + 0x40]`, `lea rax, [rip - 8]`; clang `8b 05 40 00 00
 00`) is rejected ("rip-relative operand needs a symbol"), and so are `@PLT` / `@GOT` in a memory operand (`mov eax,

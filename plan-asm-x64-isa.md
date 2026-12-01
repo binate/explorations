@@ -683,9 +683,15 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   EmitUnaryRM for it), LockNext staying in x64 (x64_lock.bn); x64.bni now 933 lines.  CLAUDE.md's cone list updated
   (workspace 6e09ab3).
 
-Next: the MOVRS relocation commit (FIX_CODE5_* in x64.bni and the ELF writer: R_X86_64_CODE_5_GOTPCRELX 46,
-CODE_5_GOTTPOFF 47, CODE_5_GOTPC32_TLSDESC 48; Mach-O's X86_64_RELOC_GOT for the GOT one; MOVRS marking its GOT load
-relaxable at 32 / 64 bits (16 in map 4); tests against GNU as's output), then 6d (CCMP / CTEST, PUSH2 / POP2).
-Note: a GOTTPOFF reference on a map-4 instruction other than ADD / MOVRS takes CODE_6_GOTTPOFF by encoding (clang
-plain; GNU as rejects @GOTTPOFF there); GNU ld rejects either in an executable and links both in a shared object, so
-it is no link-breaking difference.
+- MOVRS's relocations (decided at 6c2's review) -- landed binate `8b2c14fed` (2026-11-30; user: "GNU as's, own
+  commit (Recommended)", then "wait 4 minutes, then land"): x64.FIX_CODE5_GOTPCRELX / FIX_CODE5_GOTTPOFF (325, 326)
+  -> ELF R_X86_64_CODE_5_* (46, 47), Mach-O X86_64_RELOC_GOT / ELF-only; gpext's movrsRelax (legacy 32 / 64-bit GOT
+  load CODE_5 with a REX, CODE_4 without; map-4 16..64-bit CODE_6; 64-bit GOTTPOFF CODE_5 / CODE_6; plain after
+  data16); a GOTTPOFF into a MOVRS register narrower than 64 bits rejected (the MAJOR its work found: GNU ld relaxed
+  a 16-bit map-4 one into a 32-bit MOV).  Its review found two pre-existing MAJOR bugs, landed first as their own
+  fixes (user: "Own commits first (Recommended)"): the parser's alias-addend check missed the REX2 / map-4 GOT kinds
+  (binate `414ff1ebd`), and `data16` before a relaxable GOT load took a relaxable relocation GNU ld mis-relaxed
+  (binate `b02f3da9f`, plain after a written data16, as GNU as).  Checked end to end against GNU as 2.46 and GNU ld
+  2.46 (relocations and linked bytes).
+
+Next: 6d, CCMP / CTEST (with `{evex} cmp` / `{evex} test`) and PUSH2 / POP2.
