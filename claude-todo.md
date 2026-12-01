@@ -592,7 +592,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### Checker: a generic interface declaring two methods of one name is accepted — 🔴 OPEN (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
+### Checker: a generic interface declaring two methods of one name is accepted — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session — user: "yes") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
 
 - **Symptom**: `interface Z[T any] { Get() T; Get() int }` compiles, used (`func use(z *Z[int]) int`) or not;
   the same in a non-generic interface is rejected ("duplicate method `Get` in interface Y").
