@@ -7,20 +7,17 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### An untyped integer constant in an index, a slice bound, `make_slice`'s length, `unsafe_index`'s index, `_ = e` or a comparison with a non-constant shift is not checked against `int`: `s[0xFFFFFFFFFFFFFFFF]` compiles and fails at run time as index -1 — 🟡 IN PROGRESS (claimed 2026-11-30, temp-5; user: "let's fix the MAJOR next") (major: ill-typed programs accepted and run with a silently wrapped value; found 2026-11-30, temp-5, by a review of the fix for an interface value's constant, which binate `252d2b31f` landed; reproduced with that fix; pre-existing)
+### A shift count that is an untyped constant: §13.5 gives it the default type `int`, §6.4 reads it exactly — 🔴 NEEDS DECISION (a spec conflict; split from the MAJOR entry for an untyped constant at the default-`int` positions, whose other positions binate `e355fc980` fixed; found 2026-11-30, temp-5)
 
-An untyped constant in a position spec §13.5 `expr.shift.untyped-value.typing` lists takes the default type `int`
-(§6.2 `const.default`), and one whose value does not fit the target's `int` shall be given an explicit type
-(`const.default.int-width`): `x := 1 << 63` is rejected so ("cannot assign untyped int to int").
-checkDefaultIntFits (checker_util.bn) checks `x := e`, `var x = e`, `box(e)`, a switch tag, a `__c_call` argument
-and a raw interface value's temporary, but not these listed positions, which all compile: an index
-(`s[0xFFFFFFFFFFFFFFFF]`, and of an array), a sub-slice bound (`s[0xFFFFFFFFFFFFFFFF:]`), `make_slice`'s length,
-`unsafe_index`'s index, a blank `_ = 1 << 63`, and a constant compared with an untyped non-constant shift (`var n
-uint = 63`, `(1 << n) == 0x8000000000000000` is true).  The indexes fail at run time as index -1, and
-`unsafe_index` silently reads `s[-1]`.  Fix: checkDefaultIntFits at each, with a test per position and a 32-bit
-case.  The same list names a shift count, but `x << 0xFFFFFFFFFFFFFFFF` compiles to 0, and conformance
-798_const_shift_overshift_2_63 pins that as a defined overshift (`expr.shift.overshift`): the two rules disagree
-there (a question for the user).
+Spec §13.5 `expr.shift.untyped-value.typing` lists a shift count among the positions where an untyped constant
+takes its default type `int` (§6.2 `const.default`), so `const.default.int-width` would reject a count that does not
+fit `int`.  §6.4 `const.expr.typed` says the count "is its own position, of any integer type, and its value is
+exact; `expr.shift.overshift` applies", and conformance 798_const_shift_overshift_2_63 pins
+`a << 0x8000000000000000`, `a << (1 << 63)` and `u << 0xFFFFFFFFFFFFFFFF` as defined overshifts (0).  Today every
+such count is accepted.
+Options: (A, recommended) an untyped constant count keeps its exact value, and only an untyped count that is not a
+constant (the inner shift of `1 << (1 << n)`) takes `int`: a spec-only change to §13.5's list; (B) the count must
+fit `int`: 798 becomes an error test, §6.4's sentence changes, and the checker checks the count.
 
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 

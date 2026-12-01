@@ -1,3 +1,19 @@
+### An untyped integer constant in an index, a slice bound, `make_slice`'s size, `unsafe_index`'s index, a blank or a comparison with a non-constant shift was not checked against `int`: `s[0xFFFFFFFFFFFFFFFF]` failed at run time as index -1 — DONE (binate `e355fc980`, 2026-11-30, temp-5; user: "let's fix the MAJOR next", then "wait 8 minutes, then land"; the shift count, which the same spec list names, stays open in claude-todo.md as a spec question)
+
+An untyped constant in a position spec §13.5 `expr.shift.untyped-value.typing` lists takes its default type `int`
+(§6.2 `const.default`), and one whose value does not fit the target's `int` shall be given an explicit type
+(`const.default.int-width`).  These compiled with the value wrapped: an index of a slice or an array
+(`s[0xFFFFFFFFFFFFFFFF]` failed at run time as index -1), a sub-slice bound, `make_slice`'s size, `unsafe_index`'s
+index (which read the element before the slice), a value given a blank (`_ = 1 << 63`, `x, _ := 1, 1 << 63`, `var _
+= 1 << 63`, local or package-level), and a constant compared with an untyped shift that is not a constant (with `var
+n uint = 63`, `(1 << n) == 0x8000000000000000` was true).  Fix (binate `e355fc980`): checkDefaultIntFits at each
+(check_expr_index.bn, check_builtin.bn, check_assign.bn, check_decl_pass2.bn, check_untyped_shift.bn), reporting
+"cannot assign untyped int to int" as `x := e` does; on a 32-bit target the bound is 2^31 - 1.  A comparison of two
+constants stays exact.  A review's probes (about 60 cases on both widths) found the blank names in `:=` and `var _
+= e`, folded in.  Tests: check_default_int_fit_test.bn (TestDefaultIntPositionOversizedRejected,
+TestDefaultIntPositionFitsTargetInt), conformance spec/06-constants 139-146.  The earlier part, an interface value
+and a `__c_call` argument, is binate `252d2b31f`.
+
 ### A 16-bit map-4 MOVRS with `@GOTTPOFF` was relocated R_X86_64_CODE_6_GOTTPOFF, which GNU ld relaxes into a 32-bit
 MOV -- DONE (binate `8b2c14fed`, 2026-11-30, work-2; user: "Reject, in MOVRS commit (Recommended)", then "wait 4
 minutes, then land")
