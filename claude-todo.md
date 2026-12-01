@@ -7,6 +7,17 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
+### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
+
+`var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
+the review saw the same on native and the VM).  §6.7 `const.overflow` says assigning a constant to a type that
+cannot hold its value is a compile-time error, and §6.5 `const.float.untyped` says there is no infinity literal, but
+neither says what "hold" means for a float constant, which is rounded to its type as a matter of course (0.1).
+Question: is a float constant whose value rounds past the type's largest finite value an error (recommended: it
+would be the one way to write an infinity, which §6.5 rules out), and is one that rounds to zero (`1e-400`) allowed?
+Fix if so: a range check where an untyped float constant takes a float type (assignment, default type, constant
+conversion), with conformance error tests for float32 and float64 and the spec sentence.
+
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
 Chapter 21 says nothing about a program exhausting its stack at run time (deep recursion, or freeing a deep
