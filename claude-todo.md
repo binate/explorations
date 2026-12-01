@@ -7,18 +7,6 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### A shift count that is an untyped constant: §13.5 gives it the default type `int`, §6.4 reads it exactly — 🟡 IN PROGRESS (claimed 2026-11-30, temp-5; user chose "A: exact count (Recommended)") (a spec conflict; split from the MAJOR entry for an untyped constant at the default-`int` positions, whose other positions binate `e355fc980` fixed; found 2026-11-30, temp-5)
-
-Spec §13.5 `expr.shift.untyped-value.typing` lists a shift count among the positions where an untyped constant
-takes its default type `int` (§6.2 `const.default`), so `const.default.int-width` would reject a count that does not
-fit `int`.  §6.4 `const.expr.typed` says the count "is its own position, of any integer type, and its value is
-exact; `expr.shift.overshift` applies", and conformance 798_const_shift_overshift_2_63 pins
-`a << 0x8000000000000000`, `a << (1 << 63)` and `u << 0xFFFFFFFFFFFFFFFF` as defined overshifts (0).  Today every
-such count is accepted.
-Options: (A, recommended) an untyped constant count keeps its exact value, and only an untyped count that is not a
-constant (the inner shift of `1 << (1 << n)`) takes `int`: a spec-only change to §13.5's list; (B) the count must
-fit `int`: 798 becomes an error test, §6.4's sentence changes, and the checker checks the count.
-
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
 Chapter 21 says nothing about a program exhausting its stack at run time (deep recursion, or freeing a deep

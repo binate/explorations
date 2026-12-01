@@ -1,3 +1,15 @@
+### A shift count that is an untyped constant: §13.5 gave it the default type `int`, §6.4 read it exactly — DONE (docs `8b11d2d`, 2026-11-30, temp-5; user chose "A: exact count (Recommended)"; split from the MAJOR entry for an untyped constant at the default-`int` positions, binate `e355fc980`)
+
+Spec §13.5 `expr.shift.untyped-value.typing` listed a shift count among the positions where an untyped constant
+takes its default type `int`, so `const.default.int-width` would reject a count that does not fit `int`, while §6.4
+`const.expr.typed` reads the count exactly and conformance 798_const_shift_overshift_2_63 pins
+`a << 0x8000000000000000`, `a << (1 << 63)` and `u << 0xFFFFFFFFFFFFFFFF` as defined overshifts (0).  Resolved in the
+spec (docs `8b11d2d`): `expr.shift` now says an untyped integer constant count is given no type and its exact value
+is the count, which `expr.shift.overshift` and `expr.shift.negative` read; an untyped non-constant count takes
+`int`.  The shift count left the typing rule's list.  No compiler change: the checker and IR-gen already did this
+(gen_binary.bn keeps a count's own type when it does not fit the value's), and 798 tests it; `rule-ids.txt` is
+unchanged.
+
 ### Checker: a generic interface declaring two methods of one name was accepted — DONE (binate `16ad4625b`, 2026-11-30, work-6; user: "yes", then "wait 12 minutes, then land")
 
 `interface Z[T any] { Get() T; Get() int }` compiled -- in a file, at the prompt, blank, or in a .bni-only
