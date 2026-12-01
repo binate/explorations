@@ -1,3 +1,25 @@
+### x86-64: an alias with an addend reaches a REX2 / map-4 GOT or GOTTPOFF reference unchecked -- DONE (binate
+`414ff1ebd`, 2026-11-30, work-2; user: "Own commits first (Recommended)", then "yes")
+
+With `y = x + 8` (x not defined here), `mov r16, qword ptr [rip + y@GOTPCREL]`, `{evex} add rax, qword ptr [rip +
+y@GOTPCREL]`, `add r16, qword ptr [rip + y@GOTTPOFF]`, `add rax, rbx, qword ptr [rip + y@GOTTPOFF]` and `lea r16,
+[rip + y@tlsdesc]` assembled, relocated R_X86_64_CODE_4 / CODE_6_* against `x + 4`, past the slot: asm/parse's
+fixupTakesNoAddend (parse_alias.bn) listed no REX2 / map-4 kind.  It takes FIX_CODE4_GOTPCRELX .. FIX_CODE6_GOTTPOFF
+now; TestAliasAddendOnSlotRejected has the five lines and fails without the fix.  Found by the review of the MOVRS
+relocation commit, which extends the range to its FIX_CODE5_* kinds.
+
+### x86-64: `data16` before a relaxable GOT load marked it R_X86_64_GOTPCRELX, which GNU ld relaxed into a 16-bit
+operation and two stray bytes -- DONE (binate `b02f3da9f`, 2026-11-30, work-2; user: "Own commits first
+(Recommended)", then "yes")
+
+`data16 mov eax, dword ptr [rip + x@GOTPCREL]` took R_X86_64_GOTPCRELX (as clang), and GNU ld relaxed it into `66 c7
+c0 imm32`: `mov ax, imm16` and two stray bytes.  As GNU as now: after a data16 the text parser wrote before the
+instruction (asm.Assembler.X64Data16), a GOT reference is FIX_GOTPCREL_PLAIN (emitRipModRM, and MovGotPcRel for the
+64-bit MOV load) and a GOTTPOFF one plain FIX_GOTTPOFF (not CODE_4 in a REX2 instruction); a 66 taken into a map-4
+form's pp keeps CODE_6; TLSDESC keeps its kind.  TestX64Data16GotPlain covers each form and fails without the fix;
+linked with GNU ld, each probe line's bytes are GNU as's.  MOVRS's CODE_4 / CODE_5 marking gets the same rule in the
+MOVRS relocation commit.
+
 ### REPL: an instance of a non-generic type parks the declaration with an empty pending list — DONE (binate `4f596b89e`, 2026-11-30, work-6; user: "wait 8 minutes, then land")
 
 Type arguments after a name bound to something other than a generic type or interface -- `Box[int]` over `type Box

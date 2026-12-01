@@ -39,37 +39,6 @@ binate main since `cae022243`, through `e679947b8`'s map-4 relocation rule)
   GOTTPOFF there, which GNU ld cannot relax in an executable either); or keep such a load's GOTTPOFF plain.  Tests:
   the parser's and gpext's, and a GNU ld link of the relaxed forms.
 
-### x86-64: an alias with an addend reaches a REX2 / map-4 GOT or GOTTPOFF reference unchecked: relocated past the
-slot -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Own commits first (Recommended)") (MAJOR: silent
-wrong relocation; found 2026-11-30, work-2, review of the MOVRS relocation commit;
-on binate main since `94c727fc9` (REX2) and `e679947b8` (map 4))
-- Symptom: with `y = x + 8` (x not defined here), `mov rax, qword ptr [rip + y@GOTPCREL]` is rejected ("a symbol not
-  defined here plus an addend, which a GOT-slot ... reference to it cannot take"), but `mov r16, qword ptr [rip +
-  y@GOTPCREL]`, `{evex} add rax, qword ptr [rip + y@GOTPCREL]`, `add r16, qword ptr [rip + y@GOTTPOFF]` and `add
-  rax, rbx, qword ptr [rip + y@GOTTPOFF]` assemble, relocated R_X86_64_CODE_4 / CODE_6_* against `x + 4`: past the
-  slot.
-- Root cause: asm/parse's fixupTakesNoAddend (parse_alias.bn) lists x64's FIX_GOTPCREL, FIX_GOTPCRELX ..
-  FIX_GOTPCREL_PLAIN, FIX_GOTTPOFF .. FIX_TLSCALL and FIX_TLVP, but none of the REX2 / map-4 kinds the fixup carries
-  (FIX_CODE4_GOTPCRELX .. FIX_CODE6_GOTTPOFF, 320 .. 324; and FIX_CODE5_* 325 / 326 with the MOVRS relocation
-  commit).
-- Proposed fix: take `kind >= x64.FIX_CODE4_GOTPCRELX && kind <= x64.FIX_CODE6_GOTTPOFF` (to FIX_CODE5_GOTTPOFF once
-  that lands) too; REX2, map-4 and MOVRS lines in TestAliasAddendOnSlotRejected.
-
-### x86-64: `data16` before a 32-bit relaxable GOT load marks it R_X86_64_GOTPCRELX, which GNU ld relaxes into a
-16-bit operation and two stray bytes -- 🟡 IN PROGRESS (claimed 2026-11-30, work-2; user: "Own commits first
-(Recommended)") (MAJOR: silent wrong code at link time; found 2026-11-30, work-2,
-review of the MOVRS relocation commit; on binate main, pre-existing; clang alike)
-- Symptom: `data16 mov eax, dword ptr [rip + x@GOTPCREL]` (66 8B 05 disp32) takes R_X86_64_GOTPCRELX, and GNU ld
-  2.46 relaxes it into `66 c7 c0 imm32`: `mov ax, imm16` followed by the immediate's other two bytes, decoded as
-  instructions.  `data16 add eax, ...` likewise (`66 81 c0 ...`).  clang writes the same; GNU as writes a plain
-  R_X86_64_GOTPCREL after data16, which ld turns into `lea ax, [rip + x]` (consistent).  A 64-bit one is fine (REX.W
-  overrides the 66).
-- Root cause: x64's gotRelax marks a 32- or 64-bit MOV / ALU / TEST GOT source relaxable whatever prefix the line
-  wrote before it; a linker's relaxation does not account for an operand-size prefix.
-- Proposed fix: as GNU as, keep a GOT load plain after `data16`, at 64 bits too (asm.Assembler.X64Data16 in
-  gotRelax; MOVRS's CODE_4 / CODE_5 marking likewise, in the MOVRS relocation commit).  Tests: x64's and the
-  parser's, and a GNU ld link check.
-
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
 Chapter 21 says nothing about a program exhausting its stack at run time (deep recursion, or freeing a deep
