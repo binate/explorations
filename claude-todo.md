@@ -7,7 +7,7 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## MAJOR
 
-### A shift count that is an untyped constant: §13.5 gives it the default type `int`, §6.4 reads it exactly — 🔴 NEEDS DECISION (a spec conflict; split from the MAJOR entry for an untyped constant at the default-`int` positions, whose other positions binate `e355fc980` fixed; found 2026-11-30, temp-5)
+### A shift count that is an untyped constant: §13.5 gives it the default type `int`, §6.4 reads it exactly — 🟡 IN PROGRESS (claimed 2026-11-30, temp-5; user chose "A: exact count (Recommended)") (a spec conflict; split from the MAJOR entry for an untyped constant at the default-`int` positions, whose other positions binate `e355fc980` fixed; found 2026-11-30, temp-5)
 
 Spec §13.5 `expr.shift.untyped-value.typing` lists a shift count among the positions where an untyped constant
 takes its default type `int` (§6.2 `const.default`), so `const.default.int-width` would reject a count that does not
