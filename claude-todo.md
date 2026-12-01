@@ -2881,11 +2881,11 @@ package's number of declarations elsewhere:
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
 - a survey of declaration shapes at 8,000 and 16,000 (binate `244c56ecb`, `--emit-llvm` / native `-c`; funcs, call
   chains, types, globals, consts and strings are linear) found four still superlinear:
-  - types each with an impl of one interface: 10.3 / 34.4 s (LLVM), 8.9 / 30.6 s (native): irgather's
-    CollectTypeInfoDescs (a symSeen scan + copy-append per entry, from codegen's collectDefinedDataSyms), IR-gen's
-    moduleImplRow (a scan of the module's impls per impl: moduleHasImpl, collectImplsFromDecl), ir.RegisterTypeInfo;
-    the index of Module.Impls / TypeInfos goes into ir.bni (941 of 1,000 lines), then ir.bni is split (user,
+  - split ir.bni (950 of 1,000 lines since binate `194fede92`, which indexed Module.Impls / TypeInfos; user,
     2026-11-30: "add now, then follow up by splitting ir.bni");
+  - IR-gen's ensureVariantRows (gen_iface_variants.bn) still scans m.Impls once per generic-instance reference;
+    its appendVariantRows calls follow Impls order, so an index lookup per interface would reorder the variant
+    rows (and the output): it needs a lookup returning a row's place (sort the matched places);
   - generic instances (`var b<i> Box[[<i>]int8]`): 12.4 / 60.1 s: the checker's lookupCachedInstantiationEntry
     scans the instantiation cache with IdenticalStrict per entry (from instantiateGenericDeclWithArgs,
     replayPendingChecks, queueFieldInstances);

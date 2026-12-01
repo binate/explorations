@@ -8,6 +8,22 @@ fixupTakesNoAddend (parse_alias.bn) listed no REX2 / map-4 kind.  It takes FIX_C
 now; TestAliasAddendOnSlotRejected has the five lines and fails without the fix.  Found by the review of the MOVRS
 relocation commit, which extends the range to its FIX_CODE5_* kinds.
 
+### Checking is quadratic in a package's number of declarations: types with impls -- DONE (binate `663249af7` + `194fede92`, 2026-11-30, work-1; user: "Land it"; the rest of the entry stays open)
+
+N types each implementing an interface cost N^2: irgather's CollectTypeInfoDescs / CollectSatEntries / interface-id
+collectors (every backend's) deduplicated by a scan + copy-append; IR-gen's moduleImplRow (moduleHasImpl,
+collectImplsFromDecl, ensureAnyImplInfo, findImplVtableName per boxing site) scanned Module.Impls; RegisterTypeInfo
+scanned Module.TypeInfos; both lists grew by copy-append.  `663249af7`: irgather dedups through a symSet
+(irgather_symset.bn) with vec lists, same order.  `194fede92`: ir.InterfaceIndex -> ModuleIndex (opaque;
+module_index.bn, impl_index.bn) also indexing Impls by (recv pkg, recv name, iface pkg, iface name) and TypeInfos by
+(pkg, name), owned copies, first of a key, valid for one list view; ir.AddModuleImpl appends, ir.ModuleImplRow looks
+up (panics on a row renamed in place); ir.bni to 950 lines (user chose to add, then split).  The review found a lint
+failure (an import used only in comments) and a stale doc, and the satisfaction-entry and IR-gen scans, all fixed
+before landing.  8,000 types 1.09-1.26 s from 10.4-11.0; 16,000 2.46-2.83 from 36.3-39.6; cmd/bnc's IR and native
+objects, 3,054 corpus programs, 362 multi-package tests, 148 interface programs' native objects identical; interface
+conformance on LLVM, native aarch64, the VM.  Tests: TestSymSet, TestModuleImplRow, TestModuleImplRowFollowsCuts,
+TestRegisterTypeInfoOnce.
+
 ### x86-64: `data16` before a relaxable GOT load marked it R_X86_64_GOTPCRELX, which GNU ld relaxed into a 16-bit
 operation and two stray bytes -- DONE (binate `b02f3da9f`, 2026-11-30, work-2; user: "Own commits first
 (Recommended)", then "yes")
