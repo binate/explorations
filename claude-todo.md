@@ -570,6 +570,22 @@ call (CI wiring).
 - **Fix**: reject the duplicate at the generic interface's declaration, as for a non-generic one.  Also find
   what an instance with both methods emits (a vtable slot each?) -- if it is wrong code, this is MAJOR.
 
+### Checker: an interface method that clashes with its parent's is reported "inherited from multiple parents", and twice for a generic interface — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of the generic interface duplicate-method fix; pre-existing: a bnc from main as of binate `4f596b89e`)
+
+- Symptom: with `interface P { Get() int }`, `interface Q : P { Get() bool }` is reported "conflicting
+  signatures for method `Get` in interface Q (inherited from multiple parents)", though the clash is between Q's
+  own method and its one parent's.  `interface V[T any] : P { Get() bool }`, used as `V[int]`, is reported so
+  twice at its declaration, once naming `V[int]` and once `V[T]`; the error list keeps both, as they differ in
+  text.
+- Cause: addIfaceMethodWithConflictCheck (check/check_iface_extends.bn) has one message for every clash, between
+  two parents or between a parent and the interface's own method; a generic interface's method set is checked for
+  each instance (its declaration's own check, checkGenericDeclAbstract, builds the instance over its type
+  parameters), and the message names the instance.
+- Fix: word a clash with the interface's own method as such (naming the parent it clashes with), keeping
+  "inherited from multiple parents" for two parents; report a clash that does not depend on the type arguments
+  once, at the declaration, and one that does at the use that makes it (spec iface.extend, gen.mono.check).
+  Tests: check unit tests for both wordings and for the generic interface's single report.
+
 ### Checker: a local of a generic's name is passed over in an instantiation head — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
 
 - **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a
