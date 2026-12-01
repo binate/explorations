@@ -276,9 +276,9 @@ Steps:
       included; sessionScopeLookup): a placeholder of a generic of the kind looked up names its stash entry, by
       the placeholder's name, plain or internal; any other binding -- a value, an import, a type, an interface,
       the other generic kind -- means no generic of that kind (the one it shadowed stays stashed for the code
-      declared before, whose view reads the old placeholder).  A local or a type parameter of the name is passed
-      over, as a head is in a file (8-4c's review: a local led the old lookup by name to a shadowed version; the
-      file behavior is itself a bug, filed 2026-11-30); no binding keeps the lookup by name.
+      declared before, whose view reads the old placeholder).  A head whose name is bound to a local, a
+      parameter or a type parameter names no generic, at the prompt as in a file (binate `51cab2fb3`; 8-4c's
+      review found the lookup passing over such a local); no binding keeps the lookup by name.
     - A generic type or interface over another kind binds the name to its placeholder as a type over another kind
       does (shadowAcrossKinds): under an internal name when the session ever bound the name to a type or an
       interface (a generic's placeholder included: everSessionTypeName), and is stashed under that name.  Another

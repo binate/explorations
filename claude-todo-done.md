@@ -1,3 +1,26 @@
+### Checker: an instantiation head bound to a local, a parameter or a type parameter named the package's generic — DONE (binate `51cab2fb3`, 2026-12-01, work-6; claimed on the user's "yes", landed on "wait 8 minutes, then land")
+
+- **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a
+  + Bx }` compiled and returned 5: the head `Bx[int]` named the package's generic though the parameter `Bx`
+  shadows it.  The same for a generic interface, a type parameter (`type Cx[Bx any] struct { b Bx[int] }`), an
+  impl binder, a constraint, an alias's target and an interface's parents, and at the REPL.
+- **Cause**: a head was looked up in the generic stash by name (lookupGenericTypeDeclPkg,
+  lookupGenericIfaceDeclPkg), whatever the name was bound to in the scope; at the REPL by the session's
+  binding of it, passing over locals the same way (sessionScopeLookup).
+- **Fix** (binate `51cab2fb3`): lookupGenericHead (check/bni_view.bn) gives no generic for a head whose name
+  is a local's, a parameter's or a type parameter's (shadowedByLocal), and errNotGenericHead reports "Bx is
+  not a generic type", in a file and at the REPL.  isGenericStructInstHead passes over such a name, so
+  `Bx[int].get` after a type parameter is checked as an index; the expansion analysis (expandHeadIn,
+  expandArgFlow) and the REPL's comparison of generic definitions (headIn) read a head naming a type
+  parameter as no generic.  At the prompt such a declaration is now rejected, not parked on the name or read
+  as the session's generic; the four REPL tests that pinned that reading were replaced.
+- **Tests**: check unit tests (TestGenericHeadLocalNotGeneric, fourteen forms;
+  TestGenericHeadTypeParamMethodExpr; TestGenericHeadOutsideLocalScope), conformance spec/12-generics
+  234_err_generic_head_shadowed_by_param, 235_generic_head_outside_local_scope and
+  236_err_generic_head_shadowed_by_type_param, and e2e/repl.sh's type-arguments-after-a-parameter.
+- The review found a qualified head whose qualifier names no import looked up by its spelling (`main.Bx[int]`);
+  filed as its own entry.
+
 ### An untyped constant's method could not be called: `(42).String()` was "cannot access field on this type" — DONE (binate `f309ea906`, 2026-12-01, temp-5; under the standing "go with your recs, and continue working")
 
 Spec §20 `pkg0.lang.force-load` gives `(42).String()` as valid: an untyped constant used as a selector receiver

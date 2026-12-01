@@ -556,17 +556,6 @@ call (CI wiring).
   once, at the declaration, and one that does at the use that makes it (spec iface.extend, gen.mono.check).
   Tests: check unit tests for both wordings and for the generic interface's single report.
 
-### Checker: a local of a generic's name is passed over in an instantiation head — 🟡 IN PROGRESS MINOR (claimed 2026-11-30, work-6/session — user: "yes") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
-
-- **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a
-  + Bx }` compiles and returns 5: the head `Bx[int]` names the package's generic though the parameter `Bx`
-  shadows it.  The same for a generic interface (`I[int]` past a parameter `I`).
-- **Cause**: a head is looked up in the generic stash by name (lookupGenericTypeDeclPkg,
-  lookupGenericIfaceDeclPkg), whatever the name is bound to in the scope; at the REPL by the session's binding
-  of it, passing over locals the same way (sessionScopeLookup), so that a head never names a shadowed version.
-- **Fix**: a head whose name resolves to a local or a type parameter is not that generic: report it (as for a
-  non-generic name used as a head), in a file and at the REPL alike.
-
 ### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced with a bni built from main's tree)
 
 - **Symptom**: a file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiles, `x` the
