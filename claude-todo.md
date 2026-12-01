@@ -2954,7 +2954,7 @@ With `type T struct { z int }` and `func (t T) m(x int) [3]int`:
 Fix (to design): no cycle report from a dependency the value's own error already accounts for, and the
 pointer-level message for a method selected through `**T` wherever it is read.  Test: none yet.
 
-### An untyped constant's method cannot be called: `(42).String()` is "cannot access field on this type" — 🔴 OPEN (minor: a valid program rejected with a misleading diagnostic; found 2026-11-30, temp-5, by a review of the fix for an untyped constant at the default-`int` positions; reproduced with binate main `252d2b31f` plus that fix, which does not touch selectors; pre-existing)
+### An untyped constant's method cannot be called: `(42).String()` is "cannot access field on this type" — 🟡 IN PROGRESS (claimed 2026-11-30, temp-5; standing "go with your recs, and continue working") (minor: a valid program rejected with a misleading diagnostic; found 2026-11-30, temp-5, by a review of the fix for an untyped constant at the default-`int` positions; reproduced with binate main `252d2b31f` plus that fix, which does not touch selectors; pre-existing)
 
 Spec §20 `pkg0.lang.force-load` gives `(42).String()` as valid: an untyped constant used as a selector receiver
 takes its default type (§13.5 `expr.shift.untyped-value.typing` lists "a selector receiver"), so it calls `int`'s
