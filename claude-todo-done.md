@@ -10,6 +10,22 @@ is the count, which `expr.shift.overshift` and `expr.shift.negative` read; an un
 (gen_binary.bn keeps a count's own type when it does not fit the value's), and 798 tests it; `rule-ids.txt` is
 unchanged.
 
+### Checking is quadratic in a package's number of declarations: generic instances -- DONE (binate `ac9094a9c` + `3de6e7375`, 2026-12-01, work-1; user: "Land it"; the rest of the entry stays open)
+
+N instances of one generic struct cost N^2 twice.  `ac9094a9c`: the checker's lookupCachedInstantiationEntry /
+lookupAliasInstantiation scanned the generic's entries with IdenticalStrict; instCacheIndex now maps (decl, type
+args) to the first entry (ByArgs, funcInstKey's key / hash / equality).  The review found the hash can change in
+place: a recursive type's cut array element (check_type_redecl.bn, error path only) -> a missed lookup, a duplicate
+instantiation; the function-instance FuncIndex had the same weakness.  Checker.TypeGraphChanges counts
+noteTypeGraphChanged; both indexes rebuild when it moved.  Type parameters hash by owner and index.  `3de6e7375`:
+IR-gen's typeInstanceCopy refetched TypeInstanceClones (all copies, two walks each) and searched by name per
+instance; GenCtx.TypeCopies keeps each generic type's copies by instance name, named once, a miss rebuilds once, a
+REPL undo clears it (the review asked for the undo test and dropped a useless per-package rebuild).  8,000 instances
+0.29-0.30 s from 12.2-12.6; 16,000 0.62-0.86 from 56-70; cmd/bnc's IR, 3,063 corpus programs, 363 multi-package
+tests identical; 99 generic conformance tests on LLVM and the VM, repl, bnlint-self.  Tests:
+TestInstCacheIndexByArgs, TestInstCacheIndexByEqualArgs (fails without the rebuild),
+TestGenericTypeInstanceCopiesByName, TestLoadFailsGroupDropsTypeCopies (fails without the undo's reset).
+
 ### Checker: a generic interface declaring two methods of one name was accepted — DONE (binate `16ad4625b`, 2026-11-30, work-6; user: "yes", then "wait 12 minutes, then land")
 
 `interface Z[T any] { Get() T; Get() int }` compiled -- in a file, at the prompt, blank, or in a .bni-only

@@ -2874,9 +2874,10 @@ package's number of declarations elsewhere:
   - IR-gen's ensureVariantRows (gen_iface_variants.bn) still scans m.Impls once per generic-instance reference;
     its appendVariantRows calls follow Impls order, so an index lookup per interface would reorder the variant
     rows (and the output): it needs a lookup returning a row's place (sort the matched places);
-  - generic instances (`var b<i> Box[[<i>]int8]`): 12.4 / 60.1 s: the checker's lookupCachedInstantiationEntry
-    scans the instantiation cache with IdenticalStrict per entry (from instantiateGenericDeclWithArgs,
-    replayPendingChecks, queueFieldInstances);
+  - a probe (found reviewing binate `3de6e7375`, pre-existing): for a parameterized impl on another package's
+    generic type (spec iface.crosspkg.no-orphan allows it), IR-gen's mintPrivateImplRows passes gc.PkgPath as
+    that type's defining package to typeInstanceCopy, where the copy's instance is named for the type's own
+    package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
   - a struct of N fields: 0.35 / 1.08 s: the checker's buildStructType (copy-append per field) and
     checkStructFieldNamesDistinct, IR-gen's structFieldsFromRecord;
   - a switch of N cases (a function's size, not declarations): 0.47 / 1.48 s LLVM, 0.55 / 1.90 s native: LLVM
