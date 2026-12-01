@@ -1,3 +1,19 @@
+### An untyped constant's method could not be called: `(42).String()` was "cannot access field on this type" — DONE (binate `f309ea906`, 2026-12-01, temp-5; under the standing "go with your recs, and continue working")
+
+Spec §20 `pkg0.lang.force-load` gives `(42).String()` as valid: an untyped constant used as a selector receiver
+takes its default type (§13.5 `expr.shift.untyped-value.typing` lists "a selector receiver").  The selector checks
+looked the method up on the untyped type, which has none, so `(42).String()` and `K.String()` (`const K = 7`) were
+rejected.  Fixed in binate `f309ea906`: defaultReceiverType (check_untyped_shift.bn) gives the receiver of a method
+call (tryMethodCall) and of a selector (checkSelectorExpr) its default type -- `int`, `float64` or `bool` --,
+checks that an integer constant fits it (const.default.int-width, so `0xFFFFFFFFFFFFFFFF.String()` is rejected
+rather than printing -1) and types an untyped non-constant shift (`(1 << n).String()`) as `int`.  A method value
+(`(42).String`) is lowered from the checker's record of its receiver, which for a constant stays untyped, so IR-gen's
+methodValueRecvType reads it at its default type (defaultUntypedType, as at a `box`); without it the method value
+was an internal error ("unresolved selector in IR-gen").  Tests: check's TestUntypedReceiverTakesDefaultType and
+TestUntypedReceiverFitsDefaultInt, conformance spec/20-tier0/031_force_load_untyped_receiver and
+spec/06-constants/147_err_default_int_width_exceeds_receiver.  The review that cleared it found the float-constant
+overflow entry (`var y float64 = 1e400` is +Inf), filed separately.
+
 ### A shift count that is an untyped constant: §13.5 gave it the default type `int`, §6.4 read it exactly — DONE (docs `8b11d2d`, 2026-11-30, temp-5; user chose "A: exact count (Recommended)"; split from the MAJOR entry for an untyped constant at the default-`int` positions, binate `e355fc980`)
 
 Spec §13.5 `expr.shift.untyped-value.typing` listed a shift count among the positions where an untyped constant
