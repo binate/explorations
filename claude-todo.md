@@ -2899,6 +2899,8 @@ package's number of declarations elsewhere:
   - types each with an impl of one interface: 10.3 / 34.4 s (LLVM), 8.9 / 30.6 s (native): irgather's
     CollectTypeInfoDescs (a symSeen scan + copy-append per entry, from codegen's collectDefinedDataSyms), IR-gen's
     moduleImplRow (a scan of the module's impls per impl: moduleHasImpl, collectImplsFromDecl), ir.RegisterTypeInfo;
+    the index of Module.Impls / TypeInfos goes into ir.bni (941 of 1,000 lines), then ir.bni is split (user,
+    2026-11-30: "add now, then follow up by splitting ir.bni");
   - generic instances (`var b<i> Box[[<i>]int8]`): 12.4 / 60.1 s: the checker's lookupCachedInstantiationEntry
     scans the instantiation cache with IdenticalStrict per entry (from instantiateGenericDeclWithArgs,
     replayPendingChecks, queueFieldInstances);
