@@ -13,6 +13,18 @@ TestReplGenericInterfaceDuplicateMethodOverSession), conformance spec/11-interfa
 1774_err_bni_only_generic_iface_dup_method.  The review found the misworded parent-clash diagnostic, filed in
 claude-todo.md.
 
+### Split ir.bni after the impl index -- DONE (binate `c168d3fe4`, 2026-11-30, work-1; user: "add now, then follow up by splitting ir.bni", then "Land it")
+
+ir.bni was at 950 of its 1,000-line cap after `194fede92`.  The module's struct, type-alias, global-variable and
+constant registries (RegisterModuleStruct / StructIndexLookup, RegisterModuleTypeAlias / TypeAliasIndexLookup,
+RegisterModuleGlobalVar / GlobalVarIndexLookup / DropGlobalVarIndex, RegisterModuleConst / TruncateModuleConsts) are
+IR-gen's alone and use only Module's public fields: they moved into irgen (gen_struct_index.bn,
+gen_type_alias_index.bn, gen_global_var_index.bn, gen_module_consts.bn, with their 13 tests) as package-private
+functions.  ManagedStructLeafEligible (a predicate over types IR-gen and SROA ask) moved to irutil.  The
+function-signature registry stays (ir's data_satregistry.bn uses FuncSigIndexLookup), as do the indexes on Module's
+private field.  ir.bni 950 -> 899; the corpus and multi-package outputs identical; the review's comment fixes folded
+in.
+
 ### An untyped integer constant in an index, a slice bound, `make_slice`'s size, `unsafe_index`'s index, a blank or a comparison with a non-constant shift was not checked against `int`: `s[0xFFFFFFFFFFFFFFFF]` failed at run time as index -1 — DONE (binate `e355fc980`, 2026-11-30, temp-5; user: "let's fix the MAJOR next", then "wait 8 minutes, then land"; the shift count, which the same spec list names, stays open in claude-todo.md as a spec question)
 
 An untyped constant in a position spec §13.5 `expr.shift.untyped-value.typing` lists takes its default type `int`

@@ -2857,8 +2857,6 @@ package's number of declarations elsewhere:
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
 - a survey of declaration shapes at 8,000 and 16,000 (binate `244c56ecb`, `--emit-llvm` / native `-c`; funcs, call
   chains, types, globals, consts and strings are linear) found four still superlinear:
-  - split ir.bni (950 of 1,000 lines since binate `194fede92`, which indexed Module.Impls / TypeInfos; user,
-    2026-11-30: "add now, then follow up by splitting ir.bni");
   - IR-gen's ensureVariantRows (gen_iface_variants.bn) still scans m.Impls once per generic-instance reference;
     its appendVariantRows calls follow Impls order, so an index lookup per interface would reorder the variant
     rows (and the output): it needs a lookup returning a row's place (sort the matched places);
