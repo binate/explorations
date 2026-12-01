@@ -1,3 +1,18 @@
+### Checker: a generic interface declaring two methods of one name was accepted — DONE (binate `16ad4625b`, 2026-11-30, work-6; user: "yes", then "wait 12 minutes, then land")
+
+`interface Z[T any] { Get() T; Get() int }` compiled -- in a file, at the prompt, blank, or in a .bni-only
+package -- and its second signature was never checked against an impl (`S.Get() bool` satisfied `Z[bool]`).  A
+generic interface is only stashed at its declaration, and each instance's method set is built from it with
+AddMethod, which keeps the first method of a name.  IR-gen takes the method names from the syntax, so the vtable
+had a slot for each, both holding the impl's one method, and the program ran alike on LLVM, native aarch64 and
+the VM: a missed rejection, not wrong code, so MINOR.  checkGenericDeclAbstract now checks that the method names
+are distinct (checkGenericIfaceMethodNamesDistinct), with collectInterfaceDecl's message ("duplicate method `Get`
+in interface Z"), whether or not the interface is instantiated.  Tests: check_interface_test.bn
+(TestCheckGenericInterfaceDuplicateMethod, TestReplGenericInterfaceDuplicateMethod,
+TestReplGenericInterfaceDuplicateMethodOverSession), conformance spec/11-interfaces/117 (iface.decl) and
+1774_err_bni_only_generic_iface_dup_method.  The review found the misworded parent-clash diagnostic, filed in
+claude-todo.md.
+
 ### An untyped integer constant in an index, a slice bound, `make_slice`'s size, `unsafe_index`'s index, a blank or a comparison with a non-constant shift was not checked against `int`: `s[0xFFFFFFFFFFFFFFFF]` failed at run time as index -1 — DONE (binate `e355fc980`, 2026-11-30, temp-5; user: "let's fix the MAJOR next", then "wait 8 minutes, then land"; the shift count, which the same spec list names, stays open in claude-todo.md as a spec question)
 
 An untyped constant in a position spec §13.5 `expr.shift.untyped-value.typing` lists takes its default type `int`

@@ -541,16 +541,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### Checker: a generic interface declaring two methods of one name is accepted — 🟡 IN PROGRESS (claimed 2026-11-30, work-6/session — user: "yes") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced in a file with a bni built from main's tree)
-
-- **Symptom**: `interface Z[T any] { Get() T; Get() int }` compiles, used (`func use(z *Z[int]) int`) or not;
-  the same in a non-generic interface is rejected ("duplicate method `Get` in interface Y").
-- **Cause**: unknown -- the duplicate-method check (collectInterfaceDecl) runs for a non-generic interface,
-  and a generic one is only stashed at its declaration; an instance's method set is built without it.
-- **Fix**: reject the duplicate at the generic interface's declaration, as for a non-generic one.  Also find
-  what an instance with both methods emits (a vtable slot each?) -- if it is wrong code, this is MAJOR.
-
-### Checker: an interface method that clashes with its parent's is reported "inherited from multiple parents", and twice for a generic interface — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of the generic interface duplicate-method fix; pre-existing: a bnc from main as of binate `4f596b89e`)
+### Checker: an interface method that clashes with its parent's is reported "inherited from multiple parents", and twice for a generic interface — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of binate `16ad4625b`; pre-existing: a bnc from main as of binate `4f596b89e`)
 
 - Symptom: with `interface P { Get() int }`, `interface Q : P { Get() bool }` is reported "conflicting
   signatures for method `Get` in interface Q (inherited from multiple parents)", though the clash is between Q's
