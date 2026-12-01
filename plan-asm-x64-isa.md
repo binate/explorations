@@ -694,4 +694,18 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   (binate `b02f3da9f`, plain after a written data16, as GNU as).  Checked end to end against GNU as 2.46 and GNU ld
   2.46 (relocations and linked bytes).
 
-Next: 6d, CCMP / CTEST (with `{evex} cmp` / `{evex} test`) and PUSH2 / POP2.
+- Stage 6d (CCMP / CTEST, `{evex} cmp` / `{evex} test`, PUSH2 / POP2) -- landed binate `8e6f7445c` (2026-11-30;
+  user: "yes"): asm.Assembler.X64Scc / X64Dfv (the condition in P2[3:0], the default flags in vvvv uninverted); the
+  map-4 table's m4Cc (CMP's 38..3B, 80/81/83 /7 and TEST's 84/85, F6/F7 /0 have a form only with a condition) and
+  m4Push (FF /6, 8F /0 only with ND, a register r/m, no 66); x64.Cmp / Test default to the condition true in map 4
+  (`{evex} cmp`), TEST's accumulator guarded; apx.Ccmp / Ctest / Push2 / Pop2 (apx_ccmp.bn); the parser's ccmp<cc> /
+  ctest<cc> with `{dfv=...}` (x64_ccmp.bn: t / f for the parity codes, any order / case, left out as GNU as) then
+  CMP's / TEST's operand path, and push2 / pop2 / p forms; data16 folded (x64Map4Ahead).  Decided by the standing
+  rule: as GNU as, POP2 dup / RSP, AH..BH, lock / rex64 errors, `{evex}` kept on accumulator forms, `{dfv}`
+  optional; as clang, `{evex}` / data16 before ccmp<cc> (GNU as cannot parse them).  GOT loads CODE_6_GOTPCRELX,
+  linked bytes = GNU as's.  Sweep: 16,712 lines, 11,889 agree with clang, the rest decided.  Review: no wrong bytes
+  or state leaks; minor fixes (the byte emitter's PUSH2 with memory / 66, apx error paths clearing the request,
+  tests, a bare ccmp's message).
+
+Next: 6e, AMX in the avx table (EVEX map-2 tile forms with R16..R31; tile registers and a SIB-only memory class as
+operand classes), then stage 7.
