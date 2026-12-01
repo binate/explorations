@@ -5,6 +5,87 @@ Completed items live in [claude-todo-done.md](claude-todo-done.md).
 
 ## CRITICAL
 
+### LLVM's IndVarSimplify miscompiles a loop whose `&&` exit test follows a bounds check: -O2 builds can run it past its end — 🔴 NEEDS DECISION (found 2026-12-01, work-1, building a not-yet-landed checker change)
+
+A checker loop `for j := 0; j < i && !dup; j++ { dup = types.CharEq(te.Fields[j].Name, name) }` (a duplicate
+field check in a change not yet landed) is compiled by LLVM at -O2 into a loop that tests `j < i` only on its
+first pass: for i >= 2 it runs on until `CharEq` is true, which happens at j == i (a field against itself).  So
+a gen1 built with it (`--cflag -O2`, scripts/build-bnc.sh) reported every struct field from the third on as a
+duplicate and stage 2 failed; a bnc built from the same tree without -O2 is correct, and so is one built with -O2
+by an older compiler from main (the loop is new).
+
+Root cause: LLVM, not our IR.  After loop-rotate, IndVarSimplify replaces the exit test `j+1 >= i` inside
+`select(j+1 >= i, true, c)` with its first-iteration value (`i == 1`, named `.first_iter`) when an earlier exit
+of the loop has an exit count SCEV cannot compute (here the bounds check against a length reloaded each
+iteration).  Homebrew LLVM 22.1.5 (`opt`) and Apple clang 21 both do it; no `-mllvm` indvars option turns it
+off.  The IR below has no undefined behavior: built unoptimized with a C driver (f returns false, fail and
+report print, *lenp = 5) it prints only `done`; after `opt -passes='loop-simplify,lcssa,loop(loop-rotate)'` then
+`'loop-simplify,lcssa,loop(indvars)'` (or clang -O2) it calls fail three times.  Without the bounds-check exit
+the rewrite does not happen; it does not matter whether the failure path is `unreachable`.  Plain C with the
+same loop is not hit (clang emits it differently).
+
+Exposure: our LLVM backend emits a loop's `&&` condition as branches LLVM folds into this select, and a slice
+index as a bounds check against a reloaded length, so a Binate loop `for ...; a < b && x; ...` whose body
+indexes a slice is the shape -- in every LLVM -O2 build: gen1, the release bnc, and users' -O2 programs.  The
+native backends are not affected.
+A scan of cmd/bnc's cone (74 packages and cmd/bnc, each one's IR from a current bnc put through clang -O2 and
+searched for `.first_iter`) found two rewrites: the new checker loop, and asm/parse's armContains, whose test
+(`i + len(sub) < 0`) has the same value on every pass, so that one is sound.  Code outside the cone (bni, bnlint,
+the VM, the stdlib, user programs) has not been scanned.
+
+Repro (`varC.ll`):
+
+```
+declare i1 @f(i64, i64)
+declare void @fail(i64, i64)
+declare void @report(i64)
+
+define void @t(ptr %lenp) {
+entry:
+  %len0 = load i64, ptr %lenp, align 8
+  %any = icmp sgt i64 %len0, 0
+  br i1 %any, label %obody, label %oexit
+obody:
+  %i = phi i64 [ 0, %entry ], [ %in, %opost ]
+  %iz = icmp eq i64 %i, 0
+  br i1 %iz, label %opost, label %ibody
+ibody:
+  %j = phi i64 [ 0, %obody ], [ %jn, %ok ]
+  %len = load i64, ptr %lenp, align 8
+  %inb = icmp slt i64 %j, %len
+  br i1 %inb, label %ok, label %bad
+bad:
+  call void @fail(i64 %j, i64 %len)
+  br label %opost
+ok:
+  %c = call i1 @f(i64 %i, i64 %j)
+  %jn = add nuw nsw i64 %j, 1
+  %done = icmp sge i64 %jn, %i
+  %ex = select i1 %done, i1 true, i1 %c
+  br i1 %ex, label %iexit, label %ibody
+iexit:
+  br i1 %c, label %rep, label %opost
+rep:
+  call void @report(i64 %i)
+  br label %opost
+opost:
+  %in = add nuw i64 %i, 1
+  %olen = load i64, ptr %lenp, align 8
+  %more = icmp slt i64 %in, %olen
+  br i1 %more, label %obody, label %oexit
+oexit:
+  ret void
+}
+```
+
+Decision needed:
+1. Report it upstream (an LLVM issue with this repro), and
+2. what to do here meanwhile: (a) have our LLVM backend avoid the shape -- e.g. emit the bounds check's length
+   so SCEV can count that exit, or the `&&` differently -- which can only make it rarer, not rule it out; (b)
+   build gen1 / the release bnc at a lower clang level, or with IndVarSimplify left out (`-mllvm` has no switch
+   for it, so this means a custom pipeline); (c) leave the builds alone and rewrite the one checker loop that
+   hits it (a workaround of the kind CLAUDE.md asks to be raised first).
+
 ## MAJOR
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
