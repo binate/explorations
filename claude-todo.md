@@ -1266,6 +1266,21 @@ the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
   undefined (waited for at the REPL, for an import).  Tests: check unit tests and an e2e/repl.sh case of the
   session above.
 
+### Checker: a generic head's qualifier that names no import is looked up by its spelling, so `main.Bx[int]` names the program's own generic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of the shadowed-head fix; pre-existing: a bnc from main as of binate `4f596b89e`)
+
+- Symptom: in package `main`, with `type Bx[T any] struct { a T }`, `var y main.Bx[int]` compiles, and so do
+  `one[main.Bx[int]]()` and `main.Bx[int].get`, under a parameter `main int` too; `var y main.S` for a
+  non-generic S is "undefined: main".  A valid program is rejected: with a local `var main S` whose field `Bx` is
+  an array, `main.Bx[1].v = 5` reports "unsupported type-argument form", read as a method expression's head.
+- Cause: resolveQualifiedGenericDeclPkg (check/check_generic_type.bn) keys the stash lookup on the qualifier's
+  own text when the qualifier is not bound to an import; a program's generics are stashed under its package
+  path, `main`, so the text matches.  isGenericStructInstHead (check_expr_access.bn) takes the selector for a
+  generic's head on that lookup.
+- Fix: a qualified head whose qualifier is not bound to an import names no generic: report the qualifier as
+  errNotGenericHead does (undefined when unbound; when bound to something else, as the entry for a qualifier
+  bound to something other than a package asks), and read `x.F[i]` as a selector when x is not a package.
+  Tests: check unit tests for the accepted forms and the rejected valid program, and a conformance error test.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
