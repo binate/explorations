@@ -2984,8 +2984,9 @@ backend's package descriptor since `0f50a7857`; the name tables' hash since `b3c
 since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtables and method sets since `275352dcb`
 / `d4d9481b7`; the module's interface registry since `244c56ecb`; irgather's type-info and satisfaction sets since
 `663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
-generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`
-(claude-todo-done.md).  What is left grows with a package's number of declarations elsewhere:
+generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`; a function's
+CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f` (claude-todo-done.md).  What is
+left grows with a package's number of declarations, or a function's size, elsewhere:
 - djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
@@ -2999,8 +3000,13 @@ generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5
     generic type (spec iface.crosspkg.no-orphan allows it), IR-gen's mintPrivateImplRows passes gc.PkgPath as
     that type's defining package to typeInstanceCopy, where the copy's instance is named for the type's own
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
-  - a switch of N cases (a function's size, not declarations): 0.47 / 1.48 s LLVM, 0.55 / 1.90 s native: LLVM
-    codegen's assignBlockExitLabels (copy-append per block, from emitFuncDbg); native not yet profiled.
+  - a switch of N cases at -O1 (found reviewing binate `531605e4f`): native 0.33 / 1.19 / 4.05 s at 2,000 / 4,000
+    / 8,000 cases, in iropt's ComputeDom, which a function's IR passes call about six times: computeIdom's
+    Cooper-Harvey-Kennedy intersection walks the compare chain for each of the exit block's N predecessors (a
+    different idom algorithm, e.g. semi-NCA, is linear here), computeDF walks each case up the chain (stop a walk
+    at a block whose DF already ends with the join), and buildSuccsPreds grows the exit's Preds by copy-append;
+    LICM's isLoopHeader scans every block per block and its naturalLoopBody keeps the per-header scan and array
+    loops.bn's ComputeLoopDepths dropped (licm.bn); iropt's mergeSinglePredBlocks calls BlockIndexIn per lookup;
   - a function with N locals, each live a short while (N loops `for i := 0; i < x; i++ { s = s + i }`; found
     2026-12-02 while timing the switch): native 0.82 / 2.33 s at 8,000 / 16,000 once the register allocator's
     scans are gone: PlanFrame's alloca sharing (placeSharedAllocas -> planSharedAllocas: allocaShare.interference

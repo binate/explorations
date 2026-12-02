@@ -10,6 +10,23 @@ TestLenHeadBitCastNeedsTypeOnly (a size-matching `[57]uint8` operand accepted wi
 mismatch and no cycle), a bit_cast case of TestExprReadsLenHeads, conformance
 spec/09-declarations-and-scope/208_const_len_head_bit_cast_type and 207_err_const_len_head_bit_cast_size.
 
+### Checking is quadratic in a package's number of declarations: a function's CFG at -O0 -- DONE (binate `531605e4f`, 2026-12-02, work-1; user: "Land it"; the rest of the entry stays open)
+
+A switch of N cases (a compare chain N deep) and a function of N loops (N headers) were quadratic or worse: iropt's
+DomInfo.Dominates walked the idom chain; ComputeLoopDepths scanned every block per header asking Dominates of each
+(cubic: 4,000 loops 330 s native on main, 8,000 past 600 s); buildSuccsPreds scanned the blocks per branch target;
+native/common's sortIntervalsByStart was an insertion sort; reachableRPO, CollectTiePoints and codegen's
+assignBlockExitLabels grew by copy-append.  `531605e4f`: Dominates answers from a lazily built DFS numbering of the
+dominator tree (DomIn / DomOut); ComputeLoopDepths seeds latches from the header's Preds and marks members in one
+stamp array; buildSuccsPreds indexes blocks by address (ir.AddrHasher, as native/common's buildSuccs); a stable
+bottom-up merge sort (regalloc_interval_sort.bn; same order, so the same allocation); vecs / exact sizes.  Native:
+16,000-case switch 0.28-0.30 s from 2.51-2.73, 8,000 loops 0.49-0.55 from 597-598; LLVM switch 0.22-0.24 from
+2.02-2.09.  Output identical to main: LLVM IR (cmd/bnc 3 targets, 3,069 corpus, 363 dirs) at -O0, cmd/bnc and the
+corpus at -O1, cmd/bnc at -O2; native objects (cmd/bnc 4 targets at -O0, 3 at -O1; 349 corpus programs);
+control-flow conformance on LLVM, native aa64, the VM and at -O1.  The review found the -O1 switch still quadratic
+in ComputeDom and LICM (an open bullet).  Tests: TestDominatesMatchesIdomWalk, TestComputeDomManyBlocks,
+TestComputeLoopDepthsManyLoops, TestSortIntervalsByStartStable, TestReachableRPO.
+
 ### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one -- DONE (binate `a9344a92a`, 2026-12-02, work-6; user: "wait 8 minutes, then land")
 
 A file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiled, `x` the predeclared
