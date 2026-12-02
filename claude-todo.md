@@ -1335,7 +1335,8 @@ parent): `type S [K]int` then `const K = len(S{})` is "len argument must be slic
 error, where the program is a cycle (S's underlying type is still being collected when K's head reads it).  And with
 `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }` first, `type W [K]T2` then `const K = 16 +
 len(W{})` (or an alias of W at the head) is the K cycle and the initializer error, where `len([K]T2{})` there is the
-cycle alone.  Fix: report each as the one cycle; a unit test for each.
+cycle alone.  Fix: report each as the one cycle; a unit test for each.  The first is th0 of
+explorations/plan-placeholder-reads.md, to be fixed with its step 3 (3.4; claimed, temp-5), the second with it.
 
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
