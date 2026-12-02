@@ -399,18 +399,19 @@ first resolved inside an instance's build since binate `897297bf8` (claude-todo-
 With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +
 len([3]T2{})` compiles (19) since binate `1569db8e2` (claude-todo-done.md): a head literal needs only its type's
 declaration (as a signature needs only a named type's: the user's decision of 2026-11-01, in "A type whose array
-length reads a variable of that type").
-Left, each with U, reading K, declared before T2 (on binate main `1569db8e2`):
+length reads a variable of that type").  So does `const K = 16 + len(bit_cast([3]T2, [3]T2{}))` since binate
+`72f27138d`: a head bit_cast needs only its type, not its layout.
+Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
 - A `.bni` (found 2026-11-29): the form above is "constant definition cycle involving `K`" and "array length must
   be a constant integer".  A `.bni`'s walk reads no `len` operand by its head (`k.reads.heads = !bniProc(proc)`,
   check_by_name_walk.bn), so T2 is resolved in full; the plan's step 4 (3.5).
-- A `bit_cast` head (found 2026-12-01, temp-5, by the review of binate `1569db8e2`): `const K = 16 +
-  len(bit_cast([3]T2, [3]T2{}))` is the K cycle; with T2 first it is 19.  collectLenHeadReads reads a bit_cast
-  head's type's layout ahead (addValueNames, readLayout), though K's value needs only the type, and the size check
-  is the operand's, made later.
 - A generic function's instance at the head (found likewise): with `func gf[T any](x T) [len([4]T2{})]int`,
   `const K = 16 + len(gf[int](1))` is the K cycle; with U declared after K it is 20.  Likely (not traced): the
-  instance's signature is derived with its length's literal checked at once, which collects T2.
+  instance's signature is derived with its length's literal checked at once, which collects T2.  A bit_cast there
+  fails even with no U (found 2026-12-02, temp-5, probing binate `72f27138d`; the same on its parent): with `type T2
+  struct { d [K]uint8 }`, `func gf[T any](x T) [len(bit_cast([3]T2, [57]uint8{}))]int` and the same K, a valid
+  program (`[3]T2` is 57 bytes), it is "bit_cast requires the source and target to be the same size", for any size
+  of the array of uint8: the bit_cast is checked at once, with T2's size not yet known.
 - A variable whose type is its initializer's head type (found 2026-12-02, temp-5, by the review of the bit_cast
   head fix; on binate main `4f7dc36ae`): `var V = [3]T2{}` -- or `= cast([3]T2, x)` or `= bit_cast([3]T2, x)`, with
   `var x [3]T2` -- then `const K = 16 + len(V)` is the K cycle, and with T2 declared first "cyclic type definition

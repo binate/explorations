@@ -1,3 +1,15 @@
+### A constant whose value is `len` of a bit_cast was a false cycle when the bit_cast's type held a type whose length reads it — DONE (binate `72f27138d`, 2026-12-02, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", per explorations/plan-placeholder-reads.md)
+
+With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +
+len(bit_cast([3]T2, [3]T2{}))` was "constant definition cycle involving `K`" (with T2 first it compiled, 19), and a
+variable's or a type's length with such a head was a false cycle the same way.  The by-name walk read a bit_cast
+head type's layout ahead (collectLenHeadReads: addValueNames, readLayout) -- T2's, whose length reads K -- though
+the length needs only the type, and the size the bit_cast's check compares is the operand's, checked after the
+declarations are resolved.  Fixed in binate `72f27138d`: a bit_cast head reads its type as a cast's does.  Tests:
+TestLenHeadBitCastNeedsTypeOnly (a size-matching `[57]uint8` operand accepted with K = 19, a `[56]uint8` one a size
+mismatch and no cycle), a bit_cast case of TestExprReadsLenHeads, conformance
+spec/09-declarations-and-scope/208_const_len_head_bit_cast_type and 207_err_const_len_head_bit_cast_size.
+
 ### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one -- DONE (binate `a9344a92a`, 2026-12-02, work-6; user: "wait 8 minutes, then land")
 
 A file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiled, `x` the predeclared
