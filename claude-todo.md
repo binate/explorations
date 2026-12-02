@@ -1308,6 +1308,12 @@ main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, o
 Related, in a `.bn`: `const K = len(V); var V T; type T [K]int` (the variable before the type) is "len argument must
 be slice or array" and "the initializer of constant `K` is not a constant expression" (V's type T is still being
 collected when K reads it), where with the type first it is "cyclic type definition involving `T`".
+The same with a type at the head (found 2026-12-01, temp-5, checking the tests of binate `1569db8e2`; the same on its
+parent): `type S [K]int` then `const K = len(S{})` is "len argument must be slice or array" and the initializer
+error, where the program is a cycle (S's underlying type is still being collected when K's head reads it).  And with
+`type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }` first, `type W [K]T2` then `const K = 16 +
+len(W{})` (or an alias of W at the head) is the K cycle and the initializer error, where `len([K]T2{})` there is the
+cycle alone.  Fix: report each as the one cycle; a unit test for each.
 
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
