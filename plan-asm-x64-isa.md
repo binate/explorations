@@ -707,5 +707,19 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   or state leaks; minor fixes (the byte emitter's PUSH2 with memory / 66, apx error paths clearing the request,
   tests, a bare ccmp's message).
 
-Next: 6e, AMX in the avx table (EVEX map-2 tile forms with R16..R31; tile registers and a SIB-only memory class as
-operand classes), then stage 7.
+- Stage 6e (AMX) -- landed binate `9d68d9409` (x64.bn's memory encoding moved whole to x64_mem.bn, x64.bn having
+  reached 493 of 500 lines) and `7a903433a` (2026-12-01; user: "yes"): every AMX instruction clang and GNU as take
+  (tile configuration, tilezero, the loads and stores with AMX-MOVRS's, the dot products and multiplies of INT8,
+  BF16, FP16, COMPLEX, FP8 and TF32, AMX-AVX512's row moves) in avx_table_amx.bn, the loads / stores / configuration
+  with their APX EVEX forms; avx.Tmm (TMM0 = 168) and the parser's tmm0..tmm7; classes t / v / r (a tile in reg,
+  vvvv, r/m), n (tilezero's), B (tile memory, any size, no RIP), g (a 32-bit register in EVEX.V'vvvv); a line with
+  an extension and no classes has register 0 in r/m (tilerelease); x64.Operand.Sib forces the SIB byte (RIP-relative
+  with it an error); vex.MAP_5 (AMX-FP8).  Decided by the standing rule: three tiles must all differ (GNU as; clang
+  skips AMX-FP8's and tmmultf32ps); memory of any size and a negative imm8 as clang (the Key Locker precedent, the
+  table's imm8 rule); AMX-TRANSPOSE left out (neither tool).  The parser's x64MemReg now takes only RAX..R31 as a
+  base or index (a tile or mask register there is 'not a base or index register').  Sweep: 8,521 lines, 7,394 agree
+  with clang, the rest decided or open (32-bit addresses: stage 7; `[rip + N]`: the parser coverage entry);
+  relocations equal GNU as's.  Review: no wrong bytes; nits fixed.
+
+Next: stage 7, the 32-bit address size (`[eax]`, `[ebx + ecx*4]`, the 0x67 prefix), whose forms the earlier stages
+left out (umonitor r32, movdir64b / enqcmd r32, a tile load's `[eax]`).
