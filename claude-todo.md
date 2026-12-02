@@ -2987,6 +2987,12 @@ generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
   - a switch of N cases (a function's size, not declarations): 0.47 / 1.48 s LLVM, 0.55 / 1.90 s native: LLVM
     codegen's assignBlockExitLabels (copy-append per block, from emitFuncDbg); native not yet profiled.
+  - a function with N locals, each live a short while (N loops `for i := 0; i < x; i++ { s = s + i }`; found
+    2026-12-02 while timing the switch): native 0.82 / 2.33 s at 8,000 / 16,000 once the register allocator's
+    scans are gone: PlanFrame's alloca sharing (placeSharedAllocas -> planSharedAllocas: allocaShare.interference
+    and blockIns, then firstFitOffset) compares the allocas pairwise; slot assignment by live interval (sorted
+    starts, a free list of slots) would be linear-ish, but it changes how a frame is laid out, so its output
+    differs: a design question as much as a fix.
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
