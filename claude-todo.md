@@ -1266,7 +1266,7 @@ its read of the instance's layout cannot wait.  Fix: to design, with unit tests.
 regressions/generic-method-size-through-instance (the first shape) and regressions/generic-method-own-size-declared-first
 (the second), xfailed, since binate `aa74464a4`.
 
-### A type whose array length reads a variable of that type, needing only the variable's type's name, is a false cycle in a `.bn` (a `.bni` accepts it) — 🔴 OPEN, decided valid (user 2026-11-01: "For 3, I think it is valid, since all that's required for f's type (signature) is the forward decl of T, not the definition of T.") (minor: a valid program rejected; found 2026-10-31, work-7, testing the `.bni` member-read fix; reproduced on main at binate `930f9643c`; pre-existing)
+### A type whose array length reads a variable of that type, needing only the variable's type's name, is a false cycle in a `.bn` (a `.bni` accepts it) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-5, with explorations/plan-placeholder-reads.md step 3, whose F2' it is), decided valid (user 2026-11-01: "For 3, I think it is valid, since all that's required for f's type (signature) is the forward decl of T, not the definition of T.") (minor: a valid program rejected; found 2026-10-31, work-7, testing the `.bni` member-read fix; reproduced on main at binate `930f9643c`; pre-existing)
 
 `type T struct { a [len(f(V))]int }`, `func f(t T) [3]int`, `var V T` is "cyclic type definition involving `T`" (at
 V's declaration) in a `.bn`, and so is `f(&V)` with `func f(t *T) [3]int`, and `V.M()` with `func (t T) M()
