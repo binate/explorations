@@ -12,6 +12,26 @@ spec/09-declarations-and-scope/205_const_len_head_literal_type_decl.  Its review
 regression; it found a `bit_cast` head and a generic instance's head with the same false cycle, left in that
 entry, and a variable shape added to "A type whose array length reads a variable of that type".
 
+### Checking is quadratic in a package's number of declarations: a struct's fields -- DONE (binate `fbd5789c3` + `3a42e4f75`, 2026-12-01, work-1; user: "Land it"; the rest of the entry stays open)
+
+A struct of N fields was quadratic declared (0.35 / 1.08 s at 8,000 / 16,000) and much worse with each field used
+once (`b.f<i> = <i>` or a keyed literal naming each: 25-28 s LLVM, 10-11 s native at 16,000).  LLVM codegen compared
+the shape at each rediscovery (addStructDef) and built the whole layout per field access (structLLVMIndex); native
+laid the struct out per access (types.Offset, the memo lasting one query) and summed offsets; the checker's
+FieldByName, IR-gen's lookupFieldIndex / lookupFieldType and genCompositeLit's keyed loop scanned by name; field
+lists were copy-appended and duplicate names compared pairwise.  `3a42e4f75`: EmitObject and EmitModule hold one
+layout query across their run (as generateDtors); types memoizes field offsets and indexes fields by name past 16
+(Type.FieldIndex) in a FieldMemo side record (a Type grows one word); codegen caches LLVM field indices during
+EmitModule and skips the shape check for the registered object; IR-gen chains a keyed literal's elements once (a
+field named twice keeps today's behavior: filed as a spec question); exact-size lists; a table for the duplicate
+check past 16.  `fbd5789c3` first moved the literal decoders into a new leaf package pkg/binate/escape to make room
+in types.bni (CLAUDE.md's cone list updated, workspace `112479d`).  The pairwise duplicate check, written `j < i &&
+!dup`, hit an LLVM IndVarSimplify miscompile at -O1+ (CRITICAL entry); user: "Rewrite the loop" -- a return-on-match
+helper with a TODO.  16,000 fields assigned: LLVM 0.18-0.21 s, native 0.12-0.13; keyed literal: 0.17-0.23 /
+0.10-0.14; declared: 0.11-0.13 (from 1.03-1.18).  Output identical to main (cmd/bnc IR on 3 targets, 3,063 corpus
+programs, 363 multi-package tests, cmd/bnc native objects on 4 targets); 216 struct / literal conformance tests on
+LLVM, native aa64 and the VM; bnlint-self.
+
 ### Checker: an instantiation head bound to a local, a parameter or a type parameter named the package's generic — DONE (binate `51cab2fb3`, 2026-12-01, work-6; claimed on the user's "yes", landed on "wait 8 minutes, then land")
 
 - **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a

@@ -2983,14 +2983,16 @@ fileHasBni since `e1cec734a`; the native backends' function-value collection sin
 error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`; every
 backend's package descriptor since `0f50a7857`; the name tables' hash since `b3cca6f72`; the batch's method lookup
 since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtables and method sets since `275352dcb`
-/ `d4d9481b7`; the module's interface registry since `244c56ecb` (claude-todo-done.md).  What is left grows with a
-package's number of declarations elsewhere:
+/ `d4d9481b7`; the module's interface registry since `244c56ecb`; irgather's type-info and satisfaction sets since
+`663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
+generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`
+(claude-todo-done.md).  What is left grows with a package's number of declarations elsewhere:
 - djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
 - a survey of declaration shapes at 8,000 and 16,000 (binate `244c56ecb`, `--emit-llvm` / native `-c`; funcs, call
-  chains, types, globals, consts and strings are linear) found four still superlinear:
+  chains, types, globals, consts and strings are linear) found these still superlinear:
   - IR-gen's ensureVariantRows (gen_iface_variants.bn) still scans m.Impls once per generic-instance reference;
     its appendVariantRows calls follow Impls order, so an index lookup per interface would reorder the variant
     rows (and the output): it needs a lookup returning a row's place (sort the matched places);
@@ -2998,13 +3000,6 @@ package's number of declarations elsewhere:
     generic type (spec iface.crosspkg.no-orphan allows it), IR-gen's mintPrivateImplRows passes gc.PkgPath as
     that type's defining package to typeInstanceCopy, where the copy's instance is named for the type's own
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
-  - a struct of N fields: 0.35 / 1.08 s: the checker's buildStructType (copy-append per field) and
-    checkStructFieldNamesDistinct, IR-gen's structFieldsFromRecord;
-  - a struct of N fields each used once (`b.f<i> = <i>`, or a composite literal naming each; found 2026-12-01):
-    6.0 / 23.5 s LLVM, 0.62 / 2.29 s native at 4,000 / 8,000: LLVM codegen re-checks the struct's shape on each
-    rediscovery (addStructDef -> structShapesMatch, an llvmType per field), native lays the whole struct out for
-    each field access (types.Offset; the layout memo lasts one query), and the checker's FieldByName and IR-gen's
-    lookupFieldIndex / lookupFieldType scan the fields by name;
   - a switch of N cases (a function's size, not declarations): 0.47 / 1.48 s LLVM, 0.55 / 1.90 s native: LLVM
     codegen's assignBlockExitLabels (copy-append per block, from emitFuncDbg); native not yet profiled.
 Fix: index what these scan by name, and build the lists with vec.
