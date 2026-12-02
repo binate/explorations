@@ -1,3 +1,17 @@
+### A constant whose value is `len` of a composite literal was a false cycle when the literal's array held a type whose length reads it — DONE (binate `1569db8e2`, 2026-12-01, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", per explorations/plan-placeholder-reads.md)
+
+With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +
+len([3]T2{})` was "constant definition cycle involving `K`" (with T2 first it compiled, 19).  U's length resolved
+K first, and the by-name walk read K's head literal as it reads any composite literal, collecting the types it
+holds by value -- T2, whose definition reads K.  Fixed in binate `1569db8e2`: a head literal's reads are its type
+alone, when it is one of the package's named plainly (readHeadType, addHeadTypeName in check_by_name_reads.bn),
+and that read collects the type's declaration without the types it holds (`k.head`, check_by_name_batch.bn); the
+head type is collected where the operand is evaluated, as before.  Tests: TestLenHeadLiteralNeedsTypeDeclOnly,
+the head cases of TestExprReadsLenHeads, conformance
+spec/09-declarations-and-scope/205_const_len_head_literal_type_decl.  Its review (about 110 probes) found no
+regression; it found a `bit_cast` head and a generic instance's head with the same false cycle, left in that
+entry, and a variable shape added to "A type whose array length reads a variable of that type".
+
 ### Checker: an instantiation head bound to a local, a parameter or a type parameter named the package's generic — DONE (binate `51cab2fb3`, 2026-12-01, work-6; claimed on the user's "yes", landed on "wait 8 minutes, then land")
 
 - **Symptom**: with `type Bx[T any] struct { a T }`, `func f(Bx int) int { var y Bx[int]; y.a = 2; return y.a

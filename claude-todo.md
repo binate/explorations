@@ -381,14 +381,22 @@ The programs it was filed for (x1-x3 of explorations/plan-placeholder-reads.md) 
 v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260`, a group's member `A = len([iota +
 1]int{}) + len(f(B))` followed by a bare member `B` since binate `e2f9c012c`, and `const K = 16 + len(mv.h(K))`
 first resolved inside an instance's build since binate `897297bf8` (claude-todo-done.md).
-Left (found 2026-11-29, temp-5, probing the `.bni` fix for a constant undone with a build that waits; on
-binate main `e2f9c012c`): with `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order,
-`const K = 16 + len([3]T2{})` is "constant definition cycle involving `K`", though K's value needs only its
-`len` operand's head type, `[3]T2`, which needs T2's declaration, not its definition (as a signature needs only a
-named type's declaration: the user's decision of 2026-11-01, in "A type whose array length reads a variable of
-that type"); with T2 declared before U it compiles (19).  A `.bni` rejects and accepts them alike.  Likely (not
-traced): U's length resolves K first, and the walk of K's operand's head, or the operand's later check, resolves
-T2's definition, whose length reads K being resolved.  Fix: the head and its check need T2's declaration only.
+With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +
+len([3]T2{})` compiles (19) since binate `1569db8e2` (claude-todo-done.md): a head literal needs only its type's
+declaration (as a signature needs only a named type's: the user's decision of 2026-11-01, in "A type whose array
+length reads a variable of that type").
+Left, each with U, reading K, declared before T2 (on binate main `1569db8e2`):
+- A `.bni` (found 2026-11-29): the form above is "constant definition cycle involving `K`" and "array length must
+  be a constant integer".  A `.bni`'s walk reads no `len` operand by its head (`k.reads.heads = !bniProc(proc)`,
+  check_by_name_walk.bn), so T2 is resolved in full; the plan's step 4 (3.5).
+- A `bit_cast` head (found 2026-12-01, temp-5, by the review of binate `1569db8e2`): `const K = 16 +
+  len(bit_cast([3]T2, [3]T2{}))` is the K cycle; with T2 first it is 19.  collectLenHeadReads reads a bit_cast
+  head's type's layout ahead (addValueNames, readLayout), though K's value needs only the type, and the size check
+  is the operand's, made later.
+- A generic function's instance at the head (found likewise): with `func gf[T any](x T) [len([4]T2{})]int`,
+  `const K = 16 + len(gf[int](1))` is the K cycle; with U declared after K it is 20.  Likely (not traced): the
+  instance's signature is derived with its length's literal checked at once, which collects T2.
+Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
 
@@ -1247,6 +1255,9 @@ depending on itself; neither says whether a type's length may read a variable of
 signature needs only T's declaration, not its definition.  Fix: the `.bn` check's cycle is false -- find where reading
 V makes T's layout wait on itself and let the read need only T's declaration; say so in the spec (beside
 `type.named.value-acyclic`); conformance and unit tests, `.bn` and `.bni`, for each shape above.
+Also (found 2026-12-01, temp-5, by the review of binate `1569db8e2`; on binate main `1569db8e2`): `type T3 struct { e
+[len(V)]uint8 }` with `var V [4]T3` after it is "cyclic type definition involving `T3`", and with V declared first
+compiles (4, 4): `len(V)` needs only V's type, `[4]T3`, whose length needs T3's declaration.
 
 ### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`, and one reading such a variable without needing its type is rejected — 🔴 OPEN (minor: a valid program rejected, and cycles reported with other or extra errors; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
