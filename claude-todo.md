@@ -78,13 +78,15 @@ oexit:
 }
 ```
 
-Decision needed:
+Decided 2026-12-01 (user: "Rewrite the loop"): the checker loop is written without the `&& !dup` condition (a
+helper that returns on a match), and its change goes ahead; under clang -O2 the check package then has no
+`.first_iter` rewrite at all.  Still open:
 1. Report it upstream (an LLVM issue with this repro), and
 2. what to do here meanwhile: (a) have our LLVM backend avoid the shape -- e.g. emit the bounds check's length
    so SCEV can count that exit, or the `&&` differently -- which can only make it rarer, not rule it out; (b)
    build gen1 / the release bnc at a lower clang level, or with IndVarSimplify left out (`-mllvm` has no switch
-   for it, so this means a custom pipeline); (c) leave the builds alone and rewrite the one checker loop that
-   hits it (a workaround of the kind CLAUDE.md asks to be raised first).
+   for it, so this means a custom pipeline); (c) leave the builds alone and rewrite each loop found to hit it,
+   as was done for the checker's.
 
 ## MAJOR
 
