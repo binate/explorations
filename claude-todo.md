@@ -662,6 +662,22 @@ call (CI wiring).
   -- 8-4c's bindGenericIface outside the REPL too, and bniViewNames defining the generic interfaces as it does
   the generic types.
 
+### Checker: an imported generic's bare name is "undefined": `var g *gl.G` for a generic interface or type of gl — 🔴 OPEN MINOR (wrong diagnostic; found 2026-12-01, work-6, while binding generic interfaces' names; pre-existing, the same with a bnc built before it, from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
+
+- Symptom: with a package `pkg/gl` whose .bni declares `interface G[T any] { Get() T }` and `type Box[T any]
+  struct { v T }`, an importer's `var g *gl.G` and `var b gl.Box` report "undefined: G" and "undefined: Box",
+  though gl declares both; inside gl a bare `Box` reports "generic type used without type arguments" (and a bare
+  `G` likewise once a generic interface binds its name in a file).  A bare use in gl.bni, when an
+  importer loads it, is reported twice at one position: "undefined: Box" from the importer's load and "generic
+  type used without type arguments" from gl's own check.
+- Cause: buildScopeFromFile's first pass (check/bni_scope.bn) stashes a .bni's generic types and interfaces without
+  binding their names, neither in the importer's view of the package nor in the .bni's own scope while it is
+  loaded; an expose defines a marker for each exposed generic (makeGenericMarker, bni_scope_expose.bn).
+- Fix: define such a marker for each generic of the .bni in both scopes, so a bare use reports the generic used
+  without type arguments (by its kind: the marker's message today says "generic type" for an interface too);
+  check that the lookups of a package's members pass over the markers as they do an expose's.  Tests: check
+  unit tests for both kinds, qualified and in the .bni, and a conformance error test.
+
 ### REPL: two shadowed versions of a generic's instances read alike in one diagnostic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4d-1; since binate 8cb1b5b0c)
 
 - **Symptom**: after `type C[T any] struct { a T }`, `var o1 C[int]`, `type C[T any] struct { b T }`, `var o2
