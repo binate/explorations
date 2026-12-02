@@ -90,6 +90,20 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### vm's leak tests fail on most unit lanes since binate `3a42e4f75`: likely a struct's field memo made inside their window — 🔴 OPEN (found 2026-12-02, temp-4, checking CI after this session's landings; main red since 2026-12-01)
+
+TestNoLeakAcrossVMLifecycle ("VM lifecycle leaked raw blocks: rt.LiveBlocks() did not return to baseline") and
+TestVMShutdownRefDecsManagedGlobalContent ("managed global content leaked: Shutdown did not RefDec g's @Foo") fail
+in pkg/binate/vm in the runs at `3a42e4f75` and `72f27138d`, on 11 unit jobs (the compiled lanes, native and arm32
+included, and the single-VM shards that hold vm; every int-int shard passed); the run at `1569db8e2`, two commits
+before `3a42e4f75`, was green.  `3a42e4f75` gives a struct type a FieldMemo (types.Type.fieldMemo), which
+fieldMemoOf makes the first time the struct's field offsets or names are asked.  Both tests build their module
+before the rt.LiveBlocks() window and keep it alive past it, so if the VM's lowering is the first to ask a struct's
+offsets, the memo the module's type now owns is made inside the window and reads as the VM leaking -- the shape
+binate `32d81ec17` fixed for Module.FuncIndex.  Not yet checked; if so, optimizeOutsideWindow (vm/leak_test.bn)
+should also make the module's struct memos before the window, and the delta should first be shown to be exactly
+those memos' blocks, so that a real leak is not hidden.
+
 ### The parser takes a generic interface alias, which the grammar has no form for, and using one crashes the compiler: `interface A[T any] = Getter[T]` — 🔴 OPEN MAJOR (a compiler crash; found 2026-12-01, work-6, review of the generic interface name-binding change; pre-existing, the same with a bnc from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
 
 - Symptom: with `interface Getter[T any] { Get() T }`, the declaration `interface A[T any] = Getter[T]` parses
