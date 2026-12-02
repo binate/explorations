@@ -1213,7 +1213,7 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — 🔴 OPEN (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
+### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — 🟡 IN PROGRESS (claimed 2026-12-02, work-7/session; user: "go ahead and fix the REPL shadow-warning bug") (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
 
 At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =
 "s"` ("warning: variable x shadowed (incompatible type); existing references retain the old variable"); `func g()
