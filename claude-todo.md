@@ -639,7 +639,7 @@ call (CI wiring).
   once, at the declaration, and one that does at the use that makes it (spec iface.extend, gen.mono.check).
   Tests: check unit tests for both wordings and for the generic interface's single report.
 
-### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced with a bni built from main's tree)
+### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one — 🟡 IN PROGRESS MINOR (claimed 2026-12-01, work-6/session — user: "yes") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced with a bni built from main's tree)
 
 - **Symptom**: a file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiles, `x` the
   predeclared `int`; `decl.scope.levels` makes a top-level name visible throughout the package, shadowing a
