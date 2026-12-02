@@ -3532,6 +3532,15 @@ language extension, not a bug fix.
 
 ## Language-feature proposals
 
+### A struct literal may name one field twice (`S{a: f(1), b: f(2), a: f(3)}`): is that an error? — 🔴 NEEDS DECISION (a spec question; found 2026-12-01, work-1, reading IR-gen's keyed-literal loop)
+
+The checker accepts it, and IR-gen evaluates every value given for a field (in source order, fields in
+declaration order) and stores the last: the literal above calls f(1), f(3), f(2) and gives a = 3.  The spec's
+`expr.composite.struct` says a key naming no field is an error and is silent on a key given twice; an array
+literal's repeated index is an error (conformance spec/13-expressions/046_err_array_lit_index_dup).  If a repeated
+key is to be an error, the checker's checkStructLit reports it (a table of the keys once a literal has many);
+either way the spec says which.
+
 ### Switch `fallthrough` — proposal
 - Not in the current grammar (`grammar.ebnf`). Binate switch cases are implicit-break (Go-style), but there's no opt-in for Go's `fallthrough` keyword.
 - Would add one reserved keyword, one AST statement kind (`STMT_FALLTHROUGH`), and one IR lowering (branch to the next case's entry block, skipping its case-value check).
