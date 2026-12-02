@@ -411,6 +411,11 @@ Left, each with U, reading K, declared before T2 (on binate main `1569db8e2`):
 - A generic function's instance at the head (found likewise): with `func gf[T any](x T) [len([4]T2{})]int`,
   `const K = 16 + len(gf[int](1))` is the K cycle; with U declared after K it is 20.  Likely (not traced): the
   instance's signature is derived with its length's literal checked at once, which collects T2.
+- A variable whose type is its initializer's head type (found 2026-12-02, temp-5, by the review of the bit_cast
+  head fix; on binate main `4f7dc36ae`): `var V = [3]T2{}` -- or `= cast([3]T2, x)` or `= bit_cast([3]T2, x)`, with
+  `var x [3]T2` -- then `const K = 16 + len(V)` is the K cycle, and with T2 declared first "cyclic type definition
+  involving `T2`", though V has the type its initializer spells at its head before its operands are checked (spec
+  decl.var.type-acyclic), which needs T2's declaration only.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
@@ -3024,6 +3029,18 @@ resolves f0's result type where its length is checked (definingFuncResult), whic
 frames per link.  Fix (needs investigation): resolve such a chain without recursion inside a build too.  Test: none
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
+
+### A chain of constants each naming the next only in a `cast`'s type or a `sizeof`'s operand crashes the checker at 600-800 links — 🔴 OPEN 🟢 LOW (found 2026-12-02, temp-5, review of the bit_cast head fix; reproduced on binate main `4f7dc36ae`; pre-existing)
+
+`const K0 = len(cast([K1]int, [K1]int{}))`, `const K1 = len(cast([K2]int, [K2]int{}))`, ..., `const KN = 3` compiles
+at 600 links and crashes bnc (SIGSEGV) at 800; `const K0 = cast(int, sizeof([K1]uint8))`, ... crashes at 600 (a
+bit_cast chain likewise, per the review).  `const K0 = len([K1]int{})`, ... and `const K0 = K1`, ... compile at
+3,000.  The constant walk resolves ahead only the names collectConstDeps (check/check_const_resolve.bn) collects,
+and it follows a builtin's arguments but not its type operand, and of a `len` operand's head (lenHeadConstDeps) only
+a composite literal's lengths; so a constant named only in a cast's, bit_cast's or sizeof's type is resolved on
+demand where it is read, inside the one reading it, a few frames per link.  Fix: collect the array lengths of a
+builtin's type operand too (and a cast or bit_cast head's), so the walk resolves the chain ahead.  Test: a generated
+conformance chain of each form (a deep unit test would crash the package's test binary).
 
 ### A large expression is checked in time quadratic in its size — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
 
