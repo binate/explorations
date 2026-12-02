@@ -262,7 +262,9 @@ Steps:
       it after the shadow too.
   - 8-4c -- DONE (binate f91babd0e, 2026-11-30): a generic interface over a generic interface, as 8-2 (the
     same methods and parents, each in any order, keep it).  The session binds a generic interface's name to a
-    placeholder (bindGenericIface), so a declaration parked on it resolves, and a bare use is rejected.
+    placeholder (bindGenericIface), so a declaration parked on it resolves, and a bare use is rejected.  Since
+    binate `a9344a92a` (2026-12-02) every package scope binds it so, as a generic type's name, not only the
+    session's.
   - 8-4d -- DONE (binate 04461a0f8 and 36b765ba9, 2026-11-30): across kinds: a generic type or interface over
     a value, an import, a non-generic type or interface or the other generic kind, and the reverse (an import
     over a stashed generic, rejected since binate

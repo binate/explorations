@@ -1,3 +1,21 @@
+### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one -- DONE (binate `a9344a92a`, 2026-12-02, work-6; user: "wait 8 minutes, then land")
+
+A file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiled, `x` the predeclared
+`int` (decl.scope.levels makes a top-level name shadow a universe one), and a bare use of a generic
+interface's name reported "undefined: I"; the same main file failed at the REPL, whose session bound the name
+(8-4c).  Fixed in binate `a9344a92a`: preRegisterGenericIface binds the name to a placeholder
+(bindGenericIface) in every package scope, as preRegisterTypeNames does a generic type's, so a bare use
+reports "generic interface used without type arguments"; bniViewNames defines the .bni's generic interfaces
+as it does its generic types.  Its review found that a package with no .bni, whose checked scope is its import
+surface, then let an importer name `nb.G` bare; the qualified lookups (resolveNamedTypeExpr,
+typeArgOrInterfaceFromExprUnstamped) now reject a generic's placeholder, which also rejects the same use of a
+generic type there (`var b *nb.Box` compiled before; `case *nb.Box:` failed only at link, on `__dtor_3Box`).
+Tests: check_generic_bare_test.bn, bni_view_test.bn's TestBniViewBareGenericIface, conformance
+spec/09-declarations-and-scope/206_err_generic_iface_shadows_universe, spec/12-generics/237_err_generic_iface_bare_type
+and 238_err_generic_bare_qualified_no_bni.  The review's other findings were filed: the parser takes a generic
+interface alias (`interface A[T any] = Getter[T]`) and its use crashes bnc (MAJOR), and an imported generic's bare
+name, from a package with a .bni, is "undefined" (MINOR).
+
 ### A constant whose value is `len` of a composite literal was a false cycle when the literal's array held a type whose length reads it — DONE (binate `1569db8e2`, 2026-12-01, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", per explorations/plan-placeholder-reads.md)
 
 With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +

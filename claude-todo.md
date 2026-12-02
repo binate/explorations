@@ -662,21 +662,6 @@ call (CI wiring).
   once, at the declaration, and one that does at the use that makes it (spec iface.extend, gen.mono.check).
   Tests: check unit tests for both wordings and for the generic interface's single report.
 
-### Checker: in a file a generic interface binds no name, so it does not shadow a predeclared one — 🟡 IN PROGRESS MINOR (claimed 2026-12-01, work-6/session — user: "yes") (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4c; reproduced with a bni built from main's tree)
-
-- **Symptom**: a file declaring `interface int[T any] { Get() T }` and using `var x int = 3` compiles, `x` the
-  predeclared `int`; `decl.scope.levels` makes a top-level name visible throughout the package, shadowing a
-  universe name (so `int` should name the generic interface there, and `var x int` be an error).  A generic
-  type of that name does bind its name (preRegisterTypeNames), and the use is "generic type used without type
-  arguments".  A bare use of a generic interface's name in a file reports "undefined: I".  At the REPL the
-  session's program now binds its generic interfaces (8-4c, bindGenericIface), so the same main file runs with
-  `bni ff.bn` but fails with `bni --repl -main-file ff.bn` ("generic interface used without type arguments").
-- **Cause**: preRegisterInterfaces only stashes a generic interface; bniViewNames (check/bni_view.bn) documents
-  the gap ("A generic interface has no package-scope binding to reach").
-- **Fix**: bind a generic interface's name in every package scope, as a generic type's is, bare uses rejected
-  -- 8-4c's bindGenericIface outside the REPL too, and bniViewNames defining the generic interfaces as it does
-  the generic types.
-
 ### Checker: an imported generic's bare name is "undefined": `var g *gl.G` for a generic interface or type of gl — 🔴 OPEN MINOR (wrong diagnostic; found 2026-12-01, work-6, while binding generic interfaces' names; pre-existing, the same with a bnc built before it, from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
 
 - Symptom: with a package `pkg/gl` whose .bni declares `interface G[T any] { Get() T }` and `type Box[T any]
