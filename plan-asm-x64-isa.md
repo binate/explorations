@@ -231,6 +231,29 @@ error), split by class into sub-packages as they grow, as `asm/x64/sse` already 
   (every v-name and k-name with ZMM / XMM16+ / mask operands): about 830 names — 294 EVEX forms of the VEX
   table's, 247 other AVX-512, 131 FP16, 65 AVX10.2 / BF16, 32 Xeon Phi, 8 gathers / scatters, 51 mask
   instructions.
+- Stage 7, the 32-bit address size (user, 2026-12-02): three commits — 7a 32-bit memory operands everywhere (the 67
+  prefix in clang's order: segment, 67, 66, lock; a string instruction's rep, 67, segment), `addr32`, the relocations,
+  the string instructions, xlat and loop; 7b the 32-bit explicit forms of the implicit-address instructions; 7c riz /
+  eiz.  Both tools agree, so not asked: a 32-bit address's displacement is any 32-bit value (`[eax + 0xffffffff]` is
+  `[eax - 1]`); `xlat byte ptr [ebx]` is 67 D7, as GNU as, by 1j's xlat rule (clang drops the 67); `addr32 mov al,
+  [0x1000]` the ModR/M form, as clang (GNU as the moffs form).
+- Relocations of a 32-bit address (user, 2026-12-02: "GNU as's (Recommended)"): a symbol in its displacement is
+  R_X86_64_32 (Mach-O's unsigned 4-byte form), as GNU as — the address wraps mod 2^32, so a symbol at 2 .. 4 GiB is
+  a valid target clang's R_X86_64_32S cannot link; a TLS offset there (`[ebx + x@tpoff]`) is an error, as GNU as
+  (clang writes TPOFF32).
+- `addr32` (user, 2026-12-02: "Raw, reject meaning changes (Recommended)"): a raw 67 where it is written, as clang and
+  as bnas keeps data16 — two where the operand has its own (`addr32 mov eax, [ebx]` 67 67 8B 03); an error where it
+  would change the address or the length: before a memory operand of 64-bit registers or a RIP-relative one (clang's
+  `addr32 mov eax, [rbx]` addresses [ebx]) and before a 64-bit moffs form.
+- Implicit-address instructions' 32-bit forms (user, 2026-12-02: "Take all, CPU has them (Recommended)"): each
+  instruction whose 64-bit explicit form bnas takes gets its 32-bit one, 67-prefixed — clzero eax, invlpga eax, ecx,
+  vmload / vmsave / vmrun eax (GNU as's; clang wrongly says "requires: Not 64-bit mode") and invlpgb eax, edx (neither
+  tool); umonitor eax, movdir64b / enqcmd / enqcmds eax, [ebx] as both.  pvalidate / rmpadjust / psmash and monitor /
+  mwait keep no explicit forms (1j's decision); `addr32` before the bare mnemonic writes them.
+- riz / eiz (user, 2026-12-02: "Yes, as clang, own commit (Recommended)"): 7c, as clang — `[rax + riz]` a SIB with
+  no index (8B 04 20), a scale with it kept (`[eax + eiz*4]` 67 8B 04 A0), `[riz]` / `[eiz]` errors; through
+  x64.Operand.Sib with a scale for the empty index.  GNU as encodes `[rax + riz]` with no SIB and rejects the scaled
+  form.
 
 ## Progress
 
