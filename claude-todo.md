@@ -3003,7 +3003,8 @@ since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtable
 / `d4d9481b7`; the module's interface registry since `244c56ecb`; irgather's type-info and satisfaction sets since
 `663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
 generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`; a function's
-CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f` (claude-todo-done.md).  What is
+CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f`; its dominance at -O1 (semi-NCA)
+since `1a812c190` (claude-todo-done.md).  What is
 left grows with a package's number of declarations, or a function's size, elsewhere:
 - djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
@@ -3018,13 +3019,13 @@ left grows with a package's number of declarations, or a function's size, elsewh
     generic type (spec iface.crosspkg.no-orphan allows it), IR-gen's mintPrivateImplRows passes gc.PkgPath as
     that type's defining package to typeInstanceCopy, where the copy's instance is named for the type's own
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
-  - a switch of N cases at -O1 (found reviewing binate `531605e4f`): native 0.33 / 1.19 / 4.05 s at 2,000 / 4,000
-    / 8,000 cases, in iropt's ComputeDom, which a function's IR passes call about six times: computeIdom's
-    Cooper-Harvey-Kennedy intersection walks the compare chain for each of the exit block's N predecessors (a
-    different idom algorithm, e.g. semi-NCA, is linear here), computeDF walks each case up the chain (stop a walk
-    at a block whose DF already ends with the join), and buildSuccsPreds grows the exit's Preds by copy-append;
-    LICM's isLoopHeader scans every block per block and its naturalLoopBody keeps the per-header scan and array
-    loops.bn's ComputeLoopDepths dropped (licm.bn); iropt's mergeSinglePredBlocks calls BlockIndexIn per lookup;
+  - a switch of N cases at -O1 that assigns in each case (found reviewing binate `1a812c190`): native 0.28 / 0.78 s
+    at 8,000 / 16,000 cases: mem2reg makes a phi of N+1 entries, which mem2reg's assertPhiEntriesArePreds
+    (BlockIndexIn per entry, a pairwise duplicate scan), mem2reg_rename's entry appends (slices.Append each),
+    ir_phi_elim's eliminatePhisInBlock / placeCopiesForEdge (an entry search per predecessor) and native/common's
+    coalesceRanges (append per range, an insertion sort) and buildTiePartners (AppendInt per tie) handle in
+    quadratic time; mem2reg's pushIfUnvisited also calls BlockIndexIn per edge; LICM still allocates and scans the
+    whole function per loop header (naturalLoopBody, hoistFromLoop: a function of N loops at -O1);
   - a function with N locals, each live a short while (N loops `for i := 0; i < x; i++ { s = s + i }`; found
     2026-12-02 while timing the switch): native 0.82 / 2.33 s at 8,000 / 16,000 once the register allocator's
     scans are gone: PlanFrame's alloca sharing (placeSharedAllocas -> planSharedAllocas: allocaShare.interference

@@ -10,6 +10,20 @@ TestLenHeadBitCastNeedsTypeOnly (a size-matching `[57]uint8` operand accepted wi
 mismatch and no cycle), a bit_cast case of TestExprReadsLenHeads, conformance
 spec/09-declarations-and-scope/208_const_len_head_bit_cast_type and 207_err_const_len_head_bit_cast_size.
 
+### Checking is quadratic in a package's number of declarations: a switch's dominance at -O1 -- DONE (binate `1a812c190`, 2026-12-02, work-1; user: "wait 4 minutes, then land; then continue"; the rest of the entry stays open)
+
+At -O1 a function's dominance is computed about six times, and a switch of N cases (a compare chain N deep, the exit
+with N predecessors) cost each N^2: computeIdom's Cooper-Harvey-Kennedy intersection walked the chain per
+predecessor, computeDF walked each case up the chain, buildSuccsPreds copy-appended the exit's Preds, LICM's
+isLoopHeader scanned every block per block, jump threading looked blocks up by scan.  `1a812c190`: semi-NCA
+(dom_idom.bn; idoms are unique, same tree), computeDF stops at a block whose DF already ends with the join (same
+lists, same order), Preds at their size, LICM takes loopHeaders once and seeds latches from Preds, jump threading
+uses blockIndexTable.  -O1 switch of 16,000: native 0.78 s from 10.7, LLVM 0.73 from 8.7.  Output identical to main
+at -O0 / -O1 (IR of cmd/bnc and 3,075 corpus programs, cmd/bnc native objects), cmd/bnc IR at -O2; control-flow
+conformance on LLVM, native aa64, the VM and at -O1.  Tests: TestComputeIdomMatchesDefinition (brute force over 300
+random CFGs; fails with semiEval broken), TestComputeDFMatchesFullWalks.  The review found the phi of N+1 entries a
+switch assigning in each case gets still quadratic in five places (an open bullet).
+
 ### Checking is quadratic in a package's number of declarations: a function's CFG at -O0 -- DONE (binate `531605e4f`, 2026-12-02, work-1; user: "Land it"; the rest of the entry stays open)
 
 A switch of N cases (a compare chain N deep) and a function of N loops (N headers) were quadratic or worse: iropt's
