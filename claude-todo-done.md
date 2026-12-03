@@ -10,6 +10,25 @@ source's extension.
 Fix (binate `4934a4c0a`): corpora.sh lists the tree's `.bni` files as well (859 of them), and check.py and
 minimize.py give each temporary copy its source's extension.
 
+### vm's leak tests fail on most unit lanes since binate `3a42e4f75`: likely a struct's field memo made inside their window -- DONE (binate `f5ccb549e`, 2026-12-03, work-1; user: "wait 4 minutes, then land; then continue") (found 2026-12-02, temp-4, checking CI after this session's landings; main red since 2026-12-01)
+
+TestNoLeakAcrossVMLifecycle ("VM lifecycle leaked raw blocks: rt.LiveBlocks() did not return to baseline") and
+TestVMShutdownRefDecsManagedGlobalContent ("managed global content leaked: Shutdown did not RefDec g's @Foo") fail
+in pkg/binate/vm in the runs at `3a42e4f75` and `72f27138d`, on 11 unit jobs (the compiled lanes, native and arm32
+included, and the single-VM shards that hold vm; every int-int shard passed); the run at `1569db8e2`, two commits
+before `3a42e4f75`, was green.  `3a42e4f75` gives a struct type a FieldMemo (types.Type.fieldMemo), which
+fieldMemoOf makes the first time the struct's field offsets or names are asked.  Both tests build their module
+before the rt.LiveBlocks() window and keep it alive past it, so if the VM's lowering is the first to ask a struct's
+offsets, the memo the module's type now owns is made inside the window and reads as the VM leaking -- the shape
+binate `32d81ec17` fixed for Module.FuncIndex.  Not yet checked; if so, optimizeOutsideWindow (vm/leak_test.bn)
+should also make the module's struct memos before the window, and the delta should first be shown to be exactly
+those memos' blocks, so that a real leak is not hidden.
+
+Resolved: the guess held.  Each test's window gained exactly two blocks (the one struct's types.FieldMemo and its
+offsets slice), measured by printing the deltas; optimizeOutsideWindow now asks each of the module's structs for its
+field offsets before the window, as it builds the function index there, and both deltas are 0 with the package's 507
+tests passing.
+
 ### bnfmt breaks before a block comment glued to a `*`, an `@` or a `(` that would end its line at the cap — DONE (binate `68257a23a`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-11-25, temp-4, working on the parameter-list type entry; pre-existing, main the same)
 
 `var <80 x's> @ /* cccccccc */ Tttt` prints `var … @` (86 wide) and `/* cccccccc */ Tttt` on a continuation line,
