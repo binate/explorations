@@ -760,5 +760,15 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   jump relaxation); 21 mutations caught.  The review also found the parser's missing multi-byte NOP
   (claude-todo.md's parser coverage entry).
 
-Next: 7b, the 32-bit explicit forms of the implicit-address instructions (movdir64b / enqcmd / enqcmds eax, [ebx];
-umonitor eax; clzero eax; invlpga eax, ecx; vmload / vmsave / vmrun eax; invlpgb eax, edx), then 7c (riz / eiz).
+- Stage 7b (32-bit address registers) — landed binate `0cdb72c45` (2026-12-03; user: "wait 4 minutes, then
+  land"): UMONITOR, MOVDIR64B, ENQCMD(S) take a 32-bit register (R8D..R31D), 67-prefixed (asm/x64/sys addrRegOk; the
+  32-bit address state set only while that instruction is encoded — the review's major, a library caller's later
+  instructions inheriting it, fixed before landing); the parser reads MOVDIR64B's register first (x64Addr32Dest), so
+  an absolute address beside it is 32-bit (`movdir64b eax, [0xffffffff]`, as clang); the implicit registers written
+  out take eax for rax (clzero, invlpga, invlpgb, vmload, vmsave, vmrun, psmash; x64Addr32Implicit), as GNU as.
+  After `addr32` a 64-bit address register is an error (both tools take it; the user landed it as asked).  Sweep 780
+  lines, 591 = clang, the rest decided / existing; 10 mutations caught.  Open: GNU as's three-operand INVLPGB
+  (`invlpgb rax, ecx, edx`, `eax, ecx, edx`), asked when landing and not answered; recommended leaving it out, as
+  1j's GNU-only spellings.
+
+Next: 7c, riz / eiz (the SIB byte with no index, as clang), which finishes stage 7.
