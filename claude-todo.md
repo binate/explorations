@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### vm's leak tests fail on most unit lanes since binate `3a42e4f75`: likely a struct's field memo made inside their window — 🔴 OPEN (found 2026-12-02, temp-4, checking CI after this session's landings; main red since 2026-12-01)
+### vm's leak tests fail on most unit lanes since binate `3a42e4f75`: likely a struct's field memo made inside their window — 🟡 IN PROGRESS (claimed 2026-12-02, work-1; the change that broke them is work-1's) (found 2026-12-02, temp-4, checking CI after this session's landings; main red since 2026-12-01)
 
 TestNoLeakAcrossVMLifecycle ("VM lifecycle leaked raw blocks: rt.LiveBlocks() did not return to baseline") and
 TestVMShutdownRefDecsManagedGlobalContent ("managed global content leaked: Shutdown did not RefDec g's @Foo") fail
