@@ -1,3 +1,88 @@
+### bnfmt indents a function literal's body from its parameters' continuation line — DONE (binate `ae6e6c14d`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land them; then continue") (found 2026-10-18, temp-4, testing the list-comment fix; pre-existing)
+
+When a function literal's parameter list wraps, the body and its `}` indent from the continuation line the
+`{` lands on, not from the line the literal starts on: `var g = func(aaaa… int, bbbb… int,` /
+`\t\t\tcccc int) {` / `\t\t\t\ts()` / `\t\t\t}` (both bnfmt `bnc-0.0.17-pre3` and the tree's).
+A declaration's body is not affected (it indents from column 0).  The body should indent one tab past the
+line the literal starts on.
+
+Fix (binate `ae6e6c14d`): printFuncLit indents the body from the indent of the line the literal starts on.  Fourteen
+closure conformance tests have such literals (only their indent changes); they keep the pinned CHECK_TOOLS bnfmt's
+layout until the next CHECK_TOOLS bump reformats them.  Test: TestFuncLitBodyIndentsFromItsLine.
+
+### bnfmt prints a comment inside a type switch's `.(type)` at the start of its body — DONE (binate `1c7eb4f24`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land them; then continue") (found 2026-11-24, temp-4, a probe of a comment after each token, closing the comment-gap entry; pre-existing, bnfmt `bnc-0.0.17` the same)
+
+`switch u := z. /* a */ (/* b */ type /* c */) {` prints `switch u := z.(type) {` with `/* a */`, `/* b */` and
+`/* c */` each on a line of its own at the start of the body, and a line comment there (`switch z.(type // d` /
+`) {`) goes there too, with an empty line after it.  printTypeSwitch (print_switch.bn) claims the comments of the
+head up to the `.` and those after the `)`, but none inside `.(type)`, so they stay pending until the
+body flushes them (its doc says so).  Fix: claim them in the head, as a type assertion's `.(T)` does
+(`y := z. /* a */ (/* b */ T /* c */)` prints `z.(/* a */ /* b */ T /* c */)`, and a line comment after its `(`
+continues the type on a line two tabs in).
+
+Fix (binate `1c7eb4f24`): those after the `.` or `(` print after the `(`, those right before the `)` before it
+(claimBeforeToken, as the parser records no position for the `type`), a line comment there putting the `)` on a line
+of its own at the statement's indent.  The scrutinee reserves them (typeSwitchTail), or when it cannot, what cannot
+move (typeSwitchShare); the comments after the `(` and before the `)` leave room for what must follow them
+(writeExprGapBefore, writeGapCommentsBefore).  A line comment glued there on a scrutinee that cannot break stays on
+its line, past the cap, where it used to move into the body.  Tests: TestTypeSwitchCommentsInsideTypeParens,
+TestTypeSwitchCommentsInsideTypeParensWrap.
+
+### bnfmt lets a block comment and a line comment between a list's elements run past the cap — DONE (binate `809253da7`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land them; then continue") (found 2026-11-14, temp-4, review of the `__c_global` comments fix; pre-existing, main the same)
+
+Between two of a list's elements, a block comment that fits on the line stays there, and a line comment after it must
+end that line too, so together they run past the cap: `v2 := *gggggggggg(/* c7 */ "<s×60>", /* c8 */ // c9` /
+`Tttt)` prints its first line 106 wide (a `__c_call` the same).  Before a list's close such a run is measured whole
+(closerRunWidth, print_closegaps.bn): block comments ending in a line comment begin a continuation line when they do
+not fit on the line together.  writeGapSeparator (print_listcomments.bn) places the comments between elements without
+measuring such a run, and can measure it the same way.
+
+Fix (binate `809253da7`): writeGapCommentsBefore measures a run of block comments ended by a line comment whole
+(lineEndWidth), in every gap it writes, when the run fits on a line at cont; a run too wide even there fills its lines
+a comment at a time.  Tests: TestListCommentRunEndedByLineCommentFitsWhole, TestListCommentRunTooWideFillsItsLines.
+
+### bnfmt keeps an assignment's value on the line its left side fills, past the cap — DONE (binate `bdd079d0f`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land them; then continue") (found 2026-11-23, temp-4, a corpus of the kept-`(` change's review; pre-existing, main before binate `303dc49d1` the same)
+
+`(<50 a's> & <30 b's> & <94 c's>).f = y * zzzzzz` prints its left side's last line as `<94 c's>).f = y *`, 106 wide,
+where `…).f =` with the value on a continuation line would be 102 (the `=` cannot start a line: the line before it
+would end the statement).  The left side reserves no room for ` =` (printLhs), and when the value's continuation
+form passes the cap too (rhsContLongest), printRhsValue leaves the value inline.  Since binate `303dc49d1` (a
+comment after a kept `(` stays after it) comments land on such last lines in deep generated code, and two of that
+review's 300 generated files newly pass the cap with a value after a left side's last line (in one the continuation
+form would fit, so something else keeps the value inline there); the other, reduced: `func f() { ( // l27` / `(T{})
+& (/* k26 */ (/* k23 */ 1).String() * (/* d25 */ *(/* k24 */ y && yqqqqqq)).f)[i] /* c5026 */).f = (y) * xqqqqqq }`
+prints a 105-wide `… /* c5026 */).f = y *`.  Fix: the left side reserves ` =`, and when neither form of the value
+fits, the narrower one is taken.
+
+Fix (binate `bdd079d0f`): printLhs has the last left-hand expression reserve ` <op>` and the comments before it, and
+printRhsValue takes the narrower of the inline and continuation forms when neither fits (inline on a tie).  The
+elements before the last, and the first of several values, are an open entry; so is a chain with a comment spanning
+lines, which stops wrapping its head with a tail after it -- the operator's reservation makes assignments reach it.
+Test: TestAssignLeftSideLeavesRoomForItsOperator.
+
+### bnfmt lets a C-style loop's header run past the cap by its post statement and ` {` — DONE (binate `6c514afcc`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land them; then continue") (found 2026-11-22, temp-4, review of the condition composites' comments; pre-existing, main and bnfmt `bnc-0.0.17` the same)
+
+`for i := 0; g(<72 a's>, b).n < 1; i++ {` prints on one line 104 wide, though the call could break after its `,`.
+The condition reserves only `; ` after it (condTail, print_header.bn; the post statement and ` {` only when
+comments follow the `{` on its line), as if the post could go on to a continuation line, but after the second `;`
+the header breaks only for a comment that needs a line break (writeOpenGap, writeGapSeparator), never for the
+width.  The post prints with nothing reserved after it either (printSimpleStmtCond: `printIncDec(b, s, true, 0)`,
+and an assignment's right-hand side through printExprListGaps), so `for i := 0; i < n; g(<72 a's>, b).n++ {`
+prints 104 wide and `... .n += 1 {` 107.  Fix: reserve the post statement and ` {` in the condition, as condTail
+does when comments follow the `{`, or break after the `;` when the post does not fit there; and give the post
+the ` {` and the comments after it as its tail.
+The init reserves nothing either (printSimpleStmtCond prints an assignment's right-hand side through
+printExprListGaps, with no tail), so `for i := <32 a's>[(-<40 c's>).f:]; i < n; i++ {` prints 104 wide: the slice's
+low bound measures no room for `; i < n; i++ {`, and does not move after its `[` (found 2026-11-23, temp-4, the
+review of the slice low-bound break).
+
+Fix (binate `6c514afcc`, print_forclauses.bn): the post reserves ` {` and the comments after the `{`; the condition
+reserves `;`, the comments after it and the post to its first line as it breaks wherever it can (stmtShare); the init
+the same for the condition (condShare); an assignment's left side in a loop part reserves its values (condListShare);
+a block comment after a `;` or a loop part's operator stays only when what follows fits too.  Each part reserves that
+only when it fits with it (stmtFits, condFits, lhsFits), as a tail that cannot fit stops a list or chain wrapping.
+Tests: TestForClausesReserveWhatFollows, TestForClausesReserveOnlyWhatFits.
+
 ### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — DONE (binate `7a9782ba5`, 2026-12-03, temp-7; user: "go ahead and fix the REPL shadow-warning bug", landed on "wait 12 minutes, then land") (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
 
 At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =

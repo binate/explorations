@@ -2987,14 +2987,6 @@ that takes these would claim them as `claimGap` does.  binate `scripts/bnfmt-che
 finds a comment moved past another in 154 of its corpus files at binate `810abb9f6` (55 of the comment-injected
 tree copies, mostly `r, /* c */ e = …`, whose comment goes after the statement).
 
-### bnfmt indents a function literal's body from its parameters' continuation line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-18, temp-4, testing the list-comment fix; pre-existing)
-
-When a function literal's parameter list wraps, the body and its `}` indent from the continuation line the
-`{` lands on, not from the line the literal starts on: `var g = func(aaaa… int, bbbb… int,` /
-`\t\t\tcccc int) {` / `\t\t\t\ts()` / `\t\t\t}` (both bnfmt `bnc-0.0.17-pre3` and the tree's).
-A declaration's body is not affected (it indents from column 0).  The body should indent one tab past the
-line the literal starts on.
-
 ### bnfmt prints a builtin with a type operand without wrapping — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the builtin-opener fix; pre-existing)
 
 `printBuiltin` (`pkg/binate/format/print_builtin.bn`) writes a builtin with a type operand (`make`,
@@ -3301,16 +3293,6 @@ binate `f1194e7e2` (the break after an array's `[`) adds one more of the third k
 literal and a line comment in an array length after a function type's `...`, deep in a call's function literal,
 whose array lengths break at other places the second time.
 
-### bnfmt prints a comment inside a type switch's `.(type)` at the start of its body — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, a probe of a comment after each token, closing the comment-gap entry; pre-existing, bnfmt `bnc-0.0.17` the same)
-
-`switch u := z. /* a */ (/* b */ type /* c */) {` prints `switch u := z.(type) {` with `/* a */`, `/* b */` and
-`/* c */` each on a line of its own at the start of the body, and a line comment there (`switch z.(type // d` /
-`) {`) goes there too, with an empty line after it.  printTypeSwitch (print_switch.bn) claims the comments of the
-head up to the `.` and those after the `)`, but none inside `.(type)`, so they stay pending until the
-body flushes them (its doc says so).  Fix: claim them in the head, as a type assertion's `.(T)` does
-(`y := z. /* a */ (/* b */ T /* c */)` prints `z.(/* a */ /* b */ T /* c */)`, and a line comment after its `(`
-continues the type on a line two tabs in).
-
 ### bnfmt formats a signature whose one-line struct result expands after the `)` differently a second time — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, a sweep of signatures with long results, working on the parameter-list width entry; pre-existing, main the same)
 
 `func f(nnnnnnnnnn Box[Aaaa, Bbbb]) struct { a <70 A's>; b int } {` / `return nil` / `}`: the parameter list leaves
@@ -3337,22 +3319,13 @@ where its arguments could break after the `,`; a formatter-only input, as such a
 the length with printExprTail, reserving the `]` and what follows it on its line (the element type, and the rest of
 the declaration when the type ends it).
 
-### bnfmt lets a block comment and a line comment between a list's elements run past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the `__c_global` comments fix; pre-existing, main the same)
-
-Between two of a list's elements, a block comment that fits on the line stays there, and a line comment after it must
-end that line too, so together they run past the cap: `v2 := *gggggggggg(/* c7 */ "<s×60>", /* c8 */ // c9` /
-`Tttt)` prints its first line 106 wide (a `__c_call` the same).  Before a list's close such a run is measured whole
-(closerRunWidth, print_closegaps.bn): block comments ending in a line comment begin a continuation line when they do
-not fit on the line together.  writeGapSeparator (print_listcomments.bn) places the comments between elements without
-measuring such a run, and can measure it the same way.
-
 ### bnfmt stops wrapping a postfix chain's head when a comment spanning lines in the chain has anything after it — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
 
 One tab in, `gg(mmmm, dddddddd, <u×16>).<p×75>./* m` / ` m2 */ ff` prints within the cap (97 at most: the call's
 arguments wrap), but with anything after the chain on its last line -- `ff++`, ` = cc` -- the call does not wrap and
 the first line is 114 wide (bnfmt `bnc-0.0.17` the same for `ff++`).  Any tail seems to stop the head from wrapping
 once a block comment spanning lines sits in the chain; seen too with a type switch's `.(type)` after such a chain.
-Root cause not looked at.  Since an assignment's left side reserves its operator (bnfmt, 2026-12-03), plain
+Root cause not looked at.  Since an assignment's left side reserves its operator (binate `bdd079d0f`), plain
 assignments reach it: `... ff = cc` went from 97 to 114 wide.
 
 ### bnfmt reserves nothing after a list element of an assignment's left side or a loop part but the last, nor the first value after the operator — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
@@ -3364,19 +3337,6 @@ first stays on the operator's line (printValueListWrapped, mode B), while the le
 gg(<a×42>, <b×43>).f = 1, 2` prints 103.  Fix: each element but the last reserves `, ` and the next element to its
 first line as it breaks wherever it can (and when it does not break, what follows it); with several values, the left
 side reserves ` = ` and the first value's first line.
-
-### bnfmt keeps an assignment's value on the line its left side fills, past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, a corpus of the kept-`(` change's review; pre-existing, main before binate `303dc49d1` the same)
-
-`(<50 a's> & <30 b's> & <94 c's>).f = y * zzzzzz` prints its left side's last line as `<94 c's>).f = y *`, 106 wide,
-where `…).f =` with the value on a continuation line would be 102 (the `=` cannot start a line: the line before it
-would end the statement).  The left side reserves no room for ` =` (printLhs), and when the value's continuation
-form passes the cap too (rhsContLongest), printRhsValue leaves the value inline.  Since binate `303dc49d1` (a
-comment after a kept `(` stays after it) comments land on such last lines in deep generated code, and two of that
-review's 300 generated files newly pass the cap with a value after a left side's last line (in one the continuation
-form would fit, so something else keeps the value inline there); the other, reduced: `func f() { ( // l27` / `(T{})
-& (/* k26 */ (/* k23 */ 1).String() * (/* d25 */ *(/* k24 */ y && yqqqqqq)).f)[i] /* c5026 */).f = (y) * xqqqqqq }`
-prints a 105-wide `… /* c5026 */).f = y *`.  Fix: the left side reserves ` =`, and when neither form of the value
-fits, the narrower one is taken.
 
 ### bnfmt formats some deep nests of slices differently a second time, around a high bound's break after its `:` — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `303dc49d1` the same)
 
@@ -3392,22 +3352,6 @@ func f(){aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 	for aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa[gzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz[wqqq[hyyyyyyyy["s"]][wyyy()|sqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq[:]:"sssssssssssssssssssssssssssssssssssssssssssss"[:]]:xzzzzzzzzzzzzzzz[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx(("sssss"),qzzz[// lcllllllllllllllllllllllllllllll
 		:])]]:((qqqqqqqqqqqqqqqqqqqqqqqqqq)+"sssssssssssssssssssssssssssssssssssssssssssss".dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx).aqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq]!=nil{}}
 ```
-
-### bnfmt lets a C-style loop's header run past the cap by its post statement and ` {` — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-22, temp-4, review of the condition composites' comments; pre-existing, main and bnfmt `bnc-0.0.17` the same)
-
-`for i := 0; g(<72 a's>, b).n < 1; i++ {` prints on one line 104 wide, though the call could break after its `,`.
-The condition reserves only `; ` after it (condTail, print_header.bn; the post statement and ` {` only when
-comments follow the `{` on its line), as if the post could go on to a continuation line, but after the second `;`
-the header breaks only for a comment that needs a line break (writeOpenGap, writeGapSeparator), never for the
-width.  The post prints with nothing reserved after it either (printSimpleStmtCond: `printIncDec(b, s, true, 0)`,
-and an assignment's right-hand side through printExprListGaps), so `for i := 0; i < n; g(<72 a's>, b).n++ {`
-prints 104 wide and `... .n += 1 {` 107.  Fix: reserve the post statement and ` {` in the condition, as condTail
-does when comments follow the `{`, or break after the `;` when the post does not fit there; and give the post
-the ` {` and the comments after it as its tail.
-The init reserves nothing either (printSimpleStmtCond prints an assignment's right-hand side through
-printExprListGaps, with no tail), so `for i := <32 a's>[(-<40 c's>).f:]; i < n; i++ {` prints 104 wide: the slice's
-low bound measures no room for `; i < n; i++ {`, and does not move after its `[` (found 2026-11-23, temp-4, the
-review of the slice low-bound break).
 
 ### bnfmt leaves a struct field or a var group member whose type holds a comment out of its neighbours' alignment — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the single result's parentheses; pre-existing, main the same)
 
