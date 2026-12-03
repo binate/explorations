@@ -247,9 +247,13 @@ error), split by class into sub-packages as they grow, as `asm/x64/sse` already 
   `addr32 mov eax, [rbx]` addresses [ebx]) and before a 64-bit moffs form.
 - Implicit-address instructions' 32-bit forms (user, 2026-12-02: "Take all, CPU has them (Recommended)"): each
   instruction whose 64-bit explicit form bnas takes gets its 32-bit one, 67-prefixed — clzero eax, invlpga eax, ecx,
-  vmload / vmsave / vmrun eax (GNU as's; clang wrongly says "requires: Not 64-bit mode") and invlpgb eax, edx (neither
-  tool); umonitor eax, movdir64b / enqcmd / enqcmds eax, [ebx] as both.  pvalidate / rmpadjust / psmash and monitor /
-  mwait keep no explicit forms (1j's decision); `addr32` before the bare mnemonic writes them.
+  vmload / vmsave / vmrun eax, psmash eax (GNU as's; clang wrongly says "requires: Not 64-bit mode") and invlpgb eax,
+  edx (clang's two-operand spelling, which neither tool takes in 32 bits); umonitor eax, movdir64b / enqcmd / enqcmds
+  eax, [ebx] as both.  pvalidate / rmpadjust and monitor / mwait keep no explicit forms (1j's decision); `addr32`
+  before the bare mnemonic writes them.  Corrected 2026-12-03 by 7b's review: the question said psmash keeps no
+  explicit form, but bnas, clang and GNU as all take `psmash rax`, so the rule chosen takes `psmash eax` (as GNU as);
+  and GNU as does take a 32-bit INVLPGB, spelled with three operands (`invlpgb eax, ecx, edx`, 67 0F 01 FE; clang has
+  no such spelling) — whether to take that spelling is open.
 - riz / eiz (user, 2026-12-02: "Yes, as clang, own commit (Recommended)"): 7c, as clang — `[rax + riz]` a SIB with
   no index (8B 04 20), a scale with it kept (`[eax + eiz*4]` 67 8B 04 A0), `[riz]` / `[eiz]` errors; through
   x64.Operand.Sib with a scale for the empty index.  GNU as encodes `[rax + riz]` with no SIB and rejects the scaled
