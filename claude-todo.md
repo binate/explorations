@@ -3342,7 +3342,7 @@ once a block comment spanning lines sits in the chain; seen too with a type swit
 Root cause not looked at.  Since an assignment's left side reserves its operator (binate `bdd079d0f`), plain
 assignments reach it: `... ff = cc` went from 97 to 114 wide.
 
-### bnfmt reserves nothing after a list element of an assignment's left side or a loop part but the last, nor the first value after the operator — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
+### bnfmt reserves nothing after a list element of an assignment's left side or a loop part but the last, nor the first value after the operator — 🟡 IN PROGRESS (claimed 2026-12-03, temp-4; user: "wait 12 minutes, then land them; then continue") 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
 
 The elements of a left side, and of a loop part's values, break only for a comment between them (printExprListGaps),
 but only the last element reserves what follows it: `gg(<a×43>, <b×44>).f, xx = 1, 2` prints 105 wide, `for i :=
