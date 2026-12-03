@@ -21,6 +21,19 @@ e2e/repl.sh's shadow-warning-names-parked-users and shadow-warning-leaves-out-su
 package name and a forward-declared type are still not recorded as a parked declaration's uses (an entry of its
 own in claude-todo.md).
 
+### Checking is quadratic in a package's number of declarations: a wide phi at -O1 -- DONE (binate `e58e57404`, 2026-12-03, work-1; user: "Land it"; the rest of the entry stays open)
+
+A switch of N cases assigning one variable in each gets a phi of N+1 entries at -O1, which five places handled in
+quadratic time: mem2reg's assertPhiEntriesArePreds (BlockIndexIn per entry, a pairwise duplicate scan) and
+pruneUnreachableBlocks (BlockIndexIn per edge), mem2reg_rename's entry appends, ir_phi_elim's per-predecessor entry
+search, native/common's coalesceRanges and buildTiePartners appends.  `e58e57404`: blockIndexTable and shared stamp
+arrays (the assertion's panics in the old order), phis made at their predecessor count and cut to the fill,
+phiValuesByPred past 8 predecessors (first entry per block, a found-stamp so a nil value is not taken for a missing
+one -- the review's catch), exact-size lists.  -O1 switch of 16,000: native 0.40-0.44 s from 0.87-1.05 (10.7 before
+1a812c190), LLVM 0.48-0.58 from 0.82-0.90.  Output identical to main at -O0 / -O1 / -O2; control-flow conformance on
+LLVM, native aa64, the VM and at -O1.  Tests: TestMem2regWideMerge, TestEliminatePhisWideMerge,
+TestCoalesceRangesManyDisjoint, TestBuildTiePartnersOrder.
+
 ### A type whose array length reads a variable of that type, needing only the variable's type's name, is a false cycle in a `.bn` (a `.bni` accepts it) — DONE (binate `9250bf678`, docs `5dab6cb`, 2026-12-03, temp-5; user: "wait 8 minutes, then land"), decided valid (user 2026-11-01: "For 3, I think it is valid, since all that's required for f's type (signature) is the forward decl of T, not the definition of T.") (minor: a valid program rejected; found 2026-10-31, work-7, testing the `.bni` member-read fix; reproduced on main at binate `930f9643c`; pre-existing)
 
 `type T struct { a [len(f(V))]int }`, `func f(t T) [3]int`, `var V T` is "cyclic type definition involving `T`" (at
