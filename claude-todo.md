@@ -436,7 +436,9 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   (readyHeldTypes, check_decl_batch_var.bn), and T2's collection reads K, being resolved.  Fix (proposed): collect
   a held type where a value reaching it is formed -- a variable's type along its named types, aliases and
   `readonly`, an element's or a field's (by value) where it is read, a for-in variable's -- not all of them where
-  the variable is defined.
+  the variable is defined.  A local's alike (found 2026-12-03, temp-5, review of binate `{H}`; the same on its
+  parent): `type T0 [K1]int`, `const K1 = len(h(func() int {{ var t T1; return len(t) }}).arr)`, `type T1 [3]int` is
+  "len argument must be slice or array" at `len(t)`; the fix should cover it.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
@@ -3072,17 +3074,24 @@ frames per link.  Fix (needs investigation): resolve such a chain without recurs
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
 
-### A chain of constants each naming the next only in a `cast`'s type or a `sizeof`'s operand crashes the checker at 600-800 links — 🟡 IN PROGRESS (claimed 2026-12-03, temp-5; user: "take on the constant-chain crash") 🟢 LOW (found 2026-12-02, temp-5, review of the bit_cast head fix; reproduced on binate main `4f7dc36ae`; pre-existing)
+### A chain of constants each naming the next only as an index key of a literal of a named array type crashes the checker — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-5, review of binate `24da9995b`; pre-existing)
 
-`const K0 = len(cast([K1]int, [K1]int{}))`, `const K1 = len(cast([K2]int, [K2]int{}))`, ..., `const KN = 3` compiles
-at 600 links and crashes bnc (SIGSEGV) at 800; `const K0 = cast(int, sizeof([K1]uint8))`, ... crashes at 600 (a
-bit_cast chain likewise, per the review).  `const K0 = len([K1]int{})`, ... and `const K0 = K1`, ... compile at
-3,000.  The constant walk resolves ahead only the names collectConstDeps (check/check_const_resolve.bn) collects,
-and it follows a builtin's arguments but not its type operand, and of a `len` operand's head (lenHeadConstDeps) only
-a composite literal's lengths; so a constant named only in a cast's, bit_cast's or sizeof's type is resolved on
-demand where it is read, inside the one reading it, a few frames per link.  Fix: collect the array lengths of a
-builtin's type operand too (and a cast or bit_cast head's), so the walk resolves the chain ahead.  Test: a generated
-conformance chain of each form (a deep unit test would crash the package's test binary).
+With `type A [9]int`, `const K0 = len(h(func() int { a := A{K1: 1}; return a[0] }).arr)`, `const K1 = ...K2...`, ...
+crashes bnc (SIGSEGV) at 1,000 links, as before binate `24da9995b`.  collectConstDeps (check_const_deps.bn) collects a
+composite literal's keys only when its written type is an array (`[N]T{k: v}`), since a struct literal's keys
+are field names, so each constant named only as a key of an `A{...}` literal is resolved on demand inside the
+one reading it.  Fix: tell an index key from a field name by the literal's type -- a named type's declaration, through
+aliases -- in the walk; collecting a field name as a dependency would make a false cycle.  Test: a generated
+conformance chain beside regressions/const-chain-through-types.
+
+### A function literal called at a `len` operand's head has its whole signature resolved: a constant read in a parameter's type is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-03, temp-5, review of binate `24da9995b`; the same on its parent; pre-existing)
+
+`const K = len(func(p *([K]int)) [3]int { var r [3]int; return r }(nil))` is "constant definition cycle involving
+`K`", though the head of a function literal called where it is written is its one result (spec decl.var.type-acyclic),
+`[3]int`, which needs no K.  calleeResult (check_var_head.bn) resolves the literal's whole type
+(resolveFuncDeclType), its parameters with it, as the constant's walk does since binate `24da9995b`
+(lenHeadConstDeps).  Fix: resolve the result alone, as definingFuncResult does for a declared function, in the head
+and in the walk; then check the parameter's type with the operand, later.  Test: a unit test (lenConstIs).
 
 ### A large expression is checked in time quadratic in its size — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
 

@@ -1,3 +1,29 @@
+### A chain of constants each naming the next only in a `cast`'s type or a `sizeof`'s operand crashes the checker at 600-800 links — DONE (binate `24da9995b`, 2026-12-03, temp-5; user: "wait 16 minutes, then land") 🟢 LOW (found 2026-12-02, temp-5, review of the bit_cast head fix; reproduced on binate main `4f7dc36ae`; pre-existing)
+
+`const K0 = len(cast([K1]int, [K1]int{}))`, `const K1 = len(cast([K2]int, [K2]int{}))`, ..., `const KN = 3` compiles
+at 600 links and crashes bnc (SIGSEGV) at 800; `const K0 = cast(int, sizeof([K1]uint8))`, ... crashes at 600 (a
+bit_cast chain likewise, per the review).  `const K0 = len([K1]int{})`, ... and `const K0 = K1`, ... compile at
+3,000.  The constant walk resolves ahead only the names collectConstDeps (check/check_const_resolve.bn) collects,
+and it follows a builtin's arguments but not its type operand, and of a `len` operand's head (lenHeadConstDeps) only
+a composite literal's lengths; so a constant named only in a cast's, bit_cast's or sizeof's type is resolved on
+demand where it is read, inside the one reading it, a few frames per link.  Fix: collect the array lengths of a
+builtin's type operand too (and a cast or bit_cast head's), so the walk resolves the chain ahead.  Test: a generated
+conformance chain of each form (a deep unit test would crash the package's test binary).
+
+Fix (binate `24da9995b`): collectConstDeps, now in check_const_deps.bn, collects what the check reads from every
+operand, argument and callee, from the array lengths in each type an expression spells (a builtin's type operand, a
+composite's type, a type assertion's, an instance's type arguments) and from a function literal's signature and
+body, leaving out the names the body binds.  A `len` operand with a head is taken by its head only in a value
+position -- the constant's value or an array length, through operators and builtins -- where the check queues it;
+a review of the first version found it applied everywhere, which made valid programs false cycles (`const K =
+len(h(func() int { var a [len(f(K))]int; return len(a) }).arr)`).  The forms found beside the entry's -- an
+index or a selector of a cast, a generic function's type argument, a called function literal's signature, a
+function literal's body, a `len` in a call's argument -- are fixed too, and the `.bni` walk's chains with them.
+At the REPL, `const K = len(v.M(K))` with `v` declared at an earlier prompt was a false cycle and is 3.  Tests:
+TestConstDepsTypeOperands, TestConstDepsFuncLitBody, TestConstDepsValuePositions,
+TestConstFuncLitBodyLengthHeads, TestReplConstLenOfEarlierVarMethod; conformance
+regressions/const-chain-through-types and regressions/bni-const-chain-through-types.
+
 ### bnfmt indents a function literal's body from its parameters' continuation line — DONE (binate `ae6e6c14d`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land them; then continue") (found 2026-10-18, temp-4, testing the list-comment fix; pre-existing)
 
 When a function literal's parameter list wraps, the body and its `}` indent from the continuation line the
