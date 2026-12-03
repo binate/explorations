@@ -744,5 +744,17 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   with clang, the rest decided or open (32-bit addresses: stage 7; `[rip + N]`: the parser coverage entry);
   relocations equal GNU as's.  Review: no wrong bytes; nits fixed.
 
-Next: stage 7, the 32-bit address size (`[eax]`, `[ebx + ecx*4]`, the 0x67 prefix), whose forms the earlier stages
-left out (umonitor r32, movdir64b / enqcmd r32, a tile load's `[eax]`).
+- Stage 7a (32-bit addresses) — landed binate `71f0ee364` (2026-12-02; user: "yes", which also approved the
+  addend rule below): a memory operand of 32-bit registers or eip in every instruction that takes memory
+  (parse/x64_addr32.bn), `addr32` (prefix.Addr32).  asm.Assembler.X64Addr32 marks the instruction (R_X86_64_32 for a
+  symbol; TLS offsets, eip TLS / TLVP, addr32 + moffs, Mach-O's no-base symbol address errors) and X64Addr32Next has
+  EmitInstrUint8 write the 67 before the encoder's first byte (clang's order: segment, 67, 66, lock; strings rep,
+  67, segment; x87's FWAIT before it).  A 32-bit address's displacement is any 32-bit value, normalized to signed; a
+  symbol's addend >= 2^31 is an error (folding it would change which symbols R_X86_64_32 reaches; the operand's
+  addend is an int).  MOVDIR64B / ENQCMD(S) reject a 64-bit register beside a 32-bit address (the review's major,
+  fixed before landing).  Sweep: 1,908 lines, 1,626 = clang, the rest decided or open (7b's forms, eiz, `[eip + N]`,
+  jump relaxation); 21 mutations caught.  The review also found the parser's missing multi-byte NOP
+  (claude-todo.md's parser coverage entry).
+
+Next: 7b, the 32-bit explicit forms of the implicit-address instructions (movdir64b / enqcmd / enqcmds eax, [ebx];
+umonitor eax; clzero eax; invlpga eax, ecx; vmload / vmsave / vmrun eax; invlpgb eax, edx), then 7c (riz / eiz).
