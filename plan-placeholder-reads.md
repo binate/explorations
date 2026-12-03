@@ -9,7 +9,8 @@ and 3.2 at a package's top level, outside builds and function literals -- landed
 `cc76b7a07`), and its stage for instance builds (b) on 2026-11-28 (binate `f18355fd4`, `a36355a66`),
 completing step 1 and entry 1.  Step 2's first stage -- 3.1's constant case, the walk's narrowing (3.3) for
 functions, and S2's rule (docs `c9f8e33`) -- landed 2026-11-28 (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`).
-Next: the rest of step 2 (section 5).  Covers six `claude-todo.md` entries:
+Step 2 is done (section 5), and step 3 landed 2026-12-03 (binate `9250bf678`, docs `5dab6cb`).  Next: step 4.
+Covers six `claude-todo.md` entries:
 
 1. "An array length checked while its variable's type is found takes that variable's placeholder for an error: its
    errors are lost, and a variable read before its turn is a false cycle".
@@ -297,6 +298,12 @@ Each lands on its own, with the tree green and its tests seen to fail before it 
    Also th0 (found in step 2): `type T [K]int` with `const K = len(T{})` is "len argument must be slice or array"
    and "the initializer of constant `K` is not a constant expression"; K's value needs T, T{}'s head type, whose
    length needs K: a cycle, as th1.
+   Landed 2026-12-03 (binate `9250bf678`, docs `5dab6cb`): a variable defined on demand gets its type, with the types
+   it holds collected (readyHeldTypes), not its layout; `len` or an index of a value whose type is being built waits
+   for it (waitForLayoutHere) or reports its cycle once (valueTypeNotBuilt).  a1, F2', f2u, lay1, th0, th1, th2 and
+   ginst1 are right (ginst2 already compiled); a3 reports its cycle and, from the generic's own check, "array length
+   must be a constant integer" besides.  Entries 6 and "A type whose array length reads a variable of that type" are
+   done.
 4. 3.5: q1.
 5. 3.6.  Also pc1 (found in step 2): `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z [K]int`
    compiles (K 3), through the pending constant 3.6 removes, as TestPendingConstVarCheckedAgain pins; S2 makes it a

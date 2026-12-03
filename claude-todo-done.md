@@ -1,3 +1,37 @@
+### A type whose array length reads a variable of that type, needing only the variable's type's name, is a false cycle in a `.bn` (a `.bni` accepts it) — DONE (binate `9250bf678`, docs `5dab6cb`, 2026-12-03, temp-5; user: "wait 8 minutes, then land"), decided valid (user 2026-11-01: "For 3, I think it is valid, since all that's required for f's type (signature) is the forward decl of T, not the definition of T.") (minor: a valid program rejected; found 2026-10-31, work-7, testing the `.bni` member-read fix; reproduced on main at binate `930f9643c`; pre-existing)
+
+`type T struct { a [len(f(V))]int }`, `func f(t T) [3]int`, `var V T` is "cyclic type definition involving `T`" (at
+V's declaration) in a `.bn`, and so is `f(&V)` with `func f(t *T) [3]int`, and `V.M()` with `func (t T) M()
+[3]int`; the same declarations in a `.bni` are accepted (T's a is a `[3]int`), and with `var V *T` both accept.  The
+length needs f's (M's) result type, and V's type only to be assignable to f's parameter, not T's layout.  The
+spec's `type.named.value-acyclic` covers a type holding itself by value and `decl.var.type-acyclic` a variable's type
+depending on itself; neither says whether a type's length may read a variable of that type.  Decided valid: f's
+signature needs only T's declaration, not its definition.  Fix: the `.bn` check's cycle is false -- find where reading
+V makes T's layout wait on itself and let the read need only T's declaration; say so in the spec (beside
+`type.named.value-acyclic`); conformance and unit tests, `.bn` and `.bni`, for each shape above.
+Also (found 2026-12-01, temp-5, by the review of binate `1569db8e2`; on binate main `1569db8e2`): `type T3 struct { e
+[len(V)]uint8 }` with `var V [4]T3` after it is "cyclic type definition involving `T3`", and with V declared first
+compiles (4, 4): `len(V)` needs only V's type, `[4]T3`, whose length needs T3's declaration.
+
+Fix (binate `9250bf678`; the spec says so in decl.var.type-acyclic, docs `5dab6cb`): a variable defined on demand
+gets its type with the types it holds collected (readyHeldTypes), not its layout, so a length reading it needs only
+the array its length is read from.  Each shape above compiles (T3's prints 4), as does `type S struct { x [len(V)]int
+}` with `var V [3]S` declared after it (TestVarOnDemandNeedsTypeOnly, TestVarOnDemandCollectsHeldTypes; conformance
+spec/09 209_type_len_reads_var_of_type).  `type S [len(V)]int` with `var V S`, whose length would need itself, is
+one "cyclic type definition involving `S`" (210_err_len_of_type_being_collected).
+
+### `len` of a variable whose type is an instance not built yet is not a constant — DONE (binate `9250bf678`, docs `5dab6cb`, 2026-12-03, temp-5; user: "wait 8 minutes, then land") (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
+
+`type N struct { v int64; p *Box[N] }`, `type Box[T any] struct { b [len(V)]uint8; a [sizeof(T)]uint8 }`, `type
+Arr[T any] [sizeof(T)]uint8`, `var V Arr[N]` is "array length must be a constant integer" at `len(V)`: V's type, Arr[N],
+is an instance whose build waits for N, which is being collected, and `len(V)` reads it unbuilt.  It is valid: with V
+declared first, or with `type Arr [sizeof(N)]uint8`, it compiles and prints 16 16.  Fix: `len` of such a variable waits
+for the instance (`waitForLayoutHere`), as a layout read does (the plan's 3.4).  Test: lay1 (a run test).
+
+Fix (binate `9250bf678`): `len` or an index of a value whose type is being built waits for that type where a layout
+read would (waitForLayoutHere), and where it cannot, reports the type's cycle once (valueTypeNotBuilt); lay1 compiles
+and prints 16 16 (TestLenWaitsForInstanceNotBuilt; conformance spec/09 209_type_len_reads_var_of_type, its Z).
+
 ### bnfmt's comparison corpora hold no `.bni` file, and check.py re-reads every output as a `.bn` — DONE (binate `4934a4c0a`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (tooling; found 2026-11-14, temp-4, validating the signature hold's removal)
 
 binate scripts/bnfmt-check/corpora.sh lists only `*.bn` files (the tree corpus and those built from it), so none of the

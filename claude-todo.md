@@ -420,14 +420,6 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   take over the variable form"), beside work-1's inferred-type chain entry.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
-### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
-
-`type N struct { v int64; p *Box[N] }`, `type Box[T any] struct { b [len(V)]uint8; a [sizeof(T)]uint8 }`, `type
-Arr[T any] [sizeof(T)]uint8`, `var V Arr[N]` is "array length must be a constant integer" at `len(V)`: V's type, Arr[N],
-is an instance whose build waits for N, which is being collected, and `len(V)` reads it unbuilt.  It is valid: with V
-declared first, or with `type Arr [sizeof(N)]uint8`, it compiles and prints 16 16.  Fix: `len` of such a variable waits
-for the instance (`waitForLayoutHere`), as a layout read does (the plan's 3.4).  Test: lay1 (a run test).
-
 ### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
 
 With `interface I { M(x int) [3]int }` and `var iv @I`, `var V [len(iv.M(len(V)))]int` is "variable type cycle
@@ -1295,21 +1287,6 @@ its read of the instance's layout cannot wait.  Fix: to design, with unit tests.
 regressions/generic-method-size-through-instance (the first shape) and regressions/generic-method-own-size-declared-first
 (the second), xfailed, since binate `aa74464a4`.
 
-### A type whose array length reads a variable of that type, needing only the variable's type's name, is a false cycle in a `.bn` (a `.bni` accepts it) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-5, with explorations/plan-placeholder-reads.md step 3, whose F2' it is), decided valid (user 2026-11-01: "For 3, I think it is valid, since all that's required for f's type (signature) is the forward decl of T, not the definition of T.") (minor: a valid program rejected; found 2026-10-31, work-7, testing the `.bni` member-read fix; reproduced on main at binate `930f9643c`; pre-existing)
-
-`type T struct { a [len(f(V))]int }`, `func f(t T) [3]int`, `var V T` is "cyclic type definition involving `T`" (at
-V's declaration) in a `.bn`, and so is `f(&V)` with `func f(t *T) [3]int`, and `V.M()` with `func (t T) M()
-[3]int`; the same declarations in a `.bni` are accepted (T's a is a `[3]int`), and with `var V *T` both accept.  The
-length needs f's (M's) result type, and V's type only to be assignable to f's parameter, not T's layout.  The
-spec's `type.named.value-acyclic` covers a type holding itself by value and `decl.var.type-acyclic` a variable's type
-depending on itself; neither says whether a type's length may read a variable of that type.  Decided valid: f's
-signature needs only T's declaration, not its definition.  Fix: the `.bn` check's cycle is false -- find where reading
-V makes T's layout wait on itself and let the read need only T's declaration; say so in the spec (beside
-`type.named.value-acyclic`); conformance and unit tests, `.bn` and `.bni`, for each shape above.
-Also (found 2026-12-01, temp-5, by the review of binate `1569db8e2`; on binate main `1569db8e2`): `type T3 struct { e
-[len(V)]uint8 }` with `var V [4]T3` after it is "cyclic type definition involving `T3`", and with V declared first
-compiles (4, 4): `len(V)` needs only V's type, `[4]T3`, whose length needs T3's declaration.
-
 ### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`, and one reading such a variable without needing its type is rejected — 🔴 OPEN (minor: a valid program rejected, and cycles reported with other or extra errors; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
@@ -1355,17 +1332,6 @@ main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, o
   struct { c [sizeof(N)]uint8 }` (N as above), `const K = cast(int, sizeof(T1)) + cast(int, sizeof(T2))` gets a
   length error at X besides the K cycle and T2's: Box[X]'s build, done again, reads K's error.  The same
   declarations with no layout wait (T1 a `[16]uint8`) get the cycle and T2's alone.
-
-Related, in a `.bn`: `const K = len(V); var V T; type T [K]int` (the variable before the type) is "len argument must
-be slice or array" and "the initializer of constant `K` is not a constant expression" (V's type T is still being
-collected when K reads it), where with the type first it is "cyclic type definition involving `T`".
-The same with a type at the head (found 2026-12-01, temp-5, checking the tests of binate `1569db8e2`; the same on its
-parent): `type S [K]int` then `const K = len(S{})` is "len argument must be slice or array" and the initializer
-error, where the program is a cycle (S's underlying type is still being collected when K's head reads it).  And with
-`type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }` first, `type W [K]T2` then `const K = 16 +
-len(W{})` (or an alias of W at the head) is the K cycle and the initializer error, where `len([K]T2{})` there is the
-cycle alone.  Fix: report each as the one cycle; a unit test for each.  The first is th0 of
-explorations/plan-placeholder-reads.md, to be fixed with its step 3 (3.4; claimed, temp-5), the second with it.
 
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
