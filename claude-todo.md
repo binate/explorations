@@ -1240,6 +1240,27 @@ The behavior is the decided one, but the warning, saying that existing reference
 not say that a parked declaration's do not.  Fix: when a parked declaration uses the shadowed name, the warning says
 so (e.g. "...; parked declarations will see the new one: f").  Test: an e2e/repl.sh case.
 
+### REPL: a package name used as a qualifier, and a forward-declared type, are not recorded as a parked declaration's uses — 🟡 IN PROGRESS (claimed 2026-12-03, work-7/session; user: "Separate commit, next (Recommended)", and "yes, the forward-type gap can go into the next commit") (minor: a shadow warning that misses a parked user, and a declaration that does not wait; found 2026-12-02, work-7, the shadow warning's parked users and its review)
+
+A parked declaration's uses (PendingDecl.UsedNames, recorded through noteNameUse) are what a shadow warning's "parked
+declarations will see the new one" list reads (Checker.ParkedUsers), and what makes a declaration wait for a parked
+redefinition of a name it uses (pendingNames, usesParkedRedefinition).  Two kinds of use are never recorded:
+(1) a package name used as a qualifier (`strings.NewBuilder()`, a type `strings.Builder`): the qualifier is found with
+a plain scope lookup at each qualified-access site (check_expr_access.bn, check_member_read.bn, check_generic_type.bn,
+check_builtin.bn, check_c_interop.bn, check_addr.bn, check_method.bn, check_name_records.bn, resolve_type_named.bn),
+none of which calls noteNameUse.  So with `import "pkg/std/strings"`, (a) a parked `func f() int { return
+strings.NewBuilder().Len() + g() }` is not named when `var strings int = 3` shadows the import, though f then sees
+the int and fails; and (b) a declaration typed while a parked `var strings int = h()` redefines the import does not
+wait for it, as it would for any other name: it resolves against the import and keeps it.
+(2) a forward-declared type: noteNameUse leaves out a type no declaration redefines (redefinableSessionType), so that
+a use of a forward type does not wait for its definition; once a definition fills the type in, it is redefinable, but
+the parked declaration's use was never recorded.  `type F`; `func f(p *F) int { return g() }` (parked on g); `type F
+struct { a int }`; `type F struct { b int }` warns without naming f, and f, resolved after `func g() int { return 3
+}`, takes the newest F.
+Fix: record the qualifier's use at each qualified-access site; record a forward type's use where ParkedUsers finds it,
+without making the use wait for the type's definition.  Tests: check unit tests, and e2e/repl.sh cases for (a), (b)
+and (2).
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
