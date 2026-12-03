@@ -3212,25 +3212,6 @@ formats to `v := g(<h×20>, <e×68>)["<s×47>"`, one line 149 wide, with `"xxxx"
 arguments though the string run cannot make room after them.  Cause not yet known; a string run is written split or
 merged by where it lands, so the head's measure of it is a first suspect.
 
-### bnfmt's drop of an empty `var ( )` / `const ( )` / `type ( )` group leaves a stray space before its comment, or three blank lines — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-31, temp-4, review of keeping one-member groups; reproduced with bnfmt `bnc-0.0.17-pre3`; pre-existing)
-
-printGroupDecl drops an empty group (it has no member to recover its keyword from), but its callers still write
-what goes around a declaration.  `var ( ) // c` at top level prints ` // c`, and `var ( ) // d` in a block prints
-`\t // d`; a second format removes the space.  A comment-free top-level empty group between two declarations leaves
-three blank lines there, which a second format makes one.  So neither is idempotent.  Fix: drop the group where its
-caller lays it out (printDecls, the block loop), its comments going on lines of their own, or keep it as written by
-recording its keyword on the DECL_GROUP node; tests: goldens for both, formatted twice.
-
-### bnfmt splits a long string literal inside a multi-byte character — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
-
-`x := "a` + 60 `é` + `"` prints the literal as a run split at a byte budget (splitStringLit, stringSplitPoint in
-print_strlit.bn), and the split falls between the two bytes of an `é` when the literal's text starts at an odd
-offset (none, two `a`s: whole characters; one, three: not).  The run's value is the same bytes, and the source stays
-legal (`lex.source.bytes`: a string literal carries its non-ASCII bytes verbatim), but the file is no longer valid
-UTF-8, so an editor shows the parts' ends as invalid characters.  Fix: stringSplitPoint takes a UTF-8 sequence (a
-lead byte 0xC0–0xF7 and the continuation bytes 0x80–0xBF after it) as one unit, as it does an escape
-(escapeUnitLen).
-
 ### bnfmt lets a line of a string run the source split across lines hold parts past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
 
 A run the source split across lines keeps its breaks and joins the parts on one source line with spaces, with no
@@ -3268,13 +3249,6 @@ the head's last element fits nowhere and stays where it is, so the code runs pas
 Tried (2026-11-11, not landed): giving the comment room only when a trial render of the head with it fits.
 It keeps the code in the cap, but more comments kept in place then run past it: 130 of the slice reviews' probes wider than main, against 26.  The fix needs a
 measure of the head's narrowest last line that agrees with how its lists wrap.
-
-### bnfmt gives no room for a comment before a call's `(` or an index's `[` — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-11, temp-4, review of the no-high-bound slice comment fix; pre-existing)
-
-`_ = gggggggg(<a×24>, <b×35>) /* <20> */[iiiii]` prints its first line 104 wide (the same with `(iiiii)`): the
-block comment between a call's or an index's head and its opener stays on that line (writeHeadGap), but the head
-reserves only the opener (argsHeadTail).  A slice's head reserves such a comment (printSlice claims it once the
-head is rendered, claimAfterExpr, and adds its width); printCall and printIndex can do the same.
 
 ### bnfmt lets a type-parameter list, and a block comment where no break is legal, run past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the interface header comments; the type-parameter lists pre-existing, bnfmt `bnc-0.0.17-pre3` the same)
 
@@ -3356,23 +3330,6 @@ end that line too, so together they run past the cap: `v2 := *gggggggggg(/* c7 *
 not fit on the line together.  writeGapSeparator (print_listcomments.bn) places the comments between elements without
 measuring such a run, and can measure it the same way.
 
-### bnfmt breaks before a block comment glued to a `*`, an `@` or a `(` that would end its line at the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-25, temp-4, working on the parameter-list type entry; pre-existing, main the same)
-
-`var <80 x's> @ /* cccccccc */ Tttt` prints `var … @` (86 wide) and `/* cccccccc */ Tttt` on a continuation line,
-where `var … @/* cccccccc */` would end at the cap (`*` the same), and `g<84>(/* cccccccc */ a)` one tab in puts the
-comment on a line of its own, where `…(/* cccccccc */` would end at the cap.  writeGapComments
-(print_listcomments.bn) starts a line before a block comment when `lineWidth(b) + 1 + firstLineLen(c.Text)` passes
-the cap, counting a space before it, but writes no space before a first block comment glued to a delimiter (`glue
-&& i == 0`).  Fix: count the space only where one is written.
-
-### bnfmt puts an empty line after a slice's `:` when the comments there do not fit on a continuation line either — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `fd4f3a7fd` the same)
-
-`x = <10 a's>[<10 b's>: /* <96 c's> */ // lc` / `y]` prints `x = …[…:`, an empty line, then the comments and `y]` on
-a continuation line.  writeSliceBreak (print_slice.bn) moves a run of comments after the `:` that begins with a
-block comment and does not fit on the `:`'s line to the continuation line, and writeGapComments then breaks again
-before that block comment, which does not fit there either.  Fix: break once -- writeGapComments starts no new line
-for a block comment on a line that holds only its indent.
-
 ### bnfmt keeps an assignment's value on the line its left side fills, past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, a corpus of the kept-`(` change's review; pre-existing, main before binate `303dc49d1` the same)
 
 `(<50 a's> & <30 b's> & <94 c's>).f = y * zzzzzz` prints its left side's last line as `<94 c's>).f = y *`, 106 wide,
@@ -3416,27 +3373,6 @@ The init reserves nothing either (printSimpleStmtCond prints an assignment's rig
 printExprListGaps, with no tail), so `for i := <32 a's>[(-<40 c's>).f:]; i < n; i++ {` prints 104 wide: the slice's
 low bound measures no room for `; i < n; i++ {`, and does not move after its `[` (found 2026-11-23, temp-4, the
 review of the slice low-bound break).
-
-### bnfmt's comparison corpora hold no `.bni` file, and check.py re-reads every output as a `.bn` — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (tooling; found 2026-11-14, temp-4, validating the signature hold's removal)
-
-binate scripts/bnfmt-check/corpora.sh lists only `*.bn` files (the tree corpus and those built from it), so none of the
-tree's 814 `.bni` files is in any corpus, and a formatter change is never compared on an interface file: its
-methods' signatures, its bodiless functions, its types.  And check.py writes each output to a temporary `.bn` file
-before formatting it again, so a `.bni` given to it is reported as `refails` wherever it has a bodiless function
-(`func f() int` does not parse as a `.bn`).  Fix: list the `.bni` files too, and give the temporary file the
-source's extension.
-
-### bnfmt's second format drops the parentheses its first left around a single result in two pairs — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the single result's parentheses; pre-existing, main the same)
-
-A single result in two pairs of parentheses is not idempotent, with or without a comment: `func f() ((int)) {}` prints
-`func f() (int) {}`, which a second format prints `func f() int {}` (bnfmt `bnc-0.0.17-pre3` the same; seen 2026-11-14
-probing the signature hold); with a comment after or inside the inner type,
-`func f2() ((int) /* c */) {` prints `func f2() (int) /* c */ {`, which a second format prints `func f2() int /* c
-*/ {`; `var b *func() ((int /* c */)) = nil` prints `var b *func() (int /* c */) = nil`, then `var b *func() int /*
-c */ = nil`.  The comments stay; only the parentheses change.  The first format drops the result's own parentheses
-and keeps the inner pair, a parenthesized type (printParenType); the second reads that pair as the result's and drops
-it.  Fix: a single result that is a parenthesized type, its own parentheses dropped, takes the same decision for the
-inner pair -- kept only for a comment after its `(` (keepsResultParens).
 
 ### bnfmt leaves a struct field or a var group member whose type holds a comment out of its neighbours' alignment — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the single result's parentheses; pre-existing, main the same)
 

@@ -1,3 +1,98 @@
+### bnfmt's comparison corpora hold no `.bni` file, and check.py re-reads every output as a `.bn` — DONE (binate `4934a4c0a`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (tooling; found 2026-11-14, temp-4, validating the signature hold's removal)
+
+binate scripts/bnfmt-check/corpora.sh lists only `*.bn` files (the tree corpus and those built from it), so none of the
+tree's 814 `.bni` files is in any corpus, and a formatter change is never compared on an interface file: its
+methods' signatures, its bodiless functions, its types.  And check.py writes each output to a temporary `.bn` file
+before formatting it again, so a `.bni` given to it is reported as `refails` wherever it has a bodiless function
+(`func f() int` does not parse as a `.bn`).  Fix: list the `.bni` files too, and give the temporary file the
+source's extension.
+
+Fix (binate `4934a4c0a`): corpora.sh lists the tree's `.bni` files as well (859 of them), and check.py and
+minimize.py give each temporary copy its source's extension.
+
+### bnfmt breaks before a block comment glued to a `*`, an `@` or a `(` that would end its line at the cap — DONE (binate `68257a23a`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-11-25, temp-4, working on the parameter-list type entry; pre-existing, main the same)
+
+`var <80 x's> @ /* cccccccc */ Tttt` prints `var … @` (86 wide) and `/* cccccccc */ Tttt` on a continuation line,
+where `var … @/* cccccccc */` would end at the cap (`*` the same), and `g<84>(/* cccccccc */ a)` one tab in puts the
+comment on a line of its own, where `…(/* cccccccc */` would end at the cap.  writeGapComments
+(print_listcomments.bn) starts a line before a block comment when `lineWidth(b) + 1 + firstLineLen(c.Text)` passes
+the cap, counting a space before it, but writes no space before a first block comment glued to a delimiter (`glue
+&& i == 0`).  Fix: count the space only where one is written.
+
+Fix (binate `68257a23a`): writeGapComments counts the space only where it writes one.  The miscounted byte was the
+only room some callers left for what follows the comments on their line, so writeGapCommentsBefore /
+writeGapSeparatorBefore take that width (follow) where it cannot move to another line: an empty list's close and
+tail, a builtin's type operand, a receiver, a type-parameter list's first entry; writeExprGap breaks after its
+comments when the line has no room for a space and a byte.  Over 28 shapes with a glued comment of every length from
+40 to 99 bytes, no layout is wider than before.  Tests: TestGluedBlockCommentCountsNoSpace,
+TestGluedCommentsLeaveRoomForWhatFollows.
+
+### bnfmt puts an empty line after a slice's `:` when the comments there do not fit on a continuation line either — DONE (binate `68257a23a`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `fd4f3a7fd` the same)
+
+`x = <10 a's>[<10 b's>: /* <96 c's> */ // lc` / `y]` prints `x = …[…:`, an empty line, then the comments and `y]` on
+a continuation line.  writeSliceBreak (print_slice.bn) moves a run of comments after the `:` that begins with a
+block comment and does not fit on the `:`'s line to the continuation line, and writeGapComments then breaks again
+before that block comment, which does not fit there either.  Fix: break once -- writeGapComments starts no new line
+for a block comment on a line that holds only its indent.
+
+Fix (binate `68257a23a`): writeGapComments starts no new line or space before a comment on a line that holds only
+its indent (indentOnly).  Test: TestSliceColonCommentsBreakOnce.
+
+### bnfmt splits a long string literal inside a multi-byte character — DONE (binate `211015bf6`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
+
+`x := "a` + 60 `é` + `"` prints the literal as a run split at a byte budget (splitStringLit, stringSplitPoint in
+print_strlit.bn), and the split falls between the two bytes of an `é` when the literal's text starts at an odd
+offset (none, two `a`s: whole characters; one, three: not).  The run's value is the same bytes, and the source stays
+legal (`lex.source.bytes`: a string literal carries its non-ASCII bytes verbatim), but the file is no longer valid
+UTF-8, so an editor shows the parts' ends as invalid characters.  Fix: stringSplitPoint takes a UTF-8 sequence (a
+lead byte 0xC0–0xF7 and the continuation bytes 0x80–0xBF after it) as one unit, as it does an escape
+(escapeUnitLen).
+
+Fix (binate `211015bf6`): a UTF-8 sequence is one unit of a split, as an escape is (strUnitLen, renamed from
+escapeUnitLen); a sequence cut short counts as far as it goes.  Where a literal starts with less room on its line
+than its first character takes, the first part holds that character past the cap by 1-3 bytes, as it already holds
+an escape there.  Test: TestSplitStringKeepsUtf8Sequences.
+
+### bnfmt's second format drops the parentheses its first left around a single result in two pairs — DONE (binate `15bb1736e`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-11-14, temp-4, review of the single result's parentheses; pre-existing, main the same)
+
+A single result in two pairs of parentheses is not idempotent, with or without a comment: `func f() ((int)) {}` prints
+`func f() (int) {}`, which a second format prints `func f() int {}` (bnfmt `bnc-0.0.17-pre3` the same; seen 2026-11-14
+probing the signature hold); with a comment after or inside the inner type,
+`func f2() ((int) /* c */) {` prints `func f2() (int) /* c */ {`, which a second format prints `func f2() int /* c
+*/ {`; `var b *func() ((int /* c */)) = nil` prints `var b *func() (int /* c */) = nil`, then `var b *func() int /*
+c */ = nil`.  The comments stay; only the parentheses change.  The first format drops the result's own parentheses
+and keeps the inner pair, a parenthesized type (printParenType); the second reads that pair as the result's and drops
+it.  Fix: a single result that is a parenthesized type, its own parentheses dropped, takes the same decision for the
+inner pair -- kept only for a comment after its `(` (keepsResultParens).
+
+Fix (binate `15bb1736e`): a single result prints as the type inside every pair a second format would drop
+(bareResult), all but a pair with a comment after its `(`.  Test: TestSingleResultInNestedParens.
+
+### bnfmt gives no room for a comment before a call's `(` or an index's `[` — DONE (binate `e34074ba9`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-11-11, temp-4, review of the no-high-bound slice comment fix; pre-existing)
+
+`_ = gggggggg(<a×24>, <b×35>) /* <20> */[iiiii]` prints its first line 104 wide (the same with `(iiiii)`): the
+block comment between a call's or an index's head and its opener stays on that line (writeHeadGap), but the head
+reserves only the opener (argsHeadTail).  A slice's head reserves such a comment (printSlice claims it once the
+head is rendered, claimAfterExpr, and adds its width); printCall and printIndex can do the same.
+
+Fix (binate `e34074ba9`): a call's, an index's or a selector's head claims the block comments before its opener or
+`.` once it is rendered and reserves their width (claimHeadGap, replacing writeHeadGap).  Test:
+TestHeadReservesCommentBeforeOpener.
+
+### bnfmt's drop of an empty `var ( )` / `const ( )` / `type ( )` group leaves a stray space before its comment, or three blank lines — DONE (binate `96b4a9504`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "yes, go ahead") (found 2026-10-31, temp-4, review of keeping one-member groups; reproduced with bnfmt `bnc-0.0.17-pre3`; pre-existing)
+
+printGroupDecl drops an empty group (it has no member to recover its keyword from), but its callers still write
+what goes around a declaration.  `var ( ) // c` at top level prints ` // c`, and `var ( ) // d` in a block prints
+`\t // d`; a second format removes the space.  A comment-free top-level empty group between two declarations leaves
+three blank lines there, which a second format makes one.  So neither is idempotent.  Fix: drop the group where its
+caller lays it out (printDecls, the block loop), its comments going on lines of their own, or keep it as written by
+recording its keyword on the DECL_GROUP node; tests: goldens for both, formatted twice.
+
+Fix (binate `96b4a9504`): the lists of declarations and statements leave an empty group out (printedDecls,
+printedStmts), so its comments go with the declarations or statements around it, on lines of their own.  An
+annotation on an empty group goes with it; a comment inside the annotation stays as a comment of its own.  Test:
+TestEmptyGroupLeavesNothing.
+
 ### A constant whose value is `len` of a bit_cast was a false cycle when the bit_cast's type held a type whose length reads it — DONE (binate `72f27138d`, 2026-12-02, temp-5; part of "A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle", per explorations/plan-placeholder-reads.md)
 
 With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +
