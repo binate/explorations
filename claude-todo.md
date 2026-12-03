@@ -980,7 +980,7 @@ Each needs a test (xfail'd) + triage; grouped here so none is lost.
   defines `__Package`, `__pkg_info`, `__pkg_funcs`, `__pkg_satfrag` and `__ifaceid` copies.
 - **Unverified:** the REPL (`repl/ir_imports.bn`) has no equivalent of `registerGenericBodyExternDeps`.
 
-### Compile time is superlinear in function size — iropt mem2reg, the native allocator/liveness passes, and the compiler-wide copy-per-append `slices.Append` — 🔴 OPEN (found 2026-09-27); its native-analysis part and the residual terms work-3 took on are DONE (plan-native-analysis-scaling.md stages 1–4; binate `e3babf99e`, `ba076e293`, `8b7cac1e2` for ir.AddBlock / AddFaultPad's block lists, the assembler's symbol hash, spansClobber and buildSuccs, 2026-10-24); iropt mem2reg and the general slices.Append sweep stay OPEN (unclaimed)
+### Compile time is superlinear in function size — iropt mem2reg, the native allocator/liveness passes, and the compiler-wide copy-per-append `slices.Append` — 🟡 IN PROGRESS (claimed 2026-12-03, work-1: binate `531605e4f`, `1a812c190` and `e58e57404`, landed from the declaration-count entry, already fix parts of it) (found 2026-09-27); its native-analysis part and the residual terms work-3 took on are DONE (plan-native-analysis-scaling.md stages 1–4; binate `e3babf99e`, `ba076e293`, `8b7cac1e2` for ir.AddBlock / AddFaultPad's block lists, the assembler's symbol hash, spansClobber and buildSuccs, 2026-10-24); iropt mem2reg and the general slices.Append sweep stay OPEN (unclaimed)
 
 **Severity: major (a single large function compiles in tens of seconds; the cost roughly quadruples per
 doubling).** Found while fixing the arm32 `UnhomeID` blowup, with a generated `main` holding N copies of
