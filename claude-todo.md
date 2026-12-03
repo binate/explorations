@@ -3319,7 +3319,7 @@ where its arguments could break after the `,`; a formatter-only input, as such a
 the length with printExprTail, reserving the `]` and what follows it on its line (the element type, and the rest of
 the declaration when the type ends it).
 
-### bnfmt stops wrapping a postfix chain's head when a comment spanning lines in the chain has anything after it — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
+### bnfmt stops wrapping a postfix chain's head when a comment spanning lines in the chain has anything after it — 🟡 IN PROGRESS (claimed 2026-12-03, temp-4; user: "wait 12 minutes, then land them; then continue", after the batch that made it reachable from assignments) 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
 
 One tab in, `gg(mmmm, dddddddd, <u×16>).<p×75>./* m` / ` m2 */ ff` prints within the cap (97 at most: the call's
 arguments wrap), but with anything after the chain on its last line -- `ff++`, ` = cc` -- the call does not wrap and
