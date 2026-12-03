@@ -340,6 +340,13 @@ Unit: int-int still had 1-2 of 12 shards cut at 60 min on four of the last five 
 single-VM shard (builder-comp-comp-int 1/6) once at 30.3 of 30; the unit lanes' other red was vm's leak tests
 (binate `3a42e4f75`, fixed by `f5ccb549e`).  Open: the unit int-int lane's length (a decision: more shards cost
 every shard its builds and split packages; a longer cap; or more tests on its skip lists).
+Landed binate `5cc41e7ee` (2026-12-03; user: "we should look into more test skips for int-int, I guess", then
+"wait 8 minutes, then land"): the unit int-int lane also skips each test averaging 15 s or more there in CI runs
+47042274700 / 46998251405 / 46844277476 (178 tests, ~108 of ~228 min of its test time; link's 19 Mach-O tests were
+28 of its 30 min), which by those runs' times takes the slowest shard from ~60 to ~53 min.  Every shard still
+builds for 7-10 min and loads each of its batches for 8-19 min.  Next (user: "then make the placement change"):
+link runs whole as a light package, and the light packages go only to the shards that carry no part, so the
+part shards skip a second load (~35-40 min per shard by the same logs).
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
