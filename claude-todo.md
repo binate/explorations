@@ -334,6 +334,12 @@ but once cut at 30.3 (cap 30).  The arm32 lanes fail on their own (233_err_build
 asm/parse's TestX64Apx, entries of their own), not on time.
 Landed binate `dd4b71d92` (2026-11-30; user: "yes"): conformance builder-comp-comp gets 45 min and int-int runs
 in 18 shards.  Open: confirm all of it on the next completed unit and conformance runs, then close this entry.
+CI 2026-12-01..03: conformance green on every completed run, int-int's longest of 18 shards 54.0-56.4 min,
+builder-comp-comp up to 33.2 and builder-comp-comp-comp up to 39.5 (cap 45) -- the conformance part is done.
+Unit: int-int still had 1-2 of 12 shards cut at 60 min on four of the last five runs (59.1-60.3), and one
+single-VM shard (builder-comp-comp-int 1/6) once at 30.3 of 30; the unit lanes' other red was vm's leak tests
+(binate `3a42e4f75`, fixed by `f5ccb549e`).  Open: the unit int-int lane's length (a decision: more shards cost
+every shard its builds and split packages; a longer cap; or more tests on its skip lists).
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
