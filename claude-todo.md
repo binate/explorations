@@ -1212,18 +1212,6 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — 🟡 IN PROGRESS (claimed 2026-12-02, work-7/session; user: "go ahead and fix the REPL shadow-warning bug") (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
-
-At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =
-"s"` ("warning: variable x shadowed (incompatible type); existing references retain the old variable"); `func g()
-int { return 2 }` ("function f still parked (it does not check)", "arithmetic op requires numeric operands").  A
-parked declaration resolves against the new binding when it completes, as decided (plan-irgen-checker-types.md
-decision 7, 2026-10-14: "A parked declaration was never accepted, so it resolves when it completes and sees the new
-T"), so f, checked against the `@[]char` x, fails; an f that does not park (`return x`) keeps the old x and prints 1.
-The behavior is the decided one, but the warning, saying that existing references retain the old variable, does
-not say that a parked declaration's do not.  Fix: when a parked declaration uses the shadowed name, the warning says
-so (e.g. "...; parked declarations will see the new one: f").  Test: an e2e/repl.sh case.
-
 ### REPL: a package name used as a qualifier, and a forward-declared type, are not recorded as a parked declaration's uses — 🟡 IN PROGRESS (claimed 2026-12-03, work-7/session; user: "Separate commit, next (Recommended)", and "yes, the forward-type gap can go into the next commit") (minor: a shadow warning that misses a parked user, and a declaration that does not wait; found 2026-12-02, work-7, the shadow warning's parked users and its review)
 
 A parked declaration's uses (PendingDecl.UsedNames, recorded through noteNameUse) are what a shadow warning's "parked

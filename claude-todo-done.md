@@ -1,3 +1,26 @@
+### REPL: a variable shadow's warning says existing references keep the old variable, but a parked declaration sees the new one — DONE (binate `7a9782ba5`, 2026-12-03, temp-7; user: "go ahead and fix the REPL shadow-warning bug", landed on "wait 12 minutes, then land") (minor: a misleading message; found 2026-11-29, work-7, review of the checker's rejection of an import's name as a value; reproduced on main as of binate `5edd0de3e`)
+
+At the prompt: `var x int = 1`; `func f() int { return x + g() }` ("function f parked (pending: g)"); `var x @[]char =
+"s"` ("warning: variable x shadowed (incompatible type); existing references retain the old variable"); `func g()
+int { return 2 }` ("function f still parked (it does not check)", "arithmetic op requires numeric operands").  A
+parked declaration resolves against the new binding when it completes, as decided (plan-irgen-checker-types.md
+decision 7, 2026-10-14: "A parked declaration was never accepted, so it resolves when it completes and sees the new
+T"), so f, checked against the `@[]char` x, fails; an f that does not park (`return x`) keeps the old x and prints 1.
+The behavior is the decided one, but the warning, saying that existing references retain the old variable, does
+not say that a parked declaration's do not.  Fix: when a parked declaration uses the shadowed name, the warning says
+so (e.g. "...; parked declarations will see the new one: f").  Test: an e2e/repl.sh case.
+
+Fix (binate `7a9782ba5`): each shadow warning at the prompt -- a variable, a constant, a type, an interface or an
+import redeclared incompatibly, a function or a method redefined with another signature -- ends "; parked
+declarations will see the new one: function f, ..." when a parked declaration uses the name.  The checker says
+which (Checker.ParkedUsers): a parked declaration whose last check missed or used the name, leaving out, while a
+retry sweep loads a group it resolved, that group and the ones its pass resolved before it (Repl.Settled).  A parked
+declaration the rest of the prompt input supersedes -- a later member of a type or var group, a later spec of an
+import -- is left out too (Checker.SupersedesParked).  Tests: check_pending_users_test.bn, decl_var_test.bn, and
+e2e/repl.sh's shadow-warning-names-parked-users and shadow-warning-leaves-out-superseded-import.  A qualifier's
+package name and a forward-declared type are still not recorded as a parked declaration's uses (an entry of its
+own in claude-todo.md).
+
 ### A type whose array length reads a variable of that type, needing only the variable's type's name, is a false cycle in a `.bn` (a `.bni` accepts it) — DONE (binate `9250bf678`, docs `5dab6cb`, 2026-12-03, temp-5; user: "wait 8 minutes, then land"), decided valid (user 2026-11-01: "For 3, I think it is valid, since all that's required for f's type (signature) is the forward decl of T, not the definition of T.") (minor: a valid program rejected; found 2026-10-31, work-7, testing the `.bni` member-read fix; reproduced on main at binate `930f9643c`; pre-existing)
 
 `type T struct { a [len(f(V))]int }`, `func f(t T) [3]int`, `var V T` is "cyclic type definition involving `T`" (at
