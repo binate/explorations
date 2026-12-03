@@ -347,6 +347,10 @@ Landed binate `5cc41e7ee` (2026-12-03; user: "we should look into more test skip
 builds for 7-10 min and loads each of its batches for 8-19 min.  Next (user: "then make the placement change"):
 link runs whole as a light package, and the light packages go only to the shards that carry no part, so the
 part shards skip a second load (~35-40 min per shard by the same logs).
+Landed binate `b30b050cf` (2026-12-03; user: "then make the placement change", then "wait 5 minutes, then
+land"): check's 7 parts and irgen's 2 run alone on shards 1-9 and the 42 light packages, link among them, share
+shards 10-12 (costs from CI's logs; a batch loads ~1 min per 10k lines it imports).  Open: confirm on the next
+completed unit run that every int-int shard finishes (expected ~32-38 min), then close this entry.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
