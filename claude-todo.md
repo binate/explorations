@@ -1372,7 +1372,7 @@ the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
   `_func_handle(pkg.F)` and `__c_entry(pkg.F)` (cEntryFuncSym) look up the same way.
 - **Fix:** look a qualified name up in the package's own scope only (`LookupLocal` on the package scope).
 
-### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of binate `4f596b89e`; pre-existing: a bni from main as of binate `36b765ba9`)
+### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — 🟡 IN PROGRESS (claimed 2026-12-03, work-7/session; user: "Fix it first, own commit (Recommended)") (minor: wrong diagnostic; found 2026-11-30, work-6, review of binate `4f596b89e`; pre-existing: a bni from main as of binate `36b765ba9`)
 
 - Symptom: at the prompt, after `type Box struct { v int }`, `var y Box.Q` and `var x Box.Q[int]` print "variable y
   parked (pending: )" (and x likewise) and never resolve; in a file the same report "undefined: Box", though Box
