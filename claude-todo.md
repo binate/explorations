@@ -430,7 +430,8 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   head fix; on binate main `4f7dc36ae`): `var V = [3]T2{}` -- or `= cast([3]T2, x)` or `= bit_cast([3]T2, x)`, with
   `var x [3]T2` -- then `const K = 16 + len(V)` is the K cycle, and with T2 declared first "cyclic type definition
   involving `T2`", though V has the type its initializer spells at its head before its operands are checked (spec
-  decl.var.type-acyclic), which needs T2's declaration only.
+  decl.var.type-acyclic), which needs T2's declaration only.  Taken 2026-12-03 by temp-5 (user: "I think you can
+  take over the variable form"), beside work-1's inferred-type chain entry.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### `len` of a variable whose type is an instance not built yet is not a constant — 🟡 IN PROGRESS (claimed 2026-11-26, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: a valid program rejected; found 2026-11-26, temp-5, review of that plan's v3; reproduced on binate main `6ec2bc17e`; pre-existing)
@@ -3052,6 +3053,10 @@ inferred-type function value -- `var fv = f` (`func f(x int) [3]int`), `var V0 [
 fv @func(int) [3]int = f`, 6,000 compile.  Each V's first read, fv, has no declared type, so pushReadFrom
 (check_by_name_batch.bn) leaves it and every read after it in place (byNameReadStop), and the next V is checked on
 demand inside this one's length.  The fix above covers it.
+Related (2026-12-03): temp-5 takes the variable form of "A constant read while it is being resolved" -- `var V =
+[3]T2{}` read by `const K = 16 + len(V)`, which needs the walk to read on past an inferred-type variable to its
+initializer's head type -- in check_by_name_batch.bn's pushReadFrom (user: "I think you can take over the variable
+form").
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
@@ -3064,7 +3069,7 @@ frames per link.  Fix (needs investigation): resolve such a chain without recurs
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
 
-### A chain of constants each naming the next only in a `cast`'s type or a `sizeof`'s operand crashes the checker at 600-800 links — 🔴 OPEN 🟢 LOW (found 2026-12-02, temp-5, review of the bit_cast head fix; reproduced on binate main `4f7dc36ae`; pre-existing)
+### A chain of constants each naming the next only in a `cast`'s type or a `sizeof`'s operand crashes the checker at 600-800 links — 🟡 IN PROGRESS (claimed 2026-12-03, temp-5; user: "take on the constant-chain crash") 🟢 LOW (found 2026-12-02, temp-5, review of the bit_cast head fix; reproduced on binate main `4f7dc36ae`; pre-existing)
 
 `const K0 = len(cast([K1]int, [K1]int{}))`, `const K1 = len(cast([K2]int, [K2]int{}))`, ..., `const KN = 3` compiles
 at 600 links and crashes bnc (SIGSEGV) at 800; `const K0 = cast(int, sizeof([K1]uint8))`, ... crashes at 600 (a
