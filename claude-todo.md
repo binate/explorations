@@ -1233,6 +1233,19 @@ Fix: record the qualifier's use at each qualified-access site; record a forward 
 without making the use wait for the type's definition.  Tests: check unit tests, and e2e/repl.sh cases for (a), (b)
 and (2).
 
+### REPL: a by-value use of a forward-declared type is rejected as opaque while its definition is parked, instead of waiting for it — 🔴 OPEN (minor: a declaration rejected that would check once the parked definition resolves, with a misleading message; found 2026-12-03, work-7, probing the forward-type use recording; on main at binate `7a9782ba5`)
+
+At the prompt: `type F`; `type F struct { u U }` ("type F parked (pending: U)"); `var v F` and `func k(x F) int {
+return 2 }` are each rejected, "cannot use an opaque type by value (its layout is not available here; hold it via *T
+or @T)"; `type U int` ("type F resolved").  Without the `type F` line, `var v F` parks ("variable v parked (pending:
+F)") and resolves with F.  F is not opaque: its definition is parked, and a declaration needing it would check once
+it resolves.  But F is bound (forward-declared), so the declaration misses nothing, and a use of a forward-declared
+type waits for nothing (so that a pointer `*F` does not wait for the definition): the by-value use is checked
+against the forward type and rejected.  Fix: a use that needs the layout of a session type with no definition
+yet, while a parked declaration defines it, waits for that declaration (it misses the type, as a use of a type
+whose only declaration is parked does); a use through a pointer still waits for nothing.  Test: a check unit test
+beside TestPendingUseOfForwardTypeDoesNotWait, and an e2e/repl.sh case.
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
