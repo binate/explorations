@@ -423,7 +423,13 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   `var x [3]T2` -- then `const K = 16 + len(V)` is the K cycle, and with T2 declared first "cyclic type definition
   involving `T2`", though V has the type its initializer spells at its head before its operands are checked (spec
   decl.var.type-acyclic), which needs T2's declaration only.  Taken 2026-12-03 by temp-5 (user: "I think you can
-  take over the variable form"), beside work-1's inferred-type chain entry.
+  take over the variable form").  Not an inferred type's (found 2026-12-03, temp-5, on binate main `9250bf678`):
+  `var V [3]T2`, or `var V = mk()` with `func mk() [3]T2`, is the same K cycle, and with T2 declared before U each
+  form, the initializer's three included, gives 19.  Defining V collects the types its type holds
+  (readyHeldTypes, check_decl_batch_var.bn), and T2's collection reads K, being resolved.  Fix (proposed): collect
+  a held type where a value reaching it is formed -- a variable's type along its named types, aliases and
+  `readonly`, an element's or a field's (by value) where it is read, a for-in variable's -- not all of them where
+  the variable is defined.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
@@ -3056,10 +3062,9 @@ inferred-type function value -- `var fv = f` (`func f(x int) [3]int`), `var V0 [
 fv @func(int) [3]int = f`, 6,000 compile.  Each V's first read, fv, has no declared type, so pushReadFrom
 (check_by_name_batch.bn) leaves it and every read after it in place (byNameReadStop), and the next V is checked on
 demand inside this one's length.  The fix above covers it.
-Related (2026-12-03): temp-5 takes the variable form of "A constant read while it is being resolved" -- `var V =
-[3]T2{}` read by `const K = 16 + len(V)`, which needs the walk to read on past an inferred-type variable to its
-initializer's head type -- in check_by_name_batch.bn's pushReadFrom (user: "I think you can take over the variable
-form").
+Related (2026-12-03): temp-5 takes the variable form of "A constant read while it is being resolved" (user: "I think
+you can take over the variable form"); it does not come from this walk after all -- a variable with a declared type
+fails the same way (that entry).
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
