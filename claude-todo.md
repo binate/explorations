@@ -3343,6 +3343,25 @@ end that line too, so together they run past the cap: `v2 := *gggggggggg(/* c7 *
 not fit on the line together.  writeGapSeparator (print_listcomments.bn) places the comments between elements without
 measuring such a run, and can measure it the same way.
 
+### bnfmt stops wrapping a postfix chain's head when a comment spanning lines in the chain has anything after it — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
+
+One tab in, `gg(mmmm, dddddddd, <u×16>).<p×75>./* m` / ` m2 */ ff` prints within the cap (97 at most: the call's
+arguments wrap), but with anything after the chain on its last line -- `ff++`, ` = cc` -- the call does not wrap and
+the first line is 114 wide (bnfmt `bnc-0.0.17` the same for `ff++`).  Any tail seems to stop the head from wrapping
+once a block comment spanning lines sits in the chain; seen too with a type switch's `.(type)` after such a chain.
+Root cause not looked at.  Since an assignment's left side reserves its operator (bnfmt, 2026-12-03), plain
+assignments reach it: `... ff = cc` went from 97 to 114 wide.
+
+### bnfmt reserves nothing after a list element of an assignment's left side or a loop part but the last, nor the first value after the operator — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
+
+The elements of a left side, and of a loop part's values, break only for a comment between them (printExprListGaps),
+but only the last element reserves what follows it: `gg(<a×43>, <b×44>).f, xx = 1, 2` prints 105 wide, `for i :=
+0; ok; i, j = gg(<a×68>, b), 2 {` 105 and `for gg(<a×82>, b).n, j = 1, 2; ok; {` 114.  And with several values the
+first stays on the operator's line (printValueListWrapped, mode B), while the left side reserves only ` =`: `xx,
+gg(<a×42>, <b×43>).f = 1, 2` prints 103.  Fix: each element but the last reserves `, ` and the next element to its
+first line as it breaks wherever it can (and when it does not break, what follows it); with several values, the left
+side reserves ` = ` and the first value's first line.
+
 ### bnfmt keeps an assignment's value on the line its left side fills, past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, a corpus of the kept-`(` change's review; pre-existing, main before binate `303dc49d1` the same)
 
 `(<50 a's> & <30 b's> & <94 c's>).f = y * zzzzzz` prints its left side's last line as `<94 c's>).f = y *`, 106 wide,
