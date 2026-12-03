@@ -864,7 +864,8 @@ pointer, is not collected when a read of the variable needs its definition.  `va
 `type X [3]int`, in that order, is "array length must be a constant integer" -- with U first it compiles (3), as a
 variable read on demand has the types it holds collected -- and so is `type U [len(*P)]int`, `var P *X`, `type X
 [8]int`.  Fix: a `len` or an index of a value whose type is such a type collects it on demand
-(collectTypeOnDemand), as a member read does (readyFieldPath).
+(collectTypeOnDemand), as a member read does (readyFieldPath).  Taken 2026-12-03 by temp-5 with the variable form of
+"A constant read while it is being resolved", whose fix is that mechanism.
 
 ### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; user: "Next, after this lands", then "yes"; landing family by family)
 
