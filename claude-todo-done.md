@@ -1,3 +1,56 @@
+### REPL: a package name used as a qualifier, and a forward-declared type, are not recorded as a parked declaration's uses — DONE (binate `18558461e`, 2026-12-03, temp-7; user: "Separate commit, next (Recommended)", and "yes, the forward-type gap can go into the next commit", landed on "wait 8 minutes, then land") (minor: a shadow warning that misses a parked user, and a declaration that does not wait; found 2026-12-02, work-7, the shadow warning's parked users and its review)
+
+A parked declaration's uses (PendingDecl.UsedNames, recorded through noteNameUse) are what a shadow warning's "parked
+declarations will see the new one" list reads (Checker.ParkedUsers), and what makes a declaration wait for a parked
+redefinition of a name it uses (pendingNames, usesParkedRedefinition).  Two kinds of use are never recorded:
+(1) a package name used as a qualifier (`strings.NewBuilder()`, a type `strings.Builder`): the qualifier is found with
+a plain scope lookup at each qualified-access site (check_expr_access.bn, check_member_read.bn, check_generic_type.bn,
+check_builtin.bn, check_c_interop.bn, check_addr.bn, check_method.bn, check_name_records.bn, resolve_type_named.bn),
+none of which calls noteNameUse.  So with `import "pkg/std/strings"`, (a) a parked `func f() int { return
+strings.NewBuilder().Len() + g() }` is not named when `var strings int = 3` shadows the import, though f then sees
+the int and fails; and (b) a declaration typed while a parked `var strings int = h()` redefines the import does not
+wait for it, as it would for any other name: it resolves against the import and keeps it.
+(2) a forward-declared type: noteNameUse leaves out a type no declaration redefines (redefinableSessionType), so that
+a use of a forward type does not wait for its definition; once a definition fills the type in, it is redefinable, but
+the parked declaration's use was never recorded.  `type F`; `func f(p *F) int { return g() }` (parked on g); `type F
+struct { a int }`; `type F struct { b int }` warns without naming f, and f, resolved after `func g() int { return 3
+}`, takes the newest F.
+Fix: record the qualifier's use at each qualified-access site; record a forward type's use where ParkedUsers finds it,
+without making the use wait for the type's definition.  Tests: check unit tests, and e2e/repl.sh cases for (a), (b)
+and (2).
+
+Fix (binate `18558461e`): lookupQualifier (check_pending_uses.bn, where the use recording moved) records an
+import's use where a check resolves a qualified name -- a selector, a named type, a generic type or function head, a
+package's constant (resolveQualifiedSym, as an array length reads it), _func_handle and the C-interop function
+references.  A use of a type with no definition yet is recorded apart (PendingDecl.UsedForwardTypes), which only
+ParkedUsers reads, so it still waits for nothing.  A declaration that now waits for a parked redefinition of an
+import's name as a type is reported against it ("strings is not a package", binate `c2e3da78b`, landed with it),
+not stuck on a bound name.  Tests: check_pending_uses_test.bn; e2e/repl.sh shadow-warning-names-qualifier-users,
+qualifier-waits-for-parked-redefinition, shadow-warning-names-forward-type-users and
+qualified-type-checked-against-parked-redefinition.
+
+### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — DONE (binate `c2e3da78b`, 2026-12-03, temp-7; user: "Fix it first, own commit (Recommended)", landed on "wait 8 minutes, then land") (minor: wrong diagnostic; found 2026-11-30, work-6, review of binate `4f596b89e`; pre-existing: a bni from main as of binate `36b765ba9`)
+
+- Symptom: at the prompt, after `type Box struct { v int }`, `var y Box.Q` and `var x Box.Q[int]` print "variable y
+  parked (pending: )" (and x likewise) and never resolve; in a file the same report "undefined: Box", though Box
+  is defined.
+- Cause: a type's qualifier (resolveNamedTypeExpr, check/resolve_type_named.bn) and an instantiation head's
+  qualifier are reported with errUndefined when the qualifier is bound to something other than a package; at the
+  REPL errUndefined parks the declaration on the name (captureMissing), which is already bound, so it waits for
+  nothing -- the class binate `4f596b89e` fixed for an instantiation head.
+- Fix: report a bound qualifier that is not a package as such ("Box is not a package"), in a file and at the REPL,
+  as binate `4f596b89e` reports a head bound to something that is not generic; an unbound qualifier stays
+  undefined (waited for at the REPL, for an import).  Tests: check unit tests and an e2e/repl.sh case of the
+  session above.
+
+Fix (binate `c2e3da78b`): errNotPackage (resolve_type_named.bn) reports a qualifier bound to something other than
+a package as "Box is not a package" -- in a type, a generic type head and a type argument (`size[Box.Q]()`, which
+reported "undefined: Q") -- and records the bound name as a use, so a declaration that parks for another name is
+named when the qualifier is shadowed.  An unbound qualifier is still undefined, and waited for at the REPL (as a
+type argument too).  At the REPL a declaration so qualified is rejected at entry, no longer waiting for the name to
+be bound again (to an import), as no use of another bound name does.  Tests: TestQualifierNotAPackage,
+TestReplQualifierNotAPackage, TestReplParkedUserOfNonPackageQualifier, and e2e/repl.sh qualifier-not-a-package.
+
 ### A type held by a variable collected in its turn is not collected where a length reads the variable — DONE (binate `2bd6b0d4f`, 2026-12-03, temp-5; user: "wait 4 minutes, then land")
 
 Found 2026-12-02 (temp-5, by the review of plan-placeholder-reads.md step 3; on binate main `72f27138d`), as part of

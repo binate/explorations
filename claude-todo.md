@@ -1240,27 +1240,6 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### REPL: a package name used as a qualifier, and a forward-declared type, are not recorded as a parked declaration's uses — 🟡 IN PROGRESS (claimed 2026-12-03, work-7/session; user: "Separate commit, next (Recommended)", and "yes, the forward-type gap can go into the next commit") (minor: a shadow warning that misses a parked user, and a declaration that does not wait; found 2026-12-02, work-7, the shadow warning's parked users and its review)
-
-A parked declaration's uses (PendingDecl.UsedNames, recorded through noteNameUse) are what a shadow warning's "parked
-declarations will see the new one" list reads (Checker.ParkedUsers), and what makes a declaration wait for a parked
-redefinition of a name it uses (pendingNames, usesParkedRedefinition).  Two kinds of use are never recorded:
-(1) a package name used as a qualifier (`strings.NewBuilder()`, a type `strings.Builder`): the qualifier is found with
-a plain scope lookup at each qualified-access site (check_expr_access.bn, check_member_read.bn, check_generic_type.bn,
-check_builtin.bn, check_c_interop.bn, check_addr.bn, check_method.bn, check_name_records.bn, resolve_type_named.bn),
-none of which calls noteNameUse.  So with `import "pkg/std/strings"`, (a) a parked `func f() int { return
-strings.NewBuilder().Len() + g() }` is not named when `var strings int = 3` shadows the import, though f then sees
-the int and fails; and (b) a declaration typed while a parked `var strings int = h()` redefines the import does not
-wait for it, as it would for any other name: it resolves against the import and keeps it.
-(2) a forward-declared type: noteNameUse leaves out a type no declaration redefines (redefinableSessionType), so that
-a use of a forward type does not wait for its definition; once a definition fills the type in, it is redefinable, but
-the parked declaration's use was never recorded.  `type F`; `func f(p *F) int { return g() }` (parked on g); `type F
-struct { a int }`; `type F struct { b int }` warns without naming f, and f, resolved after `func g() int { return 3
-}`, takes the newest F.
-Fix: record the qualifier's use at each qualified-access site; record a forward type's use where ParkedUsers finds it,
-without making the use wait for the type's definition.  Tests: check unit tests, and e2e/repl.sh cases for (a), (b)
-and (2).
-
 ### REPL: a by-value use of a forward-declared type is rejected as opaque while its definition is parked, instead of waiting for it — 🔴 OPEN (minor: a declaration rejected that would check once the parked definition resolves, with a misleading message; found 2026-12-03, work-7, probing the forward-type use recording; on main at binate `7a9782ba5`)
 
 At the prompt: `type F`; `type F struct { u U }` ("type F parked (pending: U)"); `var v F` and `func k(x F) int {
@@ -1393,20 +1372,6 @@ the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
   (checkPackageImpl's `registerPackage(c, path, c.PackageScope, false)`), whose parent is the universe.
   `_func_handle(pkg.F)` and `__c_entry(pkg.F)` (cEntryFuncSym) look up the same way.
 - **Fix:** look a qualified name up in the package's own scope only (`LookupLocal` on the package scope).
-
-### REPL: a type qualified by a name bound to something other than a package parks with an empty pending list — 🟡 IN PROGRESS (claimed 2026-12-03, work-7/session; user: "Fix it first, own commit (Recommended)") (minor: wrong diagnostic; found 2026-11-30, work-6, review of binate `4f596b89e`; pre-existing: a bni from main as of binate `36b765ba9`)
-
-- Symptom: at the prompt, after `type Box struct { v int }`, `var y Box.Q` and `var x Box.Q[int]` print "variable y
-  parked (pending: )" (and x likewise) and never resolve; in a file the same report "undefined: Box", though Box
-  is defined.
-- Cause: a type's qualifier (resolveNamedTypeExpr, check/resolve_type_named.bn) and an instantiation head's
-  qualifier are reported with errUndefined when the qualifier is bound to something other than a package; at the
-  REPL errUndefined parks the declaration on the name (captureMissing), which is already bound, so it waits for
-  nothing -- the class binate `4f596b89e` fixed for an instantiation head.
-- Fix: report a bound qualifier that is not a package as such ("Box is not a package"), in a file and at the REPL,
-  as binate `4f596b89e` reports a head bound to something that is not generic; an unbound qualifier stays
-  undefined (waited for at the REPL, for an import).  Tests: check unit tests and an e2e/repl.sh case of the
-  session above.
 
 ### Checker: a generic head's qualifier that names no import is looked up by its spelling, so `main.Bx[int]` names the program's own generic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of the shadowed-head fix; pre-existing: a bnc from main as of binate `4f596b89e`)
 
