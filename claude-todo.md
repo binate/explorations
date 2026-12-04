@@ -1550,13 +1550,6 @@ C/C++/Rust/Go/Java/Python on shared problems, so it feeds the native↔LLVM gap
 work below. Added as the workspace's `benchmarks/` submodule. Plan and benchmark
 list: `plan-benchmarks.md`. Direction: add benchmarks a couple at a time.
 
-### Native allocator: a call's result cannot take the argument register an operand still holds — 🟡 IN PROGRESS (claimed 2026-12-03, work-3; user: "yes, file the follow-ups ... then take on the follow-ups (you can choose the order)"; after the unit int-int skips) (found 2026-11-29, work-3, review of binate `4889d7a4c`)
-
-A call's result overlaps its operands at the call's position, so in `g(f(x))` the result of f cannot take X0 /
-RDI while x holds it, and the result moves into the argument register for g.  Treating a call as a tie point
-between its result and an argument dying there (or hinting the result to its next call's argument register, as
-argRegHints does for operands) would let them share it.  Measure moves and instructions on all three targets.
-
 ### Native arm32: parameter and aggregate-value data regions still round up to 8 bytes — 🟡 IN PROGRESS (claimed 2026-12-03, work-3; user: "yes, file the follow-ups ... then take on the follow-ups (you can choose the order)"; after the unit int-int skips) (found 2026-11-26, work-3, binate `3394bfff6`)
 
 `3394bfff6` sized arm32's locals and sret slot by the word; the data regions of aggregate parameters and values

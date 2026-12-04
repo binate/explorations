@@ -1,3 +1,18 @@
+### Native allocator: a call's result cannot take the argument register an operand still holds — DONE (binate `a7cf9a5e9`, 2026-12-03, work-3; user: "then take on the follow-ups (you can choose the order)", then "wait 8 minutes, then land") (found 2026-11-29, work-3, review of binate `4889d7a4c`)
+
+A call's result overlaps its operands at the call's position, so in `g(f(x))` the result of f cannot take X0 /
+RDI while x holds it, and the result moves into the argument register for g.  Treating a call as a tie point
+between its result and an argument dying there (or hinting the result to its next call's argument register, as
+argRegHints does for operands) would let them share it.  Measure moves and instructions on all three targets.
+
+Fix (binate `a7cf9a5e9`): every call opcode is a tie opcode on aarch64 and x64 (arguments placed before the
+branch, the result moved out of the return register after it), a pointer result ties too (tieResultOK), and the scan
+tries the partner in the result's hinted register first and, for a call's result, its free hinted register before
+any other partner (TiePoint.Call); aarch64 drops `mov x0, x0`.  At -O2 on pkg/binate/check: aarch64 moves -0.85%,
+instructions -0.13% (irgen -0.19%); x64 -0.02% (its result always arrives in RAX, never a home); arm32 identical.
+A review found the first version taking another dying argument's register over the free hint (two moves for one);
+fixed before landing.
+
 ### asm x64: the multi-byte NOP with an operand — DONE (binate `96a4dfc14`, 2026-12-03, work-2; user: "wait 4 minutes, then land")
 
 From the x86-64 parser coverage entry (found 2026-12-02 in the review of plan-asm-x64-isa.md stage 7a): the parser
