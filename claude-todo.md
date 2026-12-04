@@ -1277,7 +1277,7 @@ as a receiver that is not a type of this package ("method receiver must be a nam
 without resolving its qualifier -- so it never parks at the REPL.  Test: a check unit test of the three receivers,
 in a file and at the prompt.
 
-### VM: a non-capturing function value has a data word, where the layout says it is null — 🔴 NEEDS DECISION (a spec / implementation divergence; found 2026-12-03, work-7, review of the func.ref.decay spec edit; on main at binate `18558461e`)
+### VM: a non-capturing function value has a data word, where the layout says it is null — 🟡 IN PROGRESS (claimed 2026-12-04, work-7/session; decided (b), user: "(b) sounds fine, though mentioning what are implementation details in the spec seems suspect. Ultimately, the optimizer can do whatever it wants, as long as the program behaves correctly.") (a spec / implementation divergence; found 2026-12-03, work-7, review of the func.ref.decay spec edit; on main at binate `18558461e`)
 
 Spec §7.13.9 `type.layout.func-value` gives a function value's data word as "`null` for a non-capturing value", and
 §10.9 `func.ref.decay` relies on it ("a named function's value carries a null data word, so the temporary allocates
