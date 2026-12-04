@@ -1273,11 +1273,21 @@ nothing").  Compiled code follows it; the bytecode VM does not.  `bit_cast([2]*u
 `@func(int) int` value of a named function (`add`), of a generic function's instance (`ident[int]`) and of a
 non-capturing literal prints `true true true` from bnc and `false false false` from bni: the VM's value carries its
 shared per-function record, which conformance/spec/10-functions/218_funcref_value_releases.bn's comment names (its
-refcount deltas print 0 in every mode).  `present` tests the vtable word, so it agrees in both modes.  The layout is
-a contract every mode shares (dual-mode interop).  Decision: (a) the VM gives a non-capturing value a null data word,
-reaching its function through the vtable alone, or (b) the spec leaves a non-capturing value's data word to the
-implementation (null in compiled code; the interpreter may hold a record), and `func.ref.decay`'s "allocates nothing"
-is restated as what holds in every mode.
+refcount deltas print 0 in every mode).  `present` tests the vtable word, so it agrees in both modes.
+Cross-mode calls need the word: compiled code calls a function value as `vtable.call(data, args...)`, so only the
+data word reaches the callee, and a VM function's `vtable.call` is one of a few shared native trampolines
+(TrampolineScalar / Scalar64 / Aggregate / Packed, by result shape; vm/vm_funcvalue_handle.bn ensureHandle), which
+learns the bytecode function from the data word alone and panics on nil ("vm: TrampolineScalar called with nil
+data").  The record is a managed object the VMFunc holds a reference to, so compiled code copying or releasing a
+VM-made `@func` balances its refcount.  Compiled code's only reliance on a null word, iropt's fold-branch with
+OptConfig.NullFuncValueData (bnc sets it), folds the data word of an argument-less OP_FUNC_VALUE -- a value the same
+compiled function builds from a compiled function's name -- which no VM-made value reaches.  Decision: (a) the VM
+gives a non-capturing value a null data word -- which needs a native entry per VM function (the VM generates no
+code) or a call convention that passes the vtable too (an ABI change in every backend); or (b) the spec makes the
+word null in compiled code and the implementation's otherwise, keeping as the cross-mode contract the layout, the
+call through `vtable.call` with the data word first, and the refcount discipline on a non-null word; and
+`func.ref.decay`'s "carries a null data word, so the temporary allocates nothing" says what holds in every mode (the
+VM's record is made once per function and shared, so a temporary allocates nothing there either).
 
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
