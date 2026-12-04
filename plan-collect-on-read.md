@@ -55,6 +55,25 @@ where its structure is read (valueTypeNotBuilt), as now.
 
 Each stage lands on its own, reviewed.
 
+Progress (2026-12-03): stage 1's matrix (68 probes) named five readers -- AssignableTo's named <-> unnamed decay and
+nil, a call through a named function type, cast, and comparisons (all a compared type holds) -- and stages 2 and 3
+done together then removed every difference from main on it and on the earlier probes.  Its review found more
+readers the matrix had no probe for: `present`, `same`, a type assertion and a type switch, unsafe_cast (its
+interface tests before its readiness), a string literal assigned to a named type, a function literal's named
+destination (checkExprWithFVHint), a variadic spread -- each a valid program rejected once a variable's held
+types were no longer collected at its definition -- and a new false cycle where AssignableTo collected a named
+source an interface value takes (it does not decay).  So the order changes:
+
+- 2a. The readers found so far, with the eager collection at a variable's definition kept: only a variable
+  collected in its turn gains (it had nothing collected), and a probe of each reader against main shows no
+  regression.
+- 2b. A sweep of every structural read of an operand's type in pkg/binate/check -- the 65 `types.StripWrappers`
+  calls, the 10 `ComparabilityKind` calls, `isInterfaceValueType`, the `.Underlying` reads, the Type predicates
+  (`IsInteger`, `IsNillable`, ...) -- each judged: is it a value's type that can be a type collection has not
+  reached while declarations are collected, and does the check need its structure?  Each that does collects it
+  (readyValueType, or readyHeldTypes for a walk of all it holds); a probe per site.
+- 3. Then reduce the definition's collection to the spine, as above.
+
 ## 4. Risks
 
 - A reader stage 1 does not find rejects a valid program whose value is read inside an array length or a
