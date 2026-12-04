@@ -2989,22 +2989,6 @@ has the same gap.
 
 ## bnfmt (self-hosted formatter)
 
-### bnfmt moves a comment in some lists below its statement — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-14, work-4, review of the statement-start fix; pre-existing)
-
-Delimited lists print the comments after their opener and between their elements (binate `1deb2f0a9`,
-`pkg/binate/format/print_listcomments.bn`).  Still placed by no node, so printed after the statement with
-the list joined: a comment after a list's last element, before its close (`h(x,` / `y, // c` / `)`), and one
-between the elements of a statement's expression list (`return a, // c` / `b`, `x, // c` / `y := …`).  A
-typed builtin's operands, an annotation's arguments (binate `0dbf1de7d`) and a type declaration's, an
-interface's and an impl's lists print theirs
-(checked 2026-11-15 on binate `b8a91ad06`).  Also after the opener of a function-type list, whose opener
-position the AST does not
-record, and in an empty list (`f(/* c */ )`, `T{/* c */ }`); a signature's lists print theirs (binate
-`810abb9f6`).  A list printer
-that takes these would claim them as `claimGap` does.  binate `scripts/bnfmt-check`'s comment check (`33c49c1b8`)
-finds a comment moved past another in 154 of its corpus files at binate `810abb9f6` (55 of the comment-injected
-tree copies, mostly `r, /* c */ e = …`, whose comment goes after the statement).
-
 ### bnfmt prints a builtin with a type operand without wrapping — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the builtin-opener fix; pre-existing)
 
 `printBuiltin` (`pkg/binate/format/print_builtin.bn`) writes a builtin with a type operand (`make`,
@@ -3251,15 +3235,6 @@ formats to `v := g(<h×20>, <e×68>)["<s×47>"`, one line 149 wide, with `"xxxx"
 arguments though the string run cannot make room after them.  Cause not yet known; a string run is written split or
 merged by where it lands, so the head's measure of it is a first suspect.
 
-### bnfmt lets a line of a string run the source split across lines hold parts past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
-
-A run the source split across lines keeps its breaks and joins the parts on one source line with spaces, with no
-check of the cap (printStringLit): `g(h(k(m(n("s"` / `"t×30" "u×30" "t×30")))))` prints that continuation line 106
-wide.  Fix: break before a part that would pass the cap on its line (the last with what follows the run), and split
-a part too wide for any line, as a run with comments between its parts does (printCommentedRun, writeRunPart).  The
-entry "bnfmt lets a string run the source split across lines run past the cap as a slice's low bound" is another
-place such a run's width goes unchecked.
-
 ### bnfmt lets a string run the source split across lines run past the cap as a slice's low bound — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-11, temp-4, second review of the deep slice nest fix; since binate `9f34edb90`)
 
 `x := g<36>(<a×20>, <b×12>)["<s×26>"` / `"tt":]` prints its first line 107 wide; main before `9f34edb90` wrapped the
@@ -3282,16 +3257,23 @@ Tried (2026-11-11, not landed): giving the comment room only when a trial render
 It keeps the code in the cap, but more comments kept in place then run past it: 130 of the slice reviews' probes wider than main, against 26.  The fix needs a
 measure of the head's narrowest last line that agrees with how its lists wrap.
 
-### bnfmt lets a type-parameter list, and a block comment where no break is legal, run past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the interface header comments; the type-parameter lists pre-existing, bnfmt `bnc-0.0.17-pre3` the same)
+### bnfmt lets a block comment where a header has no legal break run past the cap — 🔴 NEEDS DECISION (asked 2026-12-03: move the comment, e.g. to the line above the declaration or after the `{`, or keep it in place past the cap) 🟢 LOW (found 2026-11-14, temp-4, review of the interface header comments)
 
-A declaration's type-parameter list never wraps: with eleven parameters, `func longFunctionNameHere[T any, U any, …,
-D any]() {` prints on one line 107 wide, a type declaration's (`type LongStructTypeNameHe[…] struct {`) 111 and an
-interface's 106, in bnfmt `bnc-0.0.17-pre3` and on main alike.  It could break after its `[` or a `,`, as a
-parameter list does.  And a block comment where a header has no legal break -- after a type declaration's or an
-interface's name, before its type or `{` -- stays on the line however long that makes it: `interface <an 80-character
-name> /* <a 40-character comment> */ {` prints 133 wide (before binate `b8a91ad06` the comment went above the first
-method, 90 wide), and `type <an 80-character name> /* <…> */ struct {` 142 wide (bnfmt `bnc-0.0.17-pre3` moves the
-comment, 99 wide).  A line break there would end the declaration, so such a line fits only if the comment moves.
+A block comment where a header has no legal break -- after a type declaration's or an interface's name, before its
+type or `{` -- stays on the line however long that makes it: `interface <an 80-character name> /* <a 40-character
+comment> */ {` prints 133 wide (before binate `b8a91ad06` the comment went above the first method, 90 wide), and
+`type <an 80-character name> /* <…> */ struct {` 142 wide (bnfmt `bnc-0.0.17-pre3` moves the comment, 99 wide).  A
+line break there would end the declaration, so such a line fits only if the comment moves.
+
+### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
+
+printSigTypeParams (binate `cdc8b93df`) fills a list by what follows each entry up to the next break, but: it counts
+no comment -- before an entry (`…, /* c */ TT7 any](` 106 wide), between a name and its constraint (106), before
+the `]` (101), after the `]` (`] /* c */ struct {` 101; `] /* c */ = Other[` 110); a function with an empty
+parameter list reserves `(` as if the list could break after it (`…, TT7 any]() {}` 102); an alias reserves ` =`
+though its type may not break there (`= Other[TT0]` 102, `= struct {` 104); a breakable constraint on the last entry
+is measured to its first line but printed whole (103); and a receiver's type arguments (`func (rr *Tt[TT0, …,
+TT12]) m() {}` 105) are not filled.  Each prints as wide as before the fill.
 
 ### bnfmt formats some parameter-list types differently a second time, or past the cap, around comments, structs and calls in array lengths — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, the reviews of the parameter-list width change; with binate `de0af0686`; the user: "File them, land without (Recommended)")
 
@@ -3345,14 +3327,6 @@ func f(){aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 	for aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa[gzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz[wqqq[hyyyyyyyy["s"]][wyyy()|sqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq[:]:"sssssssssssssssssssssssssssssssssssssssssssss"[:]]:xzzzzzzzzzzzzzzz[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx(("sssss"),qzzz[// lcllllllllllllllllllllllllllllll
 		:])]]:((qqqqqqqqqqqqqqqqqqqqqqqqqq)+"sssssssssssssssssssssssssssssssssssssssssssss".dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx).aqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq]!=nil{}}
 ```
-
-### bnfmt leaves a struct field or a var group member whose type holds a comment out of its neighbours' alignment — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the single result's parentheses; pre-existing, main the same)
-
-In `type S struct { a *func() (/* c */ int) // x` / `bbbb int // y }` the names align, but the trailing comments do
-not (`bbbb int // y`); in `var ( a *func() (/* c */ int) = nil // x` / `bbbb int = 1 // y )` neither the names nor
-the `=` align (`a *func() (/* c */ int) = nil // x` / `bbbb int = 1                  // y`).  Main the same with its
-`*func() /* c */ int`.  Cause not looked at: likely the alignment leaves out a member whose type renders with a
-comment, as it does one that spans lines.
 
 ### bnfmt's operator chain moves a function literal to a continuation line for what follows its last line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-26, temp-4, working on the statement trailing-comment entry; pre-existing)
 

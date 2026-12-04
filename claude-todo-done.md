@@ -1,3 +1,59 @@
+### bnfmt lets a line of a string run the source split across lines hold parts past the cap — DONE (binate `8521a3be5`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 8 minutes, then land; then file") (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
+
+A run the source split across lines keeps its breaks and joins the parts on one source line with spaces, with no
+check of the cap (printStringLit): `g(h(k(m(n("s"` / `"t×30" "u×30" "t×30")))))` prints that continuation line
+106 wide.  Fix: break before a part that would pass the cap on its line (the last with what follows the run), and
+split a part too wide for any line, as a run with comments between its parts does (printCommentedRun, writeRunPart).
+The entry "bnfmt lets a string run the source split across lines run past the cap as a slice's low bound" is another
+place such a run's width goes unchecked.
+
+Fix (binate `8521a3be5`): a run with no comments prints through printRunParts (printCommentedRun renamed) with its
+parts whole, breaking before a part that would pass the cap on its line -- the last with what follows the run --
+where the part then fits and the line before it is within the cap; 68 wide.  Splitting a part too wide for any line,
+as the entry proposed, re-flowed the author's parts in 19 tree files and broke `// LONG-LINE ALLOWED` text inside
+strings, so such a part stays wide.  Test: TestRunSplitAcrossLinesBreaksBeforeAPartPastTheCap.
+
+### bnfmt lets a type-parameter list run past the cap — DONE (binate `cdc8b93df`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 8 minutes, then land; then file") (found 2026-11-14, temp-4, review of the interface header comments; the first part of the entry "bnfmt lets a type-parameter list, and a block comment where no break is legal, run past the cap")
+
+A declaration's type-parameter list never wrapped: with eleven parameters a function's printed 107 wide, a type
+declaration's 111 and an interface's 107.  Fix (binate `cdc8b93df`): printSigTypeParams fills its lines, an entry
+after the first that does not fit with the `,` after it -- the last with the `]` and what follows it to the next
+break, which each declaration passes -- starting a line at the continuation; now 95, 95 and 97 wide.  A type
+declaration's own struct counts as `struct {`: a trial print of it (typeShare) dropped its comments, as its body
+prints through the declaration's cursor.  What the fill leaves is an open entry.  Test:
+TestTypeParamListFillsItsLines.
+
+### bnfmt leaves a struct field or a var group member whose type holds a comment out of its neighbours' alignment — NOT A BUG (2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") (found 2026-11-14, temp-4, review of the single result's parentheses; pre-existing, main the same)
+
+In `type S struct { a *func() (/* c */ int) // x` / `bbbb int // y }` the names align, but the trailing comments do
+not (`bbbb int // y`); in `var ( a *func() (/* c */ int) = nil // x` / `bbbb int = 1 // y )` neither the names nor
+the `=` align (`a *func() (/* c */ int) = nil // x` / `bbbb int = 1                  // y`).  Main the same with its
+`*func() /* c */ int`.  Cause not looked at: likely the alignment leaves out a member whose type renders with a
+comment, as it does one that spans lines.
+
+Not a bug: a struct aligns its fields' names, never their trailing comments, and a group its members' trailing
+comments, never their names or `=` -- the same with a type holding no comment (`a *func() int // x` / `bbbb int //
+y` prints `a    *func() int // x` / `bbbb int // y` in a struct, and in a group the two `//` comments line up).  The
+entry's group example has its comments aligned.
+
+### bnfmt moves a comment in some lists below its statement — DONE, already fixed on main (checked 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") (found 2026-10-14, work-4, review of the statement-start fix; pre-existing)
+
+Delimited lists print the comments after their opener and between their elements (binate `1deb2f0a9`,
+`pkg/binate/format/print_listcomments.bn`).  Still placed by no node, so printed after the statement with the list
+joined: a comment after a list's last element, before its close (`h(x,` / `y, // c` / `)`), and one between the
+elements of a statement's expression list (`return a, // c` / `b`, `x, // c` / `y := …`).  A typed builtin's
+operands, an annotation's arguments (binate `0dbf1de7d`) and a type declaration's, an interface's and an impl's
+lists print theirs (checked 2026-11-15 on binate `b8a91ad06`).  Also after the opener of a function-type list, whose
+opener position the AST does not record, and in an empty list (`f(/* c */ )`, `T{/* c */ }`); a signature's lists
+print theirs (binate `810abb9f6`).  A list printer that takes these would claim them as `claimGap` does.  binate
+`scripts/bnfmt-check`'s comment check (`33c49c1b8`) finds a comment moved past another in 154 of its corpus files at
+binate `810abb9f6` (55 of the comment-injected tree copies, mostly `r, /* c */ e = …`, whose comment goes after
+the statement).
+
+Every case listed now prints in place on main (binate `dd91b3d3f`): `h(x,` / `y, // c` / `)`, `return a, // c` /
+`b`, `x, // c` / `y := 1, 2`, `*func(/* c */ int)`, `*func( // c` / `int)`, `f(/* c */)` and `T{/* c */}`; the
+bnfmt-check comparison over 27,000 files finds no comment moved.  No change.
+
 ### asm x64: notrack before an indirect jmp or call, as GNU as — DONE (binate `a2c659606`, 2026-12-04, work-2; user: "wait 4 minutes, then land; then continue")
 
 From the x86-64 parser coverage entry (found 2026-11-23 in the review of plan-asm-x64-isa.md stage 3c; user
