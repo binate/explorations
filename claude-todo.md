@@ -1359,7 +1359,8 @@ K"; and `len([3]T2{})` with `type T2 struct { d [J]uint8 }` and `const J = K + 1
 false cycle -- each compiles in a `.bn`.  The last is the same with a layout wait in K's value: `const K = cast(int,
 sizeof(T1)) + len([3]T2{})`, with `type T1 struct { c [sizeof(N)]uint8 }` and N, Box and X as in the next
 paragraph, is the K cycle and a length error at T2, as with `c [16]uint8` (since binate `159501766`); a fix should
-test both.
+test both.  Taken 2026-12-04 by temp-5 with explorations/plan-placeholder-reads.md step 4 (3.5: the `.bni` walk
+takes heads; user: "yes" to step 4).
 Also (found 2026-11-29, temp-5, review of the fix for a `.bni` constant undone with a build that waits; on binate
 main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, once:
 - `func G() [K]int` with `const K = 16 + len(G())` is "undefined: G" besides the K cycle: the function
