@@ -15,6 +15,21 @@ common.PlanParallelMove (X16 / R11 / IP breaking a cycle), then the stack ones l
 Conformance 1775_params_land_in_permuted_homes and unit tests per backend; 354 param / call conformance tests passed
 at -O2 on native aa64, x64, arm32 bare metal and arm32 Linux.
 
+### Compile time is superlinear in function size: mem2reg's per-alloca walk -- DONE (binate `295d047e7`, 2026-12-03, work-1; user: "Land it"; the rest of the entry stays open)
+
+mem2reg's analyzeAlloca made function-sized arrays and walked the whole dominator tree from the entry for every
+alloca (IteratedDF another array per call), so N locals over N blocks cost N^2 at -O1.  `295d047e7`: an alloca's
+renaming visits only its key blocks (renameKeys: its non-pad use blocks, phi blocks and their predecessors) in the
+dominator tree's preorder, each with the reaching def its nearest key ancestor leaves (a stack); the tree is
+numbered with children taken from the last (numberDomTree), the order the old walk visited them, so values, phi
+entries and their order and instruction IDs are unchanged; a per-function scratch with a mark per alloca
+(m2rScratch) holds the arrays; iteratedDFMarked; the phis listed by block for the driver; buildDomChildren gone.
+The first version (pruned DFS from the keys' common dominator) was still quadratic for locals declared at the top --
+the review's catch; the key-only walk is its suggestion.  -O1 LLVM: 16,000 top-declared locals 12.9-15.4 s from
+62-73, 8,000 loops 1.3-2.1 from 6.6-9.0.  Output identical to main at -O0 / -O1 / -O2 (IR of cmd/bnc and 3,077
+corpus programs, native objects); the review: -O1 IR of 109 packages and 300 generated programs identical.  Tests:
+TestMem2regTwoAllocasShareScratch, TestMem2regRegionDeepArm, TestRenameKeysHelpers.
+
 ### REPL: a package name used as a qualifier, and a forward-declared type, are not recorded as a parked declaration's uses — DONE (binate `18558461e`, 2026-12-03, temp-7; user: "Separate commit, next (Recommended)", and "yes, the forward-type gap can go into the next commit", landed on "wait 8 minutes, then land") (minor: a shadow warning that misses a parked user, and a declaration that does not wait; found 2026-12-02, work-7, the shadow warning's parked users and its review)
 
 A parked declaration's uses (PendingDecl.UsedNames, recorded through noteNameUse) are what a shadow warning's "parked

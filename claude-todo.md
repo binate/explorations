@@ -1035,6 +1035,24 @@ block-reference sets), sort intervals with an O(n log n) sort, and move function
 `vec.Vec` (amortized) — starting with the sites these profiles name, then a sweep of loop-built
 `slices.Append` sites.  Needs a decision on scope/order.
 
+**Progress (work-1, 2026-12-01..03, from the declaration-count entry; claude-todo-done.md):** `Dominates` by DFS
+numbering, the register allocator's stable merge sort, loop depths and successor lists without rescans (binate
+`531605e4f`); semi-NCA idoms, DF walks that stop early, LICM's headers once, jump threading's block index
+(`1a812c190`); a wide phi in mem2reg, phi elimination and the allocator's lists (`e58e57404`); mem2reg's
+per-alloca walk over its own key blocks (`295d047e7`).  Open, measured with N loops `for i := 0; i < x; i++ { s =
+s + i }` and N locals declared at the top, each used in its own loop:
+- at -O1, native 3.6 s for 8,000 loops: the register allocator's linear scan (linearScanHinted: pickPartner and
+  pickHole -> canShare -> intervalsCompatible compare an interval with each candidate's, expire scans the
+  active list) and LICM, which still allocates and scans the whole function per loop header (naturalLoopBody's
+  array, hoistFromLoop's loops over every block and its invariant array of f.NextID);
+- at -O0, native 0.82 / 2.33 s at 8,000 / 16,000 loops: PlanFrame's alloca sharing (placeSharedAllocas ->
+  planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
+  slot assignment by live interval would be linear-ish but lays the frame out differently, so the output
+  differs: a design question as much as a fix;
+- IR-gen's list of a function's locals: defineVar grows it by copy-append and recordedLocal scans it by name
+  (16,000 locals: about 12 s at -O1 on LLVM, most of it there);
+- the general `slices.Append` sweep.
+
 ### asm arm32: clang's messages bnas does not give yet -- 🔴 OPEN, unclaimed (LOW; recorded 2026-11-09, work-2, through the arm32 ISA plan, done/plan-asm-arm32-isa.md)
 
 bnas assembles the arm32 instructions clang takes (stages 1-4 of the ISA plan) with clang's encodings and, where
@@ -3016,7 +3034,8 @@ since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtable
 `663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
 generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`; a function's
 CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f`; its dominance at -O1 (semi-NCA)
-since `1a812c190`; a wide phi at -O1 since `e58e57404` (claude-todo-done.md).  What is
+since `1a812c190`; a wide phi at -O1 since `e58e57404`; mem2reg's per-alloca walk since `295d047e7`
+(claude-todo-done.md).  What is
 left grows with a package's number of declarations, or a function's size, elsewhere:
 - djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
@@ -3031,15 +3050,8 @@ left grows with a package's number of declarations, or a function's size, elsewh
     generic type (spec iface.crosspkg.no-orphan allows it), IR-gen's mintPrivateImplRows passes gc.PkgPath as
     that type's defining package to typeInstanceCopy, where the copy's instance is named for the type's own
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
-  - a function of N loops at -O1: LICM still allocates and scans the whole function per loop header
-    (naturalLoopBody's array, hoistFromLoop's loops over every block and its invariant array of f.NextID); a body
-    list and stamped marks shared across the headers would make it linear in the loops' sizes;
-  - a function with N locals, each live a short while (N loops `for i := 0; i < x; i++ { s = s + i }`; found
-    2026-12-02 while timing the switch): native 0.82 / 2.33 s at 8,000 / 16,000 once the register allocator's
-    scans are gone: PlanFrame's alloca sharing (placeSharedAllocas -> planSharedAllocas: allocaShare.interference
-    and blockIns, then firstFitOffset) compares the allocas pairwise; slot assignment by live interval (sorted
-    starts, a free list of slots) would be linear-ish, but it changes how a frame is laid out, so its output
-    differs: a design question as much as a fix.
+  - the shapes that grow with a function's size (N loops, N locals) continue in "Compile time is superlinear in
+    function size" (in the MAJOR section), which work-1 holds too;
 Fix: index what these scan by name, and build the lists with vec.
 
 ### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Land; add it to my list") 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
