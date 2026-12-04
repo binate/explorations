@@ -2947,12 +2947,8 @@ keywords `float ptr` (a dword), `double ptr` (a qword) and `long ptr` (a dword) 
 name as a symbol (R_X86_64_32 against `st`).
 Found 2026-11-23 (review of plan-asm-x64-isa.md stage 3c), no wrong code: an unknown mnemonic with three operands
 reports "unexpected token after the instruction's operands", not "unknown instruction" (`extrq xmm0, 1, 2`,
-`pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change), bnas takes a line that reads another
-address: a segment written as a statement of its own before a GOT or thread-local operand skips the check the same
-override in the operand gets ("a GOT slot or thread-local slot or descriptor reference takes no segment override"),
-so `fs call qword ptr [rax + x@tlscall]` is 64 FF 10 (the descriptor read through FS) and `gs jmp qword ptr [rip +
-x@GOTPCREL]` 65 FF 25, while `call qword ptr fs:[rax + x@tlscall]` is an error.  Also `fs {disp32} notrack`,
-prefixes alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
+`pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change): `fs {disp32} notrack`, prefixes
+alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
 
 ## bnld (self-hosted linker)
 

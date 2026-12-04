@@ -1,3 +1,13 @@
+### asm x64: a segment statement before a GOT or thread-local slot — DONE (binate `4a23bcb1c`, 2026-12-04, work-2; user: "wait 4 minutes, then land")
+
+From the x86-64 parser coverage entry (found 2026-12-03 in the review of the notrack change): a segment written as a
+statement before the instruction skipped the check its operand form gets (plan-tls.md's deliberate reject: a slot
+reference takes no segment override), so `fs call qword ptr [rax + x@tlscall]` assembled as 64 FF 10 and `gs jmp
+qword ptr [rip + x@GOTPCREL]` as 65 FF 25.  binate `4a23bcb1c`: x64SlotSegCheck applies it after a segment's name on
+the statement (Parser.X64SegNamed), on every instruction and every slot operator; plain `[rip + x]` and @TPOFF stay.
+A segment prefix written as a statement of its own is not seen, as for every per-statement prefix rule.  Review: no
+defects; docs and tests tightened.
+
 ### The operand-ownership check scans each block with only the common test's values live — DONE (binate `d51eb51ab`, 2026-12-04, claude/exciting-davinci-wahyt2 session; user: "land D as-is, and do those as their own commit next", landed on "1. fetch and rebase, then land")
 
 `irbuild.ForeignOperandError` (binate `12c077301`) made cheaper, its verdicts and messages unchanged.  The scan of a
