@@ -1,3 +1,23 @@
+### A type held by a variable collected in its turn is not collected where a length reads the variable — DONE (binate `2bd6b0d4f`, 2026-12-03, temp-5; user: "wait 4 minutes, then land")
+
+Found 2026-12-02 (temp-5, by the review of plan-placeholder-reads.md step 3; on binate main `72f27138d`), as part of
+"Resolve every package-level declaration on demand": a type collection has not reached, held by a variable collected
+in its turn, by value or through a pointer, was not collected when a read of the variable needed its definition.
+`var V X`, `type U [len(V)]int`, `type X [3]int`, in that order, was "array length must be a constant integer" --
+with U first it compiled (3), as a variable read on demand has the types it holds collected -- and so was `type U
+[len(*P)]int`, `var P *X`, `type X [8]int`.
+
+Fix (binate `2bd6b0d4f`): readyValueType (check_layout_not_built.bn) collects the types a value's type is spelled
+through -- its named types' underlying types, aliases and readonly wrappers, not the types they hold -- where
+`len`'s operand, an indexed, sliced or ranged value and a dereferenced pointer are read.  Each form above
+compiles, as do `len(V[0])` with `var V [2]X`, `len(*P)` with a named pointer type ("cannot dereference
+non-pointer" before) and a for-in over V in a function literal there ("cannot range over non-iterable type"); a
+write to an element of a readonly named array read so is "cannot assign to const-typed location" (it was "cannot
+index this type").  Tests: TestValueTypeCollectedWhereRead, TestReadonlyIndexWriteBeforeCollected; conformance
+spec/09 211_len_reads_type_collected_in_turn.  A review of a wider version, which also stopped collecting a
+variable's held types where it is defined, found false cycles and failing comparisons (claude-todo.md, the
+variable form of "A constant read while it is being resolved").
+
 ### A chain of constants each naming the next only in a `cast`'s type or a `sizeof`'s operand crashes the checker at 600-800 links — DONE (binate `24da9995b`, 2026-12-03, temp-5; user: "wait 16 minutes, then land") 🟢 LOW (found 2026-12-02, temp-5, review of the bit_cast head fix; reproduced on binate main `4f7dc36ae`; pre-existing)
 
 `const K0 = len(cast([K1]int, [K1]int{}))`, `const K1 = len(cast([K2]int, [K2]int{}))`, ..., `const KN = 3` compiles

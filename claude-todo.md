@@ -456,7 +456,7 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   left comparisons failing: `var Z = h(V == V).arr` read by a length, with `var V [2]T`, is "the type of Z is needed
   while the package's types are collected" (AggregateComparable meets an uncollected T).  A fix collects a type
   where its structure is read, not where a value of it is formed: `len`, an index, a range and a dereference do
-  (the in-turn gap's fix), and so must every other check that reads an operand type's structure -- operators,
+  (binate `2bd6b0d4f`), and so must every other check that reads an operand type's structure -- operators,
   comparisons (all the type holds), conversions, assignability -- an audit of the checker's reads of an underlying
   type; needs a decision on doing that audit (asked 2026-12-03).
 Fix: each needs T2's declaration only; a conformance test with each fix.
@@ -874,14 +874,6 @@ the `len(nosuch)` change; reproduced): `type T [N]int` before `const N = 3` in `
 before `var V [3]int`, is "array length must be a constant integer" at q.bni, though the same in a `.bn`
 compiles (a `.bn` constant or variable is resolved on demand): buildScopeFromFile's pass 2 resolves T, and so
 evaluates its length, before it reaches N.
-In a `.bn` too (found 2026-12-02, temp-5, by the review of plan-placeholder-reads.md step 3; on binate main
-`72f27138d`): a type collection has not reached, held by a variable collected in its turn, by value or through a
-pointer, is not collected when a read of the variable needs its definition.  `var V X`, `type U [len(V)]int`,
-`type X [3]int`, in that order, is "array length must be a constant integer" -- with U first it compiles (3), as a
-variable read on demand has the types it holds collected -- and so is `type U [len(*P)]int`, `var P *X`, `type X
-[8]int`.  Fix: a `len` or an index of a value whose type is such a type collects it on demand
-(collectTypeOnDemand), as a member read does (readyFieldPath).  Taken 2026-12-03 by temp-5 with the variable form of
-"A constant read while it is being resolved", whose fix is that mechanism.
 
 ### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; user: "Next, after this lands", then "yes"; landing family by family)
 
