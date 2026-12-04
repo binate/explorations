@@ -18,6 +18,20 @@ declaration too, and method values of interface values (NEEDS DECISION).  Tests:
 TestRegistrySkipsGenericInterfaceAlias, TestParseInterfaceAliasGeneric, conformance spec/11-interfaces
 118..125.
 
+### Compile time is superlinear in function size: IR-gen's list of a function's locals -- DONE (binate `46e2e3303`, 2026-12-03, work-1; user: "Land it"; the rest of the entry stays open)
+
+IR-gen grew GenContext.Vars with slices.Append (a copy of every binding per declaration) and found a name by a
+backward scan (localVarIdx, renameVar, recordedLocal), so N locals cost N^2 (16,000: 5.7-6.2 s to LLVM IR at -O0).
+`46e2e3303` (gen_var_index.bn): the bindings live in a vec (VarStore; Vars a view of its live part), a table maps
+each name to its innermost binding (VarIndex), each binding links its next-outer namesake (VarSlot.PrevSame);
+pushVar, truncateVars, renameBinding and suspendVars / resumeVars keep them in step and panic when the bindings
+change while genConstExpr has Vars cut back; a lookup under a cut skips past it.  16,000 top-declared locals
+0.76-0.78 s at -O0 (5.68-6.18 on main), 4.20-4.33 at -O1 (9.18-9.34).  LLVM IR identical to main for cmd/bnc (3
+targets), 3,082 corpus programs and 363 multi-package tests; irgen / repl tests and 211 conformance tests on LLVM
+and the VM pass.  The review found no bug; it found the next quadratic (VM fault pads, kept in the entry).  Tests:
+TestVarIndexShadowAndDrop, TestVarIndexCutBack, TestVarIndexRename, TestVarIndexCutPastRename,
+TestVarIndexSuspendResume.
+
 ### bnfmt lets an array length run past the cap by the `]` and element type after it — DONE (binate `7cedfd19f`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land") (found 2026-11-14, temp-4, review of the `__c_global` comments fix; pre-existing, main the same)
 
 An array type's length breaks only where the length itself passes the cap: printArrayLen (print_arraytype.bn) prints it
