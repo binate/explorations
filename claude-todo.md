@@ -1497,15 +1497,6 @@ C/C++/Rust/Go/Java/Python on shared problems, so it feeds the native↔LLVM gap
 work below. Added as the workspace's `benchmarks/` submodule. Plan and benchmark
 list: `plan-benchmarks.md`. Direction: add benchmarks a couple at a time.
 
-### Native: a parameter homed in its own argument register is stored and reloaded at entry — 🟡 IN PROGRESS (claimed 2026-12-03, work-3; user: "yes, file the follow-ups ... then take on the follow-ups (you can choose the order)"; after the unit int-int skips) (found 2026-11-29, work-3, review of binate `4889d7a4c`)
-
-With the argument-register hints (binate `4889d7a4c`), a parameter's home is often the register it arrives in
-(`func f(a int) int { return g(a) }`: a homed in X0 / RDI).  Both prologues still spill every parameter to its slot
-and then reload the homed ones (aarch64_emit_func.bn's deferred reload, x64's landHomedScalarParamsX64): `str x0,
-[sp, #o]; ldr x0, [sp, #o]` for nothing.  Skip the store and the reload when the home is the arrival register: every
-used parameter is live at entry, so no other parameter can be homed in it.  Check the arm32 prologue too, and a
-parameter with no slot left (one only ever in its home).
-
 ### Native allocator: a call's result cannot take the argument register an operand still holds — 🟡 IN PROGRESS (claimed 2026-12-03, work-3; user: "yes, file the follow-ups ... then take on the follow-ups (you can choose the order)"; after the unit int-int skips) (found 2026-11-29, work-3, review of binate `4889d7a4c`)
 
 A call's result overlaps its operands at the call's position, so in `g(f(x))` the result of f cannot take X0 /

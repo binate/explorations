@@ -1,3 +1,20 @@
+### Native: a parameter homed in its own argument register is stored and reloaded at entry — DONE (binate `f2771ce1e`, 2026-12-03, work-3; user: "then take on the follow-ups (you can choose the order)", then "yes") (found 2026-11-29, work-3, review of binate `4889d7a4c`)
+
+With the argument-register hints (binate `4889d7a4c`), a parameter's home is often the register it arrives in
+(`func f(a int) int { return g(a) }`: a homed in X0 / RDI).  Both prologues still spill every parameter to its slot
+and then reload the homed ones (aarch64_emit_func.bn's deferred reload, x64's landHomedScalarParamsX64): `str x0,
+[sp, #o]; ldr x0, [sp, #o]` for nothing.  Skip the store and the reload when the home is the arrival register: every
+used parameter is live at entry, so no other parameter can be homed in it.  Check the arm32 prologue too, and a
+parameter with no slot left (one only ever in its home).
+
+Fix (binate `f2771ce1e`), for every homed GP param, not only one homed where it arrives: PlanFrame gives a homed
+scalar param no slot unless an indirect call takes it as its target, and each prologue stores the params with no
+home, then places the homed ones (landHomedScalarParams{AA64,X64,Arm32}) -- those in argument registers in one
+common.PlanParallelMove (X16 / R11 / IP breaking a cycle), then the stack ones loaded straight into their homes.  At
+-O2 on pkg/binate/check: frames -7.2% (x64) / -8.4% (aarch64) / -2.1% (arm32), instructions -0.8% / -0.3% / -0.2%.
+Conformance 1775_params_land_in_permuted_homes and unit tests per backend; 354 param / call conformance tests passed
+at -O2 on native aa64, x64, arm32 bare metal and arm32 Linux.
+
 ### REPL: a package name used as a qualifier, and a forward-declared type, are not recorded as a parked declaration's uses — DONE (binate `18558461e`, 2026-12-03, temp-7; user: "Separate commit, next (Recommended)", and "yes, the forward-type gap can go into the next commit", landed on "wait 8 minutes, then land") (minor: a shadow warning that misses a parked user, and a declaration that does not wait; found 2026-12-02, work-7, the shadow warning's parked users and its review)
 
 A parked declaration's uses (PendingDecl.UsedNames, recorded through noteNameUse) are what a shadow warning's "parked
