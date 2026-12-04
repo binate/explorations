@@ -718,6 +718,27 @@ call (CI wiring).
   check that the lookups of a package's members pass over the markers as they do an expose's.  Tests: check
   unit tests for both kinds, qualified and in the .bni, and a conformance error test.
 
+### Checker: a non-generic interface alias of a bare generic interface is reported twice at one position: `interface X = G` — 🔴 OPEN MINOR (a duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+
+- Symptom: with `interface G[T any] { Get() T }`, `interface X = G` reports "generic interface used without
+  type arguments" and "interface alias target must be an interface", both at the target.
+- Cause: collectInterfaceAlias (check/check_interface.bn) reports a target that is no interface without first
+  testing whether its resolution already failed (the bare generic resolves to the error type); the generic
+  form's resolveAliasTarget skips an error type.  The .bni path (resolveInterfaceDeclInScope) skips it already.
+- Fix: no "must be an interface" error for a target that resolved to the error type, with a check unit test
+  asserting the one error.
+
+### Checker: a generic alias whose target grows without bound reports "nested too deeply" at its target's declaration too: `type Q[T any] = Box[*Q[*T]]` — 🔴 OPEN MINOR (a misplaced duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+
+- Symptom: with `type Box[T any] struct { v T }`, `type Q[T any] = Box[*Q[*T]]` reports "generic instantiation
+  nested too deeply (cyclic or unbounded type argument?)" at Q (7:1) and at Box's declaration (3:1), though Box
+  is valid on its own; an interface alias (`interface R[T any] = G[*R[*T]]`) does the same at G.
+- Cause: unknown -- needs investigation.  The nesting bound is reached while Box's instances are built, and
+  errBuildNestedTooDeeply reports at the declaration of the generic being built.
+- Fix: report it once, at the alias -- perhaps the infinite-family analysis (expansionBlocked) should find an
+  alias naming itself with growing arguments, as it does a generic type's fields ("name instances with
+  ever-growing type arguments").  Tests: check unit tests for both alias kinds.
+
 ### REPL: two shadowed versions of a generic's instances read alike in one diagnostic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4d-1; since binate 8cb1b5b0c)
 
 - **Symptom**: after `type C[T any] struct { a T }`, `var o1 C[int]`, `type C[T any] struct { b T }`, `var o2
@@ -2364,6 +2385,17 @@ Smaller follow-ups remain:
 ✅ DONE & LANDED — see claude-todo-done.md.)
 
 See explorations/done/plan-funcvalue-byaddr-abi.md.
+
+### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — 🔴 NEEDS DECISION (a spec question; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+
+- Symptom: `var i *I = &s; f := i.Get` is rejected with "cannot access field on this type", compiled and on
+  the VM, while the call `i.Get()` works.
+- Spec: func.method-value (§10.11) makes `x.M` a method value for "x a value whose base type has method M"; it
+  does not say whether an interface value's methods count.  Related: "A method missing on an interface value is
+  reported as "cannot access field on this type"".
+- Decision: either an interface value has method values (a `*func(args) results` closure capturing the
+  interface value and dispatching through its vtable), or `i.M` is rejected with a diagnostic saying so; the
+  spec says which either way.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
