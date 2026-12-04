@@ -3266,13 +3266,6 @@ a part too wide for any line, as a run with comments between its parts does (pri
 entry "bnfmt lets a string run the source split across lines run past the cap as a slice's low bound" is another
 place such a run's width goes unchecked.
 
-### bnfmt gives a string run used as a composite element's key no room for the `: value` after it — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
-
-`var m = M{` / `"a×45" "b×45": 1,` / `z: 2,` / `}` prints the element `"a×45" "b×45": 1,` on a line 101 wide: a
-keyed element's key prints with no tail (printItem, print_listitem.bn: `printExpr(b, it.key)`), so the run, which
-fits by itself, is neither merged nor split for the `: 1,` after it.  Fix: print the key with the width of what
-follows it on its line (`: ` and the value's first line, or the value's own break) as its tail.
-
 ### bnfmt lets a string run the source split across lines run past the cap as a slice's low bound — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-11, temp-4, second review of the deep slice nest fix; since binate `9f34edb90`)
 
 `x := g<36>(<a×20>, <b×12>)["<s×26>"` / `"tt":]` prints its first line 107 wide; main before `9f34edb90` wrapped the
@@ -3344,37 +3337,6 @@ own results so too fixes all 12 but reverses TestStructTypeMeasuredByItsFirstLin
 result the source wrote over lines would leave room for its one-line form, and its parameters could wrap for
 it); the user kept the rule (2026-11-24, "Function types only (Recommended)").
 
-### bnfmt lets an array length run past the cap by the `]` and element type after it — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-14, temp-4, review of the `__c_global` comments fix; pre-existing, main the same)
-
-An array type's length breaks only where the length itself passes the cap: printArrayLen (print_arraytype.bn) prints it
-with printExpr, which reserves nothing after it.  Since binate `f1194e7e2` a length moves after its `[` when what
-follows the `[` does not fit on the line, so `var b [Aaaa<×40> + Xxxx<×44> + Nn]int` fits; but a length that breaks
-still runs past the cap by the `]` and element type after its last line: `var g [<A×40> + <X×44> + <B×40> +
-<C×50>]<T×16>` prints its second line 112 wide, where a break after `<B×40> +` keeps it in the cap.  The same holds
-for a call or a builtin as the length (`var e [__c_global("<s×84>", Tttt)]Tttttttt` prints its second line 104 wide,
-where its arguments could break after the `,`; a formatter-only input, as such a length is not constant).  Fix: print
-the length with printExprTail, reserving the `]` and what follows it on its line (the element type, and the rest of
-the declaration when the type ends it).
-
-### bnfmt stops wrapping a postfix chain's head when a comment spanning lines in the chain has anything after it — 🟡 IN PROGRESS (claimed 2026-12-03, temp-4; user: "wait 12 minutes, then land them; then continue", after the batch that made it reachable from assignments) 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
-
-One tab in, `gg(mmmm, dddddddd, <u×16>).<p×75>./* m` / ` m2 */ ff` prints within the cap (97 at most: the call's
-arguments wrap), but with anything after the chain on its last line -- `ff++`, ` = cc` -- the call does not wrap and
-the first line is 114 wide (bnfmt `bnc-0.0.17` the same for `ff++`).  Any tail seems to stop the head from wrapping
-once a block comment spanning lines sits in the chain; seen too with a type switch's `.(type)` after such a chain.
-Root cause not looked at.  Since an assignment's left side reserves its operator (binate `bdd079d0f`), plain
-assignments reach it: `... ff = cc` went from 97 to 114 wide.
-
-### bnfmt reserves nothing after a list element of an assignment's left side or a loop part but the last, nor the first value after the operator — 🟡 IN PROGRESS (claimed 2026-12-03, temp-4; user: "wait 12 minutes, then land them; then continue") 🟢 LOW (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
-
-The elements of a left side, and of a loop part's values, break only for a comment between them (printExprListGaps),
-but only the last element reserves what follows it: `gg(<a×43>, <b×44>).f, xx = 1, 2` prints 105 wide, `for i :=
-0; ok; i, j = gg(<a×68>, b), 2 {` 105 and `for gg(<a×82>, b).n, j = 1, 2; ok; {` 114.  And with several values the
-first stays on the operator's line (printValueListWrapped, mode B), while the left side reserves only ` =`: `xx,
-gg(<a×42>, <b×43>).f = 1, 2` prints 103.  Fix: each element but the last reserves `, ` and the next element to its
-first line as it breaks wherever it can (and when it does not break, what follows it); with several values, the left
-side reserves ` = ` and the first value's first line.
-
 ### bnfmt formats some deep nests of slices differently a second time, around a high bound's break after its `:` — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `303dc49d1` the same)
 
 Two of that review's fuzz files format differently a second time, with main's bnfmt and the ones before binate
@@ -3415,24 +3377,6 @@ A call whose lone name moves below its opener for what follows the list (binate 
 same way: `total := base + computeTheAdjustedOffsetForTheCurrentFrameAndSlot(frame) // <41 bytes>` prints
 `total := base +` / `computeThe…(` / `frame) // …`, where `total := base + computeThe…(` / `frame) // …`
 fits (print_trail_test.bn pins the three lines).
-
-### bnfmt aligns a run across a comment before an element on its line, which it moves to a line of its own — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-28, temp-4, review of the marked method-and-field fix; pre-existing)
-
-A struct type pads its fields' names, and a group and a switch align their members' and one-line cases' comments, in
-runs that a blank line or an own-line comment breaks, found by source lines (structRunEnd, print_type.bn; groupRunEnd,
-print_group.bn; caseRunEnd, print_switch.bn).  A comment before an element on the element's own line (`/* p */ yy
-int`) is in no gap, so the element stays in the run; but it prints on a line of its own above the element
-(emitLeadingComments), which breaks the run when the output is formatted again.  `type T struct {` / `x int` /
-`/* p */ yy int` / `}` prints `x  int` / `/* p */` / `yy int`, and a second format `x int`; the same with `a = 1 //
-x` / `/* p */ bbbb = 2 // y` in a `var` or `const` group, and with `case 1: g() // a` / `/* p */ case 2222: g() //
-b` (bnfmt `bnc-0.0.17-pre3` and the tree's).  The second format is stable.  An interface method's comment
-(`/* p */ F() int`) moves to a line of its own the same way, with no run to break.  A run should break at any comment that
-prints on a line of its own between two elements, or such a comment should stay on its element's line.  A comment
-inside an element that goes on a line of its own after it (one inside a `__c_global`, which prints none of its
-comments) does the same: `var (` / `a  int = __c_global("x", // c` / `int)` / `bb int = 2 // d` / `)` prints `// c`
-on a line of its own after `a`'s, a blank line, and `bb int = 2                   // d`, aligned with `// c` on `a`'s
-source line; a second format prints `bb int = 2 // d` (the tree's bnfmt; seen 2026-11-10 with a comment inside a
-type, which prints in place since binate `6d97d7e91`).
 
 ## bnlint rules, unused-entity checks & lint skips
 

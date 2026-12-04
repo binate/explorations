@@ -1,3 +1,82 @@
+### bnfmt lets an array length run past the cap by the `]` and element type after it — DONE (binate `7cedfd19f`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land") (found 2026-11-14, temp-4, review of the `__c_global` comments fix; pre-existing, main the same)
+
+An array type's length breaks only where the length itself passes the cap: printArrayLen (print_arraytype.bn) prints it
+with printExpr, which reserves nothing after it.  Since binate `f1194e7e2` a length moves after its `[` when what
+follows the `[` does not fit on the line, so `var b [Aaaa<×40> + Xxxx<×44> + Nn]int` fits; but a length that breaks
+still runs past the cap by the `]` and element type after its last line: `var g [<A×40> + <X×44> + <B×40> +
+<C×50>]<T×16>` prints its second line 112 wide, where a break after `<B×40> +` keeps it in the cap.  The same holds
+for a call or a builtin as the length (`var e [__c_global("<s×84>", Tttt)]Tttttttt` prints its second line 104 wide,
+where its arguments could break after the `,`; a formatter-only input, as such a length is not constant).  Fix: print
+the length with printExprTail, reserving the `]` and what follows it on its line (the element type, and the rest of
+the declaration when the type ends it).
+
+Fix (binate `7cedfd19f`): a length that can break reserves the comments before the `]`, the `]`, the comments after it
+and the element type to its first break, with the tail when it breaks nowhere (typeHead) -- when it fits with that
+(exprFitsWithTail).  The examples print 69 and 89 wide.  Test: TestArrayLenReservesWhatFollowsIt.
+
+### bnfmt gives a string run used as a composite element's key no room for the `: value` after it — DONE (binate `2070b5c0d`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land") (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
+
+`var m = M{` / `"a×45" "b×45": 1,` / `z: 2,` / `}` prints the element `"a×45" "b×45": 1,` on a line 101 wide: a
+keyed element's key prints with no tail (printItem, print_listitem.bn: `printExpr(b, it.key)`), so the run, which
+fits by itself, is neither merged nor split for the `: 1,` after it.  Fix: print the key with the width of what
+follows it on its line (`: ` and the value's first line, or the value's own break) as its tail.
+
+Fix (binate `2070b5c0d`): a key that can break reserves the `:` with the comments around it and the value to its first
+line as it breaks wherever it can (exprShare), with the tail when it breaks nowhere -- when it fits with that.  The
+run merges: 98 wide.  Test: TestCompositeKeyReservesWhatFollowsIt.
+
+### bnfmt reserves nothing after a list element of an assignment's left side or a loop part but the last, nor the first value after the operator — DONE (binate `ca0f16584`, 2026-12-03, temp-4; user: "wait 12 minutes, then land them; then continue", landed on "wait 12 minutes, then land") (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
+
+The elements of a left side, and of a loop part's values, break only for a comment between them (printExprListGaps),
+but only the last element reserves what follows it: `gg(<a×43>, <b×44>).f, xx = 1, 2` prints 105 wide, `for i :=
+0; ok; i, j = gg(<a×68>, b), 2 {` 105 and `for gg(<a×82>, b).n, j = 1, 2; ok; {` 114.  And with several values the
+first stays on the operator's line (printValueListWrapped, mode B), while the left side reserves only ` =`: `xx,
+gg(<a×42>, <b×43>).f = 1, 2` prints 103.  Fix: each element but the last reserves `, ` and the next element to its
+first line as it breaks wherever it can (and when it does not break, what follows it); with several values, the left
+side reserves ` = ` and the first value's first line.
+
+Fix (binate `ca0f16584`): each element before the last reserves `, ` and the next element to its first line, and when
+that breaks nowhere what the next reserves (listTails), when it can break and fits with that (exprFitsWithTail,
+through the rendering cache); with several values the left side reserves ` <op> ` and the first value's first line
+(lhsAfter, lhsFits).  The four examples print 61, 96, 91 and 56 wide.  Test: TestListElementsReserveWhatFollowsThem.
+
+### bnfmt aligns a run across a comment before an element on its line, which it moves to a line of its own — DONE (binate `a91195307`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land") (found 2026-10-28, temp-4, review of the marked method-and-field fix; pre-existing)
+
+A struct type pads its fields' names, and a group and a switch align their members' and one-line cases' comments, in
+runs that a blank line or an own-line comment breaks, found by source lines (structRunEnd, print_type.bn; groupRunEnd,
+print_group.bn; caseRunEnd, print_switch.bn).  A comment before an element on the element's own line (`/* p */ yy
+int`) is in no gap, so the element stays in the run; but it prints on a line of its own above the element
+(emitLeadingComments), which breaks the run when the output is formatted again.  `type T struct {` / `x int` /
+`/* p */ yy int` / `}` prints `x  int` / `/* p */` / `yy int`, and a second format `x int`; the same with `a = 1 //
+x` / `/* p */ bbbb = 2 // y` in a `var` or `const` group, and with `case 1: g() // a` / `/* p */ case 2222: g() //
+b` (bnfmt `bnc-0.0.17-pre3` and the tree's).  The second format is stable.  An interface method's comment
+(`/* p */ F() int`) moves to a line of its own the same way, with no run to break.  A run should break at any comment that
+prints on a line of its own between two elements, or such a comment should stay on its element's line.  A comment
+inside an element that goes on a line of its own after it (one inside a `__c_global`, which prints none of its
+comments) does the same: `var (` / `a  int = __c_global("x", // c` / `int)` / `bb int = 2 // d` / `)` prints `// c`
+on a line of its own after `a`'s, a blank line, and `bb int = 2                   // d`, aligned with `// c` on `a`'s
+source line; a second format prints `bb int = 2 // d` (the tree's bnfmt; seen 2026-11-10 with a comment inside a
+type, which prints in place since binate `6d97d7e91`).
+
+Fix (binate `a91195307`): structRunEnd, groupRunEnd and caseRunEnd break the run at a comment that begins the next
+element's line (ownLineCommentBefore).  The `__c_global` case no longer reproduced before the fix (its comment prints
+in place), and an interface method's such comment moves to its own line with no run to break.  Test:
+TestAlignmentRunBreaksAtACommentOnAnElementsLine.
+
+### bnfmt stops wrapping a postfix chain's head when a comment spanning lines in the chain has anything after it — DONE (binate `dd91b3d3f`, 2026-12-03, temp-4; user: "wait 12 minutes, then land them; then continue", landed on "wait 12 minutes, then land") (found 2026-12-03, temp-4, review of the left side's room for its operator; pre-existing)
+
+One tab in, `gg(mmmm, dddddddd, <u×16>).<p×75>./* m` / ` m2 */ ff` prints within the cap (97 at most: the call's
+arguments wrap), but with anything after the chain on its last line -- `ff++`, ` = cc` -- the call does not wrap and
+the first line is 114 wide (bnfmt `bnc-0.0.17` the same for `ff++`).  Any tail seems to stop the head from wrapping
+once a block comment spanning lines sits in the chain; seen too with a type switch's `.(type)` after such a chain.
+Root cause not looked at.  Since an assignment's left side reserves its operator (binate `bdd079d0f`), plain
+assignments reach it: `... ff = cc` went from 97 to 114 wide.
+
+Fix (binate `dd91b3d3f`): before a block comment spanning lines after the `.`, a selector's head reserves only the `.`
+(printSelector); `ff++` and `ff = cc` print 97 wide.  A line comment after the `.` keeps the old reservation:
+measuring the head's layouts for it made a chain of such selectors take exponential time.  Test:
+TestSelectorBeforeABreakingCommentLeavesRoomForTheDot.
+
 ### Native allocator: a call's result cannot take the argument register an operand still holds — DONE (binate `a7cf9a5e9`, 2026-12-03, work-3; user: "then take on the follow-ups (you can choose the order)", then "wait 8 minutes, then land") (found 2026-11-29, work-3, review of binate `4889d7a4c`)
 
 A call's result overlaps its operands at the call's position, so in `g(f(x))` the result of f cannot take X0 /
