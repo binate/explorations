@@ -3062,6 +3062,18 @@ conformance chain beside regressions/const-chain-through-types.
 (lenHeadConstDeps).  Fix: resolve the result alone, as definingFuncResult does for a declared function, in the head
 and in the walk; then check the parameter's type with the operand, later.  Test: a unit test (lenConstIs).
 
+### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
+
+With `type T [K]int` and `var V T`, `const K = len(h(func() int { return len(V) }).arr)` is "cyclic type definition
+involving `T`", while `var b = V; return 0` in the same body gives 3; with a local, `var a T; return len(a)` is the T
+cycle and `var a T; return 0` gives 3.  decl.const.acyclic and decl.var.type-acyclic say a headless operand needs
+"the type of each variable ... it names": read as the type's declaration only (as a signature needs only a named
+type's declaration, the user's decision of 2026-11-01), both are valid; read as its definition, both are cycles.  The
+checker checks the operand at once, so the inner `len(V)` reads T's array, as a `len` does.  Options: (a) the spec
+says the needs of each `len` inside a headless operand are the operand's too (the checker's behaviour; no code
+change); (b) such an inner `len` needs nothing for the outer value, and the checker reads only what the outer
+`len` needs (a change: the body's own `len`s would be checked later, as a head's arguments are).  Recommended: (a).
+
 ### A large expression is checked in time quadratic in its size — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
 
 A composite literal of n integer constants checks in 0.52 s at n = 20,000 and 2.04 s at 40,000, in a function body
