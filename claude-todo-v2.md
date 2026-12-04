@@ -239,3 +239,18 @@ and 231.
 
 **Severity:** minor. It accepts an invalid program, only where a deferred judgment
 relies on an impl private to the root's package for a type the rule judges without it.
+
+## Native arm32: word-sized data regions for aggregate parameters and values
+
+Deferred 2026-12-03 (user: "let's close it (we could add an entry to the v2 todo file, if we want)").  On arm32
+PlanFrame rounds the data regions of aggregate parameters and values (common_plan_frame.bn's parameter loop,
+regionPlan's regionSizes / placedSizes, argCopyPlan's sizes) up to 8 bytes and places them 8-aligned, while binate
+`3394bfff6` sized locals and the sret slot by the word.  Sizing them by the word and the type's alignment, as
+allocaSlotBytes does, needs per-region alignment in placeSharedRegions / packByStart, placeCallResults and the
+parameter loop, which now rely on every region being a multiple of 8 to keep each offset 8-aligned (on 64-bit
+targets the layout would not change).  Every arm32 access to such a region stays within its size rounded up to a
+word (aggregate copies word-wise or byte-wise within the type's size, emitZeroThroughArm32 / emitFrameZeroArm32
+whole words, a register-only aggregate parameter's ceil(size / 4) word stores).  Measured ceiling (a build rounding
+the four sizes to 4, ignoring alignment, -O2): pkg/binate/check frames 305872 -> 305584 bytes (-0.09%), 76 fewer sp
+stores; irgen -0.06%; native/arm32 -48 bytes -- arm32's common aggregates (raw slices, 8 bytes; managed-slices, 16)
+already come to multiples of 8, and each function's frame is rounded to 8 anyway.

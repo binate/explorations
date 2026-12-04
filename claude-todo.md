@@ -1530,13 +1530,6 @@ C/C++/Rust/Go/Java/Python on shared problems, so it feeds the native↔LLVM gap
 work below. Added as the workspace's `benchmarks/` submodule. Plan and benchmark
 list: `plan-benchmarks.md`. Direction: add benchmarks a couple at a time.
 
-### Native arm32: parameter and aggregate-value data regions still round up to 8 bytes — 🟡 IN PROGRESS (claimed 2026-12-03, work-3; user: "yes, file the follow-ups ... then take on the follow-ups (you can choose the order)"; after the unit int-int skips) (found 2026-11-26, work-3, binate `3394bfff6`)
-
-`3394bfff6` sized arm32's locals and sret slot by the word; the data regions of aggregate parameters and values
-(common_plan_frame.bn's parameter loop, regionPlan's regionSizes / placedSizes, roundUp8) still round to 8 and start
-8-aligned.  Size them by the word and the type's alignment, as allocaSlotBytes does, after checking every arm32
-access to such a region (prologue word stores, copies, call-result stores) for its width; measure the arm32 frames.
-
 ### Native codegen quality — closing the native↔LLVM gap — 🔵 OPEN
 
 **x64 suite baseline (2026-09-24, host x86-64 Linux — a 4-vCPU Firecracker VM, Xeon @ 2.1GHz,
