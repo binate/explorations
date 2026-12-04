@@ -90,26 +90,6 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### The parser takes a generic interface alias, which the grammar has no form for, and using one crashes the compiler: `interface A[T any] = Getter[T]` — 🟡 IN PROGRESS MAJOR (claimed 2026-12-03, work-6/session -- user: "I think we should support it") (a compiler crash; found 2026-12-01, work-6, review of the generic interface name-binding change; pre-existing, the same with a bnc from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
-
-- Symptom: with `interface Getter[T any] { Get() T }`, the declaration `interface A[T any] = Getter[T]` parses
-  and, unused, compiles; `var a *A[int]` makes bnc abort with `panic: internal error: no checked copy of generic
-  type instance main.A__bn_inst__1_N0_3_int`; `var a *A[int] = &s` (S implementing Getter[int]) reports "cannot
-  assign *S to *A[int]", and (the review's probe) `impl *S : A[int]` "undefined: A".
-- Cause: parseInterfaceDecl (parser/parse_decl.bn) parses an optional type-parameter list and then takes the
-  alias form (`=`) after it, though the comment above that parse says the parser rejects one; the grammar's
-  alias form is `"interface" identifier "=" TypeName`, with no TypeParams (docs/spec/binate.ebnf
-  InterfaceDecl).  The checker then takes the alias for a generic interface (collectInterfaceDecl tests
-  TypeParams before IsAlias), with no methods to build its instances from.
-- Decision (user, 2026-12-03, asked whether to reject the form or support generic interface aliases): "I think
-  we should support it".  An instance `A[X]` is the target with X substituted, as for a generic type alias
-  (gen.instantiate.alias, decided 2026-10-04: an alias names, it does not define), in every position an
-  interface is named (value types, impl lists, parents, constraints, alias targets, type arguments).
-- Fix: the spec first (§11.1 / §11.7, the EBNF's InterfaceDecl and Annex A; §11.1 also writes the target as
-  `InterfaceName`, which nothing defines -- the EBNF says TypeName), then the checker (a generic interface alias
-  stashed and instantiated by substitution, its target checked at the declaration with its parameters
-  abstract, cycles rejected), .bni export / import and expose, the REPL, and tests.
-
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;

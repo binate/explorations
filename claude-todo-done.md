@@ -1,3 +1,23 @@
+### Generic interface aliases, `interface A[T any] = Getter[T]`: the parser took the form and using one crashed the compiler -- DONE (binate `906aaa77e`, docs `1480e44`, 2026-12-03, work-6; user: "wait 16 minutes, then land")
+
+The parser took `interface A[T any] = Getter[T]`, though the grammar had no form for it, and the checker took
+it for a generic interface with no methods: `var a *A[int]` aborted bnc ("no checked copy of generic type
+instance").  Asked whether to reject the form or support generic interface aliases, the user: "I think we
+should support it".  The spec gained iface.alias.generic (§11.7; §11.1, the EBNF and Annex A take TypeParams
+before the `=`; docs `1480e44`): an instance is its target with the type arguments substituted, the same
+interface wherever an interface is named.  Fixed in binate `906aaa77e`: the checker instantiates a generic
+interface alias as it does a generic type alias (instantiateGenericAlias, resolveAliasTarget), checks its
+target at the declaration with its parameters abstract, stashes it with the generic interfaces
+(preRegisterInterfaces, buildScopeFromFile, the .bni view), and follows it in the infinite-family analysis;
+IR-gen records none (stashGenericIfaceDecl).  Its review (about 90 probes) found three sites that counted
+only type aliases -- an unmentioned argument's type-forming check at collection-time uses, `Self` beside an
+opaque argument, a constraint miss judged in the wrong view -- fixed in the same commit, and filed three
+pre-existing quirks: `interface X = G` reported twice, an unbounded alias reported at its target's
+declaration too, and method values of interface values (NEEDS DECISION).  Tests: check_generic_alias_test.bn
+(twelve TestGenericIfaceAlias* tests), TestBniViewGenericIfaceAlias, TestReplGenericIfaceAlias,
+TestRegistrySkipsGenericInterfaceAlias, TestParseInterfaceAliasGeneric, conformance spec/11-interfaces
+118..125.
+
 ### bnfmt lets an array length run past the cap by the `]` and element type after it — DONE (binate `7cedfd19f`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12 minutes, then land") (found 2026-11-14, temp-4, review of the `__c_global` comments fix; pre-existing, main the same)
 
 An array type's length breaks only where the length itself passes the cap: printArrayLen (print_arraytype.bn) prints it
