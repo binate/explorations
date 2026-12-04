@@ -2959,15 +2959,6 @@ has the same gap.
 
 ## bnfmt (self-hosted formatter)
 
-### bnfmt prints a builtin with a type operand without wrapping — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the builtin-opener fix; pre-existing)
-
-`printBuiltin` (`pkg/binate/format/print_builtin.bn`) writes a builtin with a type operand (`make`,
-`make_slice`, `cast`, `bit_cast`, `unsafe_cast`, `sizeof`, `alignof`) as `name(` + type + `, ` + value with no
-list logic: a source `cast` / `(int,` / `x)` is joined.  A comment after its `(` (`cast( // c` / `int, x)`) prints in
-place (since binate `27bdebd4b`).  The parser records these calls' `(` already
-(`ast.File.BuiltinOpeners`); printing the operands as an item list (a type item, then the value) would
-give them the value-argument builtins' wrapping and comments.
-
 ### Checking is quadratic in a package's number of declarations — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-05, work-1, deep-nesting memoization stage)
 
 The front end's per-declaration lists and scans are linear since binate `84fcd9281` / `3f5ed5e34`; a package's
@@ -3244,6 +3235,15 @@ parameter list reserves `(` as if the list could break after it (`…, TT7 any](
 though its type may not break there (`= Other[TT0]` 102, `= struct {` 104); a breakable constraint on the last entry
 is measured to its first line but printed whole (103); and a receiver's type arguments (`func (rr *Tt[TT0, …,
 TT12]) m() {}` 105) are not filled.  Each prints as wide as before the fill.
+
+### bnfmt is slow on typed builtins nested deep: about depth^3, where calls nested alike are near-linear — 🔴 OPEN 🟢 LOW (found 2026-12-04, temp-4, review of the typed builtins' list layout)
+
+Since binate `1b6d3ed64` a builtin with a type operand prints its operands as list items (printBuiltinItems).
+Nested `cast(Tttttttt_i, …(vvvvvvvvvvvv))` takes 1.21 s 24 deep, 3.65 s 32 deep and 6.62 s 40 deep, where the same
+nesting of calls takes 0.08 s, 0.13 s and 0.24 s (and prints the same layout); `make_slice(Tt, gg(…, aa))` 18 deep
+0.59 s; `__c_call` with `cast` / `sizeof` arguments 14 deep 0.42 s against 0.07 s before.  Depths 2 to 6 cost at
+most 0.01 s. Likely cause: printBuiltinItems' measures (itemsOneLineLen, itemFitsAt, fillStrs) do not reuse the
+cached renderings that printArgList's do.  Probes: the review's review2/b5/ set (session scratch, not durable).
 
 ### bnfmt formats some parameter-list types differently a second time, or past the cap, around comments, structs and calls in array lengths — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, the reviews of the parameter-list width change; with binate `de0af0686`; the user: "File them, land without (Recommended)")
 

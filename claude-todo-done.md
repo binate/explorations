@@ -1,3 +1,18 @@
+### bnfmt prints a builtin with a type operand without wrapping — DONE (binate `1b6d3ed64`, 2026-12-04, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries"; the user chose "Like calls"; landed on "yes") (found 2026-10-19, temp-4, review of the builtin-opener fix; pre-existing)
+
+`printBuiltin` (`pkg/binate/format/print_builtin.bn`) writes a builtin with a type operand (`make`,
+`make_slice`, `cast`, `bit_cast`, `unsafe_cast`, `sizeof`, `alignof`) as `name(` + type + `, ` + value with no
+list logic: a source `cast` / `(int,` / `x)` is joined.  A comment after its `(` (`cast( // c` / `int, x)`) prints in
+place (since binate `27bdebd4b`).  The parser records these calls' `(` already
+(`ast.File.BuiltinOpeners`); printing the operands as an item list (a type item, then the value) would
+give them the value-argument builtins' wrapping and comments.
+
+Fix (binate `1b6d3ed64`): a typed builtin's operands print as list items, the type then the values, as a
+`__c_call`'s do (printBuiltinItems, shared with printCCallIn): a break after the `(` stays, the operands fill
+(`cast(<T×50>, <v×50>)` 110 wide on a continuation line, now 62), and, as with a call, a wrapping value moves
+whole to the next line and the list wraps for a trailing comment.  28 tree files lay out differently with this
+bnfmt; they keep the pinned CHECK_TOOLS bnfmt's layout until the next bump.  Six tests that pinned the old layout
+were updated.  Nesting such builtins deeply is slow (an open entry).  Test: TestTypedBuiltinOperandsWrapLikeACall.
 ### The variable form of "A constant read while it is being resolved": a variable's held types collected where it is defined made false cycles — DONE (binate `8c0102d00`, 2026-12-04, temp-5; user: "wait 8 minutes, then land")
 
 From the entry "A constant read while it is being resolved, where its value is not needed, is a false constant
