@@ -66,7 +66,7 @@ source an interface value takes (it does not decay).  So the order changes:
 
 - 2a. The readers found so far, with the eager collection at a variable's definition kept: only a variable
   collected in its turn gains (it had nothing collected), and a probe of each reader against main shows no
-  regression.
+  regression.  Landed 2026-12-04 (binate `c147c4c88`).
 - 2b. A sweep of every structural read of an operand's type in pkg/binate/check -- the 65 `types.StripWrappers`
   calls, the 10 `ComparabilityKind` calls, `isInterfaceValueType`, the `.Underlying` reads, the Type predicates
   (`IsInteger`, `IsNillable`, ...) -- each judged: is it a value's type that can be a type collection has not
