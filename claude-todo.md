@@ -416,9 +416,10 @@ declaration (as a signature needs only a named type's: the user's decision of 20
 length reads a variable of that type").  So does `const K = 16 + len(bit_cast([3]T2, [3]T2{}))` since binate
 `72f27138d`: a head bit_cast needs only its type, not its layout.
 Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
-- A `.bni` (found 2026-11-29): the form above is "constant definition cycle involving `K`" and "array length must
-  be a constant integer".  A `.bni`'s walk reads no `len` operand by its head (`k.reads.heads = !bniProc(proc)`,
-  check_by_name_walk.bn), so T2 is resolved in full; the plan's step 4 (3.5).
+- A `.bni` with a named head type (found 2026-12-04, review of binate `7155cbe31`, which made the form above 19 in a
+  `.bni`; the same on its parent): with `type S [3]T2`, `const K = 16 + len(S{})` is the K cycle and length errors
+  at U and T2, where the `.bn` gives 19.  Likely (not traced): the constant's type dependencies take the head's own
+  named type S (collectBniConstTypeNames), and resolving S resolves what it holds, T2, which reads K.
 - A generic function's instance at the head (found likewise): with `func gf[T any](x T) [len([4]T2{})]int`,
   `const K = 16 + len(gf[int](1))` is the K cycle; with U declared after K it is 20.  Likely (not traced): the
   instance's signature is derived with its length's literal checked at once, which collects T2.  A bit_cast there
@@ -1349,14 +1350,15 @@ its read of the instance's layout cannot wait.  Fix: to design, with unit tests.
 regressions/generic-method-size-through-instance (the first shape) and regressions/generic-method-own-size-declared-first
 (the second), xfailed, since binate `aa74464a4`.
 
-### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`, and one reading such a variable without needing its type is rejected — 🔴 OPEN (minor: a valid program rejected, and cycles reported with other or extra errors; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
+### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
-[3]int) [3]int`, `const K = len(f(V))`, `var V [K]int` (either order) is "constant definition cycle involving `K`" and
-"array length must be a constant integer", also with the package's `.bn` defining f and V, where the `.bn` twin
-compiles and prints 3 (`len(f(V))` needs only f's result type).  `const K = len(V)` with `var V [K]int` (either
-order), and `var A [len(B)]int; const K = len(A); var B [K]int`, get the same two errors, where the `.bn` reports one
-"variable type cycle involving `V`" (`A`) once its crash is fixed.  `const K = len(A) + len(B); var A [K]int; var B
+[3]int) [3]int`, `const K = len(f(V))`, `var V [K]int` (either order) was "constant definition cycle involving `K`"
+and "array length must be a constant integer", where the `.bn` twin prints 3; it prints 3 since binate `7155cbe31`
+(the walk takes `len(f(V))` by its head; claude-todo-done.md).  The rest, rechecked on binate main `7155cbe31`:
+`const K = len(V)` with `var V [K]int` (either order), and `var A [len(B)]int; const K = len(A); var B [K]int`, get
+the same two errors, where the `.bn` reports one "variable type cycle involving `V`" (`A`).  `const K = len(A) +
+len(B); var A [K]int; var B
 [K]int` is the K cycle and two length errors, `var U [K]int; const K = len(V); var V [K]int` the K cycle and one,
 where the `.bn` reports the K cycle alone.  `type T [K]int; const K = len(V); var V T` is "the initializer of constant
 `K` is not a constant expression", where the `.bn` says "cyclic type definition involving `T`".
@@ -1373,16 +1375,6 @@ the `.bni` build the batch's judgment -- a read of a variable being defined has 
 when a length is left without a value by it, directly or through a constant -- skip a variable being defined in the
 pre-walk, and report nothing more for a length reading a constant whose error is reported; a unit test per shape
 against its `.bn` twin.
-Also (found 2026-11-29, review of the fix for a constant read while its resolution waits; on binate main
-`bea49c260`): a `.bni` constant's walk does not take a `len` operand's head as all its value needs (stepBniConst's
-collectConstDeps collects no head reads), so `const K = 16 + len(F(K))`, with `func F(x int) [3]int`, is
-"constant definition cycle involving `K`" and "undefined: K"; `len(Pick(func() int { return K }))` is "undefined:
-K"; and `len([3]T2{})` with `type T2 struct { d [J]uint8 }` and `const J = K + 1`, or with `d [K]uint8`, is a
-false cycle -- each compiles in a `.bn`.  The last is the same with a layout wait in K's value: `const K = cast(int,
-sizeof(T1)) + len([3]T2{})`, with `type T1 struct { c [sizeof(N)]uint8 }` and N, Box and X as in the next
-paragraph, is the K cycle and a length error at T2, as with `c [16]uint8` (since binate `159501766`); a fix should
-test both.  Taken 2026-12-04 by temp-5 with explorations/plan-placeholder-reads.md step 4 (3.5: the `.bni` walk
-takes heads; user: "yes" to step 4).
 Also (found 2026-11-29, temp-5, review of the fix for a `.bni` constant undone with a build that waits; on binate
 main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, once:
 - `func G() [K]int` with `const K = 16 + len(G())` is "undefined: G" besides the K cycle: the function
@@ -1395,6 +1387,11 @@ main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, o
   struct { c [sizeof(N)]uint8 }` (N as above), `const K = cast(int, sizeof(T1)) + cast(int, sizeof(T2))` gets a
   length error at X besides the K cycle and T2's: Box[X]'s build, done again, reads K's error.  The same
   declarations with no layout wait (T1 a `[16]uint8`) get the cycle and T2's alone.
+
+Also (found 2026-12-04, temp-5, review of binate `7155cbe31`; the same on its parent): `func F(a
+[len(F([3]int{}))]int) [3]int` is "undefined: F", where its `.bn` twin compiles: F, named in its own signature by a
+`len` head that needs only its result type, is undefined while its signature is resolved (bniFuncOnDemand), as G is
+in the first bullet.
 
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 

@@ -1,3 +1,20 @@
+### The `.bni` walks and lengths take a `len` operand by its head (plan-placeholder-reads.md step 4, 3.5) — DONE (binate `7155cbe31`, 2026-12-04, temp-5; user: "yes" to step 4, "wait 8 minutes, then land")
+
+From "A `.bni` constant reading a variable whose type names the constant" (its paragraph found 2026-11-29) and "A
+constant read while it is being resolved" (its `.bni` bullet): an importer building a package's scope from its
+`.bni` read a `len` operand with a head in full, so `const K = 16 + len(F(K))` (`func F(x int) [3]int`) was the K
+cycle and "undefined: K", as were K read in a called function literal's body and in a method's argument, and `16 +
+len([3]T2{})`, with T2's length reading K and a struct reading K declared first, was a cycle and a length error, a
+layout wait in K's value or not.  binate `7155cbe31`: in a `.bni` build checkerEnv.Len types such an operand by its
+head alone (the declaring package's own check checks it), except in an instance's structure (lenRootBuild), whose
+lengths nothing checks again; the walks take it by its head (walkLenHead knows a `.bni`'s functions, varMethodCall
+its variables), the variable and type walks' constant dependencies too, and a constant's type dependencies take only
+its head's own named type (collectBniConstTypeNames).  Each form gives its `.bn` value, as does the first entry's
+first group (`const K = len(f(V))`, `var V [K]int`: 3).  The review found an instance's ill-typed head operand
+accepted (an ill-typed composite literal there already was, on main too), now checked as the instance is built, and
+the len-head alias panic, filed MAJOR in claude-todo.md.  Tests: TestBniConstLenHeads,
+TestBniInstanceLenOperandChecked; conformance regressions/bni-const-len-heads, bni-instance-len-head-checked.
+
 ### bnfmt's time grew exponentially with the nesting depth of blocks on one line, struct types and function literals — DONE (binate `9090deeff`, 2026-12-04, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (the first part of the entry "bnfmt's time grows exponentially with the nesting depth of ..."; found 2026-10-19, temp-4, review of the rendering cache)
 
 binate `9090deeff`, its output unchanged (byte-identical to main's on the bnfmt-check corpora and 9,700 review

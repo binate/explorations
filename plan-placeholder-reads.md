@@ -9,7 +9,8 @@ and 3.2 at a package's top level, outside builds and function literals -- landed
 `cc76b7a07`), and its stage for instance builds (b) on 2026-11-28 (binate `f18355fd4`, `a36355a66`),
 completing step 1 and entry 1.  Step 2's first stage -- 3.1's constant case, the walk's narrowing (3.3) for
 functions, and S2's rule (docs `c9f8e33`) -- landed 2026-11-28 (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`).
-Step 2 is done (section 5), and step 3 landed 2026-12-03 (binate `9250bf678`, docs `5dab6cb`).  Next: step 4.
+Step 2 is done (section 5), step 3 landed 2026-12-03 (binate `9250bf678`, docs `5dab6cb`) and step 4 on
+2026-12-04 (binate `7155cbe31`).  Next: step 5.
 Covers six `claude-todo.md` entries:
 
 1. "An array length checked while its variable's type is found takes that variable's placeholder for an error: its
@@ -242,9 +243,10 @@ the stack waits for it (`waitForLayoutHere`), as a layout read does (lay1, which
 
 The `.bni` walk (bni_by_name_walk.bn, bni_by_name_func.bn) takes 3.1 and 3.3: a `.bni` constant `len(F(K))` is F's
 result type's (q1).  Nothing of a `.bni` being built is checked later -- its operands are checked by the declaring
-package's own check, the `compositeLitArrayLen` precedent -- so 3.2 does not apply there.  In the declaring package, a
-`.bni` constant the `.bn` files do not define is among the merged declarations and checked as a `.bn` constant is
-(3.1's constant case).
+package's own check, the `compositeLitArrayLen` precedent -- so 3.2 does not apply there, except in an instance's
+structure, whose lengths nothing else checks: there it applies, the operand checked as the instance is built (found
+by step 4's review).  In the declaring package, a `.bni` constant the `.bn` files do not define is among the merged
+declarations and checked as a `.bn` constant is (3.1's constant case).
 
 ### 3.6 What may go
 
@@ -305,6 +307,10 @@ Each lands on its own, with the tree green and its tests seen to fail before it 
    must be a constant integer" besides.  Entries 6 and "A type whose array length reads a variable of that type" are
    done.
 4. 3.5: q1.
+   Landed 2026-12-04 (binate `7155cbe31`): q1 is 3, as are the `.bni` forms of claude-todo.md's entries (a called
+   literal, a method, a head literal with a layout wait or not: 19), and a `.bni` variable whose length reads K in a
+   call's argument.  Left in a `.bni` (claude-todo.md): a named head type (`len(S{})`, entry 4's `.bni` bullet), and
+   a function read by its own signature's `len` head ("A `.bni` constant reading a variable ...").
 5. 3.6.  Also pc1 (found in step 2): `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z [K]int`
    compiles (K 3), through the pending constant 3.6 removes, as TestPendingConstVarCheckedAgain pins; S2 makes it a
    cycle, as x2 (claude-todo.md).
