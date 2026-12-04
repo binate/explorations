@@ -1,3 +1,15 @@
+### asm x64: notrack before an indirect jmp or call, as GNU as — DONE (binate `a2c659606`, 2026-12-04, work-2; user: "wait 4 minutes, then land; then continue")
+
+From the x86-64 parser coverage entry (found 2026-11-23 in the review of plan-asm-x64-isa.md stage 3c; user
+2026-12-03: "yes" to following GNU as): bnas rejected `notrack` ("expected ','").  binate `a2c659606`: a prefix
+written as an instruction (prefix.Notrack, parse/x64_notrack.bn), taken before a near indirect jmp or call through a
+64-bit register or memory of no size or a qword's, its 3E where written (`3e 67`, as GNU as; clang `67 3e`), and
+ending a line of prefixes alone; an error before any other instruction, before prefixes alone, and beside another
+notrack or segment override but an operand's `ds:`, which merges into it (GNU as).  Before the TLS descriptor call
+its relocation stays on the call's FF (both tools put it on the 3E, which lld relaxes into 66 90 10 and GNU ld
+rejects; bnas's output links with both, the reviewer checked).  Sweep: 543 lines, 498 = GNU as, the rest existing
+rules (16-bit indirect branches, data16's written order, riz).
+
 ### Generic interface aliases, `interface A[T any] = Getter[T]`: the parser took the form and using one crashed the compiler -- DONE (binate `906aaa77e`, docs `1480e44`, 2026-12-03, work-6; user: "wait 16 minutes, then land")
 
 The parser took `interface A[T any] = Getter[T]`, though the grammar had no form for it, and the checker took

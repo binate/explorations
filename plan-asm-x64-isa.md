@@ -782,7 +782,8 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   `[eax + ecx*2 + x]`, `[eax + eiz + x]`) is X86_64_RELOC_UNSIGNED, as clang's `[eax + x]`, where clang rejects the
   SIB forms; recommended keeping it.
 
-Stage 7 finishes the plan's stages; the multi-byte NOP landed after it (binate `96a4dfc14`).  What remains of the
-series is the x86-64 parser coverage entry in claude-todo.md (claimed by work-2): `jmp N` / `call N`, `[rip + N]` /
-`[eip + N]`, constants whose labels come later, a label difference across Mach-O atoms, the notrack question; and
-the two questions above (INVLPGB's three operands, Mach-O's SIB forms).
+Stage 7 finishes the plan's stages; the multi-byte NOP (binate `96a4dfc14`) and notrack (binate `a2c659606`) landed
+after it.  What remains of the series is the x86-64 parser coverage entry in claude-todo.md (claimed by work-2):
+`jmp N` / `call N`, `[rip + N]` / `[eip + N]`, constants whose labels come later, a label difference across Mach-O
+atoms, a segment statement before a GOT or thread-local operand; and the two questions above (INVLPGB's three
+operands, Mach-O's SIB forms).
