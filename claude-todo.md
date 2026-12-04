@@ -1286,6 +1286,20 @@ as a receiver that is not a type of this package ("method receiver must be a nam
 without resolving its qualifier -- so it never parks at the REPL.  Test: a check unit test of the three receivers,
 in a file and at the prompt.
 
+### VM: a non-capturing function value has a data word, where the layout says it is null — 🔴 NEEDS DECISION (a spec / implementation divergence; found 2026-12-03, work-7, review of the func.ref.decay spec edit; on main at binate `18558461e`)
+
+Spec §7.13.9 `type.layout.func-value` gives a function value's data word as "`null` for a non-capturing value", and
+§10.9 `func.ref.decay` relies on it ("a named function's value carries a null data word, so the temporary allocates
+nothing").  Compiled code follows it; the bytecode VM does not.  `bit_cast([2]*uint8, f)[1] == nil` for `f` the
+`@func(int) int` value of a named function (`add`), of a generic function's instance (`ident[int]`) and of a
+non-capturing literal prints `true true true` from bnc and `false false false` from bni: the VM's value carries its
+shared per-function record, which conformance/spec/10-functions/218_funcref_value_releases.bn's comment names (its
+refcount deltas print 0 in every mode).  `present` tests the vtable word, so it agrees in both modes.  The layout is
+a contract every mode shares (dual-mode interop).  Decision: (a) the VM gives a non-capturing value a null data word,
+reaching its function through the vtable alone, or (b) the spec leaves a non-capturing value's data word to the
+implementation (null in compiled code; the interpreter may hold a record), and `func.ref.decay`'s "allocates nothing"
+is restated as what holds in every mode.
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
