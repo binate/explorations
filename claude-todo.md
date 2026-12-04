@@ -2891,8 +2891,7 @@ do it after the x86-64 TLS operators (plan-tls.md stage 3).**  Also found 2026-1
 immediate-classification fix): (a) encodings that differ from clang's for the same instruction — a jump to a
 known nearby label is always rel32 (`e9` / `0f 8x`) where clang relaxes to rel8 (`eb` / `7x`) (left to
 plan-native-code-placement.md step 12, user 2026-11-11); (b) forms clang accepts that bnas rejects (no wrong
-code): `jmp N` / `call N` (to an absolute address), `[rip + N]`
-(R_X86_64_PC32 against the absolute address), `shl eax, N` (an APX form), a displacement past 32 bits (clang
+code): `shl eax, N` (an APX form), a displacement past 32 bits (clang
 keeps the low 32), constants whose labels come later in an operand, and a label difference across Mach-O
 atoms.  **aarch64 → ELF is DONE** (`846802a77`): `bnas -target linux-aarch64`
 routes aarch64+linux to `elf.WriteAArch64` (the object format now follows the OS
@@ -2947,6 +2946,12 @@ Found 2026-11-23 (review of plan-asm-x64-isa.md stage 3c), no wrong code: an unk
 reports "unexpected token after the instruction's operands", not "unknown instruction" (`extrq xmm0, 1, 2`,
 `pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change): `fs {disp32} notrack`, prefixes
 alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
+`jmp N` / `call N` / `jcc N` to an absolute address (found 2026-10-18, re-surveyed 2026-12-04): clang rejects them
+(numbers and `.set` constants, ELF and Mach-O); GNU as takes a number as R_X86_64_PC32 against no symbol (r_sym 0),
+addend N - 4, a branch to address N.  Taking it, as the standing rule (follow GNU as where clang lacks a form)
+points, needs a relocation with no symbol in asm (every asm.Relocation names one), the ELF writer writing r_sym 0,
+an error on Mach-O, and bnld resolving an r_sym 0 relocation (nothing handles the null symbol).  NEEDS DECISION
+(asked 2026-12-04).
 
 ## bnld (self-hosted linker)
 

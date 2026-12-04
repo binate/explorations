@@ -1,3 +1,13 @@
+### asm x64: [rip + N] with no symbol, a displacement — DONE (binate `c480fd5a7`, 2026-12-04, work-2; user: "yes")
+
+From the x86-64 parser coverage entry (found 2026-10-18, whose note had it as a relocation): clang and GNU as agree
+`[rip + N]` is the displacement N from the next instruction, no relocation; bnas rejected it ("needs a symbol").
+binate `c480fd5a7`: x64.MemDisp, every instruction and spelling, N a signed 32-bit value; `[eip + N]` a 32-bit
+address's, any 32-bit value folded (past 32 bits an error, as beside a 32-bit register: clang wraps, GNU as warns).
+A label-difference constant beside rip is the displacement too, as GNU as reads it (clang relocates it as an
+absolute address on ELF, against its first label on Mach-O).  Sweep: 819 lines, 792 = clang, the rest existing
+rules.
+
 ### bnfmt prints a builtin with a type operand without wrapping — DONE (binate `1b6d3ed64`, 2026-12-04, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries"; the user chose "Like calls"; landed on "yes") (found 2026-10-19, temp-4, review of the builtin-opener fix; pre-existing)
 
 `printBuiltin` (`pkg/binate/format/print_builtin.bn`) writes a builtin with a type operand (`make`,
