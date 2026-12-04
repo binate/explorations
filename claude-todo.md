@@ -458,7 +458,7 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   where its structure is read, not where a value of it is formed: `len`, an index, a range and a dereference do
   (binate `2bd6b0d4f`), and so must every other check that reads an operand type's structure -- operators,
   comparisons (all the type holds), conversions, assignability -- an audit of the checker's reads of an underlying
-  type; needs a decision on doing that audit (asked 2026-12-03).
+  type.  Decided 2026-12-03 (user: "yes, do the audit"); in progress, temp-5.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)

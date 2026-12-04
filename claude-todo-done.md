@@ -83,8 +83,8 @@ through -- its named types' underlying types, aliases and readonly wrappers, not
 compiles, as do `len(V[0])` with `var V [2]X`, `len(*P)` with a named pointer type ("cannot dereference
 non-pointer" before) and a for-in over V in a function literal there ("cannot range over non-iterable type"); a
 write to an element of a readonly named array read so is "cannot assign to const-typed location" (it was "cannot
-index this type").  Tests: TestValueTypeCollectedWhereRead, TestReadonlyIndexWriteBeforeCollected; conformance
-spec/09 211_len_reads_type_collected_in_turn.  A review of a wider version, which also stopped collecting a
+index this type").  Tests: TestValueTypeCollectedWhereRead (its slice case binate `6580e372e`),
+TestReadonlyIndexWriteBeforeCollected; conformance spec/09 211_len_reads_type_collected_in_turn.  A review of a wider version, which also stopped collecting a
 variable's held types where it is defined, found false cycles and failing comparisons (claude-todo.md, the
 variable form of "A constant read while it is being resolved").
 
