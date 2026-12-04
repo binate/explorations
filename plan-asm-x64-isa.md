@@ -771,4 +771,18 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   (`invlpgb rax, ecx, edx`, `eax, ecx, edx`), asked when landing and not answered; recommended leaving it out, as
   1j's GNU-only spellings.
 
-Next: 7c, riz / eiz (the SIB byte with no index, as clang), which finishes stage 7.
+- Stage 7c (riz / eiz) — landed binate `f47412e49` (2026-12-03; user: "yes"): riz (eiz in a 32-bit address) in
+  the index's place, after a base or scaled, is a SIB byte with no index and its scale kept, as clang
+  (parse/x64_riz.bn; x64.Operand.Sib with no index now writes Scale, 0, 1, 2, 4 or 8); in the base's place, beside
+  an index, a second riz or rip, or of the other size, an error.  With no base its displacement is a signed 32-bit
+  value (clang keeps the low 32 bits).  The review (no wrong bytes) found MOVABS's moffs form and the TLS descriptor
+  call dropping riz's SIB and a negative Sib scale taken; all rejected before landing.  Sweep 2,301 lines, 2,111 =
+  clang, the rest relocated fields and addr32's decided error; 16 mutations caught.  Open, asked when landing and
+  not answered ("yes" read as the landing's): on Mach-O a symbol in a 32-bit address with a SIB byte (`[esp + x]`,
+  `[eax + ecx*2 + x]`, `[eax + eiz + x]`) is X86_64_RELOC_UNSIGNED, as clang's `[eax + x]`, where clang rejects the
+  SIB forms; recommended keeping it.
+
+Stage 7 finishes the plan's stages.  What remains of the series is the x86-64 parser coverage entry in
+claude-todo.md (claimed by work-2): the multi-byte NOP, `jmp N` / `call N`, `[rip + N]` / `[eip + N]`, constants
+whose labels come later, a label difference across Mach-O atoms, the notrack question; and the two questions above
+(INVLPGB's three operands, Mach-O's SIB forms).
