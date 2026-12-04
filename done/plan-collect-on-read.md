@@ -1,6 +1,7 @@
 # Plan: collect a type where its structure is read
 
-Status: started 2026-12-03 (temp-5; user: "yes, do the audit").  Stage 0 landed (binate `2bd6b0d4f`, `6580e372e`).
+Status: done 2026-12-04 (temp-5; user: "yes, do the audit"): stage 0 binate `2bd6b0d4f`, `6580e372e`; 2a
+binate `c147c4c88`; 2b (the sweep) and 3 binate `8c0102d00`.  Known gaps in the progress notes below.
 Fixes the variable form of claude-todo.md's "A constant read while it is being resolved, where its value is not
 needed, is a false constant definition cycle" (with its local twin), the false cycles a type collected too early
 makes, and readers that meet a type collection has not reached.

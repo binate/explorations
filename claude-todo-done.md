@@ -1,3 +1,49 @@
+### The variable form of "A constant read while it is being resolved": a variable's held types collected where it is defined made false cycles — DONE (binate `8c0102d00`, 2026-12-04, temp-5; user: "wait 8 minutes, then land")
+
+From the entry "A constant read while it is being resolved, where its value is not needed, is a false constant
+definition cycle" (claude-todo.md), its bullet:
+
+A variable whose type is its initializer's head type (found 2026-12-02, temp-5, by the review of the bit_cast
+head fix; on binate main `4f7dc36ae`): `var V = [3]T2{}` -- or `= cast([3]T2, x)` or `= bit_cast([3]T2, x)`, with
+`var x [3]T2` -- then `const K = 16 + len(V)` is the K cycle, and with T2 declared first "cyclic type definition
+involving `T2`", though V has the type its initializer spells at its head before its operands are checked (spec
+decl.var.type-acyclic), which needs T2's declaration only.  Taken 2026-12-03 by temp-5 (user: "I think you can
+take over the variable form").  Not an inferred type's (found 2026-12-03, temp-5, on binate main `9250bf678`):
+`var V [3]T2`, or `var V = mk()` with `func mk() [3]T2`, is the same K cycle, and with T2 declared before U each
+form, the initializer's three included, gives 19.  Defining V collects the types its type holds
+(readyHeldTypes, check_decl_batch_var.bn), and T2's collection reads K, being resolved.  A local's alike (found
+2026-12-03, temp-5, review of binate `24da9995b`; the same on its parent): `type T0 [K1]int`, `const K1 =
+len(h(func() int { var t T1; return len(t) }).arr)`, `type T1 [3]int` is "len argument must be slice or array" at
+`len(t)`.
+Tried 2026-12-03 (temp-5, not landed): collecting only a value's own type where the value is formed -- a
+variable's along its named types, aliases and `readonly`, an element's or a field's by value -- fixed each form
+above, but a review found new false cycles, where a value is formed and its structure never read: with `type T
+struct { n [sizeof(S)]uint8 }` and `func (t T) m() [3]int`, `var V [2]T` then `type S struct { a
+[len(V[0].m())]int; z int }` is "cyclic type definition involving `S`" (an element's method, a field's method,
+`&V[0]`, a for-in value not even bound, and `len(mk().t.m())` with no variable alike), where main compiles them
+-- main's eager collection makes the same false cycle with V declared after S.  And dropping the eager collection
+left comparisons failing: `var Z = h(V == V).arr` read by a length, with `var V [2]T`, is "the type of Z is needed
+while the package's types are collected" (AggregateComparable meets an uncollected T).  A fix collects a type
+where its structure is read, not where a value of it is formed: `len`, an index, a range and a dereference do
+(binate `2bd6b0d4f`), and so must every other check that reads an operand type's structure -- operators,
+comparisons (all the type holds), conversions, assignability -- an audit of the checker's reads of an underlying
+type.  Decided 2026-12-03 (user: "yes, do the audit"); in progress, temp-5.
+
+Fix, per explorations/done/plan-collect-on-read.md (user 2026-12-03: "yes, do the audit"): a type collection has
+not reached is collected where a check reads its structure (readyValueType for its spine, readyHeldTypes for all a
+compared type holds, readyRetypeTypes for a cast's leaf-wise retype), not where a variable holding it is defined:
+`len`, an index, a slice, a range and a dereference (binate `2bd6b0d4f`, `6580e372e`); an assignment's decay of a
+named type, nil, a string literal's and a named function-value destination, a call through a named function type,
+cast and unsafe_cast, `present`, `same`, a type assertion's operand and a type switch's, a spread and a comparison
+(binate `c147c4c88`); then a variable's definition collects only its spine, a value-recovery assertion its
+target, and a cast what its rules read (binate `8c0102d00`).  Each form above gives 19; the false cycles a review
+found compile; the local's form (q1) compiled since binate `2bd6b0d4f`.  Three reviews found readers a probe
+matrix missed; each is covered by TestTypeCollectedWhereChecksRead, a reader per body, collected in its turn and
+on demand.  Known gaps, none a valid program rejected by a probe: a cast's element readiness does not go through
+pointers, and the literal-address analyses (check_lit_addr.bn) answer leniently for an uncollected type.  Tests:
+TestValueTypeCollectedWhereRead, TestTypeCollectedWhereChecksRead, TestIfaceSourceNotCollected,
+TestVarHeldTypesCollectedWhereRead, TestHeldTypeNotCollectedAtDefinition; conformance spec/09 211, 212, 213.
+
 ### asm x64: a segment statement before a GOT or thread-local slot — DONE (binate `4a23bcb1c`, 2026-12-04, work-2; user: "wait 4 minutes, then land")
 
 From the x86-64 parser coverage entry (found 2026-12-03 in the review of the notrack change): a segment written as a

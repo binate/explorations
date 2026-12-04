@@ -414,31 +414,6 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   struct { d [K]uint8 }`, `func gf[T any](x T) [len(bit_cast([3]T2, [57]uint8{}))]int` and the same K, a valid
   program (`[3]T2` is 57 bytes), it is "bit_cast requires the source and target to be the same size", for any size
   of the array of uint8: the bit_cast is checked at once, with T2's size not yet known.
-- A variable whose type is its initializer's head type (found 2026-12-02, temp-5, by the review of the bit_cast
-  head fix; on binate main `4f7dc36ae`): `var V = [3]T2{}` -- or `= cast([3]T2, x)` or `= bit_cast([3]T2, x)`, with
-  `var x [3]T2` -- then `const K = 16 + len(V)` is the K cycle, and with T2 declared first "cyclic type definition
-  involving `T2`", though V has the type its initializer spells at its head before its operands are checked (spec
-  decl.var.type-acyclic), which needs T2's declaration only.  Taken 2026-12-03 by temp-5 (user: "I think you can
-  take over the variable form").  Not an inferred type's (found 2026-12-03, temp-5, on binate main `9250bf678`):
-  `var V [3]T2`, or `var V = mk()` with `func mk() [3]T2`, is the same K cycle, and with T2 declared before U each
-  form, the initializer's three included, gives 19.  Defining V collects the types its type holds
-  (readyHeldTypes, check_decl_batch_var.bn), and T2's collection reads K, being resolved.  A local's alike (found
-  2026-12-03, temp-5, review of binate `24da9995b`; the same on its parent): `type T0 [K1]int`, `const K1 =
-  len(h(func() int { var t T1; return len(t) }).arr)`, `type T1 [3]int` is "len argument must be slice or array" at
-  `len(t)`.
-  Tried 2026-12-03 (temp-5, not landed): collecting only a value's own type where the value is formed -- a
-  variable's along its named types, aliases and `readonly`, an element's or a field's by value -- fixed each form
-  above, but a review found new false cycles, where a value is formed and its structure never read: with `type T
-  struct { n [sizeof(S)]uint8 }` and `func (t T) m() [3]int`, `var V [2]T` then `type S struct { a
-  [len(V[0].m())]int; z int }` is "cyclic type definition involving `S`" (an element's method, a field's method,
-  `&V[0]`, a for-in value not even bound, and `len(mk().t.m())` with no variable alike), where main compiles them
-  -- main's eager collection makes the same false cycle with V declared after S.  And dropping the eager collection
-  left comparisons failing: `var Z = h(V == V).arr` read by a length, with `var V [2]T`, is "the type of Z is needed
-  while the package's types are collected" (AggregateComparable meets an uncollected T).  A fix collects a type
-  where its structure is read, not where a value of it is formed: `len`, an index, a range and a dereference do
-  (binate `2bd6b0d4f`), and so must every other check that reads an operand type's structure -- operators,
-  comparisons (all the type holds), conversions, assignability -- an audit of the checker's reads of an underlying
-  type.  Decided 2026-12-03 (user: "yes, do the audit"); in progress, temp-5.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
