@@ -1292,6 +1292,20 @@ yet, while a parked declaration defines it, waits for that declaration (it misse
 whose only declaration is parked does); a use through a pointer still waits for nothing.  Test: a check unit test
 beside TestPendingUseOfForwardTypeDoesNotWait, and an e2e/repl.sh case.
 
+### Checker: a method whose receiver is a qualified name is reported twice, and as on another package's type when the qualifier is no package — 🔴 OPEN (minor: a duplicate, partly wrong diagnostic; found 2026-12-03, work-7, review of binate `c2e3da78b`; pre-existing: also on a bni from main as of binate `7a9782ba5`)
+
+With `import "pkg/std/strings"` and `type Box struct { v int }`, a file's `func (b *Box.Q) M() {}` reports both "cannot
+define methods on types from other packages" (at the `func`) and "Box is not a package" (at `Box`; "undefined: Box"
+before binate `c2e3da78b`), and `func (n *nosuch.T) K() {}` both that and "undefined: nosuch"; `func (s
+*strings.Builder) N() {}` reports the first alone.  At the REPL `func (n *nosuch.T) K() {}` parks ("method T.K
+parked (pending: nosuch)") though no binding of nosuch can make it valid.  resolveMethodReceiver
+(check/check_decl_func.bn) rejects any receiver with a qualifier as one on another package's type, by its spelling,
+and the receiver's type is resolved too, whose qualifier report (resolveNamedTypeExpr's errNotPackage) follows.
+Fix: report a qualified receiver once: on another package's type when the qualifier names a package, and otherwise
+as a receiver that is not a type of this package ("method receiver must be a named type defined in this package"),
+without resolving its qualifier -- so it never parks at the REPL.  Test: a check unit test of the three receivers,
+in a file and at the prompt.
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
