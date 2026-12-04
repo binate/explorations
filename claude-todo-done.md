@@ -20,6 +20,21 @@ native/common, codegen and vm, conformance on the VM and native x64 -O2 (0 faile
 and LLVM x64 -O2, e2e repl, hygiene; landed across 147 upstream commits (none touching what it reads; hygiene re-run
 on the landed tree).
 
+### Compile time is superlinear in function size: IR-gen's VM fault pads -- DONE (binate `c601a41fa`, 2026-12-04, work-1; user: "Land it"; the rest of the entry stays open)
+
+Found reviewing `46e2e3303`: IR-gen attaches a VM fault pad to every faulting op and call, and its test for a new
+pad (sameReleases against a copy of ctx.Vars), the copy (copyVarSlots) and the pad's release
+(emitDecForManagedLocals) each walked every binding, so N locals with a faulting op or call after each cost N^2
+(24,000 read from an array: 9.5-11.2 s at -O0).  `c601a41fa` (gen_live_set.bn): each binding records at pushVar
+whether anything is released for it (slotReleases), the nearest releasing binding below (PrevRelease) and its live
+set's id, interned per function by (the id below, the slot's and type's addresses; the table holds both), so ids are
+equal exactly when sameReleases was true; the pad test is one comparison and the pad, return and scope-exit releases
+walk releasingVars.  24,000 locals 0.61-0.65 s (array) / 0.49-0.54 s (calls) against 9.5-11.2 / 10.5-10.9.  LLVM IR
+identical to main (cmd/bnc on 3 targets, 3,093 corpus programs, 363 multi-package tests; pads take ids from the
+function's counter); irgen / vm / repl tests and the fault / panic / defer conformance subset on LLVM and the VM
+pass.  The review found no bug.  Tests: TestLiveSetIdsBySlots, TestReleasingVars, TestSlotReleasesClearOnly,
+TestLiveSetDeferView, TestAttachFaultPadSharedAcrossConstants.
+
 ### bnfmt lets a line of a string run the source split across lines hold parts past the cap — DONE (binate `8521a3be5`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 8 minutes, then land; then file") (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
 
 A run the source split across lines keeps its breaks and joins the parts on one source line with spaces, with no

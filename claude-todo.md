@@ -1019,7 +1019,8 @@ block-reference sets), sort intervals with an O(n log n) sort, and move function
 numbering, the register allocator's stable merge sort, loop depths and successor lists without rescans (binate
 `531605e4f`); semi-NCA idoms, DF walks that stop early, LICM's headers once, jump threading's block index
 (`1a812c190`); a wide phi in mem2reg, phi elimination and the allocator's lists (`e58e57404`); mem2reg's
-per-alloca walk over its own key blocks (`295d047e7`); IR-gen's locals by name through an index (`46e2e3303`).
+per-alloca walk over its own key blocks (`295d047e7`); IR-gen's locals by name through an index (`46e2e3303`); its
+fault pads matched by an interned live-set id, its releases walking the releasing bindings (`c601a41fa`).
 Open, measured with N loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in
 its own loop:
 - at -O1, native 3.6 s for 8,000 loops: the register allocator's linear scan (linearScanHinted: pickPartner and
@@ -1030,12 +1031,10 @@ its own loop:
   planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
   slot assignment by live interval would be linear-ish but lays the frame out differently, so the output
   differs: a design question as much as a fix;
-- IR-gen's VM fault pads (found reviewing `46e2e3303`): with a faulting op after each of N locals (`var xI int =
-  a[I%4]`, 0.31 / 0.81 / 2.31 s at 3,000 / 6,000 / 12,000), every new local, an `int` too, makes a new pad --
-  faultPadMatchesLiveSet's sameReleases compares every binding, unmanaged ones included -- and each new pad walks
-  all N bindings (emitPadCleanup) and copies them (copyVarSlots); the plan is to name the live set by its topmost
-  managed binding (a stamp per push), so the match is O(1) and an unmanaged local makes no new pad (VM-only
-  output changes: fewer duplicate pads);
+- IR-gen's VM fault pads: each new binding, an `int` too, still makes a new (empty) pad at the next faulting op
+  or call, since a pad's live set covers every binding's slot (kept so the output stayed byte-identical);
+  keying it on the releasing bindings alone would share those pads (fewer pads and instruction ids, VM-only
+  output changes) -- a choice for later, not a quadratic;
 - the general `slices.Append` sweep.
 
 ### asm arm32: clang's messages bnas does not give yet -- 🔴 OPEN, unclaimed (LOW; recorded 2026-11-09, work-2, through the arm32 ISA plan, done/plan-asm-arm32-isa.md)
