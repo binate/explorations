@@ -1,3 +1,17 @@
+### bnfmt's time grew exponentially with the nesting depth of blocks on one line, struct types and function literals — DONE (binate `9090deeff`, 2026-12-04, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (the first part of the entry "bnfmt's time grows exponentially with the nesting depth of ..."; found 2026-10-19, temp-4, review of the rendering cache)
+
+binate `9090deeff`, its output unchanged (byte-identical to main's on the bnfmt-check corpora and 9,700 review
+probes):
+- blocks nested on one line (40 deep 2.2 s, 44 deep 43 s; now 0.00 s 48 deep): a block's one-line trial no longer
+  expands the blocks in it (inBlockTrial, print_stmt.bn);
+- struct types nested over lines (20 deep 1.4 s, 32 deep past 120 s; now 0.00 s 48 deep): a field run's alignment
+  reads a struct type's first line without rendering it (structOpensLine, print_type.bn);
+- function literals returning or assigning one another (20 deep 4.3 s; now 0.00 s): `return`'s one-line trial of
+  a lone value and a right-hand side's measures read the rendering cache (print_stmtwrap.bn).
+conformance/spec/07-types/305_type_depth_nested_syntax.bn, which main did not finish, formats in 14 s.
+print_deep_cost_test.bn bounds the statements and struct bodies printed over 8 more levels.  Function types
+without comments were already linear.  What is still exponential stays in the todo entry.
+
 ### asm x64: [rip + N] with no symbol, a displacement — DONE (binate `c480fd5a7`, 2026-12-04, work-2; user: "yes")
 
 From the x86-64 parser coverage entry (found 2026-10-18, whose note had it as a relocation): clang and GNU as agree

@@ -3172,33 +3172,24 @@ samples, under IR-gen's ensureInstantiated and matchInstanceCopy (irgen), with T
 NamedIdentityName under them, and the checker's keepInstanceBody, checkDuplicateDecls and collectDeclNames after.
 Fix: index IR-gen's instances by name (and the checker's remaining per-instance scans) as funcInstance's are.
 
-### bnfmt's time grows exponentially with the nesting depth of function literals, blocks and types — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`)
+### bnfmt's time grows exponentially with the nesting depth of commented function literals and types, and of literals in blocks on one line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`, blocks, struct types and uncommented literals in binate `9090deeff`)
 
-Function literals nested in each other's bodies still format in time exponential in the depth: with
-`return X` or `_ = X` in each body about 2x per level (17 deep ~2 s), with a comment in each body about 3x
-(14 deep ~19 s).  The statement trials in a body (`exprListSingleLine`, `rhsInlineLongest` /
-`rhsContLongest`, `printBlockSingleTrial`) render afresh and are not cached, and each print of a literal is
-under a fresh comment cursor (`literalBodyCursor`), so nothing in its body hits the rendering cache
-(`pkg/binate/format/print_rendermemo.bn`, keyed by cursor).  Real code does not nest this deep.
-A statement with a comment no list prints on its last line is printed twice to reserve the comments after it
-(printTrailing, print_trail.bn; see the inner-comment entry), which doubles this per level: with `x := func() int {`
-… `}() /* s */ + 1 // t` in each body, depth 8 takes 61 s, against 1.5 s before binate `cb6028078`.
+Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
+- Function literals nested in each other's bodies with a comment in each body: about 3x per level (8 deep
+  0.03 s, 12 deep 2.9 s, 16 deep past 60 s).  With `x := func() int {` … `}() /* s */ + 1 // t` in each
+  body, 8 deep takes 12 s.
+  A statement with a comment no list prints on its last line is printed twice to reserve the comments after it
+  (printTrailing, print_trail.bn; see the inner-comment entry), which doubles this per level.
+- A function literal passed as an argument in blocks nested on one line (`if x { k(func() { … }) }` in each
+  literal's body): about 3x per level (12 deep 0.67 s, 14 deep 6.4 s, 16 deep 57 s; a review's timing).  A
+  block's one-line trial prints a literal's body whole (printFuncLit clears inBlockTrial, as a rendering of the
+  literal may be kept and reused outside the trial).
+- Function types with a block comment after each `*` and `[` (`* /* c */ func([ /* c */ 2]* /* c */ func(…) int)
+  int`): about 2.4x per level (12 deep 0.95 s, 14 deep 5.2 s, 16 deep 25 s, past 60 s 24 deep).  Without the
+  comments they are linear (32 deep 0.01 s).
 The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an element holding a function literal
-keeps the read-back check, as a block's layout follows its source.
-Blocks nested on one line are exponential too (2026-11-12, work-1, writing the source nesting limit's tests):
-`func blocks() int { var r int = 0; { { … r = 7 … } } … }` takes 0 s 32 deep, 1.1 s 40 deep, past 60 s 48 deep
-(the tree's bnfmt and the pinned one alike), and a variable initialized with 1 plus 511 more ones takes 12 s.  The
-source nesting limit (pkg.source.nesting, 512 levels) leaves all of these valid, so it does not bound them.
-Struct types and function-value types nested in each other are exponential too (2026-11-14, temp-4, sweeping the
-tree corpus), once the type passes the cap: `type F *func(*func(…int)…)` doubles its time per level (the tree's
-bnfmt: 0.55 s at 28 levels, 2.1 s at 30, 10 s at 32), and `type S struct { f struct { f … } }` takes 2 s at 16
-levels and past 60 s at 32; arrays and pointers stay linear.  The pinned bnfmt grows alike, about 3x faster; the
-comments inside types (binate `6d97d7e91`) made the function values about 1.7x slower at every depth, and the breaks
-after an array's `[` and after a type gap's block comments (binate `f1194e7e2`) about 4x slower again with comments in
-those gaps: 24 levels of function types and arrays with a comment after each `*` and `[` take 1.48 s, against 0.34 s
-before; without the comments nothing changed.
-conformance/spec/07-types/305_type_depth_nested_syntax.bn nests both 1024 deep, so bnfmt does not finish it
-(conformance/ is outside the bnfmt hygiene check).  Where the time goes is not looked at yet.
+keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second and third
+is not looked at yet.  Real code does not nest this deep.
 
 ### bnfmt's time grows about as d^5 with operands in parentheses nested at the right of operators — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, timing the kept-`(` comment change; pre-existing, main does the same)
 
