@@ -3582,19 +3582,18 @@ review below still gates finalizing §20.2's normative surface, currently Draft.
   blocks), and drop the ordering warnings, with tests.
 
 - **Native, LLVM and VM: the operand-ownership check's follow-ups** — 🟡 IN PROGRESS (claimed 2026-11-26; user
-  2026-11-27: "land D as-is, and do those as their own commit next"; 2026-11-26: "2. yes, I think so; 3. yes") (the
-  check itself is binate `12c077301`; see the done log).  Two commits, in this order.  (a) Cheaper still: by
-  callgrind instruction counts the check costs +0.13% of native -O0, +0.09% of -O2, +0.11% of LLVM -O0 (bnc only) and
-  +0.22% of the VM loading cmd/bnc (`bni -main-dir cmd/bnc -- --version`), where the VM does less other work per IR
-  instruction.  `foreignOperandIn` spends ~24.5 instructions per IR instruction, half of them reloads of values the
-  slow path's arguments (`f`, `kind`, `refs`, `mv`, `b`) keep live: split the hot scan (instructions and the id array
-  only, returning the first operand not found) from the miss handling; merge `fillByID`'s max-id pass into its record
-  pass; fetch `ParamRefs.Items()` and build a message only on a miss -- together about 0.14% on the VM, by the
-  profile (estimates).  (b) Reject two of f's instructions sharing an id (an unread duplicate silently overwrites the
-  live value's register or slot on native and the VM; LLVM rejects it; the id array already sees it), and make
-  `irbuild.NewParamRef` panic on a parameter that is not one of f's (a ref has no link back to its parameter, so the
-  check cannot tell another function's parameter under one of f's ids); if either fires on a valid program, that
-  producer is a bug to raise.
+  2026-11-26: "2. yes, I think so; 3. yes") (the check is binate `12c077301`, made cheaper by `d51eb51ab`; see the
+  done log).  (a) Proposed, user decision pending (asked 2026-11-27): record f's parameter refs in the id array too
+  -- after the instructions, each `OP_PARAM` item of `f.ParamRefs` whose id is one of `f.Params`' ids, into an empty
+  slot (a ref whose slot an instruction holds keeps the slow path, so the verdicts and messages stay) -- with the
+  refs fetched once per function again.  With mem2reg on (the VM's default, and -O2) about 200,000 operands of
+  cmd/bnc are parameter refs; each misses the id test and costs ~134 instructions on the miss path, against ~12 for a
+  hit; by the profile that would take the VM from 0.18% to about 0.14% of its run (callgrind; the lazy fetch now in
+  the tree avoids 0 fetches at -O0 and 18 at -O2 and in the VM, and costs 1.5-1.9M instructions).  (b) Reject two of
+  f's instructions sharing an id (an unread duplicate silently overwrites the live value's register or slot on native
+  and the VM; LLVM rejects it; the id array already sees it), and make `irbuild.NewParamRef` panic on a parameter
+  that is not one of f's (a ref has no link back to its parameter, so the check cannot tell another function's
+  parameter under one of f's ids); if either fires on a valid program, that producer is a bug to raise.
 
 - **Checker rejects valid alias uses in const / untyped-literal contexts** — 🔵 OPEN (found
   2026-09-26).  Spec type.alias.transparency: an alias is its target in every context.  But with

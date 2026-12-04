@@ -1,3 +1,25 @@
+### The operand-ownership check scans each block with only the common test's values live — DONE (binate `d51eb51ab`, 2026-12-04, claude/exciting-davinci-wahyt2 session; user: "land D as-is, and do those as their own commit next", landed on "1. fetch and rebase, then land")
+
+`irbuild.ForeignOperandError` (binate `12c077301`) made cheaper, its verdicts and messages unchanged.  The scan of a
+block (`scanInstrs`) keeps only the instructions, the id array and its indexes live and returns the first instruction
+with an operand its id test does not find; `foreignOperandFrom` resolves that instruction's operands (global pseudo,
+parameter ref, or the fault) and resumes the scan after it, so the first foreign operand in walk order is still the
+one reported.  The id array is built in one pass (`operands_ids.bn`): `[0, f.NextID)` cleared first, an id at or past
+the cleared end clearing (and growing) up to it, so the range is still the larger of `f.NextID` and one past the
+largest id; an id that is the largest int panics with an internal error (the merged pass would otherwise loop).
+Success returns no string, and the parameter refs are fetched at the first parameter ref the id test misses.  By
+callgrind instruction counts the check went from 0.126% to 0.092% of native -O0 (-c of cmd/bnc), 0.094% to 0.079% at
+-O2, 0.105% to 0.076% of LLVM -O0 (bnc only) and 0.217% to 0.182% of the VM loading cmd/bnc: the scan fell from ~24
+to ~11 instructions per IR instruction, but a parameter ref (about 200,000 operands with mem2reg on) now costs ~134
+on the miss path instead of ~30, and the lazy fetch avoids nothing (todo entry).  Tests in irbuild: each place the
+scan resumes, ids past `f.NextID` in later blocks and pads, the array grown mid-record after a larger function's
+check, an id exactly at `f.NextID`; each fails with its part undone, and the earlier rounds' revert checks still fail
+against the new code.  One review fuzzed it against the old check over 2.1M random functions, the array reused and
+fresh: no mismatch, no leak.  Validated one rebase earlier (base binate `5eac8e920`): unit tests of irbuild, iropt,
+native/common, codegen and vm, conformance on the VM and native x64 -O2 (0 failed), cmd/bnc built by itself on native
+and LLVM x64 -O2, e2e repl, hygiene; landed across 147 upstream commits (none touching what it reads; hygiene re-run
+on the landed tree).
+
 ### bnfmt lets a line of a string run the source split across lines hold parts past the cap — DONE (binate `8521a3be5`, 2026-12-03, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 8 minutes, then land; then file") (found 2026-11-14, temp-4, review of the string run comments fix; pre-existing, main the same)
 
 A run the source split across lines keeps its breaks and joins the parts on one source line with spaces, with no
