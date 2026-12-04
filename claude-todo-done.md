@@ -1,3 +1,14 @@
+### asm x64: the multi-byte NOP with an operand — DONE (binate `96a4dfc14`, 2026-12-03, work-2; user: "wait 4 minutes, then land")
+
+From the x86-64 parser coverage entry (found 2026-12-02 in the review of plan-asm-x64-isa.md stage 7a): the parser
+took only a bare `nop`; `nop dword ptr [rax + rax*1]`, `nop ax` and the other forms of NOP r/m (0F 1F /0), which
+clang and GNU as take, were "unexpected token after the instruction's operands".  binate `96a4dfc14`: sys.Nop
+(asm/x64/sys, beside the prefetch hints; x64.bni is near its cap) encodes a 16-, 32- or 64-bit register or memory of
+one of those sizes, R16..R31 through REX2, and the parser reads `nop` with one operand as it.  A 1,523-line sweep
+agrees with clang but for relocated fields and the existing prefix rules (rep / lock / xacquire / xrelease before it
+errors, as GNU as; rex64 placed as GNU as; addr32 with 64-bit registers an error; notrack, not yet supported, an
+error).  Review: no wrong bytes; test gaps and docs fixed.
+
 ### Native: a parameter homed in its own argument register is stored and reloaded at entry — DONE (binate `f2771ce1e`, 2026-12-03, work-3; user: "then take on the follow-ups (you can choose the order)", then "yes") (found 2026-11-29, work-3, review of binate `4889d7a4c`)
 
 With the argument-register hints (binate `4889d7a4c`), a parameter's home is often the register it arrives in

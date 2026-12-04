@@ -2967,10 +2967,6 @@ rejected ("expected ','") where clang and GNU as take it before an indirect bran
 GNU as only before an indirect branch ("expecting indirect branch instruction after `notrack'") — a decision for
 the user.  An unknown mnemonic with three operands reports "unexpected token after the instruction's operands",
 not "unknown instruction" (`extrq xmm0, 1, 2`, `pcmpestriq xmm0, xmm1, 1`).
-Found 2026-12-02 (review of plan-asm-x64-isa.md stage 7a), no wrong code: the parser takes only a bare `nop`; the
-multi-byte NOP `nop r/m16 / r/m32 / r/m64` (0F 1F /0: `nop dword ptr [rbx]` 0F 1F 03, `nop ax` 66 0F 1F C0, `nop
-qword ptr [rax]` 48 0F 1F 00), which clang and GNU as take and asm/x64 already encodes for the native backend, is
-"unexpected token after the instruction's operands".
 
 ## bnld (self-hosted linker)
 
