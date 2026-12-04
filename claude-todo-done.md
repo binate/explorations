@@ -14,6 +14,7 @@ first group (`const K = len(f(V))`, `var V [K]int`: 3).  The review found an ins
 accepted (an ill-typed composite literal there already was, on main too), now checked as the instance is built, and
 the len-head alias panic, filed MAJOR in claude-todo.md.  Tests: TestBniConstLenHeads,
 TestBniInstanceLenOperandChecked; conformance regressions/bni-const-len-heads, bni-instance-len-head-checked.
+A follow-up, binate `54ad03dd9` (user: "yes, go ahead"), has the instance test take the composite form too.
 
 ### bnfmt's time grew exponentially with the nesting depth of blocks on one line, struct types and function literals — DONE (binate `9090deeff`, 2026-12-04, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (the first part of the entry "bnfmt's time grows exponentially with the nesting depth of ..."; found 2026-10-19, temp-4, review of the rendering cache)
 
