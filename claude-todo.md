@@ -2947,8 +2947,9 @@ alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past
 (numbers and `.set` constants, ELF and Mach-O); GNU as takes a number as R_X86_64_PC32 against no symbol (r_sym 0),
 addend N - 4, a branch to address N.  Taking it, as the standing rule (follow GNU as where clang lacks a form)
 points, needs a relocation with no symbol in asm (every asm.Relocation names one), the ELF writer writing r_sym 0,
-an error on Mach-O, and bnld resolving an r_sym 0 relocation (nothing handles the null symbol).  NEEDS DECISION
-(asked 2026-12-04).
+an error on Mach-O, and bnld resolving an r_sym 0 relocation (nothing handles the null symbol).  Decided
+2026-12-06 (user: "yes"): follow GNU as, in two commits (asm + the ELF writer, Mach-O an error; then bnld
+resolving r_sym 0).  IN PROGRESS (claimed 2026-12-06, work-2).
 
 ## bnld (self-hosted linker)
 
