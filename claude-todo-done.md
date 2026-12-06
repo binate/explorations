@@ -16,6 +16,23 @@ the len-head alias panic, filed MAJOR in claude-todo.md.  Tests: TestBniConstLen
 TestBniInstanceLenOperandChecked; conformance regressions/bni-const-len-heads, bni-instance-len-head-checked.
 A follow-up, binate `54ad03dd9` (user: "yes, go ahead"), has the instance test take the composite form too.
 
+### Compile time is superlinear in function size: the native allocator's position order -- DONE (binate `a4839eb61`, 2026-12-06, work-1; user: "Validate and land (Recommended)", "Rank ties, same commit (Recommended)", "Land it"; the rest of the entry stays open)
+
+The liveness RPO's DFS took a block's successors in terminator order, so a `for` header's body landed after
+everything its exit leads to: every loop body at the end of the function, each loop's values live from its header
+there, all N loops' intervals overlapping, and the linear scan (canShare / pickHole / expire) quadratic -- 16,000
+loops in sequence 13.1 s at -O1 native.  `a4839eb61`: succVisitOrder takes the successor in the fewest loops first,
+then the highest-numbered (a first version, highest index alone, regressed `for { if c { break } }` loops -- the
+review's catch -- and left threaded exits quadratic); loop depths are made once per function with the LiveCFG
+(LivenessInfo.LoopDepth) and reused by the spill costs.  The new order made perf/008 retire 4.5% more instructions
+(its merged max took the rare edge's partner register: pickPartner took the first partner in tie order), so
+TiePoint.Weight carries the tie block's loopWeight and buildTiePartners lists each partner once, heaviest first
+within each group (rankTieSegment); 008 back to -0.04%.  16,000 loops 2.84 s, 8,000 0.98 (3.64), threaded-exit shape
+1.35 (4.23).  A natively built bnc: instructions retired -0.10% / -0.21% (IR at -O0 / -O1), +0.05% (native compile);
+perf toys within 0.1%.  About 85% of cmd/bnc's native objects differ.  Native conformance: aa64 full 4,055; x64
+Darwin 1/3 447; arm32 bare metal 1/3 441; arm32 Linux (Docker) 1/6 223.  The push waited on GitHub refusing
+connections; local main sat one commit ahead until it answered.
+
 ### bnfmt's time grew exponentially with the nesting depth of blocks on one line, struct types and function literals — DONE (binate `9090deeff`, 2026-12-04, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (the first part of the entry "bnfmt's time grows exponentially with the nesting depth of ..."; found 2026-10-19, temp-4, review of the rendering cache)
 
 binate `9090deeff`, its output unchanged (byte-identical to main's on the bnfmt-check corpora and 9,700 review

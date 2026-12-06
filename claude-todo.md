@@ -1008,13 +1008,14 @@ numbering, the register allocator's stable merge sort, loop depths and successor
 `531605e4f`); semi-NCA idoms, DF walks that stop early, LICM's headers once, jump threading's block index
 (`1a812c190`); a wide phi in mem2reg, phi elimination and the allocator's lists (`e58e57404`); mem2reg's
 per-alloca walk over its own key blocks (`295d047e7`); IR-gen's locals by name through an index (`46e2e3303`); its
-fault pads matched by an interned live-set id, its releases walking the releasing bindings (`c601a41fa`).
-Open, measured with N loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in
-its own loop:
-- at -O1, native 3.6 s for 8,000 loops: the register allocator's linear scan (linearScanHinted: pickPartner and
-  pickHole -> canShare -> intervalsCompatible compare an interval with each candidate's, expire scans the
-  active list) and LICM, which still allocates and scans the whole function per loop header (naturalLoopBody's
-  array, hoistFromLoop's loops over every block and its invariant array of f.NextID);
+fault pads matched by an interned live-set id, its releases walking the releasing bindings (`c601a41fa`); the
+native allocator's positions in a loop-depth order, so a loop stays together, and its tie partners ranked by loop
+weight (`a4839eb61`).  Open, measured with N loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared
+at the top, each used in its own loop:
+- at -O1, native 0.36 / 0.98 / 2.84 s at 4,000 / 8,000 / 16,000 loops since `a4839eb61` (13.1 s at 16,000
+  before), still about 2.9x per doubling; not profiled since -- LICM still allocates and scans the whole function
+  per loop header (naturalLoopBody's array, hoistFromLoop's loops over every block and its invariant array of
+  f.NextID);
 - at -O0, native 0.82 / 2.33 s at 8,000 / 16,000 loops: PlanFrame's alloca sharing (placeSharedAllocas ->
   planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
   slot assignment by live interval would be linear-ish but lays the frame out differently, so the output
