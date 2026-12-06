@@ -90,6 +90,19 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A `len` head inside an imported generic is typed by the importing package's function of the same name: a compiler panic — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-06, temp-5, review of the instance-derivation head change; reproduced with a compiler built from binate main `a4839eb61`; pre-existing)
+
+With `q.bni` declaring `func f(x int) [3]int` and `type Box[X any] struct { a [len(f(1))]X }`, a main package with
+`var B q.Box[int]` and its own `func f(x int) [5]int` panics bnc with "internal error: a len operand's type differs
+from its head's", main's f declared before B or after it; with main's function renamed it compiles.  calleeResult's
+funcNotDefined looks the callee's name up in the batch being checked, with no check of the package the operand is
+in (methodNotDefined checks `curPkgPath == b.Pkg`), so the head inside q's generic is typed by main's f, and the
+operand's later check, typed by q's f, disagrees.  Where a head is typed alone, unchecked (a resolution of an
+instance's types for its identity alone), the same capture would give the instance a wrong type silently; no such
+case was found (probes of imported generics' method copies, impl probes, interface conversions).  Fix: take the
+batch's functions only for an operand of the batch's own package, in funcNotDefined and calleeResult's other batch
+lookups; a run test with the program above.
+
 ### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
 
 `type T2 = [K]uint8` with `const K = 16 + len([3]T2{})` panics bnc with "internal error: a len operand's type
