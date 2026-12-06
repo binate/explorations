@@ -1302,6 +1302,40 @@ call through `vtable.call` with the data word first, and the refcount discipline
 `func.ref.decay`'s "carries a null data word, so the temporary allocates nothing" says what holds in every mode (the
 VM's record is made once per function and shared, so a temporary allocates nothing there either).
 
+### Spec: a function value's vtable has a third slot, `call_packed`, which the spec and the ABI document never mention — 🔴 OPEN (minor: a cross-mode ABI fact missing from the spec; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+
+The function-value vtable is `{dtor, call, call_packed}` (types/layout_offsets.bn FuncValueVtableCallPackedIndex is 2).
+The bytecode VM calls a compiled function value through slot 2 (`call_packed`, the packed-argument entry), which every
+compiled backend fills (codegen emit_funcvals.bn's `@__shimP.<m>`, native/aarch64/aarch64_funcvalue_packed.bn and
+its siblings), and a VM-made value's slot 2 is the VM's TrampolinePacked (vm/vm_funcvalue_handle.bn ensureHandle).
+Spec §7.13.9 `type.layout.func-value` and §10.8 `func.value.repr` give the vtable as `{dtor, call}`, and
+docs/abi/03-dispatch-convention.md never names slot 2.  Each mode reads slot 2 of the other's values, so it is part
+of the cross-mode contract.  Fix: the spec and the ABI document state the third slot and what it receives.
+
+### VM: a VM-made capturing `@func`'s vtable destructor slot holds a VM-only sentinel (-1), which compiled code would call if it released the last reference — 🔴 OPEN (suspected MAJOR: a crash in cross-mode code; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+
+ensureHandle (vm/vm_funcvalue_handle.bn) stores compiledClosureDtorMark (-1) in slot 0 of a capturing VM function's
+vtable, which the VM's BC_REFDEC_INLINE_FAST recognizes so that it releases the closure struct the record points at.
+Compiled code releases a managed function value through slot 0: emitManagedFuncValueRefDec (irgen/
+gen_util_refcount.bn) passes the vtable's destructor to OP_REFDEC, and rt.RefDec (impls/core/common/pkg/builtins/rt/
+rt_managed.bn) calls a non-nil destructor (`_call_dtor`) when the count reaches zero.  So compiled code holding the
+last reference to a VM-made capturing `@func` -- a host embedding the VM that keeps a callback, a compiled package
+storing one -- would call through -1.  Spec §19.4 `exec.interop.self-describing` has a function value's destructor
+reached through its vtable's destructor slot in every mode.  Not reproduced yet.  Fix: slot 0 of a VM closure's
+vtable holds a real destructor (a native function releasing the record's closure struct), so either mode may release
+the last reference.  Test: an e2e host (as e2e/injected-iface-runfunc.sh) that keeps a VM closure past the VM's
+copies and releases it last.
+
+### VM: a managed function value built from an extern binding takes no reference to its data word — 🔴 OPEN (suspected: a refcount imbalance when the binding's data word is a VM record; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+
+BC_FUNC_VALUE's extern branch (vm/vm_exec_funcref.bn, taken when LookupFunc misses) copies the binding's VtableAddr
+and DataAddr into the new value with no RefInc, where the VM's own branch RefIncs the shared record for a managed
+`@func` (Imm != 0) to balance the release at the value's scope end.  A compiled function's binding has a null data
+word, so nothing is counted; a binding whose data word is a VM closure record -- a host that is itself interpreted
+(bni run by bni) registering functions it lowered -- would be released once more than it was taken.  Not reproduced
+yet.  Fix: RefInc a non-null data word for a managed value in the extern branch as the VM's own branch does.  Test:
+a vm unit test that registers a VM-made handle as an extern and builds and releases a managed value of it.
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
