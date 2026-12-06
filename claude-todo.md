@@ -3237,13 +3237,13 @@ The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an eleme
 keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second and third
 is not looked at yet.  Real code does not nest this deep.
 
-### bnfmt's time grows about as d^5 with operands in parentheses nested at the right of operators — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, timing the kept-`(` comment change; pre-existing, main does the same)
+### bnfmt's time grows with chains nested in call arguments (`gg(a * (b + …), c)`) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-12-04, temp-4, review of binate `226231728`, which made the nests without the call polynomial; pre-existing)
 
-`x = a0 * (b0 + a1 * (b1 + … (b29 + z)))`, each level an operand in parentheses at the right of the one before,
-formats in time that grows about as d^5 with main's bnfmt (built from binate `9ce0aefb3`): 0.01 s 10 deep, 0.65 s 20
-deep, 2.3 s 25 deep, 6.6 s 30 deep; with a block comment after each `(` about three times that (2.0 s 20 deep, 7.0 s
-25 deep, 19.6 s 30 deep, past 60 s 60 deep).  The same nest at the left of each operator (`((a0 + b0) * c0 + b1) *
-c1 …`) formats 60 deep in 0.01 s.  Real code does not nest this deep.  Where the time goes is not looked at yet.
+`x = gg(aaaa * (bbbb + gg(aaaa * (bbbb + …), cccc)), cccc)`, chains in parentheses nested in call arguments, take
+0.89 s 14 deep, 1.7 s 18, 2.3 s 22 and 3.5 s 26 with a bnfmt built from binate `226231728` (main before it: 11.1 s
+26 deep; a review's timing): growing about as d^2.2, near the output's own quadratic growth, but some 50 times
+slower than the same nest without the calls (0.06 s 30 deep, 2.3 s 120).  Real code does not nest this deep.
+Where the time goes is not looked at yet.
 
 ### bnfmt: what the non-idempotence work left open: a right-hand side's type arguments, a one-character last part — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-23, temp-4, landing binate `ae0e0a63c`; pre-existing)
 

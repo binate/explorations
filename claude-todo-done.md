@@ -1,3 +1,16 @@
+### bnfmt's time grew about as d^5 with operands in parentheses nested at the right of operators — DONE (binate `226231728`, 2026-12-06, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (found 2026-11-23, temp-4, timing the kept-`(` comment change)
+
+binate `226231728`: a chain's measures of an operand (operandAt, from binarySingleFits and binOperandWidth) read
+only whether the rendering spans lines and whether its bytes are past what is left of the line, so they are now
+trials (print_chaintrial.bn): a chain printed into the rendering stops at its first line break, or past 100 bytes,
+and renderKey keeps a trial apart from a whole rendering (in Hash and Compare).  `x = a0 * (b0 + a1 * (b1 + …))`:
+0.84 s 20 deep and 8.5 s 30 on main, now 0.02 s and 0.06 s (2.3 s 120 deep, the renderings growing as the square of
+the depth); with a block comment after each `(`, 1.9 s and 12.3 s, now 0.03 s and 0.07 s.  The output is unchanged:
+byte-identical to main's on the bnfmt-check corpora and 16,000 review probes.  A first version left the trial out
+of Compare, and a whole rendering made for its claims found a trial's and made none (`x.m(/* c */)` printed
+`x.m() /* c */`); TestChainTrialKeepsComments and TestChainTrialKeptApart pin that.  Chains nested in call
+arguments still grow: the todo entry "bnfmt's time grows with chains nested in call arguments".
+
 ### The `.bni` walks and lengths take a `len` operand by its head (plan-placeholder-reads.md step 4, 3.5) — DONE (binate `7155cbe31`, 2026-12-04, temp-5; user: "yes" to step 4, "wait 8 minutes, then land")
 
 From "A `.bni` constant reading a variable whose type names the constant" (its paragraph found 2026-11-29) and "A
