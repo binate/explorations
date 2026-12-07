@@ -1727,7 +1727,7 @@ quote numbers from this file (they go stale):**
   backends by static instruction/reload counting on a `--target` build, or on
   real hardware/CI.
 
-### The inliner never inlines a call emitted by bare local name -- the struct equality helpers and the dtor helper calls — 🔴 OPEN (found 2026-11-03, work-3, review of the struct-equality helper)
+### The inliner never inlines a call emitted by bare local name -- the struct equality helpers and the dtor helper calls — 🟡 IN PROGRESS (claimed 2026-12-07, work-3, self-drive batch); was 🔴 OPEN (found 2026-11-03, work-3, review of the struct-equality helper)
 
 irbuild.EmitCallLocal stores the callee's bare name (`__eq_<type>`, irutil.MsElemsDtorName, DtorNameForType) in the
 call's StrVal, while the callee's ir.Func is named by ir.NewFunc's QualifyName (`<pkg>.__eq_<type>`), and the
