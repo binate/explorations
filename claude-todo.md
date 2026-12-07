@@ -291,7 +291,7 @@ composite literals of them (`len(A1{})`) resolves.  (The variable forms are the 
 In a `.bni` too (found 2026-12-07, a review of the `.bni` method-head walk): `type T<i> [len(F<i>())]int8` with `func
 F<i>() T<i+1>`, and with a method of a variable returning the next type, crash bnc at 2000 / 6000 links.
 
-### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
+### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
 `type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
@@ -311,6 +311,22 @@ And a variable typed by its initializer's head through a generic (found 2026-12-
 chain change; the same before it): `var V = [len(GA[int]{})]int{}` with `type GA[E any] [3][len(V)]E` is "cyclic type
 definition involving `GA`", whichever is declared first, and the same with a call's head; V is a `[3]int`.  With a
 named type for GA (`type S [3][len(V)]int`), or V declared `[len(GA[int]{})]int`, it is accepted.
+
+Attempt (2026-12-07, temp-5; not landed): `checkerEnv.Len` and a constant's `lenArgType` type a variable of the
+batch or of a `.bni` not bound yet by its declared type's chain (lenChainType) or its initializer's head's
+(initHeadType with chain), kept per declaration; the by-name walks read `len(V)` as V's chain (a new readHeadVar /
+byNameHeadVar), and the `.bni` constant step pushes a variable's chain instead of defining it.  That makes every
+form above compile (the `.bn` and `.bni` element forms, K = 19 through a named type, a call's and a cast's head),
+and a 6000-link chain `type A<i> [len(V<i>)]int8` / `var V<i> A<i+1>` resolves with no recursion.  What is
+open: a variable named again inside its own chain.  Falling back to the ordinary read there resolves V in full
+nested inside the chain, which changes what other declarations see (`func f() [len(W)]int` with `var W
+[len(f())]int` reports "undefined: f"; `var t = mk()` with `func mk() [len(t)]int` reports the "declare its
+type" error, not t's cycle).  Reporting V's cycle there directly bypasses the layout waits (declReadWaits,
+demand frames: the TestLayoutWaitVar* programs get a false "variable type cycle involving `Q`") and names V where
+the tests pin the type (`var V S` with `type S [len(V)]int`: "cyclic type definition involving `S`").  A likely
+design: compute the chain in the framing defineVarOnDemand gives a head (enterDeclResolution, a demand frame,
+VarsHeadTyping), so a self-read takes the established branch and its waits; and a decision on which member a
+cycle through a variable and a type is named by when the chain closes it.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
