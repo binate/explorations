@@ -277,6 +277,14 @@ its placeholder) along its declaration's chain, as an alias on the chain is foll
 collectLenChainReads, stepHeadAlias), and have lenChainMatches go through a named type's underlying type.  Test:
 both programs as unit tests (check_len_chain_test.bn), in a `.bn` and in a `.bni`.
 
+More forms (found 2026-12-07, temp-5, a review of the len head chain change; the same before it): with `type T2 =
+[K]uint8` and `type A [3]T2`, `const K = 16 + len(X)` is "invalid recursive type alias T2" for X `A{}`, `F()`
+returning A, `Id[A]()`, `func() A { ... }()` and a variable `V A`, and with `type GA[E any] [3]E` for `GA[T2]{}`,
+`Id[GA[T2]]()` and `G[T2]()` returning `GA[T]` -- each is 19 (with a struct T2 holding `[K]uint8` they are accepted
+already).  A long chain of named array types each of whose lengths' heads reaches the next through a call, a function
+literal, an instance or a variable (`type A0 [len(F0())]int8` with `func F0() A1`, ...; `type A0 [len(V0)]int8` with
+`var V0 A1`, ...) overflows the stack at 5000 links; a chain of composite literals of them (`len(A1{})`) resolves.
+
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
@@ -3568,6 +3576,45 @@ len(F())` does ("constant definition cycle involving `K`").  F is not bound whil
 The `.bni` counterpart is the first bullet of "A `.bni` constant reading a variable whose type names the constant
 is reported otherwise than in a `.bn`".  Fix: report a function whose signature's length reads its own call as a
 cycle involving it; a unit test for the plain and the generic form.
+
+### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
+
+In a `.bni`, `type T2 = [K]uint8`, `type Box[X any] struct { x X }`, `func (b Box[X]) M() [3]T2`, `var RV Box[int]`
+and `const K = 16 + len(RV.M())` is "invalid recursive type alias T2 (in Box[int], instantiated at ...)"; the `.bn`
+twin gives K = 19 (spec decl.var.type-acyclic: the head is M's one result, `[3]T2`, whose length needs no T2).  The
+batch resolves such a method's result along its chain alone for the instance (instanceMethodResult,
+check_var_head.bn); a `.bni` has no counterpart, so Box[int]'s M is resolved with the instance's whole build.  Fix:
+the `.bni` counterpart; a unit test against the `.bn` twin.
+
+### A `.bni` generic whose parameter's type reads the constant, called at a `len` head, is "undefined" — 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
+
+In a `.bni`, `var Z [3]int`, `func G[T any](x [K]int) T` and `const K = len(G[[3]int8](Z))` (G declared before K or
+after it) is "undefined: G" and "type not valid in expression position"; the `.bn` twin gives 3 (the head is G's one
+result, the type argument `[3]int8`; the parameter's `[K]int` is not needed).  A `.bni` generic named at a head is
+defined in full on demand (genericFuncNamed, lookupDeclOnDemand), its signature with it, which reads K while K is
+being resolved; a batch's has the instance's result resolved alone (definingInstanceResult).  Fix: the `.bni`
+counterpart; a unit test against the `.bn` twin.
+
+### Does a generic function's instance called at a `len` head need the type arguments its result does not read? — 🔴 NEEDS DECISION (found 2026-12-07, temp-5, a review of the len head chain change)
+
+`func P2[U any, T any]() T { var r T; return r }` with `const K = len(P2[[K]int8, [3]int8]())` is "constant
+definition cycle involving `K`", before the len head chain change and after.  Spec decl.var.type-acyclic gives "a
+call ... of a generic function's instance" the head "the function's one result", here `[3]int8`, but does not say
+whether the instance's other type arguments (`[K]int8`) are needed.  Options: (a) not needed -- a type argument the
+result does not read is like a parameter, which a head does not need (a declared function's, and a function
+literal's: "A function literal called at a `len` operand's head has its whole signature resolved"); the head's
+walk and the constant's dependencies would read only the type arguments the result reads, and K is 3; (b) needed
+-- an instance is its whole type-argument list; the spec would say so ("of a generic function's instance, its type
+arguments"), and the checker is unchanged.  Recommended: (a), as for parameters.
+
+### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
+
+`type A = [3]Undef`, `var V A` and `V[0] = 1` report "undefined: Undef" and then "cannot index this type" at the
+index.  An array of an undefined element resolves to the error type, so A is an alias of the error type; isErrType
+(check_cascade.bn) sees only the error type itself, so the index check (checkIndexExpr) goes on, StripWrappers reaches
+the error type, and it is no array.  With the len head chain change a recursive alias (`type A = [3]A`) resolves to
+the error type too (it was void), and gets the same extra error.  Fix: an alias whose target is the error type is the
+error type -- bound to it (collectTypeDecl), or seen through by isErrType; a unit test with both programs.
 
 ### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
