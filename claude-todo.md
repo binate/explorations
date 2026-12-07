@@ -3293,7 +3293,7 @@ then indexes past the buffer (e.g. readSoname's section header 0 at an e_shoff i
 `rangeOk(dynOff, dynSize, ...)`; about ten callers outside tests).  Fix: `off >= 0 && size >= 0 && off <= dlen &&
 size <= dlen - off`, which fixes every caller, with a unit test of rangeOk at the edge.
 
-### bnld: the ELF writer keeps the low 16 bits of a program-header count, with no PN_XNUM — 🔴 OPEN (minor, latent: 65,535 or more segments; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
+### bnld: the ELF writer keeps the low 16 bits of a program-header count, with no PN_XNUM — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) (minor, latent: 65,535 or more segments; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
 
 emit_elf.bn writes e_phnum with `writeLE(out, 56, phnum, 2)` (ELF64; 44 for ELF32), and writeLE keeps the low 16
 bits, so an output of 65,535 or more segments (a linker script's PHDRS through DefineSegment, nothing capping it)
