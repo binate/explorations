@@ -321,7 +321,7 @@ fatal "stack overflow" panic (rc=134).  Choice: make it a defined fatal error wi
 guard page / stack probe in compiled code), or catalogue it as implementation-defined -- a §21.4-style row whose
 form is mode-dependent, like §21.5's -- or undefined behaviour.
 
-### A diagnostic names a type from another package by its bare name: ambiguous where the package being checked has a type of that name — 🔴 OPEN (minor: a misleading message; found 2026-11-14, temp-5, the sibling-constraint fix; pre-existing)
+### A diagnostic names a type from another package by its bare name: ambiguous where the package being checked has a type of that name — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a misleading message; found 2026-11-14, temp-5, the sibling-constraint fix; pre-existing)
 
 In conformance 12-generics/221, package app declares its own `interface Tag[T any]`, and `var g *glib.Getter[*X]`
 (glib's Getter is constrained by glib's Tag) is rejected with "type argument *X does not satisfy constraint
