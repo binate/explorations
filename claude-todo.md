@@ -90,6 +90,19 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### bnfmt deletes or moves a comment in a nested builtin's type-argument list — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter deleting a comment; found 2026-12-07, temp-4, review of the builtin item-depth change; main the same)
+
+- `var vtop T = cast(V,` / `T{same(` / `cast(X[/* c2 */ C,` / `C], v), s)})`: main's bnfmt prints `cast(X[C,
+  C], v)`, deleting `/* c2 */`, and a second format keeps it deleted.
+- `var vtop T = cast(T, cast(U, cast(V[` / `C], cast(W[A /* c3 */], s))))`: main moves `/* c3 */` out of
+  `W[A]` to after `cast(W[A], s)`.
+- Building a builtin's operand items after raising listDepth (the fix for the builtins' d^3 time, not landed)
+  puts 622 of a review's 9,000 such probes right, but deletes the comment in 36 others: `var vtop T = cast(W[`
+  / `D], T{same(` / `cast(X[/* c2 */ C,` / `C], v), s)})` prints `cast(X[C, C], v)`.
+
+The comments of a builtin's type operand's type-argument list are claimed through the wrong list or skipped.
+Root cause not yet found.  The probes are in the session scratch (not durable); the shapes above reproduce.
+
 ### A bare member of a constant group that repeats an initializer holding a function literal keeps the first member's `iota` in the literal's types: a wrong constant value, silently — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN MAJOR (wrong code with no diagnostic; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 ```
