@@ -3831,7 +3831,7 @@ its grammar has `string_literal { string_literal }` (PrimaryExpr) and §5.13 ins
 literal at a newline, with no exception for a string literal on the next line, which the tree's code relies on
 (every multi-line string run in a test).
 
-### bnfmt formats a deep nest of builtins and calls differently a second time: `box(` moves back to the line of the `(` before it — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, the comment check of a review's probes of the builtin item-depth change; main the same, bnfmt `bnc-0.0.17` stable)
+### bnfmt formats a deep nest of builtins and calls differently a second time: `box(` moves back to the line of the `(` before it — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, the comment check of a review's probes of the builtin item-depth change; main the same, bnfmt `bnc-0.0.17` stable)
 
 bnfmt's own output below (the first format of a review probe) formats differently again: the second format
 keeps `box(` after `g(x, ` and moves `make_slice(...` below it; that output is stable.  Cause not looked at yet.
