@@ -1462,7 +1462,7 @@ the program is valid.  The composite `[2]U{}` in A's length collects U on demand
 design -- an alias being resolved, reached through a distinct type behind a pointer, is not a cycle.  Test: conformance
 regressions/alias-through-distinct-type-in-length, xfailed (binate `a384b3777`).
 
-### A layout read from a variable's array length makes an instance's build report a false cycle, in one declaration order — 🔴 OPEN (minor: a valid program rejected; found 2026-11-09, work-1, review of the deep-nesting dependencies-first stage; on main at binate `f55523b7e`; pre-existing)
+### A layout read from a variable's array length makes an instance's build report a false cycle, in one declaration order — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-09, work-1, review of the deep-nesting dependencies-first stage; on main at binate `f55523b7e`; pre-existing)
 
 `var v [sizeof(R)]int` declared first, then `type R struct { p P }`, `type P struct { b *Box[R] }` and `type Box[X any]
 struct { pad [sizeof(X)]uint8 }`: "cyclic type definition involving `R` (in Box[R], instantiated at" P's field);
