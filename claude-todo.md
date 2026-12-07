@@ -1284,7 +1284,7 @@ yet, while a parked declaration defines it, waits for that declaration (it misse
 whose only declaration is parked does); a use through a pointer still waits for nothing.  Test: a check unit test
 beside TestPendingUseOfForwardTypeDoesNotWait, and an e2e/repl.sh case.
 
-### Checker: a method whose receiver is a qualified name is reported twice, and as on another package's type when the qualifier is no package — 🔴 OPEN (minor: a duplicate, partly wrong diagnostic; found 2026-12-03, work-7, review of binate `c2e3da78b`; pre-existing: also on a bni from main as of binate `7a9782ba5`)
+### Checker: a method whose receiver is a qualified name is reported twice, and as on another package's type when the qualifier is no package — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a duplicate, partly wrong diagnostic; found 2026-12-03, work-7, review of binate `c2e3da78b`; pre-existing: also on a bni from main as of binate `7a9782ba5`)
 
 With `import "pkg/std/strings"` and `type Box struct { v int }`, a file's `func (b *Box.Q) M() {}` reports both "cannot
 define methods on types from other packages" (at the `func`) and "Box is not a package" (at `Box`; "undefined: Box"
