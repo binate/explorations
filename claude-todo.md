@@ -103,7 +103,7 @@ case was found (probes of imported generics' method copies, impl probes, interfa
 batch's functions only for an operand of the batch's own package, in funcNotDefined and calleeResult's other batch
 lookups; a run test with the program above.
 
-### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
+### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
 
 A `.bni` of 4,000 links `var A<i> [sizeof(T<i>)]int8` / `type T<i> [len(A<i+1>)]int8` (ending `var A4000
 [3]int8`), imported by a main reading `len(q.A0)`, crashes bnc with SIGSEGV (stack overflow), and so does one whose
