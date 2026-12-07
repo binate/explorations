@@ -1441,7 +1441,7 @@ Notes (2026-12-07, work-3, reading for the fix; no code written):
   test should go through a real compiled caller: an e2e host like e2e/xmfuncvalue.sh whose native-injected fixture
   calls a VM function value with a struct-of-`@[]char` argument after the VM program has nearly exhausted its stack.
 
-### A package-qualified name of a package with no `.bni` reaches the universe: `plib.panic(...)` is accepted, and IR-gen fails with an internal error — 🔴 OPEN (minor: an invalid program gets an internal error; found 2026-11-14, work-6, review of plan-irgen-checker-types 6-1; pre-existing, on main at binate `d7f9c914e`)
+### A package-qualified name of a package with no `.bni` reaches the universe: `plib.panic(...)` is accepted, and IR-gen fails with an internal error — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (minor: an invalid program gets an internal error; found 2026-11-14, work-6, review of plan-irgen-checker-types 6-1; pre-existing, on main at binate `d7f9c914e`)
 
 - **Symptom:** package pkg/plib has a `.bn` and no `.bni`; main writes `plib.panic("x")`, and bnc fails with
   "panic: internal error: IR-gen has no signature for the called function pkg/plib.panic (compiler bug)":
