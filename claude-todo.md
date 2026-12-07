@@ -238,7 +238,7 @@ resolved for a head that way is not kept); have the by-name walk read ahead only
 reads the constant); and have drainLenChecks compare such a head's chain with the operand's type, not the whole
 type.  A cycle through the chain (`type S = [K]int`) is then the constant's, as with a named type.
 
-### A `len` operand's head of a named type resolves the named type in full: false cycles where the length reads only its array — 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, probing beside the alias entry above)
+### A `len` operand's head of a named type resolves the named type in full: false cycles where the length reads only its array — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, probing beside the alias entry above)
 
 Spec decl.var.type-acyclic: "`len(e)` needs only the array its length is read from — through a named type's
 underlying type, an alias or `readonly` — not the types that array holds".  Two valid programs are rejected:
