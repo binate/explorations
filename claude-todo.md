@@ -2729,6 +2729,25 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
+### Compiled code can call a bytecode function value of at most seven argument words — 🔴 NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
+
+The trampolines a compiled caller reaches through a VM function value's call slot (TrampolineScalar /
+TrampolineScalar64 / TrampolineAggregate, pkg/binate/vm/vm_trampoline.bn) take `data, a0 .. a6`.  A callee whose
+user arguments take more words stops the program (closureArgv's vmPanic, the fix of the MAJOR "compiled code
+calling a bytecode function value silently drops every argument word past the seventh") instead of running with
+zeroes for the rest.  So a bytecode function of eight int arguments, or of four int64 arguments on a 32-bit host,
+cannot be called from compiled code at all.  The other direction, a VM caller of an extern, carries up to 64 slots
+(the cross-mode dispatch buffer).  Options:
+
+- (a) **Wide variants (recommended):** three more trampolines carrying up to 63 user words, which ensureHandle
+  (vm_funcvalue_handle.bn) selects for a callee of more than seven, so narrow callees keep the 7-word ones.  Each
+  reads the caller's stack-passed words per the ABI, as the narrow ones already read a3 .. a6 on arm32 and a5, a6
+  on x86-64; about 150 lines of parameter plumbing, and the limit becomes 63, loud past it.
+- (b) **Per-architecture assembly entries** handing the Binate side the register-save and stack-argument areas:
+  no limit, but pkg/binate/vm also runs as bytecode (the int-int lanes), where no assembly runs, so the nested VM
+  would keep the 7-word trampolines.
+- (c) Keep the 7-word limit, loud.
+
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
 Only a raw slice of raw interface values passed directly as an argument (a `...*any` / `...*I` pack or spread) has its
