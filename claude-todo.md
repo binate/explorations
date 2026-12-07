@@ -682,7 +682,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### Checker: an interface method that clashes with its parent's is reported "inherited from multiple parents", and twice for a generic interface — 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of binate `16ad4625b`; pre-existing: a bnc from main as of binate `4f596b89e`)
+### Checker: an interface method that clashes with its parent's is reported "inherited from multiple parents", and twice for a generic interface — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (wrong diagnostic; found 2026-11-30, work-6, review of binate `16ad4625b`; pre-existing: a bnc from main as of binate `4f596b89e`)
 
 - Symptom: with `interface P { Get() int }`, `interface Q : P { Get() bool }` is reported "conflicting
   signatures for method `Get` in interface Q (inherited from multiple parents)", though the clash is between Q's
