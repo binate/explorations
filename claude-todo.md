@@ -640,6 +640,24 @@ counts).  An unwinder that looks the table up by `__exidx_start` / `__exidx_end`
 an unplaced index, as it rejects an unplaced array, with an explicit way for a driver to discard one; (c)
 leave the two drivers minimal.  Recommendation: (a) and (b), so no driver loses the index without saying so.
 
+### bnld dynamic Mach-O: `strip` corrupts the output -- the stripped program is killed at launch — 🔴 OPEN (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing: the same without it)
+
+`strip` on an executable bnld linked (`bnc --linker bnld`, macOS arm64) prints `_libcd_validate_csblobs: superblob is
+invalid` and writes a file `nm` rejects ("symbol table at offset 114688 ... overlaps dyld rebase info at offset
+114688"); the stripped program is killed (exit 137).  A program ld64 linked strips cleanly.  Suspects: bnld writes no
+LC_DYSYMTAB, and lays __LINKEDIT out as rebase, bind, symtab, strtab, code signature (emit_dynmacho.bn), where
+strip expects ld64's layout.  Fix: find what strip needs (compare `otool -l` with an ld64 output), then write it;
+an e2e step that strips and runs a bnld output.
+
+### bnld dynamic Mach-O: a program's own `__mh_execute_header` replaces the linker's header — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing)
+
+LinkDynMacho defines `__mh_execute_header` (and `___dso_handle`) as the Mach-O header only when no input defines it
+(referencedNotDefined, objDefinesSym count a weak definition too).  ld64 makes its header a strong definition: it
+overrides a weak `_mh_execute_header` in C (the program reads `feedfacf`, the header's magic) and a strong one is a
+duplicate symbol.  bnld keeps a weak definition (the program reads its value, 5 in the review's probe) and uses a
+strong one silently, and then lists no header symbol.  Fix: make the linker's header a strong definition of its
+own -- a weak one loses to it, a strong one is a duplicate-symbol error -- with a test of each.
+
 ### bnld Mach-O: unwind info is dropped — `__compact_unwind` / `__eh_frame` read and discarded, no `__unwind_info` written — 🔴 OPEN (found 2026-10-16, work-2, the ELF unwind-tables work)
 
 bnld's Mach-O reader drops clang's `__LD,__compact_unwind` and `__TEXT,__eh_frame` (parse_macho.bn), and the
