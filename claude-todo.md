@@ -3027,7 +3027,7 @@ nothing currently reaches the reject (the only section-relative relocs are in th
 unwind sections), so this stays parked until a real clang/LLVM object needs a
 section-relative reloc in a KEPT section.
 
-### bnld arm32: a call to an undefined weak symbol branches to address 0, not to the next instruction — 🔴 OPEN, unclaimed (found 2026-11-01, work-2, review of the R_ARM_CALL interworking change; pre-existing)
+### bnld arm32: a call to an undefined weak symbol branches to address 0, not to the next instruction — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (found 2026-11-01, work-2, review of the R_ARM_CALL interworking change; pre-existing)
 
 AAELF32 says a branch (R_ARM_CALL, R_ARM_JUMP24) to an undefined weak reference is treated as a
 jump to the next instruction; lld (`getARMUndefinedRelativeWeakVA`) and GNU ld do that.  bnld
