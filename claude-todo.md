@@ -202,7 +202,7 @@ Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhe
 variables.
 Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
 
-### The checker panics on a field's function-value type whose result's length calls a generic function's instance reading the type's size — 🔴 OPEN MAJOR (an internal compiler panic; found 2026-12-07, work-1, review of the walked-type layout wait; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+### The checker panics on a field's function-value type whose result's length calls a generic function's instance reading the type's size — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic; found 2026-12-07, work-1, review of the walked-type layout wait; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type R struct { p P }`, `type P struct { b *Box[R]; f *func() [len(mk[R]())]int8 }`, `func mk[T any]()
 [sizeof(T)]int8 { ... }`, `type Box[X any] struct { pad [sizeof(X)]uint8 }` panics bnc with "internal error: a len
