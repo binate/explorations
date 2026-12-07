@@ -1353,6 +1353,18 @@ generic directives in any case (`.GLOBAL`, `.ASCII`, `.FPU`, `.EABI_ATTRIBUTE`) 
 (`.TEXT`: "unknown directive"); bnas matches every directive name as written.  **Fix:** decide each with the user;
 for (a), string tokens carrying their escape errors to the directives that decode them.
 
+### bnas keeps a label difference across Mach-O atoms a SUBTRACTOR pair under `.subsections_via_symbols`, where clang folds it — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, working on the literal-pool forward-difference entry; pre-existing)
+
+With `.subsections_via_symbols`, clang folds a difference of two labels in different atoms of one section to a number
+when both are defined where it is evaluated and no fragment boundary (an alignment) lies between them: `_f: nop` /
+`_e: ret` / `.quad _e - _f` is the word 4, on arm64 and x86-64 alike, and so is a literal-pool entry `ldr x1, =(_e -
+_f)`, forward or backward (clang evaluates an entry where the pool is emitted).  bnas's fixedDistance
+(asm/parse/expr_diff.bn) keeps every difference across atoms unfixed under the directive -- the linker may move atoms
+apart, which a folded number would not follow -- and writes a SUBTRACTOR + UNSIGNED pair in data.  Without the
+directive both fold.  Decide: follow clang (fold, as its objects do), or keep the pair (right whatever the linker
+does, but not clang's bytes).  Probes: clang `--target=arm64-apple-macos` and `--target=x86_64-apple-macos` on the
+shapes above.
+
 ### asm Mach-O: a literal-pool load of a forward label difference is rejected (`_f: ldr x1, =(_e - _f)` … `_e:`) — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-24, work-2, review of the LC_DATA_IN_CODE change; probed 2026-10-30, temp-5, notes below)
 
 `bnas -target darwin-aarch64` rejects `_f: ldr x1, =(_e - _f)` / ` ret` / `_e: ret` with "a difference of locations
@@ -1672,6 +1684,18 @@ checkSelectorExpr (check/check_expr_access.bn) resolves a generic struct instanc
 which reports the arity, and on an error type falls through to the field path, which checks the head again as an
 index (checkInstantiateOrIndex).  Fix: return the error type once the head's type is one.  Test: a check unit
 test, one error for the form above and for a qualified head.
+
+### Two instances' reports of one interface method conflict, merged, lose their instance context — 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-4, a review of the interface-instance cycle fix; pre-existing, main the same through the collection-time queue)
+
+With `interface V[T any] { M() @B[T]; f() [sizeof(T)]uint8 }`, `interface B[T any] : V[T] { f() [8]uint8 }` and both
+`var x *V[int32]` and `var y *V[int16]` in a function, the two instances' method-conflict checks report the same
+conflict at B's declaration, and the merged report is a bare "conflicting signatures for method `f` in interface B
+(declared in B and inherited from V)", with no "(in B[int32], instantiated at …)": it reads as an error of the
+generic declaration, which has none (the conflict needs an instance).  One instance's report, alone or beside a report
+made at once, keeps its context.  Main does the same with `var gx *B[int32]` and `var gy *B[int16]` at package level
+(the collection-time queue, runDeferredIfaceConflicts).  Cause not traced.  Fix: keep both instances' contexts in the
+merged report, as nameReportedError (check/check_instance_naming.bn) adds a second context.  Test: a check unit test
+of both shapes.
 
 ### A generic method's signature error names its instance twice: `(in G2[int8, int32], instantiated at …; in G2[int8, int32].n, instantiated at …)` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a cluttered diagnostic; found 2026-12-07, work-7, review of the duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
 
