@@ -1,3 +1,23 @@
+### A constant whose value needs itself through a variable read in an array length was accepted — DONE (binate `a9ae8d2c6`, 2026-12-07, temp-5; user: "wait 8 minutes, then land")
+
+With `type S struct { a [3]int; k int }`, `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z
+[K]int` compiled and printed K 3, len(Z) 3 (pc1 of plan-placeholder-reads.md).  Spec decl.const.acyclic makes it a
+cycle: K's value needs V's type, whose length needs W's type, and W's initializer spells no type at its head, so W's
+type needs K's value.  The pending-constant code accepted it: a constant whose resolution read a standing
+placeholder was kept pending, undone once no placeholder it read stood, and resolved again.  binate `a9ae8d2c6`
+(the plan's step 5) removes that code (check_const_pending.bn, PendingConsts, PendingReads, VarsStale,
+recheckStaleVars), so a constant is resolved once: a read of a constant a standing placeholder left without a value
+counts as a read of that placeholder (notePoisonerRead), and a constant with a value whose head-less `len` operand
+read a placeholder has its first such read reported as the variable's type cycle (judgeConstReads).  pc1 is now
+"variable type cycle involving `V`", as are `const K = len(g(V)[0])` and `const L = len(h(K)[0])` with `const K =
+len(V)` and `var V [L]int` (without the re-resolution these were accepted ill-typed, or left K with no value for
+IR-gen to panic on; its reviews found both).  The valid programs it served -- a head's argument or a called literal
+reading the constant -- still compile.  Tests: TestConstValueReadingPlaceholderIsVarCycle and
+TestConstThroughInitializerIsVarCycle (the pending tests' programs; TestPendingConstVarCheckedAgain, which pinned
+pc1's acceptance, went with the code); conformance regressions/var-type-cycle-through-const-initializer and
+var-type-cycle-through-const-value; regressions/const-read-while-var-typed keeps its valid half.  The derivation
+crashes and false cycles its second review found were fixed first, in binate `1c8934db8`.
+
 ### bnld: an ELF object's null symbol is an absolute 0 (bnas's `jmp 0x1000`) — DONE (binate `514424dd8`, 2026-12-07, work-2; user: "wait 4 minutes, then land")
 
 From the x86-64 parser coverage entry: bnld's half of `jmp N` / `call N` / `jcc N` to an absolute address, after
@@ -30,8 +50,11 @@ a head of the error type whose error is reported, there or before, is the operan
 package declaration checked on demand is checked outside any derivation (enterPackageDecl clears DerivingInstanceSig
 and Speculative), so its operands wait and its instantiations are judged as uses (`const P = sizeof(Ord[S])`, S not
 Orderable, first read in a derivation was accepted).  Tests: TestDerivedResultReadsHeadAlone,
-TestDeclOnDemandInDerivationChecked, TestSpeculativeCopyJudgedWithInstance.  The review also found the MAJOR "A
-`len` head inside an imported generic is typed by the importing package's function of the same name" (pre-existing).
+TestDeclOnDemandInDerivationChecked, TestSpeculativeCopyJudgedWithInstance, and conformance
+regressions/len-head-in-derived-instance (binate `0676bbade`: the forms above through a generic function, a method
+of a generic type's instance, a group's iota member, a head literal and a head bit_cast).  The review also found the
+MAJOR "A `len` head inside an imported generic is typed by the importing package's function of the same name"
+(pre-existing).
 
 ### Compile time is superlinear in function size: loop bounds-check elimination -- DONE (binate `b3737f3e6`, 2026-12-06, work-1; user: "Land it"; the rest of the entry stays open)
 

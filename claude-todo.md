@@ -450,16 +450,6 @@ operand has no head and is checked at once, reading V.  Fix: take an interface m
 interface's methods (resolved ahead when the interface is one of the batch's not yet collected).  Test: conformance
 spec/09-declarations-and-scope/198_var_type_len_head_iface_method (`.xfail.all`).
 
-### A constant whose value needs itself through a variable read in an array length is accepted — 🟡 IN PROGRESS (claimed 2026-11-28, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: an invalid program accepted; found 2026-11-28, temp-5, implementing spec decl.const.acyclic; reproduced on binate main `2a8626bea`; pre-existing)
-
-With `type S struct { a [3]int; k int }`, `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z
-[K]int` compiles and prints K 3, len(Z) 3.  Spec decl.const.acyclic makes it a cycle: K's value needs V's type,
-whose length needs W's type, and W's initializer spells no type at its head, so W's type needs K's value -- as
-`const K = len(D)` with `var D = S{k: K}.a`, which is reported.  It is accepted through the pending-constant code,
-which resolves K again once W has its type; check_const_pending_test.bn's TestPendingConstVarCheckedAgain pins it.
-Fix: the plan's step 5 (3.6), with that test made to expect the cycle; a conformance error test, xfailed until
-then.
-
 ### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🔴 OPEN (minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
 `var V S` with `type S struct { y uint8; x [len(bit_cast([8]uint8, V))]uint8 }` compiles and prints 8 and 9: a
