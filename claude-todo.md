@@ -1663,6 +1663,10 @@ The alias form (found 2026-12-07, temp-5, a review of the len head chain change)
 with `const K = len(S{})` is "array length must be a constant integer" at S's length and "constant definition cycle
 involving `K`", where the `.bn` reports the cycle alone (before that change both panicked).
 
+So does a function's result (found 2026-12-07, temp-5, a review of the len head chain change's head forms): in a
+`.bni`, `func F() [C]int8` with `const C = len(F())` is "array length must be a constant integer" at F's result and
+"constant definition cycle involving `C`", where the `.bn` reports the cycle alone.
+
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN, BACK-BURNERED (work-3's self-drive batch, 2026-12-07: larger than self-contained; notes below) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
 A compiled caller hands a VM function value an argument the callee owns (a struct holding a managed reference: a
@@ -3514,6 +3518,28 @@ conformance chain beside regressions/const-chain-through-types.
 (resolveFuncDeclType), its parameters with it, as the constant's walk does since binate `24da9995b`
 (lenHeadConstDeps).  Fix: resolve the result alone, as definingFuncResult does for a declared function, in the head
 and in the walk; then check the parameter's type with the operand, later.  Test: a unit test (lenConstIs).
+
+### A long chain of constants read through generic functions' instances overflows the stack: `const K0 = len(G0[int8]())` with `func G0[T any]() [K1]T`, ... — 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+
+With `const Z = len(G0[int8]())` and, for each i, `func Gi[T any]() [K(i+1)]T { var r [K(i+1)]T; return r }` and
+`const K(i+1) = len(G(i+1)[int8]())` (the last G's length a literal 3), bnc crashes with no message at 750 levels; at
+500 it compiles and prints 3.  The by-name walk reads a `len` head's needs ahead so that such chains resolve with no
+recursion, but collectLenHeadReads (check_by_name_reads.bn) stops at the call of an instance whose generic's result
+is an array, so each constant resolves the next by recursion.  Fix: for an instance whose generic's one result is an
+array whose length reads none of the generic's type parameters (the head is that result), walk ahead what the
+result's length reads -- telling a type parameter's name in the length from a package name of the same spelling --
+for a generic of the batch and of a `.bni`; test with a chain of byNameLevels (check's deep tests).
+
+### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+
+`func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
+[len(G[int]())]T { var r [1]T; return r }` is "undefined: G" and "int is a type, not a value" (`G[int]` read as an
+index of the undefined G).  Each is invalid -- the head of `len(F())` is F's result, whose length is that `len`
+(spec decl.var.type-acyclic) -- but the diagnostic should name the cycle once, as `func F() [K]int` with `const K =
+len(F())` does ("constant definition cycle involving `K`").  F is not bound while its own signature is resolved.
+The `.bni` counterpart is the first bullet of "A `.bni` constant reading a variable whose type names the constant
+is reported otherwise than in a `.bn`".  Fix: report a function whose signature's length reads its own call as a
+cycle involving it; a unit test for the plain and the generic form.
 
 ### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
