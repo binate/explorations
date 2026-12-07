@@ -1650,7 +1650,7 @@ instantiation of a function, whose head is checked for being a generic function 
 resolved.  Fix: resolve the head's qualifier first, reporting it (or waiting for it at the prompt) as the
 one-argument form does.  Test: the declaration, one error "undefined: nosuch", in a file and at the prompt.
 
-### A generic interface's instance built for another's method signature takes that one for a cycle: a valid program rejected — 🔴 OPEN MAJOR (a valid program rejected; found 2026-12-07, work-7, a review of the generic interface duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
+### A generic interface's instance built for another's method signature takes that one for a cycle: a valid program rejected — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a valid program rejected; found 2026-12-07, work-7, a review of the generic interface duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
 
 With `interface V[T any] { M() *B[T] }`, `interface B[T any] : V[T] { N() int }` and `var x *V[int]`, bnc reports
 "interface extension cycle: `B` (instantiated) transitively extends itself via `V[int]`", though V extends nothing:
