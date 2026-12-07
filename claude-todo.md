@@ -1641,7 +1641,7 @@ as the method-clash report does), and a duplicate only some instances make (`int
 PG[U] {}` as `V[int, int]`) is named by its instance context.  Test: the program above, one error naming `PG[T]`,
 and the two-parameter form, one error naming `V[int, int]` in its context.
 
-### A generic head with two type arguments and an undefined qualifier is reported as no generic head — 🔴 OPEN (minor: a misleading diagnostic, and the REPL does not wait; found 2026-12-07, work-7, a review of the generic head qualifier change; on main before it too)
+### A generic head with two type arguments and an undefined qualifier is reported as no generic head — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a misleading diagnostic, and the REPL does not wait; found 2026-12-07, work-7, a review of the generic head qualifier change; on main before it too)
 
 `var g = nosuch.Bx[int, bool].get` reports only "generic instantiation requires a generic function head": the
 selector's qualifier `nosuch` is never reported, where `nosuch.Bx[int].get` reports "undefined: nosuch", and at
