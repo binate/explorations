@@ -714,7 +714,7 @@ call (CI wiring).
   check that the lookups of a package's members pass over the markers as they do an expose's.  Tests: check
   unit tests for both kinds, qualified and in the .bni, and a conformance error test.
 
-### Checker: a non-generic interface alias of a bare generic interface is reported twice at one position: `interface X = G` — 🔴 OPEN MINOR (a duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+### Checker: a non-generic interface alias of a bare generic interface is reported twice at one position: `interface X = G` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (a duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
 
 - Symptom: with `interface G[T any] { Get() T }`, `interface X = G` reports "generic interface used without
   type arguments" and "interface alias target must be an interface", both at the target.
