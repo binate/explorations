@@ -21,6 +21,19 @@ statement ending, a reassignment, a box's release).  Validated on the VM, native
 three entries in claude-todo.md: the vtable's `call_packed` slot missing from the spec, a VM closure's -1
 destructor sentinel (suspected MAJOR) and the VM extern branch's missing RefInc.
 
+### Compile time is superlinear in function size: dead-phi elimination and LICM per loop -- DONE (binate `764d5c5b8`, 2026-12-06, work-1; user: "wait 4 minutes, then land"; the rest of the entry stays open)
+
+With the allocator's order fixed (`a4839eb61`), N loops at -O1 native spent their time in dead-phi elimination
+(eliminateFuncDeadPhis' worklist grown by slices.Append, a copy per live phi) and LICM (per header a block-indexed
+body array, an id-indexed invariant array, and two walks of every block).  `764d5c5b8`: the worklist is a vec; LICM
+shares one block mark and one invariant stamp array across headers (stamp = header index + 1), loopBodyMarked
+returns a loop's blocks ascending, and hoistFromLoop walks those in the old order; naturalLoopBody (bounds-check
+elimination's) is built on it.  16,000 loops 1.17-1.22 s at -O1 native against 2.92-3.11, 8,000 0.54-0.58 against
+0.95-0.98.  -O1 output identical to main (IR of cmd/bnc on two targets, 3,099 corpus programs, cmd/bnc's native
+objects); iropt tests and the -O1 loop conformance subset on LLVM and native aa64 pass.  The review found no bug; it
+strengthened TestLicmLoopsInTurn (a revert check with one shared stamp fails it) and found the bounds-check
+quadratic kept in the entry.  Tests: TestLicmLoopsInTurn, TestLoopBodyMarked.
+
 ### bnfmt's time grew about as d^5 with operands in parentheses nested at the right of operators — DONE (binate `226231728`, 2026-12-06, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (found 2026-11-23, temp-4, timing the kept-`(` comment change)
 
 binate `226231728`: a chain's measures of an operand (operandAt, from binarySingleFits and binOperandWidth) read
