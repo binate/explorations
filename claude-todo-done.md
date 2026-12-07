@@ -1,3 +1,16 @@
+### bnfmt's time grew exponentially with the nesting depth of function types with comments — DONE (binate
+`65e34ee53`, 2026-12-06, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12
+minutes, then land; then continue") (a part of the entry "bnfmt's time grows exponentially with the nesting
+depth of commented function literals and types, ..."; found 2026-10-19, temp-4, review of the rendering cache)
+
+binate `65e34ee53`: function types with a block comment after each `*` and `[` (`* /* c */ func([ /* c */ 2]*
+/* c */ func(…) int) int`) took 1.5 s 12 deep and past 60 s 17 deep; now 0.04 s 17 deep.  The type rendering
+cache (print_typememo.bn) kept no type holding a comment, as after a trial whose claims are undone a kept
+rendering would print its comments with none claimed; it now keeps every rendering, under a key holding
+claimsEpoch, which each undoing of claims (resetCursors) advances.  The output is unchanged (byte-identical to
+main's on the bnfmt-check corpora, 240 probes of commented types on `// LONG-LINE ALLOWED` lines and about 11,500
+review inputs).  TestTypeRenderKeepsCommentedTypes bounds the renderings 16 deep by those 8 deep.
+
 ### asm x64: a jump, call or Jcc to an absolute address (jmp 0x1000) — DONE (binate `32450983d`, 2026-12-06, work-2; user: "wait 8 minutes, then land, then continue")
 
 From the x86-64 parser coverage entry (found 2026-10-18): clang rejects `jmp N` / `call N` / `jcc N` (numbers and

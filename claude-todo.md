@@ -3200,7 +3200,7 @@ samples, under IR-gen's ensureInstantiated and matchInstanceCopy (irgen), with T
 NamedIdentityName under them, and the checker's keepInstanceBody, checkDuplicateDecls and collectDeclNames after.
 Fix: index IR-gen's instances by name (and the checker's remaining per-instance scans) as funcInstance's are.
 
-### bnfmt's time grows exponentially with the nesting depth of commented function literals and types, and of literals in blocks on one line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`, blocks, struct types and uncommented literals in binate `9090deeff`)
+### bnfmt's time grows exponentially with the nesting depth of commented function literals and types, and of literals in blocks on one line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`, blocks, struct types and uncommented literals in binate `9090deeff`, commented function types in binate `65e34ee53`)
 
 Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
 - Function literals nested in each other's bodies with a comment in each body: about 3x per level (8 deep
@@ -3212,12 +3212,12 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
   literal's body): about 3x per level (12 deep 0.67 s, 14 deep 6.4 s, 16 deep 57 s; a review's timing).  A
   block's one-line trial prints a literal's body whole (printFuncLit clears inBlockTrial, as a rendering of the
   literal may be kept and reused outside the trial).
-- Function types with a block comment after each `*` and `[` (`* /* c */ func([ /* c */ 2]* /* c */ func(…) int)
-  int`): about 2.4x per level (12 deep 0.95 s, 14 deep 5.2 s, 16 deep 25 s, past 60 s 24 deep).  Without the
-  comments they are linear (32 deep 0.01 s).
+- Struct types nested over lines with a comment in each (`struct {` / `/* c */ a int` / `b struct {` …): about
+  2x per level (18 deep 0.94 s, 20 deep 3.9 s, 22 deep 16 s, timed with a bnfmt built from binate
+  `65e34ee53`; found 2026-12-06 working on this entry).
 The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an element holding a function literal
-keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second and third
-is not looked at yet.  Real code does not nest this deep.
+keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second is not
+looked at yet.  Real code does not nest this deep.
 
 ### bnfmt's time grows with chains nested in call arguments (`gg(a * (b + …), c)`) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-12-04, temp-4, review of binate `226231728`, which made the nests without the call polynomial; pre-existing)
 
