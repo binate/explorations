@@ -3445,7 +3445,8 @@ spelled through an alias is not needed today -- with `type T2 = [K]uint8`, `cons
 constant's dependencies hold the constants an instance's type arguments name in place (lenHeadConstDeps).  So (b)
 would make the alias forms cycles too, and (a) the in-place forms 19.  A generic type's instance at the head
 (`len(GA[[K]uint8]{})` with `type GA[E any] [3]E`) is 19 with the len head chain change, spelled either way, as a
-named type's underlying type (decl.var.type-acyclic).
+named type's underlying type (decl.var.type-acyclic).  A variable already takes (a), before the change and with it:
+`var V = [len(G[[len(V)]int8]())]int{}` is a `[3]int` for both Gs, as is `var V [len(Id[[3][len(V)]int8]())]int`.
 
 ### A generic type declared as its type parameter, at a `len` head, is resolved in full: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
 
@@ -3456,11 +3457,15 @@ the instance is resolved in full.  Fix: at a type parameter, go on along the mat
 instance's scope; test in a `.bn` and a `.bni`.  (The call form, `len(G[[3][K]int8]())` with `func G[T any]()
 GI[T]`, rests on the decision above.)
 
-### A `.bni` constant indexing a literal of a named type that reads it reports "cannot index this type", not the cycle — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
+### A `.bni` constant indexing a literal of a named type that reads it reports "cannot index this type", not the cycle — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
 
 In a `.bni`, `type A [3][K]int` with `const K = len(A{}[0])` reports only "cannot index this type"; the `.bn` form
 reports "cyclic type definition involving `A`".  Not traced: likely the index sees A's placeholder, its underlying
 type not set while K is resolved.  Fix: report the cycle as the `.bn` does; test: the `.bni` program as an error test.
+The len head chain change reaches it in one more form, which reported the cycle before: `type C A`, `type A [3][K]int`,
+`const K = len(C{}) + len(C{}[0])` in a `.bni` (the head of `len(C{})` no longer resolves A in full).  Cause:
+typeBeingBuilt (check_layout_not_built.bn), which the index check asks (valueTypeNotBuilt), knows a batch's types
+being collected and instances being built, not a `.bni`'s types being resolved (BniBuild.TypesResolving).
 
 ### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
