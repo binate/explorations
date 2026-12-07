@@ -1242,7 +1242,7 @@ and relocation are `.Ltmp2`, bnas's `.Ltmp0`.  bnas numbers only the generated l
 `.Ltmp2`).  **Fix:** number generated labels as clang numbers its temporaries, probed against clang where a
 listed one follows unlisted ones (numeric labels, pool entries, `.` labels).
 
-### asm/parse: on arm32 with the object format unknown, some steps take ELF and others reject it — 🔴 OPEN 🟢 LOW (latent: an in-process Parser that never calls SetTargetOs; found 2026-12-07, work-3, closing the temporary-label entry)
+### asm/parse: on arm32 with the object format unknown, some steps take ELF and others reject it — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) 🟢 LOW (latent: an in-process Parser that never calls SetTargetOs; found 2026-12-07, work-3, closing the temporary-label entry)
 
 arm32 has no Mach-O output, and some of asm/parse takes it as ELF before the format is known: objFormatHere
 (undefined_symbol.bn, binate `7635c907e`), a difference in data (parse_data.bn) and the difference checks in
