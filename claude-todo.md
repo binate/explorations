@@ -367,6 +367,13 @@ all five runs.  Still open: conformance int-int (18 shards) is back at its cap, 
 cut at 60 in two of the four runs; unit builder-comp-comp-int (6 shards, 30-min cap) takes 28-30 min, two shards
 cut in one run.
 
+### CI red: conformance 213_len_reads_value_not_held_types pins a 64-bit size and fails every arm32 lane — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; user: "yes (and fix 213)") (found 2026-12-06, work-3, reading CI)
+
+- spec/09-declarations-and-scope/213_len_reads_value_not_held_types (binate `8c0102d00`) prints `len(t.n)`, where
+  `t.n` is a `[sizeof(S)]uint8` and S holds four `int`s, and its `.expected` says `3 32`.  `int` is 32 bits on
+  arm32, so every arm32 conformance lane (LLVM and native, Linux and bare metal) prints `3 16` and fails.
+- Fix: give S fields of a size that is the same on every target (`int32`), so the line reads `3 16` everywhere.
+
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
 - **pkg/binate/format's tests: confirm the lanes no longer time out on the package** -- 🟡 IN PROGRESS (claimed
