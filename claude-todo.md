@@ -3376,7 +3376,7 @@ the generic's declaration, resolved with its type parameters abstract, checks it
 restores, so the argument is read inside the declaration's resolution, reading Box's layout (not traced).  Fix: needs
 investigation; a unit test of both forms.
 
-### An interface value's method at a `len` head needs the whole interface: what its other methods, or its own parameters, read is a false cycle, in some declaration orders — 🔴 OPEN (minor: valid programs rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; the same before that change; pre-existing)
+### An interface value's method at a `len` head needs the whole interface: what its other methods, or its own parameters, read is a false cycle, in some declaration orders — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN (minor: valid programs rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; the same before that change; pre-existing)
 
 With `var iv *I` and `var V [len(iv.M())]int`: `interface I { M() [3]int; N(x [len(V)]int) }` declared first
 compiles, but with N declared before M it is "cyclic type definition involving `I`", and with V declared first and
