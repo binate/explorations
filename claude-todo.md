@@ -1484,6 +1484,17 @@ Notes (2026-12-07, work-3, reading for the fix; no code written):
   bound to something other than a package asks), and read `x.F[i]` as a selector when x is not a package.
   Tests: check unit tests for the accepted forms and the rejected valid program, and a conformance error test.
 
+### Checker: a package-level type qualified by a name the package declares later is reported twice, "undefined" and then "is not a package" — 🔴 OPEN (minor: a duplicate, partly wrong diagnostic; found 2026-12-07, work-7, probing the generic-head qualifier fix; pre-existing: a bnc from binate main `acaf203a6`)
+
+In package main, `type S struct { a int }`, `var y main.S` and then `func main() {}` reports both "undefined: main"
+and "main is not a package" at `main`, and so does a parameter type (`func k(p main.S) {}` before `func main`);
+with `func main` declared first it is "main is not a package" alone.  The declaration's type is resolved while the
+package's declarations are collected, before `main` is bound, and again once it is, and each resolution reports the
+qualifier (errNotPackage) as it finds it then.  The same goes for a generic head (`var y main.Bx[int]`).  Fix: a
+qualifier not bound yet while declarations are collected is resolved on demand (as an unqualified name of the
+package is) or its report waits for collection to end; one report, "main is not a package".  Test: the programs
+above, in both orders, as check unit tests.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
