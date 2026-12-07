@@ -3316,6 +3316,28 @@ samples, under IR-gen's ensureInstantiated and matchInstanceCopy (irgen), with T
 NamedIdentityName under them, and the checker's keepInstanceBody, checkDuplicateDecls and collectDeclNames after.
 Fix: index IR-gen's instances by name (and the checker's remaining per-instance scans) as funcInstance's are.
 
+### IR-gen keeps a generic instance list it copies on every append -- compile time quadratic in a package's instance count — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing)
+
+GenCtx.EmittedInstantiations grows by `slices.Append` (ensureInstantiated, emitInstantiatedMethod), which copies the
+whole list and RefIncs each name, and dropping the old list RefDecs them all.  With the scans by name indexed (the
+instance-scan entry above, work-3's batch), a program naming 12,000 instances of one generic spent about 34% of its
+--emit-llvm time there (a `sample`: 717 of 2,986 samples copying in slices.Append, 280 releasing the old list).
+Fix: hold the names in a vec (amortized Push), with ReplEntry recording a length to truncate to, and the REPL's
+rename / forget paths (gen_repl_shadow.bn, gen_repl_reemit.bn) editing it -- rebuilding EmittedSet on those paths,
+since a same() check cannot see a vec shrunk and grown back in place (CLAUDE.md).
+
+### REPL: a generic function's instance copies keep the names IR-gen gave them before a later entry shadows the generic — 🔴 OPEN (minor: an internal error at the prompt; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing, from reading -- not reproduced)
+
+IR-gen names each checked copy of an instance once (GenCtx.InstanceCopyNames, per Clone) with the generic's name at
+the time, and matches a lookup by that name.  When a later entry shadows the generic (ShadowReplFunc renames it and
+its emitted instances to a hidden name), a lookup of one of its instances not emitted yet uses the hidden name, so a
+copy named before the shadow is not found: "internal error: no checked copy of generic instance".  A copy is named
+when a lookup reaches it, so it takes copies [A, B] with B emitted before the shadow (naming A on the way) and A
+emitted after -- the review's sequence: g[T any]; Box[T] with a method M calling g[T]; `var bi Box[int]` and `var bb
+Box[bool]` (checking g[int], g[bool]); `bi.M()`; `var g int = 5`; `bb.M()`.  Fix: when ShadowReplFunc /
+ShadowReplGenericMethod shadow a generic, drop its copies' names (InstanceCopyNames) and its FuncCopies entry, with
+a REPL test of the sequence.
+
 ### bnfmt's time grows exponentially with the nesting depth of commented function literals and types, and of literals in blocks on one line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`, blocks, struct types and uncommented literals in binate `9090deeff`, commented function types in binate `65e34ee53`)
 
 Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
