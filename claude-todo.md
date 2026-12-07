@@ -1308,7 +1308,7 @@ Spec §7.13.9 `type.layout.func-value` and §10.8 `func.value.repr` give the vta
 docs/abi/03-dispatch-convention.md never names slot 2.  Each mode reads slot 2 of the other's values, so it is part
 of the cross-mode contract.  Fix: the spec and the ABI document state the third slot and what it receives.
 
-### VM: a managed function value built from an extern binding takes no reference to its data word — 🔴 OPEN (suspected: a refcount imbalance when the binding's data word is a VM record; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+### VM: a managed function value built from an extern binding takes no reference to its data word — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (suspected: a refcount imbalance when the binding's data word is a VM record; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
 BC_FUNC_VALUE's extern branch (vm/vm_exec_funcref.bn, taken when LookupFunc misses) copies the binding's VtableAddr
 and DataAddr into the new value with no RefInc, where the VM's own branch RefIncs the shared record for a managed
