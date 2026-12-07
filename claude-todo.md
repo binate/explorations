@@ -644,6 +644,21 @@ could define a same-named local function on demand, and `enterPackageDecl` does 
   255-section limit (macho_sect.bn).
 Fix: an error past each field's range, or (ELF sections) the SHN_XINDEX encoding, as clang writes it.
 
+### bnld's ELF reader does not read extended section numbering: an object of 0xFF00 or more sections is "object has no section headers" — 🔴 OPEN (minor: a valid object rejected with a wrong diagnostic; found 2026-12-07, temp-5, reading the reader for the asm writers' narrow index fields; by reading)
+
+From SHN_LORESERVE (0xFF00) section headers, an ELF object's e_shnum is 0 and section header 0's sh_size holds the
+count; a symbol in a section at index 0xFF00 or past has st_shndx SHN_XINDEX (0xFFFF), its index in the
+SHT_SYMTAB_SHNDX section (a 32-bit word per symbol); and an e_shstrndx of SHN_XINDEX is in section header 0's
+sh_link.  clang writes them (`clang -c` of a file with 65,300 `.section` directives), and so does bnas once the
+writer's narrow-index entry is fixed.  bnld reads none of them: parseObjectBytes (link/parse_elf.bn) takes e_shnum
+as the count and rejects 0 as "object has no section headers"; parseSymbols takes an st_shndx of SHN_XINDEX, which
+is past the count, as undefined (`shndx >= shnum`), which would bind the symbol to another definition or leave it
+unresolved; readDynSymbolNames (libsearch.bn) reads a shared object's e_shnum alone (0: "has no .dynsym").  Fix:
+read the count from section header 0 when e_shnum is 0 (and the string table index from its sh_link when
+e_shstrndx is SHN_XINDEX), and an SHN_XINDEX symbol's index from the SHT_SYMTAB_SHNDX section that links to the
+symbol table; reject an SHN_XINDEX with no such section.  Tests: a unit test reading an object of 0xFEFF
+sections written by asm/elf, and a link of one.
+
 ### asm Mach-O writer: init / fini / preinit arrays are rejected — map them to `__mod_init_func` / `__mod_term_func`? — 🔴 NEEDS DECISION (found 2026-10-15, work-2, review of the section-flags change)
 
 The Mach-O writer (`machoSectionsOk`, pkg/binate/asm/macho/macho_sect.bn) rejects a section named
