@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A bare member of a constant group that repeats an initializer holding a function literal keeps the first member's `iota` in the literal's types: a wrong constant value, silently — 🔴 OPEN MAJOR (wrong code with no diagnostic; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+### A bare member of a constant group that repeats an initializer holding a function literal keeps the first member's `iota` in the literal's types: a wrong constant value, silently — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN MAJOR (wrong code with no diagnostic; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 ```
 const (
