@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### Compiled code calling a bytecode function value silently drops every argument word past the seventh — 🔴 OPEN MAJOR (a silent wrong result; found 2026-12-07, work-3, review of the unstarted-callee release; reproduced)
+### Compiled code calling a bytecode function value silently drops every argument word past the seventh — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) MAJOR (a silent wrong result; found 2026-12-07, work-3, review of the unstarted-callee release; reproduced)
 
 - **Symptom:** native code calling a bytecode `func(a, b, c, d, e, g, h, k int) int` value with 1 .. 8 runs it with
   k = 0: a probe on e2e/xmfuncvalue.sh's host shape (a native-injected fixture calling a VM program's function
