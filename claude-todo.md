@@ -2647,7 +2647,7 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
   interface value's methods count.  Tests: conformance on every backend (raw and managed, a parent's method
   through a child interface, an `@I` outliving its source), a checker test for the object-unsafe case.
 
-### Method values of a type parameter: `f := x.Get` with `x T`, T constrained by an interface declaring Get, is "cannot access field on this type" — 🔴 OPEN (a missing feature; found 2026-12-07, work-6, while adding method values of interface values; pre-existing)
+### Method values of a type parameter: `f := x.Get` with `x T`, T constrained by an interface declaring Get, is "cannot access field on this type" — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a missing feature; found 2026-12-07, work-6, while adding method values of interface values; pre-existing)
 
 - Symptom: in `func call[T Getter](x T) int { var f *func() int = x.Get; return f() }` the method value is
   rejected with "cannot access field on this type", while the call `x.Get()` is accepted.
