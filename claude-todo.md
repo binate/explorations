@@ -115,7 +115,7 @@ reading the predeclared `panic`, is a false "the type of `panic` is needed while
 Fix, as well: enterPackageDecl makes the package of the scope it enters current, leavePackageDecl restores it, and
 those fallbacks run only for the batch's own code.
 
-### At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function of the same name: a compiler panic — 🔴 OPEN MAJOR (an internal compiler panic on valid input; found 2026-12-07, temp-5, review of the fix of "A `len` head inside an imported generic is typed by the importing package's function"; reproduced with a bni whose checker has that fix and with one whose checker does not; pre-existing)
+### At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on valid input; found 2026-12-07, temp-5, review of the fix of "A `len` head inside an imported generic is typed by the importing package's function"; reproduced with a bni whose checker has that fix and with one whose checker does not; pre-existing)
 
 At `bni -repl <module>`, the inputs
 
