@@ -3610,7 +3610,7 @@ The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an eleme
 keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second is not
 looked at yet.  Real code does not nest this deep.
 
-### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
+### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
 
 `type F *func(*func(` … `int)` … `) int` with 1,024 levels, the F of
 conformance/spec/07-types/305_type_depth_nested_syntax.bn (the file takes 13.5 s to format): the time grows about
