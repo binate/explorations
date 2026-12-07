@@ -1081,7 +1081,7 @@ and relocation are `.Ltmp2`, bnas's `.Ltmp0`.  bnas numbers only the generated l
 `.Ltmp2`).  **Fix:** number generated labels as clang numbers its temporaries, probed against clang where a
 listed one follows unlisted ones (numeric labels, pool entries, `.` labels).
 
-### asm/parse: with the object format unknown, `applySymbolAttrs` / `applyVisibilities` take arm32's temporary labels by Mach-O's rule — 🔴 OPEN (found 2026-11-03, work-3, a review of the undefined-name change)
+### asm/parse: with the object format unknown, `applySymbolAttrs` / `applyVisibilities` take arm32's temporary labels by Mach-O's rule — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (found 2026-11-03, work-3, a review of the undefined-name change)
 
 `Finish`'s attribute steps decide whether a name is a temporary label with `asm.IsTemporaryLabel(name,
 p.Asm.ObjFormat)` (parse_symtype.bn `applySymbolAttrs`, parse_visibility.bn `applyVisibilities`).  With the format
