@@ -775,6 +775,24 @@ substituted, or the instance could be given its methods before its fields are re
 (with and without a `type N struct { v int64; p *q.Box[X] }` declared first), as conformance tests with the
 package under the test.
 
+### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
+
+With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` -- declared in main,
+before or after the rest, or imported as `q.Box` --, `var bw Box[X]`, `type X struct { b [K]uint8 }` and `const K =
+16 + len(bw.H(K))` is "constant definition cycle involving `K`".  `len(bw.H(0))` compiles (K is 19), and so does
+`H(K)` when the instance is first built for a pointer field declared before bw (`type N struct { v int64; p
+*q.Box[X] }`), and in a `.bni` (`var BW q.Box[X]`, `const K = 16 + len(BW.H(K))`).  K is first resolved inside
+bw's own type resolution -- the instance's field `sizeof(X)` needs X, whose length is K -- while bw's symbol still
+holds its placeholder.  The by-name walk decides the head from the receiver's type (constMethodHead ->
+methodHeadDecl, check_by_name_results.bn), finds no method on the placeholder, and so takes the constants the call's
+arguments name as K's dependencies: K reads itself.  With `H(0)` that first resolution's length is left without a
+value and redone once bw is typed.  A head needs only the method's result type, which the variable's declared type
+gives without its layout.  Fix: decide the head of a method call on a variable being resolved from its declared type
+expression -- a generic's method entries (genericMethodNamed), a named type's declaration -- not its placeholder;
+then check what the constant's own check does with the call on the placeholder (calleeResult returns no head there,
+and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
+test (the main package's generic and an imported one).
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
