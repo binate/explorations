@@ -1,3 +1,21 @@
+### asm Mach-O: a constant's label difference across atoms (`N = _b - _a`) — DONE (binate `fdf03dd45`, 2026-12-07, work-2; user: "Keep rejecting (Recommended)", landed on "yes, go ahead")
+
+From the x86-64 parser coverage entry (found 2026-10-18): a difference of two labels in one Mach-O section but in
+different atoms was a number only with both labels defined and no fragment boundary between them (clang's rule for
+data), where clang folds any such difference in a constant's definition, an assignment's value -- the labels after
+the use or an alignment between, in `mov eax, offset N`, `[rax + N]` and `.long N`, x86-64 and AArch64 -- and bnas
+rejected it.  binate `fdf03dd45`: fixedDistance folds it in a constant's definition (every architecture) or an
+x86-64 operand unless the object has `.subsections_via_symbols` (a later one sends the input to the second pass,
+which rejects it); decided (user: "Keep rejecting (Recommended)"): under the directive it stays an error where
+clang folds, as the linker may move or drop the atoms.  A difference written in data keeps its rule.
+acrossAtomsResult's number-only rule is data's alone now, so `N = Lc + (_b - _a)` stays an alias, as clang's (a
+review found the first version rejecting it).  Kept differences: `push offset N` is 68 (the 4-byte form decided for
+a later value; clang relaxes to 6a), `[rip + N]` reads N as the displacement, `jmp N` is the Mach-O writer's error
+for an absolute branch, and data under the directive is a pair where clang folds (temp-4's NEEDS DECISION entry);
+`mov eax, offset Lc + (_b - _a)` across an alignment (a written difference, which clang rejects) relocates against
+`_a + 17` where it was `_b + 1`, the same address.  Sweep 36 Mach-O probes: 17 = clang, 2 probe artifacts, the rest
+decided or existing rules.  Tests: TestX64MachOAtoms, TestX64LaterRejects, TestDiffNotFixed.
+
 ### A variable that reads a deferred variable while types are collected loses its own error — DONE (binate `b95356b0c`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN, unclaimed (MINOR: an error lost behind another; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
 
 ```

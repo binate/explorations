@@ -1402,6 +1402,10 @@ apart, which a folded number would not follow -- and writes a SUBTRACTOR + UNSIG
 directive both fold.  Decide: follow clang (fold, as its objects do), or keep the pair (right whatever the linker
 does, but not clang's bytes).  Probes: clang `--target=arm64-apple-macos` and `--target=x86_64-apple-macos` on the
 shapes above.
+Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference across atoms under the directive
+(`N = _b - _a`), which clang folds too, the user chose "Keep rejecting (Recommended)" -- the linker may move or
+drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
+lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
 
 ### asm Mach-O: a literal-pool load of a forward label difference is rejected (`_f: ldr x1, =(_e - _f)` … `_e:`) — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-24, work-2, review of the LC_DATA_IN_CODE change; probed 2026-10-30, temp-5, notes below)
 
@@ -3290,9 +3294,8 @@ do it after the x86-64 TLS operators (plan-tls.md stage 3).**  Also found 2026-1
 immediate-classification fix): (a) encodings that differ from clang's for the same instruction — a jump to a
 known nearby label is always rel32 (`e9` / `0f 8x`) where clang relaxes to rel8 (`eb` / `7x`) (left to
 plan-native-code-placement.md step 12, user 2026-11-11); (b) forms clang accepts that bnas rejects (no wrong
-code): `shl eax, N` (an APX form), a displacement past 32 bits (clang
-keeps the low 32), and a label difference across Mach-O atoms (IN PROGRESS, claimed 2026-12-07,
-work-2).  **aarch64 → ELF is DONE** (`846802a77`): `bnas -target linux-aarch64`
+code): `shl eax, N` (an APX form) and a displacement past 32 bits (clang
+keeps the low 32).  **aarch64 → ELF is DONE** (`846802a77`): `bnas -target linux-aarch64`
 routes aarch64+linux to `elf.WriteAArch64` (the object format now follows the OS
 via `AssembleFile`'s `osName`; `""` keeps the per-arch host default).  The aa64
 text parser also gained the `#:lo12:label` ADD operand (`4dbd8bb4e`), so a

@@ -784,7 +784,7 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
 
 Stage 7 finishes the plan's stages; the multi-byte NOP (binate `96a4dfc14`), notrack (binate `a2c659606`), the
 segment-statement check before a slot (binate `4a23bcb1c`), `[rip + N]` (binate `c480fd5a7`), `jmp N` / `call N`
-to an absolute address (binate `32450983d`, bnld's half `514424dd8`) and a constant whose labels come later
-(binate `87a71744f`) landed after it.  What remains of the series is the x86-64 parser coverage entry in
-claude-todo.md (claimed by work-2): a label difference across Mach-O atoms; and the two questions above (INVLPGB's
-three operands, Mach-O's SIB forms).
+to an absolute address (binate `32450983d`, bnld's half `514424dd8`), a constant whose labels come later (binate
+`87a71744f`) and a constant's label difference across Mach-O atoms (binate `fdf03dd45`) landed after it.  What
+remains of the series is the two questions above (INVLPGB's three operands, Mach-O's SIB forms); the x86-64
+parser coverage entry in claude-todo.md keeps its other findings.
