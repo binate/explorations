@@ -103,6 +103,20 @@ case was found (probes of imported generics' method copies, impl probes, interfa
 batch's functions only for an operand of the batch's own package, in funcNotDefined and calleeResult's other batch
 lookups; a run test with the program above.
 
+### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
+
+A `.bni` of 4,000 links `var A<i> [sizeof(T<i>)]int8` / `type T<i> [len(A<i+1>)]int8` (ending `var A4000
+[3]int8`), imported by a main reading `len(q.A0)`, crashes bnc with SIGSEGV (stack overflow), and so does one whose
+variables' lengths read a type by a `len` head instead (`var A<i> [len(S<i>{})]int8`); the same chains in a `.bn`
+compile and print 3.  stepBniVar (bni_by_name_walk.bn) resolves ahead only the constants and variables its type's
+lengths name (collectTypeExprConstDeps), so a type such a length reads is resolved where finishBniVar resolves the
+type, on demand, in a nested run of the walk (startBniFrame; readyBniValueType for a head, with the `.bni` len head
+type change), whose next variable does the same, one level of recursion per link.  The batch's variable walk
+reads them ahead (check_by_name_vars.bn: collectTypeExprReads, its reads stepped like a type's and a function's).
+Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhead) after its constants and
+variables.
+Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
+
 ### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
 
 `type T2 = [K]uint8` with `const K = 16 + len([3]T2{})` panics bnc with "internal error: a len operand's type
