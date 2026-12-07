@@ -3376,6 +3376,22 @@ the generic's declaration, resolved with its type parameters abstract, checks it
 restores, so the argument is read inside the declaration's resolution, reading Box's layout (not traced).  Fix: needs
 investigation; a unit test of both forms.
 
+### An interface value's method at a `len` head needs the whole interface: what its other methods, or its own parameters, read is a false cycle, in some declaration orders — 🔴 OPEN (minor: valid programs rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; the same before that change; pre-existing)
+
+With `var iv *I` and `var V [len(iv.M())]int`: `interface I { M() [3]int; N(x [len(V)]int) }` declared first
+compiles, but with N declared before M it is "cyclic type definition involving `I`", and with V declared first and
+I last it is "variable type cycle involving `V`"; the constant form (`const K = len(iv.M())`, `N(x [K]int)`, K
+first) compiles.  The head method's own parameter is the same: `M(x *([len(V)]int)) [3]int` with `var V
+[len(iv.M(nil))]int`, and `type T struct { a [len(iv.M(nil))]int }` with `M(x *([sizeof(T)]int8)) [3]int`, are
+cycles, while the same with a function `f` in M's place compiles; so is a generic interface's instance whose other
+method returns a `Box[T]` reading the constant (`const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] {
+M(x int) [3]T; N() Box[T] }`, `type Box[T any] struct { a [K]T }`).  The head needs the function's one result,
+and the variable's type (spec decl.var.type-acyclic), and a signature needs only a named type's declaration (the
+user's decision of 2026-11-01, in "A type whose array length reads a variable of that type"): readying the
+interface for the call (readyIfaceMembers, check/check_member_read_iface.bn) collects all its methods' signatures.
+Fix: resolve the called method's result alone, as a function's is (definingFuncResult), in the walk
+(methodHeadDecl) and the head (calleeResult); unit tests of each form, both orders.
+
 ### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type T struct { a [len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, is "cyclic type definition
@@ -3503,6 +3519,10 @@ With `type T struct { z int }` and `func (t T) m(x int) [3]int`:
 - With `func (t T) m(y [len(W)]int) [3]int` and `var pp **T`, `var W [len(pp.m([3]int{}))]int` reports "cannot
   access field on this type" at `pp.m`, where the constant's form says the receiver is looked through one pointer
   level only.
+- With `var iv *I` and `interface I { M(o Self, x int) [3]int }`, `const K = len(iv.M(nil, K))` reports the error
+  for a method whose signature names Self called through a value, and "constant definition cycle involving `K`";
+  the variable form (`var V [len(iv.M(nil, len(V)))]int`) reports only the first (found 2026-12-07, work-1, review
+  of the interface-method `len` head change).
 Fix (to design): no cycle report from a dependency the value's own error already accounts for, and the
 pointer-level message for a method selected through `**T` wherever it is read.  Test: none yet.
 
