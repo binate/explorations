@@ -1221,6 +1221,16 @@ loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, e
 - the general `slices.Append` sweep (one more site, 2026-12-07: check's `byNameReads.addOf` appends to five lists
   per read, so the by-name walk's scan of a declaration that reads N names is O(N²)).
 
+### asm: arm32 with a Mach-O target OS parses as Mach-O, which no writer takes — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-3's review of the arm32 unknown-format change; pre-existing)
+
+`UseMachoFor(arch, "darwin" / "macos")` is true for any arch, so `AssembleFile(…, "arm32", "darwin")` (bnas with
+arm32 and a darwin target) parses arm32 as Mach-O.  Parts of asm/parse take arm32 as ELF whatever the format (the
+difference checks in expr_diff.bn, parse_data.bn's data values), others go by the Mach-O format (`.type` rejected
+as "is an ELF directive", `.private_extern` and `.data_region` taken), and the run fails only at the writer ("no
+Mach-O writer for arm32") unless a directive's error comes first.  Fix: reject arm32 with a Mach-O OS up front
+(UseMachoFor / AssembleFile, and parse_arch.bn where a `.arch arm` meets a Mach-O format set before it), so arm32
+never carries Mach-O; a test of each.
+
 ### asm arm32: clang's messages bnas does not give yet -- 🔴 OPEN, unclaimed (LOW; recorded 2026-11-09, work-2, through the arm32 ISA plan, done/plan-asm-arm32-isa.md)
 
 bnas assembles the arm32 instructions clang takes (stages 1-4 of the ISA plan) with clang's encodings and, where
