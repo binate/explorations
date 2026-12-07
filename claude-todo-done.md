@@ -1,3 +1,17 @@
+### interp's unit tests run programs whose check failed: loadSelfContained ignores the checker's errors — DONE (binate `3a8d03ffb`, 2026-11-24, by another session; moved 2026-12-07, work-3, found fixed while picking it up; found 2026-11-04, temp-5, the Self-is-the-receiver change)
+
+`loadSelfContainedNoInit` (pkg/binate/interp/runfunc_typed_test.bn) runs `c.CheckPackage` and goes on to IR-gen and
+lower the program whatever the checker reported; so do init_test.bn's and wrap_test.bn's loaders (53 uses of
+loadSelfContained alone).  TestInterpCallIfaceMethodSelfRejected kept passing with its impl rejected ("type B does
+not implement Eqer (method `equal` has wrong signature)") once `Self` became the receiver type, because the call it
+checks is refused before the impl matters.  Fix: the loaders fail the test on a check error (return the errors, or a
+nil Interp that each caller reports), and every interp test whose program does not check is corrected.
+
+Fixed by binate `3a8d03ffb` ("tests: a program a test IR-generates is checked first, stopping on an error",
+2026-11-24): interp's loaders -- loadSelfContainedNoInit (runfunc_typed_test.bn), init_test.bn's and wrap_test.bn's
+-- check through mustCheckPackage (must_check_test.bn), whose stopOnCheckErrors prints the first check error and
+stops the run, so no interp test runs a program that does not check.  The entry was left open; moved 2026-12-07.
+
 ### asm/parse: with the object format unknown, `applySymbolAttrs` / `applyVisibilities` take arm32's temporary labels by Mach-O's rule — NOT REACHABLE AS FILED (closed 2026-12-07, work-3, self-drive batch; found 2026-11-03, work-3, a review of the undefined-name change)
 
 `Finish`'s attribute steps decide whether a name is a temporary label with `asm.IsTemporaryLabel(name,
