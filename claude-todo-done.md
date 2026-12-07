@@ -1,3 +1,15 @@
+### asm x64: a jump, call or Jcc to an absolute address (jmp 0x1000) — DONE (binate `32450983d`, 2026-12-06, work-2; user: "wait 8 minutes, then land, then continue")
+
+From the x86-64 parser coverage entry (found 2026-10-18): clang rejects `jmp N` / `call N` / `jcc N` (numbers and
+`.set` constants); GNU as takes them as R_X86_64_PC32 against no symbol (r_sym 0), addend N - 4.  Decided 2026-12-06
+(user: "yes"): follow GNU as, in two commits.  binate `32450983d`, the assembler's: asm.AddAbsFixup (a fixup
+against no symbol, Relocation.Symbol -1), the ELF writer's r_sym 0, a Mach-O error ("no Mach-O relocation for a
+branch to an absolute address"), ctrl.JmpAbs / CallAbs / JccAbs and sys.XbeginAbs, and the parser taking a number, a
+constant or a label difference as the target of jmp, call, jcc and xbegin (loop / jrcxz keep rejecting one, as both
+tools do).  A fixup slot reused after a dropped fixup now clears Keep and Abs.  Sweep: 92 of 99 lines = GNU as, the
+rest existing rules or kept errors; a forward label difference stays an error (the "constants whose labels come
+later" item).  bnld's half, resolving r_sym 0, is still open in the todo file.
+
 ### VM: a non-capturing function value has a data word, where the layout says it is null — DONE (docs `434d1ea`, binate `acaf203a6`, 2026-12-06, work-7; decided (b), user: "(b) sounds fine, though mentioning what are implementation details in the spec seems suspect. Ultimately, the optimizer can do whatever it wants, as long as the program behaves correctly."; a raw copy: "Defined: stays valid (Recommended)"; landing: "yes")
 
 The bytecode VM gives a non-capturing function value (a named function's, a generic instance's, a non-capturing

@@ -2976,13 +2976,10 @@ Found 2026-11-23 (review of plan-asm-x64-isa.md stage 3c), no wrong code: an unk
 reports "unexpected token after the instruction's operands", not "unknown instruction" (`extrq xmm0, 1, 2`,
 `pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change): `fs {disp32} notrack`, prefixes
 alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
-`jmp N` / `call N` / `jcc N` to an absolute address (found 2026-10-18, re-surveyed 2026-12-04): clang rejects them
-(numbers and `.set` constants, ELF and Mach-O); GNU as takes a number as R_X86_64_PC32 against no symbol (r_sym 0),
-addend N - 4, a branch to address N.  Taking it, as the standing rule (follow GNU as where clang lacks a form)
-points, needs a relocation with no symbol in asm (every asm.Relocation names one), the ELF writer writing r_sym 0,
-an error on Mach-O, and bnld resolving an r_sym 0 relocation (nothing handles the null symbol).  Decided
-2026-12-06 (user: "yes"): follow GNU as, in two commits (asm + the ELF writer, Mach-O an error; then bnld
-resolving r_sym 0).  IN PROGRESS (claimed 2026-12-06, work-2).
+`jmp N` / `call N` / `jcc N` to an absolute address, bnld's half: bnas writes such a branch as GNU as does (binate
+`32450983d`: R_X86_64_PC32 against r_sym 0, addend N - 4), and bnld does not resolve a relocation against the null
+symbol yet.  Resolve it as the absolute value 0 plus the addend, with a test linking bnas's `jmp 0x1000`.  Decided
+2026-12-06 (user: "yes"): follow GNU as, in two commits.  IN PROGRESS (claimed 2026-12-06, work-2).
 
 ## bnld (self-hosted linker)
 
