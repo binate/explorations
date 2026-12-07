@@ -541,7 +541,8 @@ builds), and the single-VM unit lanes skip pkg/binate/format's 14 deep-nest test
 single VM locally (two builder-comp-comp-int shards were cut in unit run 47378743851 with 755 s and 635 s of
 format).  Open: confirm on the next completed unit and conformance runs, then close this entry.  Each int-int
 conformance test's 5-8 s is nearly all the outer bni loading cmd/bni; one outer bni running many tests would remove
-that cost, where more shards only spread it (raised with the user 2026-12-07).
+that cost, where more shards only spread it: plan-int-int-fork-server.md (user, 2026-12-07: "3: yes" to writing up
+the design and its cost; awaiting a decision).
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
