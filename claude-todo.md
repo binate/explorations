@@ -202,6 +202,18 @@ Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhe
 variables.
 Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
 
+### The checker panics on a field's function-value type whose result's length calls a generic function's instance reading the type's size — 🔴 OPEN MAJOR (an internal compiler panic; found 2026-12-07, work-1, review of the walked-type layout wait; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`type R struct { p P }`, `type P struct { b *Box[R]; f *func() [len(mk[R]())]int8 }`, `func mk[T any]()
+[sizeof(T)]int8 { ... }`, `type Box[X any] struct { pad [sizeof(X)]uint8 }` panics bnc with "internal error: a len
+operand's type differs from its head's" (drainLenChecks, check/check_len_head.bn).  With `var v [sizeof(R)]int`
+declared first it is "cyclic type definition involving `R`" instead, as is `type R struct { f *func()
+[len(mk[R]())]int8 }` alone; whether such a program is a cycle is the NEEDS DECISION entry "A member read is a
+cycle when another member of its type depends on the reader"; either way the check must not panic.  Likely (not
+traced): the head's instance mk[R] is formed while R is collected, its result's length read against R's layout not
+built, and the operand's later check, with R built, types it otherwise.  Fix: needs investigation; the program as a
+conformance test.
+
 ### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🟡 IN PROGRESS (claimed 2026-12-07, work-5 / temp-5) MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
 
 `type T2 = [K]uint8` with `const K = 16 + len([3]T2{})` panics bnc with "internal error: a len operand's type
@@ -654,6 +666,13 @@ so whether these programs are valid is not decided.  Decide: such cycles judged 
 a conformance error test), or per member (a struct's fields and an interface's methods resolved one at a time on
 demand, with tests).
 
+A pointer's target is read the same way (found 2026-12-07, work-1, review of the walked-type layout wait): `type P
+struct { b *Box[R]; q *([sizeof(Box[R])]int8) }`, with `type R struct { p P }` and `type Box[X any] struct { pad
+[sizeof(X)]uint8 }`, is a cycle; so is `type R struct { f *([len(mk[R]())]int8) }` with `func mk[T any]()
+[sizeof(T)]int8` -- R's layout needs only that f is a pointer, but f's type needs its length.  With Box[R] in a field
+beside a function-value form, the checker panics (the MAJOR entry "The checker panics on a field's function-value
+type whose result's length calls a generic function's instance").
+
 ### An imported generic impl's instance error loses its instance when two packages form the instance — 🔴 OPEN (minor: an error without its "(in the impl for …, instantiated at …)" context; found 2026-11-11, temp-5, review of the repeated-interface check; reproduced with a compiler built from binate `d172aa052`; pre-existing)
 
 With `impl *Wrap[K] : Sized[K]` in a `.bni` (Sized's method `Put(x [sizeof(T)]uint8)`, Wrap's `Put(x [sizeof(K) +
@@ -674,6 +693,11 @@ struct with `[0]uint8` (`n.p = &x`, x an A[int], is "cannot assign *struct { a [
 [0]uint8; t int }").  A generic alias's target is resolved for its arguments (instantiateGenericAlias) in no layout
 frame that can wait, unlike a generic type's instance (check/check_layout_wait.bn).  Fix: let the alias target's
 resolution wait as an instance's build does, and be resolved again once the layout is built, with a unit test.
+
+A generic alias of an array type reading the size of a type being walked is the same (found 2026-12-07, work-1):
+`type Al[X any] = [sizeof(R)]X`, with `var v [sizeof(R)]int`, `type R struct { p P }` and `type P struct { b
+*Al[int] }`, is "cyclic type definition involving `R` (in Al[int] ...)"; a generic struct type in Al's place
+compiles, its instance waiting for R's walk.
 
 ### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the fix of "A `len` head inside an imported generic is typed by the importing package's function"); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
 
@@ -3405,6 +3429,25 @@ user's decision of 2026-11-01, in "A type whose array length reads a variable of
 interface for the call (readyIfaceMembers, check/check_member_read_iface.bn) collects all its methods' signatures.
 Fix: resolve the called method's result alone, as a function's is (definingFuncResult), in the walk
 (methodHeadDecl) and the head (calleeResult); unit tests of each form, both orders.
+
+### Does `iota` in a non-grouped local constant inside a group member's function literal take the member's iota? — 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
+
+In `const ( A = len(func() [2]int { var r [2]int; const Z = len([1 - iota]int{}); _ = Z; return r }()); B; C )`,
+the local `const Z` takes the enclosing member's iota: the program is "array length must be non-negative" at C,
+whose iota is 2.  Spec decl.const.iota: iota is recognized "only inside a grouped const block; referencing it
+anywhere else (including a single non-grouped `const X = iota`) is an `undefined: iota` error".  Z's declaration is
+not grouped, but it is written inside a grouped block's member.  Decide: undefined (a non-grouped constant has no
+iota, wherever it is written), or the enclosing member's (as now); say so in decl.const.iota, with a conformance
+test either way.
+
+### A bare constant member's own generic instance names the explicit member's text as where it is instantiated — 🔴 OPEN (minor: a misleading diagnostic; found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
+
+With `type Box[X any] struct { a X; pad [2 - sizeof(X) / 8]int8 }` and `const ( A = len(func() [iota + 1]int { var
+b Box[[iota + 1]int]; return b.a }()); B; C )`, the check reports "array length is too large (in Box[[3]int],
+instantiated at <A's line>:42)": the instance is C's (iota 2).  Likely (not traced): its naming position is the
+copy's node, which keeps the explicit member's position (ast.CloneExpr), and claimErrors moves only an error's own
+position to the member.  Fix: an instance first named in a bare member's copy is named at the member (the naming's
+position claimed as the error's is, check/check_const_bare.bn), with a unit test.
 
 ### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
