@@ -1025,7 +1025,13 @@ weight (`a4839eb61`); dead-phi elimination's worklist and LICM per loop (`764d5c
 elimination's per-function context (`b3737f3e6`).  Open, measured with N
 loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in its own loop:
 - at -O1, native 0.25 / 0.56 / 1.20 s at 4,000 / 8,000 / 16,000 loops since `764d5c5b8` (13.1 s at 16,000
-  before `a4839eb61`), about 2.1x per doubling; not profiled since;
+  before `a4839eb61`), about 2.1x per doubling.  Profiled 2026-12-07 at 16,000: the largest term is the native
+  allocator's liveness (livenessFixpoint, ~22% of samples): LiveIn / LiveOut are dense bitsets over Globals
+  (every value upward-exposed in some block) for every block, so a sweep is O(blocks x globals) in time and
+  memory -- at 16,000 loops ~48,000 blocks x ~32,000 globals, ~380 MB of bits.  Sparse liveness (per value, a
+  backward walk from its uses to its def; or per-block sets of the ids actually live) would be linear in the
+  live ranges' total size, but it changes how LivenessInfo answers IsLiveIn / IsLiveOut / LiveInIDs /
+  LiveOutIDs for every pass that asks: a design question (the allocation, and the output, stay the same);
 - at -O0, native 0.82 / 2.33 s at 8,000 / 16,000 loops: PlanFrame's alloca sharing (placeSharedAllocas ->
   planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
   slot assignment by live interval would be linear-ish but lays the frame out differently, so the output
