@@ -681,7 +681,7 @@ could define a same-named local function on demand, and `enterPackageDecl` does 
   255-section limit (macho_sect.bn).
 Fix: an error past each field's range, or (ELF sections) the SHN_XINDEX encoding, as clang writes it.
 
-### bnld's ELF reader does not read extended section numbering: an object of 0xFF00 or more sections is "object has no section headers" — 🔴 OPEN (minor: a valid object rejected with a wrong diagnostic; found 2026-12-07, temp-5, reading the reader for the asm writers' narrow index fields; by reading)
+### bnld's ELF reader does not read extended section numbering: an object of 0xFF00 or more sections is "object has no section headers" — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a valid object rejected with a wrong diagnostic; found 2026-12-07, temp-5, reading the reader for the asm writers' narrow index fields; by reading)
 
 From SHN_LORESERVE (0xFF00) section headers, an ELF object's e_shnum is 0 and section header 0's sh_size holds the
 count; a symbol in a section at index 0xFF00 or past has st_shndx SHN_XINDEX (0xFFFF), its index in the
