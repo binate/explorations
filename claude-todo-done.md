@@ -1,3 +1,24 @@
+### asm x64: a constant whose labels come later (`N = lb - la` above `la:`) — DONE (binate `87a71744f`, 2026-12-07, work-2; user: "GNU as: 4-byte (Recommended)", "Reject it (Recommended)", landed on "yes")
+
+From the x86-64 parser coverage entry (found 2026-10-18): a label difference whose labels come after the instruction,
+written in an operand or a constant it decided, was rejected ("size depends on its values").  clang and GNU as take
+every such form and differ only in an immediate with a one-byte form: clang relaxes 83 to 81, GNU as takes the
+4-byte form (the accumulator's where there is one).  Decided 2026-12-07 (user: "GNU as: 4-byte (Recommended)"), and
+`[rip + X]` with X later an error (user: "Reject it (Recommended)"): GNU as and clang relocate it as an absolute
+address, where GNU as reads a known one as the displacement.  binate `87a71744f`: Parser.LaterReads counts each read
+of a later location (a pending value; on a second pass a read of the first pass's layout or an external symbol in a
+difference; a constant or alias whose definition did one, ConstLater), and an x86-64 operand during whose parse it
+grows takes the size a value not known yet takes: a full-width immediate (x64.Operand.ImmFull: the ALU group, IMUL,
+PUSH, a shift by 1, a 64-bit MOV; a symbol's too, which takes the accumulator form, as GNU as) or a 32-bit
+displacement.  A pending constant is a label-difference constant unless a symbol stands beside it.  Kept
+differences: `offset x + (lb - la)` on EAX is 05 with the labels after it and 81 (clang's, for a known symbol) with
+them before; a later `call` / `xbegin` target is R_X86_64_PC32 where GNU as writes PLT32; `offset ext - la + lb`
+assembles (bnas's reassociation, which both tools reject there); a constant defined after its use stays an error
+(expr.bn's rule; both tools take it).  A review and two re-checks found, all fixed before landing: the mark lost
+through a symbol's addend, a symbol beside a pending value dropped on the first pass, an alias with a later addend
+reported as moved, an alias's use not counted.  Sweep 127 probe lines, 101 = GNU as, 11 = clang (existing
+readings), the rest decided or existing rules; 25 revert checks.
+
 ### VM: a managed function value built from an extern binding takes no reference to its data word — DONE (binate `c15740c98`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (suspected: a refcount imbalance when the binding's data word is a VM record; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
 BC_FUNC_VALUE's extern branch (vm/vm_exec_funcref.bn, taken when LookupFunc misses) copies the binding's VtableAddr
