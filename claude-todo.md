@@ -90,6 +90,22 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A bare member of a constant group that repeats an initializer holding a function literal keeps the first member's `iota` in the literal's types: a wrong constant value, silently — 🔴 OPEN MAJOR (wrong code with no diagnostic; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+```
+const (
+	A = len(func() [iota + 1]int { var r [iota + 1]int; return r }())
+	B
+	C
+)
+```
+gives A, B and C all 1, and `var x [B]int` has length 1; B should be 2 and C 3, as `len([iota + 1]int{})` gives
+in the same position (1, 2).  A bare member repeats the previous spec's initializer with `iota` incremented, each
+member checked with its own copy (RepeatedInit); likely, the copies share the literal's declaration (its DeclRef and
+the signature's type expressions), so its result type is resolved once, at the first member's `iota` (not traced).
+Fix: give each member's copy a declaration of its own for a function literal in it, or resolve the literal's
+signature per copy; a run test printing A, B and C, and a unit test of the values.
+
 ### A `len` head inside an imported generic is typed by the importing package's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-06, temp-5, review of the instance-derivation head change; reproduced with a compiler built from binate main `a4839eb61`; pre-existing)
 
 With `q.bni` declaring `func f(x int) [3]int` and `type Box[X any] struct { a [len(f(1))]X }`, a main package with
@@ -3277,6 +3293,16 @@ constant's value stop where its evaluation would (a call outside a `len` operand
 poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
 decl.var.type-acyclic and type.named).  Test: the program above as an error test.
 
+### In a generic type's declaration, what a `len` operand's head does not need is read at once: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`type Box[T any] struct { a [len(f(len(Box[T]{}.a)))]T }`, with `func f(n int) [3]int`, is "cyclic type definition
+involving `Box`", with an instance of it or none; the same declaration of a non-generic `S` compiles, its length 3.
+The length needs only f's result (spec decl.var.type-acyclic): the call's argument is checked later
+(check/check_len_head.bn).  A function literal's head whose parameter's type reads `Box[T]{}.a` is the same.  Likely,
+the generic's declaration, resolved with its type parameters abstract, checks its queued operands in a state it then
+restores, so the argument is read inside the declaration's resolution, reading Box's layout (not traced).  Fix: needs
+investigation; a unit test of both forms.
+
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 `type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
@@ -3287,6 +3313,15 @@ resolves f0's result type where its length is checked (definingFuncResult), whic
 frames per link.  Fix (needs investigation): resolve such a chain without recursion inside a build too.  Test: none
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
+
+### A chain of variables through function-literal `len` heads crashes the checker at under 1,000 links — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`var V0 [len(func() [len(V1)]int { var r [len(V1)]int; return r }())]int`, then V1 reading V2 the same way, ...,
+ending in `var VN [3]int`, compiles at 500 links and crashes bnc at 1,000 (SIGSEGV, rc 139); the same chain through
+named functions (`func f0() [len(V1)]int`) compiles at 20,000, as the by-name walk resolves a named function's result
+ahead (readResult).  For a function literal's head the walk stops (collectLenHeadReads,
+check/check_by_name_reads.bn), so each link's head is resolved inside the one before.  Fix: the walk reads what a
+called function literal's one result reads (the call's head), as it reads a named function's; a deep unit test.
 
 ### A chain of constants each naming the next only as an index key of a literal of a named array type crashes the checker — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-5, review of binate `24da9995b`; pre-existing)
 
