@@ -90,6 +90,23 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### Compiled code calling a bytecode function value silently drops every argument word past the seventh — 🔴 OPEN MAJOR (a silent wrong result; found 2026-12-07, work-3, review of the unstarted-callee release; reproduced)
+
+- **Symptom:** native code calling a bytecode `func(a, b, c, d, e, g, h, k int) int` value with 1 .. 8 runs it with
+  k = 0: a probe on e2e/xmfuncvalue.sh's host shape (a native-injected fixture calling a VM program's function
+  value; macOS aa64, LLVM) printed 28 where `a + ... + h + k * 100` is 828.  Nothing fails.
+- **Cause:** a VM function value's vtable call slot is TrampolineScalar / TrampolineScalar64 / TrampolineAggregate
+  (ensureHandle, pkg/binate/vm/vm_funcvalue_handle.bn), each taking `data, a0 .. a6`; closureArgv copies those
+  seven into argv (zero past them) and execFunc copies argv into the callee's parameter registers, so a callee
+  whose user arguments take more than seven words (a 64-bit scalar is two on a 32-bit host; an aggregate is one,
+  its address) reads 0 for the rest.  TrampolineScalar's comment states the 7-argument shape; the other
+  direction, a VM caller of an extern, fails loud past it (binate `17cfc16b`), this one does not.
+- **Fix:** carry every argument: e.g. trampolines that also take the caller's stack-passed words (a0 .. aN read
+  per the ABI, as the a0 .. a6 already are, copying only the callee's NumParamSlots), or a compiled caller of a
+  function value passing its arguments packed (the vtable's call_packed slot); at the least, fail loud in the
+  trampoline when the callee's user argument words exceed what it carries.  Test: the probe as an
+  e2e/xmfuncvalue.sh case, eight and more words, with a 64-bit scalar on the 32-bit lanes.
+
 ### bnfmt deletes or moves a comment in a nested builtin's type-argument list — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter deleting a comment; found 2026-12-07, temp-4, review of the builtin item-depth change; main the same)
 
 - `var vtop T = cast(V,` / `T{same(` / `cast(X[/* c2 */ C,` / `C], v), s)})`: main's bnfmt prints `cast(X[C,
