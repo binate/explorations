@@ -310,6 +310,11 @@ Through a named type too (found 2026-12-07, temp-5, a review of the len head cha
 (K is 19), and a long chain of named array types whose lengths read the next type's variable (`type A0
 [len(V0)]int8` with `var V0 A1`, ...) overflows the stack at 5000 links.
 
+And a variable typed by its initializer's head through a generic (found 2026-12-07, temp-5, a review of the len head
+chain change; the same before it): `var V = [len(GA[int]{})]int{}` with `type GA[E any] [3][len(V)]E` is "cyclic type
+definition involving `GA`", whichever is declared first, and the same with a call's head; V is a `[3]int`.  With a
+named type for GA (`type S [3][len(V)]int`), or V declared `[len(GA[int]{})]int`, it is accepted.
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
