@@ -1511,6 +1511,13 @@ Also (found 2026-12-04, temp-5, review of binate `7155cbe31`; the same on its pa
 `len` head that needs only its result type, is undefined while its signature is resolved (bniFuncOnDemand), as G is
 in the first bullet.
 
+The same with no constant (found 2026-12-07, work-7, a review of the `.bni` variable read-ahead change; on
+main before it too): a `.bni` cycle through a `len` head adds "array length must be a constant integer" for
+each type in it -- `type T [len(U{})]int8; type U [len(T{})]int8` is three errors, `type T [len(A)]int8; var A
+[len(T{})]int8` two, the "cyclic type definition involving `T`" and one length error -- where the same cycle in a
+`.bn`, and the `sizeof` form in a `.bni`, report the cycle once.  TestBniVarLenHeadCycle (check) pins only that
+the cycle is reported.
+
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN, BACK-BURNERED (work-3's self-drive batch, 2026-12-07: larger than self-contained; notes below) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
 A compiled caller hands a VM function value an argument the callee owns (a struct holding a managed reference: a
@@ -1581,6 +1588,28 @@ qualifier (errNotPackage) as it finds it then.  The same goes for a generic head
 qualifier not bound yet while declarations are collected is resolved on demand (as an unqualified name of the
 package is) or its report waits for collection to end; one report, "main is not a package".  Test: the programs
 above, in both orders, as check unit tests.
+
+### A generic interface's duplicate parent is reported for each instance as well as at its declaration — 🔴 OPEN (minor: a repeated diagnostic; found 2026-12-07, work-7, a review of the interface method-clash change; on main before it too)
+
+With `interface PG[U any] { Get() U }`, `interface V[T any] : PG[T], PG[T] {}`, `var a *V[int]` and `var b
+*V[bool]` report "duplicate parent interface" three times at the second parent, naming `PG[T]`, `PG[int]` and
+`PG[bool]`: resolveInterfaceParents (check/check_iface_extends.bn) names the parent by ifaceShownName(p), the
+instance's, so an instance's report is not the generic's and neither drops it.  The extension-cycle errors there
+name a parent the same way.  Fix: name the parent as written (TypeExprLabel of the clause's type expression),
+which is the same in the generic and in every instance's copy of its declaration, so an instance's report is the
+generic's (contextualizeInstanceErrors when the generic's check comes first, addCoveringError when it comes after,
+as the method-clash report does), and a duplicate only some instances make (`interface V[T, U any] : PG[T],
+PG[U] {}` as `V[int, int]`) is named by its instance context.  Test: the program above, one error naming `PG[T]`,
+and the two-parameter form, one error naming `V[int, int]` in its context.
+
+### A generic head with two type arguments and an undefined qualifier is reported as no generic head — 🔴 OPEN (minor: a misleading diagnostic, and the REPL does not wait; found 2026-12-07, work-7, a review of the generic head qualifier change; on main before it too)
+
+`var g = nosuch.Bx[int, bool].get` reports only "generic instantiation requires a generic function head": the
+selector's qualifier `nosuch` is never reported, where `nosuch.Bx[int].get` reports "undefined: nosuch", and at
+the REPL the declaration fails where it would wait for `nosuch`.  The two-argument form is read as an
+instantiation of a function, whose head is checked for being a generic function before its qualifier is
+resolved.  Fix: resolve the head's qualifier first, reporting it (or waiting for it at the prompt) as the
+one-argument form does.  Test: the declaration, one error "undefined: nosuch", in a file and at the prompt.
 
 ## Performance
 
