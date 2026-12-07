@@ -1,3 +1,26 @@
+### asm x64: `call A` / `jmp A` to an alias `A = x + 4` is R_X86_64_PC32 where clang's is PLT32 — DECIDED: keep PC32 (2026-12-07; user: "go with your rec") (found 2026-11-11, work-2, the review of TLS stage 3d2)
+With `A = x + 4`, `call A` (and `jmp A`) assembles to clang's bytes and addend, but its relocation is
+R_X86_64_PC32 x where clang's is R_X86_64_PLT32 x: clang makes a branch to a target written as a lone
+name a PLT reference, the alias's addend riding along, while a written `call x + 4` is PC32 in both.
+In a PIE or `-shared` link against an external x the PC32 one can fail to link (or need a text
+relocation) where clang's object links.  Likely cause: `parseX64Target` (`pkg/binate/asm/parse/x64_instr.bn`)
+and the ELF writer decide "plain" from the resolved addend, not from whether the target was written as
+one name.  Fix: carry "written as one name" to the branch's fixup, so an alias's addend goes with a
+PLT32.  Found by the review of the x64 memory-symbol change (TLS stage 3d2), not caused by it: bnas
+before it does the same.
+
+Decision needed (2026-12-07, work-3): bnas emits PC32 here on purpose -- binate `9e2c7e695` (2026-10-03, before this
+entry) says so in elfRelocType's comment: clang's PLT32 `ext+4` for `call E` (`E = ext + 8`) sends a call through
+the PLT to the stub plus 4 wherever ext is preemptible (a `-shared` link), so it links and jumps into the middle of
+the stub; PC32 makes the linker reject the reference instead ("recompile with -fPIC").  In an executable both reach
+ext + 4.  Options: (a) keep PC32 -- a link error over a silent misroute (recommended); (b) match clang's PLT32,
+for objects that link wherever clang's do.  Under (a) this entry moves to done as decided.
+
+Decided 2026-12-07 (user: "go with your rec", option (a)): bnas keeps R_X86_64_PC32 for a branch to an alias
+with an addend.  Where the target can be preempted (a `-shared` link), the linker rejects PC32 ("recompile with
+-fPIC"), while clang's PLT32 links and sends the call to the PLT stub plus the addend; in an executable both reach
+the target plus the addend.  elfRelocType's comment (binate `9e2c7e695`) records why; nothing to change.
+
 ### The inliner never inlines a call emitted by bare local name -- the struct equality helpers and the dtor helper calls — DONE (binate `f50034f7b`, 2026-12-07, work-3, self-drive batch) (found 2026-11-03, work-3, review of the struct-equality helper)
 
 irbuild.EmitCallLocal stores the callee's bare name (`__eq_<type>`, irutil.MsElemsDtorName, DtorNameForType) in the
