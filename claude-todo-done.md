@@ -1,3 +1,26 @@
+### VM: a non-capturing function value has a data word, where the layout says it is null — DONE (docs `434d1ea`, binate `acaf203a6`, 2026-12-06, work-7; decided (b), user: "(b) sounds fine, though mentioning what are implementation details in the spec seems suspect. Ultimately, the optimizer can do whatever it wants, as long as the program behaves correctly."; a raw copy: "Defined: stays valid (Recommended)"; landing: "yes")
+
+The bytecode VM gives a non-capturing function value (a named function's, a generic instance's, a non-capturing
+literal's) its shared per-function record as the data word, where compiled code gives a null one, and spec §7.13.9
+`type.layout.func-value` said null.  The VM's word is what cross-mode calls need: compiled code calls a function
+value as `vtable.call(data, args...)`, and a VM function's trampoline finds the bytecode function from the data word
+alone.  So the spec gives the contract, not compiled code's choice.
+
+docs `434d1ea`: §7.13.9 and §10.8 leave a non-capturing value's data word unspecified, the cross-mode contract being
+the layout, the call through `vtable.call` with the data word first and the refcount discipline on a non-null word;
+§10.9 `func.lit.noncapturing` has such a value, and any raw copy of it, stay valid for the program's run, an
+exception §18.7 `mem.raw-uaf` names; §21.5 lists the word as an unspecified value, and §7.13's Latitude list,
+§21.3, §2.4 and §19.3 name it, §19.5 `exec.divergence` among five kinds of cross-mode difference.
+
+binate `acaf203a6`: bnlint's two function-value rules (lint/bitcast_func_lit.bn, lint/func_value_escape.bn) give the
+new rule as their reason; irgen, check and irbuild comments call the null word compiled code's; six conformance
+tests (339, 513, 588, 880, spec/10-functions 083 and 098) no longer describe the word as null; and
+conformance/spec/18-memory/153_raw_copy_noncapturing_func_stays_valid calls raw copies of a function reference, a
+generic instance and a non-capturing literal after each one's managed source is released (by a call returning, a
+statement ending, a reassignment, a box's release).  Validated on the VM, native aa64 and LLVM.  The review filed
+three entries in claude-todo.md: the vtable's `call_packed` slot missing from the spec, a VM closure's -1
+destructor sentinel (suspected MAJOR) and the VM extern branch's missing RefInc.
+
 ### bnfmt's time grew about as d^5 with operands in parentheses nested at the right of operators — DONE (binate `226231728`, 2026-12-06, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 4 minutes, then land") (found 2026-11-23, temp-4, timing the kept-`(` comment change)
 
 binate `226231728`: a chain's measures of an operand (operandAt, from binarySingleFits and binOperandWidth) read

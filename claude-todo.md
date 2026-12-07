@@ -1292,30 +1292,6 @@ as a receiver that is not a type of this package ("method receiver must be a nam
 without resolving its qualifier -- so it never parks at the REPL.  Test: a check unit test of the three receivers,
 in a file and at the prompt.
 
-### VM: a non-capturing function value has a data word, where the layout says it is null — 🟡 IN PROGRESS (claimed 2026-12-04, work-7/session; decided (b), user: "(b) sounds fine, though mentioning what are implementation details in the spec seems suspect. Ultimately, the optimizer can do whatever it wants, as long as the program behaves correctly.") (a spec / implementation divergence; found 2026-12-03, work-7, review of the func.ref.decay spec edit; on main at binate `18558461e`)
-
-Spec §7.13.9 `type.layout.func-value` gives a function value's data word as "`null` for a non-capturing value", and
-§10.9 `func.ref.decay` relies on it ("a named function's value carries a null data word, so the temporary allocates
-nothing").  Compiled code follows it; the bytecode VM does not.  `bit_cast([2]*uint8, f)[1] == nil` for `f` the
-`@func(int) int` value of a named function (`add`), of a generic function's instance (`ident[int]`) and of a
-non-capturing literal prints `true true true` from bnc and `false false false` from bni: the VM's value carries its
-shared per-function record, which conformance/spec/10-functions/218_funcref_value_releases.bn's comment names (its
-refcount deltas print 0 in every mode).  `present` tests the vtable word, so it agrees in both modes.
-Cross-mode calls need the word: compiled code calls a function value as `vtable.call(data, args...)`, so only the
-data word reaches the callee, and a VM function's `vtable.call` is one of a few shared native trampolines
-(TrampolineScalar / Scalar64 / Aggregate / Packed, by result shape; vm/vm_funcvalue_handle.bn ensureHandle), which
-learns the bytecode function from the data word alone and panics on nil ("vm: TrampolineScalar called with nil
-data").  The record is a managed object the VMFunc holds a reference to, so compiled code copying or releasing a
-VM-made `@func` balances its refcount.  Compiled code's only reliance on a null word, iropt's fold-branch with
-OptConfig.NullFuncValueData (bnc sets it), folds the data word of an argument-less OP_FUNC_VALUE -- a value the same
-compiled function builds from a compiled function's name -- which no VM-made value reaches.  Decision: (a) the VM
-gives a non-capturing value a null data word -- which needs a native entry per VM function (the VM generates no
-code) or a call convention that passes the vtable too (an ABI change in every backend); or (b) the spec makes the
-word null in compiled code and the implementation's otherwise, keeping as the cross-mode contract the layout, the
-call through `vtable.call` with the data word first, and the refcount discipline on a non-null word; and
-`func.ref.decay`'s "carries a null data word, so the temporary allocates nothing" says what holds in every mode (the
-VM's record is made once per function and shared, so a temporary allocates nothing there either).
-
 ### Spec: a function value's vtable has a third slot, `call_packed`, which the spec and the ABI document never mention — 🔴 OPEN (minor: a cross-mode ABI fact missing from the spec; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
 The function-value vtable is `{dtor, call, call_packed}` (types/layout_offsets.bn FuncValueVtableCallPackedIndex is 2).
