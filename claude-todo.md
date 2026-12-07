@@ -951,7 +951,7 @@ call (CI wiring).
   alias naming itself with growing arguments, as it does a generic type's fields ("name instances with
   ever-growing type arguments").  Tests: check unit tests for both alias kinds.
 
-### REPL: two shadowed versions of a generic's instances read alike in one diagnostic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4d-1; since binate 8cb1b5b0c)
+### REPL: two shadowed versions of a generic's instances read alike in one diagnostic — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4d-1; since binate 8cb1b5b0c)
 
 - **Symptom**: after `type C[T any] struct { a T }`, `var o1 C[int]`, `type C[T any] struct { b T }`, `var o2
   C[int]`, `type C[T any] struct { c T }`, the assignment `o2 = o1` reports `cannot assign C[int] (shadowed) to
