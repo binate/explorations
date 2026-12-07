@@ -152,7 +152,7 @@ checked -- not in a view of an earlier generation, whose names mean what they me
 declared.  Tests: a REPL unit test of the inputs above, and of the forms reading a variable, a constant and a
 method.
 
-### At the REPL, an input that shadows a predeclared name changes what an earlier generic reads — 🔴 OPEN MAJOR (a generic's layout changes silently, and valid inputs are rejected; found 2026-12-07, temp-5, review of the fix of "At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function"; reproduced with a bni whose checker has neither that fix nor the one before it; pre-existing)
+### At the REPL, an input that shadows a predeclared name changes what an earlier generic reads — 🟡 IN PROGRESS (claimed 2026-12-07, work-5 / temp-5) MAJOR (a generic's layout changes silently, and valid inputs are rejected; found 2026-12-07, temp-5, review of the fix of "At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function"; reproduced with a bni whose checker has neither that fix nor the one before it; pre-existing)
 
 A generic declared at the prompt resolves its names in a view of the session as of its input (viewedScope,
 check_repl_versions.bn), so that its instances read what it read.  A name its input resolved in the universe (a
