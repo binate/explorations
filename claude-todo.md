@@ -2616,7 +2616,7 @@ Smaller follow-ups remain:
 
 See explorations/done/plan-funcvalue-byaddr-abi.md.
 
-### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — 🔴 OPEN (a missing feature; decided 2026-12-07; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a missing feature; decided 2026-12-07; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
 
 - Symptom: `var i *I = &s; f := i.Get` is rejected with "cannot access field on this type", compiled and on
   the VM, while the call `i.Get()` works.
