@@ -3438,7 +3438,7 @@ samples, under IR-gen's ensureInstantiated and matchInstanceCopy (irgen), with T
 NamedIdentityName under them, and the checker's keepInstanceBody, checkDuplicateDecls and collectDeclNames after.
 Fix: index IR-gen's instances by name (and the checker's remaining per-instance scans) as funcInstance's are.
 
-### IR-gen keeps a generic instance list it copies on every append -- compile time quadratic in a package's instance count — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing)
+### IR-gen keeps a generic instance list it copies on every append -- compile time quadratic in a package's instance count — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) 🟢 LOW (compile time; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing)
 
 GenCtx.EmittedInstantiations grows by `slices.Append` (ensureInstantiated, emitInstantiatedMethod), which copies the
 whole list and RefIncs each name, and dropping the old list RefDecs them all.  With the scans by name indexed (the
