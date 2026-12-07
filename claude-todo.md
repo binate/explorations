@@ -3357,7 +3357,7 @@ though its type may not break there (`= Other[TT0]` 102, `= struct {` 104); a br
 is measured to its first line but printed whole (103); and a receiver's type arguments (`func (rr *Tt[TT0, …,
 TT12]) m() {}` 105) are not filled.  Each prints as wide as before the fill.
 
-### bnfmt is slow on typed builtins nested deep: about depth^3, where calls nested alike are near-linear — 🔴 OPEN 🟢 LOW (found 2026-12-04, temp-4, review of the typed builtins' list layout)
+### bnfmt is slow on typed builtins nested deep: about depth^3, where calls nested alike are near-linear — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-04, temp-4, review of the typed builtins' list layout)
 
 Since binate `1b6d3ed64` a builtin with a type operand prints its operands as list items (printBuiltinItems).
 Nested `cast(Tttttttt_i, …(vvvvvvvvvvvv))` takes 1.21 s 24 deep, 3.65 s 32 deep and 6.62 s 40 deep, where the same
