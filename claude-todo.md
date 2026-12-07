@@ -3501,6 +3501,16 @@ The len head chain change reaches it in one more form, which reported the cycle 
 typeBeingBuilt (check_layout_not_built.bn), which the index check asks (valueTypeNotBuilt), knows a batch's types
 being collected and instances being built, not a `.bni`'s types being resolved (BniBuild.TypesResolving).
 
+### An instance of a cyclic generic type is "an opaque type by value" after its cycle is reported — 🔴 OPEN (minor: a misleading extra diagnostic for an invalid program; found 2026-12-07, temp-5, testing the len head chain change; the same with a bnc built before it)
+
+`type GA[E any] GA[E]` with `var V GA[int]` reports "cyclic type definition involving `GA`" and then, at V, "cannot use
+an opaque type by value (its layout is not available here; hold it via *T or @T)"; `const K = len(GA[int]{})` adds it
+too, after "len argument must be slice or array" (a `.bni` reports only the cycle).  GA is not opaque: its
+definition is cyclic, already reported.
+Likely the cyclic instance is left with no underlying type, which the by-value check takes for an opaque type, not
+traced.  Fix: give the instance of a cyclic generic the error type (as a cyclic named type is broken at detection,
+errCyclicType), so later uses report nothing more; test with both programs.
+
 ### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
 `type A = [3]Undef`, `var V A` and `V[0] = 1` report "undefined: Undef" and then "cannot index this type" at the
