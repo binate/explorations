@@ -489,7 +489,7 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   named type S (collectBniConstTypeNames), and resolving S resolves what it holds, T2, which reads K.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
-### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
+### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
 
 With `interface I { M(x int) [3]int }` and `var iv @I`, `var V [len(iv.M(len(V)))]int` is "variable type cycle
 involving `V`", though V's length needs only M's result type; `var V [len(iv.M(1))]int` compiles and prints 3.
