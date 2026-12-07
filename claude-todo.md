@@ -1409,7 +1409,7 @@ Also (found 2026-12-04, temp-5, review of binate `7155cbe31`; the same on its pa
 `len` head that needs only its result type, is undefined while its signature is resolved (bniFuncOnDemand), as G is
 in the first bullet.
 
-### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
+### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN, BACK-BURNERED (work-3's self-drive batch, 2026-12-07: larger than self-contained; notes below) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
 A compiled caller hands a VM function value an argument the callee owns (a struct holding a managed reference: a
 field-RefInc'd copy, `__copy_T`) and moves it into the call.  If the VM callee's first frame does not fit the VM's
@@ -1421,6 +1421,25 @@ for a VM fault.)  The host API has the same shape and refuses such a call before
 answer: check the callee's entry frame before taking the arguments, or release the owned ones (by the callee's
 parameter types) when its entry push fails.  Test: a compiled program calling a VM func value whose frame exceeds
 the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
+
+Notes (2026-12-07, work-3, reading for the fix; no code written):
+- The check: before execFunc, each trampoline asks whether the callee's entry push would fault -- pushFrame's own
+  test, `vm.SP + frameReserve(f) > stackLimit(vm, depth)` with depth = vm.CleanupDepth (+1 if f.RunsAsCleanup).
+  Only depth 0 matters: at a cleanup depth the push's overflow is fatal (setFault vmPanics), so nothing leaks.
+- The release runs as cleanup, so it may use the red zone (vm.StackRedZone, 1/16 of the stack): a by-value
+  struct / array argument through the callee's own destructor (the `__dtor` emitStructDtor calls, run like a
+  generated destructor, RunsAsCleanup), an `@I` argument by a RefDec of its data through vtable slot 0 (a VM-index
+  vtable word substituted to its native vtable first, as substituteVtWords does).  Then raise the same recoverable
+  "stack overflow" fault execFunc raises.  Only the user arguments are owned: a closure's captures are loaded with
+  no acquire (the callee's prologue acquires them).
+- The destructor names: the VM's production code does not import irgen, and the name the callee calls is irgen's
+  elemDtorName (a struct's is package-qualified, an array's local), so IR-gen would record each owned parameter's
+  destructor name on ir.Func where it builds functions with parameters -- gen_func.bn, the method-value wrapper
+  (gen_method_value_wrapper.bn) and the interface thunk (gen_iv_thunk.bn) -- and VM lowering would resolve them.
+- Open: which argument shapes the slot-1 trampolines can carry at all (TrampolineScalar's comment says scalars and
+  pointers only, no aggregates; a by-address struct arrives as a pointer, but an `@I` may not be passable), so the
+  test should go through a real compiled caller: an e2e host like e2e/xmfuncvalue.sh whose native-injected fixture
+  calls a VM function value with a struct-of-`@[]char` argument after the VM program has nearly exhausted its stack.
 
 ### A package-qualified name of a package with no `.bni` reaches the universe: `plib.panic(...)` is accepted, and IR-gen fails with an internal error — 🔴 OPEN (minor: an invalid program gets an internal error; found 2026-11-14, work-6, review of plan-irgen-checker-types 6-1; pre-existing, on main at binate `d7f9c914e`)
 
