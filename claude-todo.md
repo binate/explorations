@@ -3273,7 +3273,7 @@ alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past
 
 ## bnld (self-hosted linker)
 
-### bnld: `rangeOk(off, size, dlen)` adds before it compares, so on a 32-bit host a malformed file's offset near 2^31 passes it — 🔴 OPEN (minor: a malformed input reaches an out-of-range index instead of an error; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
+### bnld: `rangeOk(off, size, dlen)` adds before it compares, so on a 32-bit host a malformed file's offset near 2^31 passes it — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) (minor: a malformed input reaches an out-of-range index instead of an error; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
 
 rangeOk (pkg/binate/link/parse_elf.bn) is `off >= 0 && size >= 0 && off + size <= dlen`; off and size come from
 readOff, which bounds each below 2^31, so on a 32-bit host `off + size` can wrap negative and pass, and the caller
