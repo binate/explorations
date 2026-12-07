@@ -907,7 +907,7 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### Checker: an imported generic's bare name is "undefined": `var g *gl.G` for a generic interface or type of gl — 🔴 OPEN MINOR (wrong diagnostic; found 2026-12-01, work-6, while binding generic interfaces' names; pre-existing, the same with a bnc built before it, from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
+### Checker: an imported generic's bare name is "undefined": `var g *gl.G` for a generic interface or type of gl — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (wrong diagnostic; found 2026-12-01, work-6, while binding generic interfaces' names; pre-existing, the same with a bnc built before it, from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
 
 - Symptom: with a package `pkg/gl` whose .bni declares `interface G[T any] { Get() T }` and `type Box[T any]
   struct { v T }`, an importer's `var g *gl.G` and `var b gl.Box` report "undefined: G" and "undefined: Box",
