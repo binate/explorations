@@ -1469,7 +1469,7 @@ Notes (2026-12-07, work-3, reading for the fix; no code written):
   `_func_handle(pkg.F)` and `__c_entry(pkg.F)` (cEntryFuncSym) look up the same way.
 - **Fix:** look a qualified name up in the package's own scope only (`LookupLocal` on the package scope).
 
-### Checker: a generic head's qualifier that names no import is looked up by its spelling, so `main.Bx[int]` names the program's own generic — 🔴 OPEN MINOR (found 2026-11-30, work-6, review of the shadowed-head fix; pre-existing: a bnc from main as of binate `4f596b89e`)
+### Checker: a generic head's qualifier that names no import is looked up by its spelling, so `main.Bx[int]` names the program's own generic — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (found 2026-11-30, work-6, review of the shadowed-head fix; pre-existing: a bnc from main as of binate `4f596b89e`)
 
 - Symptom: in package `main`, with `type Bx[T any] struct { a T }`, `var y main.Bx[int]` compiles, and so do
   `one[main.Bx[int]]()` and `main.Bx[int].get`, under a parameter `main int` too; `var y main.S` for a
