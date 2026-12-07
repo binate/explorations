@@ -178,7 +178,7 @@ length's expression is not checked anywhere else.  Fix: hold the operand to the 
 (checkValueOfType, check_opaque_recheck.bn once the slice-element fix lands).  Test: the program above as a conformance
 error test, in both orders.
 
-### A `sizeof` of a type too large is reported twice: at the `sizeof` and at its type — 🔴 OPEN (minor: a duplicate diagnostic; found 2026-12-07, work-7, checking the array-length `sizeof` fix; pre-existing: a bnc built from binate `acaf203a6`)
+### A `sizeof` of a type too large is reported twice: at the `sizeof` and at its type — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a duplicate diagnostic; found 2026-12-07, work-7, checking the array-length `sizeof` fix; pre-existing: a bnc built from binate `acaf203a6`)
 
 - Symptom: `var k uint = sizeof([1 << 62]uint64)` in a function reports "type is too large (its size exceeds the
   target's maximum object size)" at 4:15 (the `sizeof`) and at 4:22 (its type); a constant's initializer
