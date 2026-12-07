@@ -3288,7 +3288,7 @@ bits, so an output of 65,535 or more segments (a linker script's PHDRS through D
 gets a silently wrong count.  Fix: write PN_XNUM and the real count in section header 0's sh_info (gABI), or reject
 the link past 65,534, with a test.
 
-### bnld: two weak absolute definitions of a name coalesce silently, where ld64 reports a duplicate symbol — 🔴 OPEN (minor: a wrong program linked where ld64 rejects it; found 2026-12-07, work-3's review of the strong `__mh_execute_header`; reproduced by the review)
+### bnld: two weak absolute definitions of a name coalesce silently, where ld64 reports a duplicate symbol — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) (minor: a wrong program linked where ld64 rejects it; found 2026-12-07, work-3's review of the strong `__mh_execute_header`; reproduced by the review)
 
 ResolveWithAbs (pkg/binate/link/resolve.bn) keeps the first of two weak definitions of a name, an absolute one
 included, so two objects each defining a weak absolute `_foo` (`.weak_definition _foo` / `_foo = 5`, and `= 6`)
