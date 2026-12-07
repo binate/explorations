@@ -590,7 +590,7 @@ the design and its cost; awaiting a decision).
   assert (`__assert_rtn` in `ld::DynamicAtomFile::makeNamedAtom`), probably on the symbol's length; the struct-only
   variant is exponential in IR-gen's mangling the same way.
 
-### The checker spells an instance's type arguments out in its label — a generic alias nested in itself takes time exponential in the depth — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN 🟢 LOW (compile time; found 2026-11-14, work-6, review of plan-irgen-checker-types 5e-2; pre-existing)
+### The checker spells an instance's type arguments out in its label — a generic alias nested in itself takes time exponential in the depth — 🔴 OPEN 🟢 LOW, back-burnered 2026-12-07 (work-7 self-drive: several walks, not one) (compile time; found 2026-11-14, work-6, review of plan-irgen-checker-types 5e-2; pre-existing)
 
 - **Symptom:** `type P[T any] = *func(T, T)` and `var g P[P[...P[int]...]]`, n deep, with no type error, compiles
   (`bnc -c`) in 0.13 s at n = 14, 0.75 s at 20, 42 s at 26, and more than 60 s at 40 (binate `d7f9c914e`).  A
@@ -603,6 +603,20 @@ the design and its cost; awaiting a decision).
 - **Proposed fix:** build `InstWork.Label` only when it is used (the instance-context messages read it, and
   checkInstanceBody / rejudgeInstanceSignature are handed it -- check what they do with it), then see whether
   anything after it (IR-gen's mapping of the substituted `*func` type) is still exponential.
+- **Found (2026-12-07, work-7 self-drive):** the label is one of several walks that double with each level.
+  Spelling a label only when a message needs it, and having `exportOwners` (check_instance_lenders.bn) enter every
+  type once (written, not landed), cut the checker's time 5-15x (a global at n = 22: 13.6 s to 2.2 s, a bnc built
+  from binate main `c2caf6d51` against one with both changes), but it still doubles: `types.MentionsSelf`
+  (`selfSearch`, under `typeListMentionsSelf` at each instantiation) has no visited set; `identicalWalk` stops
+  early only on the same object, and each resolution of the alias's target makes fresh types, so an alias-cache
+  hit (`lookupAliasInstantiation` -> `entryByArgs` -> `funcInstKeyEq`) and an assignment's identity check walk
+  every node; and the checker's readonly walk (`readonlyStep` / `pushReadonlyPair`) and `sigTypeStep` do the
+  same.  A local with uses (assigned, passed, stored in an array) takes 22 s at n = 22 with both changes.  After
+  the checker, IR-gen's `irTypeFromChecker` / `irFuncFromChecker` / `MakeFuncValueType` have no cache per type
+  (0.36 / 2.28 / 7.36 s at n = 20 / 22 / 24).
+- **Fix:** every walk over a type's parts enters a type once (an identity visited set; for `identicalWalk` the
+  pairs already compared), and IR-gen caches its conversion by type identity; tests at 40 levels with a global,
+  a local with uses and a generic body, and a conformance test compiling such a program around 30 levels deep.
 
 ### Postponed abstract instances: three small gaps — a size check that does not enter them, a REPL rollback that keeps a build, and a possible missed opaque check — 🔴 OPEN (minor; found 2026-10-26, work-7, reviews of the abstract-instance change, binate `3fc098581`)
 
