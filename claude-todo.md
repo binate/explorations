@@ -1276,7 +1276,7 @@ loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, e
 - the general `slices.Append` sweep (one more site, 2026-12-07: check's `byNameReads.addOf` appends to five lists
   per read, so the by-name walk's scan of a declaration that reads N names is O(N²)).
 
-### asm: arm32 with a Mach-O target OS parses as Mach-O, which no writer takes — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-3's review of the arm32 unknown-format change; pre-existing)
+### asm: arm32 with a Mach-O target OS parses as Mach-O, which no writer takes — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) 🟢 LOW (found 2026-12-07, work-3's review of the arm32 unknown-format change; pre-existing)
 
 `UseMachoFor(arch, "darwin" / "macos")` is true for any arch, so `AssembleFile(…, "arm32", "darwin")` (bnas with
 arm32 and a darwin target) parses arm32 as Mach-O.  Parts of asm/parse take arm32 as ELF whatever the format (the
