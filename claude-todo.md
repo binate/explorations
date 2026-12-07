@@ -2616,16 +2616,23 @@ Smaller follow-ups remain:
 
 See explorations/done/plan-funcvalue-byaddr-abi.md.
 
-### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — 🔴 NEEDS DECISION (a spec question; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — 🔴 OPEN (a missing feature; decided 2026-12-07; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
 
 - Symptom: `var i *I = &s; f := i.Get` is rejected with "cannot access field on this type", compiled and on
   the VM, while the call `i.Get()` works.
 - Spec: func.method-value (§10.11) makes `x.M` a method value for "x a value whose base type has method M"; it
   does not say whether an interface value's methods count.  Related: "A method missing on an interface value is
   reported as "cannot access field on this type"".
-- Decision: either an interface value has method values (a `*func(args) results` closure capturing the
-  interface value and dispatching through its vtable), or `i.M` is rejected with a diagnostic saying so; the
-  spec says which either way.
+- Decision (user, 2026-12-07): "I think method values of interface values should work? is there a reason for it
+  not to?" -- none found: nothing in the spec, the design notes or the function-value plans rules them out, and
+  func.method-value.receiver already ties `x.M` to the call `x.M()`, which is legal through an interface value
+  for any method but an object-unsafe one (iface.self.object-safety, which a method value inherits).
+- Fix: the checker types `i.M` (i `*I`, `@I` or a `readonly` handle of either) as `*func(args) results`, the
+  method's signature, and rejects an object-unsafe M as the call does; IR-gen builds a closure capturing the
+  interface value (a `@I` reference-counted, as a `@T` receiver is) whose body dispatches through the vtable, so
+  every backend reuses its closure and interface-call lowering.  Spec: say in func.method-value that an
+  interface value's methods count.  Tests: conformance on every backend (raw and managed, a parent's method
+  through a child interface, an `@I` outliving its source), a checker test for the object-unsafe case.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
