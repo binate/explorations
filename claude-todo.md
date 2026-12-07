@@ -3181,7 +3181,7 @@ one reading it.  Fix: tell an index key from a field name by the literal's type 
 aliases -- in the walk; collecting a field name as a dependency would make a false cycle.  Test: a generated
 conformance chain beside regressions/const-chain-through-types.
 
-### A function literal called at a `len` operand's head has its whole signature resolved: a constant read in a parameter's type is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-03, temp-5, review of binate `24da9995b`; the same on its parent; pre-existing)
+### A function literal called at a `len` operand's head has its whole signature resolved: a constant read in a parameter's type is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-03, temp-5, review of binate `24da9995b`; the same on its parent; pre-existing)
 
 `const K = len(func(p *([K]int)) [3]int { var r [3]int; return r }(nil))` is "constant definition cycle involving
 `K`", though the head of a function literal called where it is written is its one result (spec decl.var.type-acyclic),
