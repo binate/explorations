@@ -1021,16 +1021,11 @@ numbering, the register allocator's stable merge sort, loop depths and successor
 per-alloca walk over its own key blocks (`295d047e7`); IR-gen's locals by name through an index (`46e2e3303`); its
 fault pads matched by an interned live-set id, its releases walking the releasing bindings (`c601a41fa`); the
 native allocator's positions in a loop-depth order, so a loop stays together, and its tie partners ranked by loop
-weight (`a4839eb61`); dead-phi elimination's worklist and LICM per loop (`764d5c5b8`).  Open, measured with N
+weight (`a4839eb61`); dead-phi elimination's worklist and LICM per loop (`764d5c5b8`); loop bounds-check
+elimination's per-function context (`b3737f3e6`).  Open, measured with N
 loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in its own loop:
 - at -O1, native 0.25 / 0.56 / 1.20 s at 4,000 / 8,000 / 16,000 loops since `764d5c5b8` (13.1 s at 16,000
   before `a4839eb61`), about 2.1x per doubling; not profiled since;
-- loop bounds-check elimination (bce_loop.bn, found reviewing `764d5c5b8`): per bounds check it proves,
-  loopBCEEliminable scans every instruction for the index phi's block (instrBlockIndex), scans the blocks for four
-  block indices (irbuild.BlockIndexIn) and walks the function for the loop body (naturalLoopBody) -- about 4x per
-  doubling for N loops `for i := 0; i < len(a); i++ { s = s + a[i] }` (0.29 s of 4,000 loops' compile at -O1
-  native, about a third at 8,000); a per-function context (each instruction's block, dom.bn's block index table,
-  each header's body once) would make it linear, the output unchanged;
 - at -O0, native 0.82 / 2.33 s at 8,000 / 16,000 loops: PlanFrame's alloca sharing (placeSharedAllocas ->
   planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
   slot assignment by live interval would be linear-ish but lays the frame out differently, so the output

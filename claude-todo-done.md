@@ -17,6 +17,19 @@ Orderable, first read in a derivation was accepted).  Tests: TestDerivedResultRe
 TestDeclOnDemandInDerivationChecked, TestSpeculativeCopyJudgedWithInstance.  The review also found the MAJOR "A
 `len` head inside an imported generic is typed by the importing package's function of the same name" (pre-existing).
 
+### Compile time is superlinear in function size: loop bounds-check elimination -- DONE (binate `b3737f3e6`, 2026-12-06, work-1; user: "Land it"; the rest of the entry stays open)
+
+Found reviewing `764d5c5b8`: per bounds check it proved, loopBCEEliminable scanned every instruction for the index
+phi's block (instrBlockIndex), scanned the blocks for four block indices (irbuild.BlockIndexIn) and walked the
+function for the loop body (naturalLoopBody), so N loops `for i := 0; i < len(a); i++ { s = s + a[i] }` cost N^2 at
+-O1.  `b3737f3e6`: one bceCtx per function (blockIndexTable; each instruction's block by id; each header's body
+walked once with loopBodyMarked and searched by halves), made only when some check indexes by a two-entry phi
+(hasLoopCheckCandidate); instrBlockIndex and naturalLoopBody deleted.  16,000 loops 2.17-2.37 s at -O1 native
+against 6.63-6.73 (final build 1.83-1.86 against 5.04-5.30), 8,000 0.93-0.99 against 1.93-1.96.  -O1 output
+identical to main (IR of cmd/bnc on two targets, 3,100 corpus programs, cmd/bnc's native objects); iropt tests and
+the -O1 bounds-check / loop conformance subset on LLVM and native aa64 pass.  The review found no bug.  Tests:
+TestBceCtxBlocksAndLoops, TestHasLoopCheckCandidate (bce_loop_ctx_test.bn).
+
 ### bnfmt's time grew exponentially with the nesting depth of function types with comments — DONE (binate
 `65e34ee53`, 2026-12-06, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12
 minutes, then land; then continue") (a part of the entry "bnfmt's time grows exponentially with the nesting
