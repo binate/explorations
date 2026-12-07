@@ -3541,7 +3541,7 @@ Likely the cyclic instance is left with no underlying type, which the by-value c
 traced.  Fix: give the instance of a cyclic generic the error type (as a cyclic named type is broken at detection,
 errCyclicType), so later uses report nothing more; test with both programs.
 
-### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
+### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the `.bni` index-cycle diagnostic below: the index and slice checks report nothing of a type whose wrappers stripped are the error type, as `len` does); was 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
 `type A = [3]Undef`, `var V A` and `V[0] = 1` report "undefined: Undef" and then "cannot index this type" at the
 index.  An array of an undefined element resolves to the error type, so A is an alias of the error type; isErrType
