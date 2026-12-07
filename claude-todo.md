@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A `len` head inside an imported generic is typed by the importing package's function of the same name: a compiler panic — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-06, temp-5, review of the instance-derivation head change; reproduced with a compiler built from binate main `a4839eb61`; pre-existing)
+### A `len` head inside an imported generic is typed by the importing package's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-06, temp-5, review of the instance-derivation head change; reproduced with a compiler built from binate main `a4839eb61`; pre-existing)
 
 With `q.bni` declaring `func f(x int) [3]int` and `type Box[X any] struct { a [len(f(1))]X }`, a main package with
 `var B q.Box[int]` and its own `func f(x int) [5]int` panics bnc with "internal error: a len operand's type differs
