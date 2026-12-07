@@ -361,6 +361,11 @@ Landed binate `b30b050cf` (2026-12-03; user: "then make the placement change", t
 land"): check's 7 parts and irgen's 2 run alone on shards 1-9 and the 42 light packages, link among them, share
 shards 10-12 (costs from CI's logs; a batch loads ~1 min per 10k lines it imports).  Open: confirm on the next
 completed unit run that every int-int shard finishes (expected ~32-38 min), then close this entry.
+CI 2026-12-04..06 (unit runs 47293200464 / 47386627231 / 47378743851 / 47716137780 / 47716702638, conformance
+47411091088 / 47418655096 / 47716137775 / 47716702624): unit int-int is fixed -- slowest shard 40-44 min of 60 in
+all five runs.  Still open: conformance int-int (18 shards) is back at its cap, slowest shard 56-60 min, one shard
+cut at 60 in two of the four runs; unit builder-comp-comp-int (6 shards, 30-min cap) takes 28-30 min, two shards
+cut in one run.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
