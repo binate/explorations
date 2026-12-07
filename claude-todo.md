@@ -115,6 +115,27 @@ reading the predeclared `panic`, is a false "the type of `panic` is needed while
 Fix, as well: enterPackageDecl makes the package of the scope it enters current, leavePackageDecl restores it, and
 those fallbacks run only for the batch's own code.
 
+### At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function of the same name: a compiler panic — 🔴 OPEN MAJOR (an internal compiler panic on valid input; found 2026-12-07, temp-5, review of the fix of "A `len` head inside an imported generic is typed by the importing package's function"; reproduced with a bni whose checker has that fix and with one whose checker does not; pre-existing)
+
+At `bni -repl <module>`, the inputs
+
+    func f(x int) [3]int { var r [3]int; return r }
+    type Box[X any] struct { a [len(f(1))]X }
+    func f(x Box[int]) [5]int { var r [5]int; return r }
+
+panic at the third: "internal error: a len operand's type differs from its head's".  The third input's signature
+builds Box[int].  Box's body resolves its names in a view of the session as of its own input (viewedScope,
+check_repl_versions.bn), where f is the first input's ([3]int), but the head of `len(f(1))` comes from
+funcNotDefined (check_var_head.bn), which finds the batch's f by name -- the third input's, whose signature is
+being resolved (FuncsDefining).  The batch's by-name fallbacks serve only code of the batch's package, and every
+input is the session's package, so the guard does not tell an earlier input's generic from the current input's
+code.  The other fallbacks (batchVarOnDemand, batchFuncOnDemand, batchConstOnDemand, methodNotDefined,
+batchMethodOnDemand) likely have the same gap (not probed).  Fix: the fallbacks serve only code that resolves its
+names in the batch's own scope -- the package scope, or at the REPL a view of it as of the generation being
+checked -- not in a view of an earlier generation, whose names mean what they meant where the generic was
+declared.  Tests: a REPL unit test of the inputs above, and of the forms reading a variable, a constant and a
+method.
+
 ### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
 
 A `.bni` of 4,000 links `var A<i> [sizeof(T<i>)]int8` / `type T<i> [len(A<i+1>)]int8` (ending `var A4000
