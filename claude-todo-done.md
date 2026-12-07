@@ -1,3 +1,19 @@
+### asm Mach-O writer: section alignment minimums by name (8 for data / bss / relro, 4 otherwise), where clang's is the contents' — DONE (binate `047443141`, 2026-10-23, by another session; closed 2026-12-07, work-3, found fixed) (found 2026-10-15, work-2, review of the ELF alignment change)
+
+`machoSectAlign` (pkg/binate/asm/macho/macho_sect.bn) gives `__data` / `__bss` / relro 2^3 and every other section
+2^2, and `sectionAlignment` (macho_layout.bn) places each section on at least 8, where clang's hand-written-asm
+objects give `__text`, `__data` and `__const` 2^0 unless `.p2align` asks (probed in the review).  The ELF writer
+now uses the contents' alignment (Section.Align, which instructions raise to 4) with clang's minimums; Mach-O
+should match clang the same way.  Before lowering it, check what relies on it without asking: the comments name
+64-bit globals in `__data` and ARM64_RELOC_UNSIGNED slots ld requires 8-aligned — native data globals request
+their alignment (EmitDataGlobal), so find anything else.  No null-entry hazard here (Mach-O rejects arrays).
+
+Fixed by binate `047443141` ("asm Mach-O: lay text input's objects out as clang does", 2026-10-23): an object
+assembled from text aligns each section only as its contents ask (Assembler.AlignAsAsked, set by the parser), as
+clang does; a compiler's objects keep the 8-byte data default on purpose, and an AArch64 `__text` holding
+instructions keeps 2^2.  Checked 2026-12-07: bnas -target darwin-aarch64 on `.section data` / `.ascii "a"` writes
+`__text` and `__data` at 2^0, as clang does for the same input.  The entry was left open; closed 2026-12-07.
+
 ### asm x64: a constant whose labels come later (`N = lb - la` above `la:`) — DONE (binate `87a71744f`, 2026-12-07, work-2; user: "GNU as: 4-byte (Recommended)", "Reject it (Recommended)", landed on "yes")
 
 From the x86-64 parser coverage entry (found 2026-10-18): a label difference whose labels come after the instruction,

@@ -862,16 +862,6 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### asm Mach-O writer: section alignment minimums by name (8 for data / bss / relro, 4 otherwise), where clang's is the contents' — 🔴 OPEN (found 2026-10-15, work-2, review of the ELF alignment change; latent)
-
-`machoSectAlign` (pkg/binate/asm/macho/macho_sect.bn) gives `__data` / `__bss` / relro 2^3 and every other section
-2^2, and `sectionAlignment` (macho_layout.bn) places each section on at least 8, where clang's hand-written-asm
-objects give `__text`, `__data` and `__const` 2^0 unless `.p2align` asks (probed in the review).  The ELF writer
-now uses the contents' alignment (Section.Align, which instructions raise to 4) with clang's minimums; Mach-O
-should match clang the same way.  Before lowering it, check what relies on it without asking: the comments name
-64-bit globals in `__data` and ARM64_RELOC_UNSIGNED slots ld requires 8-aligned — native data globals request
-their alignment (EmitDataGlobal), so find anything else.  No null-entry hazard here (Mach-O rejects arrays).
-
 ### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
@@ -4251,7 +4241,7 @@ remains: actual big-endian byte-EMISSION (object writers, `ir.DataGlobal` int te
 target. `SetTarget` currently `panic`s on a big-endian target, so there is no
 silent-wrong-code risk meanwhile; do this when such a target is actually needed.
 
-### `-g -O1`: a breakpoint on a function with a struct parameter can stop before the parameter is stored — 🔴 OPEN (found 2026-11-14, work-3, review of the `-g` prologue fix, binate `b1a415c18`)
+### `-g -O1`: a breakpoint on a function with a struct parameter can stop before the parameter is stored — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) (found 2026-11-14, work-3, review of the `-g` prologue fix, binate `b1a415c18`)
 
 - With -g, the LLVM backend emits a parameter slot's setup with no location (codegen/emit_debug_param.bn,
   `isParamSlotSetup`: the slot's zero-fill and the store of the OP_PARAM into it), so a breakpoint on the function
