@@ -114,6 +114,12 @@ traced): the head type is formed while K is resolved, the alias's target not res
 later has `[3][19]uint8`, so the later check's identity test against the head fails.  Fix: needs investigation --
 the head's element type should be the alias as resolved once K is, or the later check should compare only what the
 length read (the outer array).  Test: the two programs above as run tests.
+Also (found 2026-12-07, temp-5, review of the `.bni` len head type change; reproduced on binate main `a9ae8d2c6`):
+an invalid program of the same shape panics the same way where it should report its cycle -- `const K = len(S{})`
+with `type S = [K]int`, in a `.bn` and in a `.bni`, and in a `.bn` `const K = len(S{})` with `type S = GB[T2]`,
+`type GB[E any] [sizeof(E)]uint8` and `type T2 struct { d [K]uint8 }` (its `.bni` reports "invalid recursive type
+alias S" and a length error).  With `type S [K]int`, no alias, the `.bn` reports "cyclic type definition involving
+`S`".  Test: those programs as error tests.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
