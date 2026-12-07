@@ -598,13 +598,28 @@ with a function `hf` called in place of the method.  K is first resolved inside 
 `c.curPkgPath` to pkg/gq (check_generic_populate.bn), and enterPackageDecl does not set it back for the constant
 resolved on demand there; batchMethodOnDemand (check_decl_batch_method.bn) defines a method on demand only while
 `curPkgPath` is the batch's package, so h is not found (likely, from reading those lines; not traced).  With
-`len(mv.h(K))` it is "constant definition cycle involving `K`" as well.  With the receiver the instance being
-built, `var bw gq.Box[X]`, `len(bw.H(0))` is "cyclic type definition involving `Box`" and `len(bw.H(K))` a constant
-cycle; both compile without the build and with Box declared in main (cause not traced; it may differ).  The note
-about `curPkgPath` at the end of "A deferred early read of a variable leaves the function instances its check built
-cached" is the first case.  Fix: resolving one of the batch's declarations on demand makes the batch's package
-current (enterPackageDecl, leavePackageDecl), then trace the instance-receiver case; a conformance test of each
-form, with the package under the test.
+`len(mv.h(K))` it is "constant definition cycle involving `K`" as well.  The forms whose receiver is the instance
+being built are an entry of their own ("A method of an imported generic's instance read inside that instance's own
+build").  The note about `curPkgPath` at the end of "A deferred early read of a variable leaves the function
+instances its check built cached" is the first case.  Fix: resolving one of the batch's declarations on demand
+makes the batch's package current (enterPackageDecl, leavePackageDecl); a conformance test of each form, with the
+package under the test.
+
+### A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; split out 2026-12-07 from "Inside an imported generic's build, a method of the package's own type not defined yet is "undefined""; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
+
+With `pkg/q` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int`, a
+main package declaring `var bw q.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))` is
+"cyclic type definition involving `Box`" at `H`, and with `len(bw.H(K))` "constant definition cycle involving
+`K`"; with Box declared in main both compile (K is 19).  K is first read inside q.Box[X]'s build: its field's
+`sizeof(X)` needs X, whose length is K, and the head of `len(bw.H(0))` needs the method H of the instance being
+built.  populateInstantiatedType (check_generic_populate.bn) resolves an instance's fields before it copies the
+generic's methods onto it (copyPlaceholderMethods), so the read finds no H, and memberMissingNotBuilt
+(check_member_read.bn) reports the cycle when nothing can wait (waitForLayoutHere).  Why the generic declared in
+main does not hit it is not traced.  A head needs only the method's signature, which does not depend on the
+instance's fields, so the read could take H's signature from the generic's declaration with the type arguments
+substituted, or the instance could be given its methods before its fields are resolved.  Tests: the forms above
+(with and without a `type N struct { v int64; p *q.Box[X] }` declared first), as conformance tests with the
+package under the test.
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
