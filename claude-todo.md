@@ -285,16 +285,16 @@ both programs as unit tests (check_len_chain_test.bn), in a `.bn` and in a `.bni
 
 More forms (found 2026-12-07, temp-5, a review of the len head chain change; the same before it): with `type T2 =
 [K]uint8` and `type A [3]T2`, `const K = 16 + len(X)` is "invalid recursive type alias T2" for X `A{}`, `F()`
-returning A, `Id[A]()`, `func() A { ... }()` and a variable `V A`, and with `type GA[E any] [3]E` for `GA[T2]{}`,
-`Id[GA[T2]]()` and `G[T2]()` returning `GA[T]` -- each is 19 (with a struct T2 holding `[K]uint8` they are accepted
-already).  A long chain of named array types each of whose lengths' heads reaches the next through a call, a function
-literal, an instance or a variable (`type A0 [len(F0())]int8` with `func F0() A1`, ...; `type A0 [len(V0)]int8` with
-`var V0 A1`, ...) overflows the stack at 5000 links; a chain of composite literals of them (`len(A1{})`) resolves.
+returning A, `Id[A]()` and `func() A { ... }()`, and with `type GA[E any] [3]E` for `GA[T2]{}`, `Id[GA[T2]]()` and
+`G[T2]()` returning `GA[T]` -- each is 19 (with a struct T2 holding `[K]uint8` they are accepted already).  A long
+chain of named array types each of whose lengths' heads reaches the next through a call, a function literal or an
+instance (`type A0 [len(F0())]int8` with `func F0() A1`, ...) overflows the stack at 5000 links; a chain of
+composite literals of them (`len(A1{})`) resolves.  (The variable forms are the entry below's.)
 
 In a `.bni` too (found 2026-12-07, a review of the `.bni` method-head walk): `type T<i> [len(F<i>())]int8` with `func
 F<i>() T<i+1>`, and with a method of a variable returning the next type, crash bnc at 2000 / 6000 links.
 
-### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
+### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
 `type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
@@ -304,6 +304,11 @@ Likely cause (not traced): V's type -- declared, or its initializer's head type 
 while J's length reads V.  Fix: type a variable read as a `len` operand along the chain its length reads, as a head
 is (lenChainType): its declared type, or its initializer's head type, along that chain, its full type left to its
 own turn.  Test: the three programs as unit tests and a conformance test.
+
+Through a named type too (found 2026-12-07, temp-5, a review of the len head chain change; the same before it): with
+`type T2 = [K]uint8` and `type A [3]T2`, `var V A` and `const K = 16 + len(V)` is "invalid recursive type alias T2"
+(K is 19), and a long chain of named array types whose lengths read the next type's variable (`type A0
+[len(V0)]int8` with `var V0 A1`, ...) overflows the stack at 5000 links.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
