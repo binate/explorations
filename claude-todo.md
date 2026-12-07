@@ -1698,7 +1698,7 @@ which reports the arity, and on an error type falls through to the field path, w
 index (checkInstantiateOrIndex).  Fix: return the error type once the head's type is one.  Test: a check unit
 test, one error for the form above and for a qualified head.
 
-### A generic method's signature error names its instance twice: `(in G2[int8, int32], instantiated at …; in G2[int8, int32].n, instantiated at …)` — 🔴 OPEN (minor: a cluttered diagnostic; found 2026-12-07, work-7, review of the duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
+### A generic method's signature error names its instance twice: `(in G2[int8, int32], instantiated at …; in G2[int8, int32].n, instantiated at …)` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a cluttered diagnostic; found 2026-12-07, work-7, review of the duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
 
 With `type G2[S any, U any] struct { s S }`, `var g G2[int8, int32]` and `func (g *G2[S, U]) n(a *([sizeof(U) -
 5]uint8)) int`, bnc reports "array length is too large (in G2[int8, int32], instantiated at k05.bn:6:9; in G2[int8,
