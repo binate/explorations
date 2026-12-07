@@ -1299,7 +1299,7 @@ Spec §7.13.9 `type.layout.func-value` and §10.8 `func.value.repr` give the vta
 docs/abi/03-dispatch-convention.md never names slot 2.  Each mode reads slot 2 of the other's values, so it is part
 of the cross-mode contract.  Fix: the spec and the ABI document state the third slot and what it receives.
 
-### VM: a VM-made capturing `@func`'s vtable destructor slot holds a VM-only sentinel (-1), which compiled code would call if it released the last reference — 🔴 OPEN (suspected MAJOR: a crash in cross-mode code; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+### VM: a VM-made capturing `@func`'s vtable destructor slot holds a VM-only sentinel (-1), which compiled code would call if it released the last reference — 🟡 IN PROGRESS (claimed 2026-12-06, work-7/session; user: "yes") (suspected MAJOR: a crash in cross-mode code; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
 ensureHandle (vm/vm_funcvalue_handle.bn) stores compiledClosureDtorMark (-1) in slot 0 of a capturing VM function's
 vtable, which the VM's BC_REFDEC_INLINE_FAST recognizes so that it releases the closure struct the record points at.
