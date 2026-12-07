@@ -856,7 +856,7 @@ counts).  An unwinder that looks the table up by `__exidx_start` / `__exidx_end`
 an unplaced index, as it rejects an unplaced array, with an explicit way for a driver to discard one; (c)
 leave the two drivers minimal.  Recommendation: (a) and (b), so no driver loses the index without saying so.
 
-### bnld dynamic Mach-O: a program's own `__mh_execute_header` replaces the linker's header — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing)
+### bnld dynamic Mach-O: a program's own `__mh_execute_header` replaces the linker's header — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) 🟢 LOW (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing)
 
 LinkDynMacho defines `__mh_execute_header` (and `___dso_handle`) as the Mach-O header only when no input defines it
 (referencedNotDefined, objDefinesSym count a weak definition too).  ld64 makes its header a strong definition: it
