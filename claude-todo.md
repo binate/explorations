@@ -3166,6 +3166,24 @@ reports "unexpected token after the instruction's operands", not "unknown instru
 `pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change): `fs {disp32} notrack`, prefixes
 alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
 
+### bnas is slow on large inputs: each x86-64 instruction scans the AVX table's text, and `.section` finds a section by a linear search — 🔴 OPEN (performance; found 2026-12-07, temp-5, comparing ELF extended section numbering with clang's on a 65,300-section input, which bnas took 114 s to assemble)
+
+Measured with a bnas built from binate main plus the ELF extended-numbering change (which touches neither path),
+`-target linux-x64`, user CPU time:
+
+- 20,000 `ret` lines in one section: 7.8 s, about 390 µs an instruction.  A sample puts the time in `avx.Has`
+  (`pkg/binate/asm/x64/avx/avx_emit.bn`), which the parser's `x64AvxInstruction` calls for an x86-64 mnemonic:
+  `tableOf` runs `optab.LineOf` over each part of the AVX table's text, a byte scan of the whole table for a
+  mnemonic that is not in it -- every non-AVX instruction.  Fix: find a mnemonic's line through an index of the
+  table's mnemonics built once, not a scan of its text.
+- 20,000 `.section text.t<i>` lines: 5.1 s, growing with the square of the number of sections (65,300 take about
+  a minute of the 114 s).  `Assembler.SetSection` (`pkg/binate/asm/asm_section.bn`) finds a section by name with
+  `findSection` (`asm.bn`), a linear scan of the sections.  Fix: a table from name to section index on the
+  Assembler, kept by `appendSection`.
+
+bnc's native backends call the encoders directly and make few sections; bnc runs the text parser only on the
+`.s` files of packages and of the runtime, so the cost falls on bnas and on large `.s` inputs.
+
 ## bnld (self-hosted linker)
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
