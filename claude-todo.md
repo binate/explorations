@@ -3212,7 +3212,7 @@ With `type T struct { z int }` and `func (t T) m(x int) [3]int`:
 Fix (to design): no cycle report from a dependency the value's own error already accounts for, and the
 pointer-level message for a method selected through `**T` wherever it is read.  Test: none yet.
 
-### A method missing on an interface value is reported as "cannot access field on this type" — 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-23, work-1, testing the interface-ancestor walks; pre-existing)
+### A method missing on an interface value is reported as "cannot access field on this type" — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a misleading diagnostic; found 2026-11-23, work-1, testing the interface-ancestor walks; pre-existing)
 
 `i.nope()` with `i *I` (no method nope on I or its ancestors) reports `cannot access field on this type`, while
 `t.nope()` on a `*T` struct reports `undefined: nope`: the member read's miss path (check_expr_access.bn, the last
