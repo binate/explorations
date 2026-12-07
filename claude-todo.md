@@ -1707,6 +1707,17 @@ nameReportedError (check/check_instance_naming.bn) merges the second into the fi
 contexts name one instance at one site.  Fix: name the method's check only when the instance's build has not
 already named that instance at that site -- or decide that the two contexts are wanted.  Test: a check unit test.
 
+### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
+
+Used with no type arguments as a value, a generic the program itself declares (`x := Box`), or one of a package
+with no .bni (`x := nb.Box`), is "Box is a type, not a value" ("G is an interface, not a value"); one a
+package's .bni declares (`x := wb.Box`, since the bare qualified generic fix) and an expose's marker (`fw.Box`,
+conformance 1053_expose_generic_value_reject) are "generic type used without type arguments" ("generic interface
+..."), as every kind is in a type position.  Decision: which wording a bare generic used as a value gets.  Either
+fix is small: the `member == nil` and marker branches of checkSelectorExpr (check/check_expr_access.bn), or
+notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
+TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
