@@ -813,7 +813,7 @@ e_shstrndx is SHN_XINDEX), and an SHN_XINDEX symbol's index from the SHT_SYMTAB_
 symbol table; reject an SHN_XINDEX with no such section.  Tests: a unit test reading an object of 0xFEFF
 sections written by asm/elf, and a link of one.
 
-### bnld's shared-object reader does not read an extended program-header count (PN_XNUM) — 🔴 OPEN (minor: a valid shared object rejected with a wrong diagnostic; found 2026-12-07, temp-5, in a review of the extended-section-numbering reader; by reading)
+### bnld's shared-object reader does not read an extended program-header count (PN_XNUM) — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) (minor: a valid shared object rejected with a wrong diagnostic; found 2026-12-07, temp-5, in a review of the extended-section-numbering reader; by reading)
 
 From PN_XNUM (0xFFFF) program headers on, an ELF file's e_phnum is 0xFFFF and section header 0's sh_info holds the
 count (gABI).  readSoname (link/parse_so.bn) takes e_phnum alone, so such a shared object's table is read as
