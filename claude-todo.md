@@ -3202,7 +3202,7 @@ reports "unexpected token after the instruction's operands", not "unknown instru
 `pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change): `fs {disp32} notrack`, prefixes
 alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
 
-### bnas is slow on large inputs: each x86-64 instruction scans the AVX table's text, and `.section` finds a section by a linear search — 🔴 OPEN (performance; found 2026-12-07, temp-5, comparing ELF extended section numbering with clang's on a 65,300-section input, which bnas took 114 s to assemble)
+### bnas is slow on large inputs: each x86-64 instruction scans the AVX table's text, and `.section` finds a section by a linear search — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (performance; found 2026-12-07, temp-5, comparing ELF extended section numbering with clang's on a 65,300-section input, which bnas took 114 s to assemble)
 
 Measured with a bnas built from binate main plus the ELF extended-numbering change (which touches neither path),
 `-target linux-x64`, user CPU time:
