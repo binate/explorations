@@ -129,7 +129,7 @@ Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhe
 variables.
 Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
 
-### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
+### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
 
 `type T2 = [K]uint8` with `const K = 16 + len([3]T2{})` panics bnc with "internal error: a len operand's type
 differs from its head's" (drainLenChecks, check_len_head.bn), and so does `func F(x int) [3]T2` with `const K =
@@ -146,6 +146,24 @@ with `type S = [K]int`, in a `.bn` and in a `.bni`, and in a `.bn` `const K = le
 `type GB[E any] [sizeof(E)]uint8` and `type T2 struct { d [K]uint8 }` (its `.bni` reports "invalid recursive type
 alias S" and a length error).  With `type S [K]int`, no alias, the `.bn` reports "cyclic type definition involving
 `S`".  Test: those programs as error tests.
+Investigated (2026-12-07, temp-5, self-drive batch; unclaimed as too large for the batch): in every form the head
+type's resolution (initHeadType, resolveTypeExpr) names the alias while its declaration is being resolved and reports
+"invalid recursive type alias" (resolvePendingAliasNamed), and resolveTypeName then gives `void`, not the error
+type; lenQueuedHead queues the head holding it (`void` for `S{}`, `[3]void` for `[3]T2{}`), and drainLenChecks
+panics before any error is printed.  In the invalid programs only the queued head is wrong; in the valid ones the
+error is false too: the alias is in the element of the array the length reads, off its chain.  More valid forms
+panic the same way: the constant declared first (types are collected first), the alias reached through one on the
+chain (`type S = [3]T2`, `const K = 16 + len(S{})`), a struct alias (`type T2 = struct { d [K]uint8 }`), and a
+`.bn` type's length (`type U struct { a [len([3]T2{})]int8 }`, `const K = 16 + sizeof(U)`; its `.bni` form gives
+19).  A named type works because its placeholder keeps its identity and gets its underlying type later; an alias's
+placeholder is replaced by a new alias type when it is resolved, so a head formed with it never matches.
+Proposed fix: form a `len` head along its chain alone -- an array's length, an alias's declared target (its
+declaration's type expression in its scope, the alias not resolved), `readonly`, parentheses -- leaving out the
+element of the array the length reads, for a composite literal's, a cast's and a call's result type (a result
+resolved for a head that way is not kept); have the by-name walk read ahead only that chain's reads
+(collectLenHeadReads collects the whole type expression's, so a pending alias in the element is resolved first and
+reads the constant); and have drainLenChecks compare such a head's chain with the operand's type, not the whole
+type.  A cycle through the chain (`type S = [K]int`) is then the constant's, as with a named type.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
