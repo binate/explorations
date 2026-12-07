@@ -1043,7 +1043,8 @@ loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, e
   or call, since a pad's live set covers every binding's slot (kept so the output stayed byte-identical);
   keying it on the releasing bindings alone would share those pads (fewer pads and instruction ids, VM-only
   output changes) -- a choice for later, not a quadratic;
-- the general `slices.Append` sweep.
+- the general `slices.Append` sweep (one more site, 2026-12-07: check's `byNameReads.addOf` appends to five lists
+  per read, so the by-name walk's scan of a declaration that reads N names is O(N²)).
 
 ### asm arm32: clang's messages bnas does not give yet -- 🔴 OPEN, unclaimed (LOW; recorded 2026-11-09, work-2, through the arm32 ISA plan, done/plan-asm-arm32-isa.md)
 
@@ -3072,6 +3073,21 @@ demand inside this one's length.  The fix above covers it.
 Related (2026-12-03): temp-5 takes the variable form of "A constant read while it is being resolved" (user: "I think
 you can take over the variable form"); it does not come from this walk after all -- a variable with a declared type
 fails the same way (that entry).
+
+### A variable that reads a deferred variable while types are collected loses its own error -- 🔴 OPEN, unclaimed (MINOR: an error lost behind another; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
+
+```
+type B1 [len(v3)]int
+var v3 = v0[0]
+var v0 = len(f(1))
+```
+reports only `5:14: undefined: f`; without the `type B1` line it also reports `4:10: cannot index this type` (v0 is an
+int).  B1's length reads v3 while types are collected, and v3's check reads v0, whose check is deferred (its error
+may only name a declaration not collected yet: endVarOnDemand, check/check_decl_batch_var.bn), so v0 has the error
+type meanwhile and v3's index of it reports nothing.  v3 is not deferred itself, so once recheckDeferredVars gives v0
+its type, v3 is never checked again and its error is lost.  The program is rejected either way.  Fix (needs
+investigation): a variable whose check, while types are collected, read a deferred variable is deferred too, and
+checked again after it; a unit test with the program above.
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
