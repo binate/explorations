@@ -102,6 +102,18 @@ instance's types for its identity alone), the same capture would give the instan
 case was found (probes of imported generics' method copies, impl probes, interface conversions).  Fix: take the
 batch's functions only for an operand of the batch's own package, in funcNotDefined and calleeResult's other batch
 lookups; a run test with the program above.
+Also (found 2026-12-07, temp-5, review of that guard): enterPackageDecl moves to the package's scope but leaves
+`c.curPkgPath` as it was, so one of the batch's declarations resolved on demand inside an imported generic's build is
+checked as that package's code.  With the guard alone, valid programs are then rejected (`var C q.Box[V]` with q's
+`type Box[X any] struct { a [sizeof(X)]int8 }`, then `type V struct { a [len(h(nil))]int8 }` and `func h(p
+*([sizeof(V)]int8)) [4]int`: "cyclic type definition involving `V`"); and on main a generic of the batch named
+there resolves as the imported package's, silently: `var B q.Box[W]`, `type W struct { a [len(P.a)]int8 }`, `type
+Pair[T any] struct { a [2]T }` and `var P Pair[int]`, with q declaring its own Pair of `[7]T`, prints `len(B.a),
+len(P.a)` as `7 2`, not `2 2`.  The batch's by-name fallbacks (batchVarOnDemand, batchFuncOnDemand,
+batchConstOnDemand) also run from another package's code: main's `var panic = len(B.a) * 10`, with q's length
+reading the predeclared `panic`, is a false "the type of `panic` is needed while the package's types are collected".
+Fix, as well: enterPackageDecl makes the package of the scope it enters current, leavePackageDecl restores it, and
+those fallbacks run only for the batch's own code.
 
 ### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
 
@@ -558,7 +570,7 @@ struct with `[0]uint8` (`n.p = &x`, x an A[int], is "cannot assign *struct { a [
 frame that can wait, unlike a generic type's instance (check/check_layout_wait.bn).  Fix: let the alias target's
 resolution wait as an instance's build does, and be resolved again once the layout is built, with a unit test.
 
-### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
+### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the fix of "A `len` head inside an imported generic is typed by the importing package's function"); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
 
 With a package `pkg/gq` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int)
 [3]int`, a main package declaring, in this order, `type N struct { v int64; p *gq.Box[X] }`, `type X struct { b
