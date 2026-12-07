@@ -549,6 +549,13 @@ conformance test's 5-8 s is nearly all the outer bni loading cmd/bni; one outer 
 that cost, where more shards only spread it: plan-int-int-fork-server.md (user, 2026-12-07: "3: yes" to writing up
 the design and its cost; awaiting a decision).
 
+### conformance 483_any_no_method_call is red on main: its `.error` wants "cannot", the message is now "undefined: something" — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session; the fix is in work-7's self-drive batch, not landed yet) (found 2026-12-07, work-7, validating the batch; broken by work-7's own binate `b0b623fd4`)
+
+`av.something()` on `av *any` is "undefined: something" since binate `b0b623fd4` made a method missing on an
+interface value undefined, as on a struct; 483's `.error` (`cannot`) and its comment still describe "cannot
+access" / "cannot call".  That commit's validation ran conformance filtered by name, and 483's name has no
+`err_`.  Fix: the `.error` and the comment name "undefined: something".
+
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
 - **pkg/binate/format's tests: confirm the lanes no longer time out on the package** -- 🟡 IN PROGRESS (claimed
@@ -1526,6 +1533,23 @@ against the forward type and rejected.  Fix: a use that needs the layout of a se
 yet, while a parked declaration defines it, waits for that declaration (it misses the type, as a use of a type
 whose only declaration is parked does); a use through a pointer still waits for nothing.  Test: a check unit test
 beside TestPendingUseOfForwardTypeDoesNotWait, and an e2e/repl.sh case.
+
+### REPL: the wait for a forward-declared type's parked definition is too wide for an instance argument and too narrow for an instance body — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-7, review of the self-drive batch's by-value wait; by reading, not run in a REPL)
+
+The by-value wait (awaitsParkedDefinition, asked by embedsOpaqueStep: `var v F` waits while `type F struct { u U
+}` is parked) has three gaps.  (1) Too wide: an instance with F as a type argument waits even where the generic
+holds F only through a pointer (`type PBox[T any] struct { p *T }`, `var q PBox[F]`), because the walk deciding
+whether an argument may bring an opaque type in (stepBringArg, check_opaque_args_walk.bn) asks the by-value walk
+of the argument itself; it resolves once F does.  (2) Too narrow: a by-value use only an instance's body makes
+(`func gf[T any](p *T) int { var x T; _ = x; return 0 }` at one prompt, `var n = gf[F](nil)` at a later one) is
+still "cannot use an opaque type by value (in gf[F], ...)": instance bodies are checked after the declaration's
+own check, with TentativeMode off (drainTentativeInstances, check_instance_state.bn), and an instance's
+signature, read in the view of an earlier generation, has recordingUses false.  (3) A value-recovery assertion
+`x.(F)` and a field selection through `*F` are rejected before any opaque walk (isValueRecoverable; "cannot
+access field on this type").  Fix: let the checks of an instance made for a prompt declaration record what they
+miss (bodies drained before the declaration decides whether it parks, or a declaration that can park after its
+drain), then let the argument walk answer "may bring" for such a type without waiting; make (3) wait the same
+way.  Tests: REPL check tests of each form, beside TestPendingByValueUseOfForwardTypeWaits.
 
 ### Spec: a function value's vtable has a third slot, `call_packed`, which the spec and the ABI document never mention — 🔴 OPEN (minor: a cross-mode ABI fact missing from the spec; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
@@ -3580,6 +3604,17 @@ definition is cyclic, already reported.
 Likely the cyclic instance is left with no underlying type, which the by-value check takes for an opaque type, not
 traced.  Fix: give the instance of a cyclic generic the error type (as a cyclic named type is broken at detection,
 errCyclicType), so later uses report nothing more; test with both programs.
+
+### A named type over the error type still cascades: a conversion, an untyped constant assigned to it, arithmetic, a method call — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-7, review of the cyclic-type change; pre-existing)
+
+`type E Nope` reports "undefined: Nope", and then, in `func f(a E, b E)`, `var e E = 5` is "cannot assign
+untyped int to E", `cast(E, 1)` and `cast(int, a)` "cast does not support this conversion", `a + b`
+"arithmetic op requires numeric operands", and a method call on such a value "cannot access field on this
+type".  A cyclic type (`type CA CA`), whose underlying type is the error type once its cycle is reported, does
+the same.  E's mistake is reported already; these checks test the underlying type's kind, and isErrType is false
+for the named type.  Fix: treat a named type whose underlying type is (through named types) the error type as
+the error type in those checks -- an isErrType that peels named types, or the resolver giving a use of such a
+name the error type -- with a unit test of each form.
 
 ### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the `.bni` index-cycle diagnostic below: the index and slice checks report nothing of a type whose wrappers stripped are the error type, as `len` does); was 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
