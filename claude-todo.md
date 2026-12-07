@@ -571,13 +571,13 @@ CI 2026-12-04..06 (unit runs 47293200464 / 47386627231 / 47378743851 / 477161377
 all five runs.  Still open: conformance int-int (18 shards) is back at its cap, slowest shard 56-60 min, one shard
 cut at 60 in two of the four runs; unit builder-comp-comp-int (6 shards, 30-min cap) takes 28-30 min, two shards
 cut in one run.
-
-### CI red: conformance 213_len_reads_value_not_held_types pins a 64-bit size and fails every arm32 lane — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; user: "yes (and fix 213)") (found 2026-12-06, work-3, reading CI)
-
-- spec/09-declarations-and-scope/213_len_reads_value_not_held_types (binate `8c0102d00`) prints `len(t.n)`, where
-  `t.n` is a `[sizeof(S)]uint8` and S holds four `int`s, and its `.expected` says `3 32`.  `int` is 32 bits on
-  arm32, so every arm32 conformance lane (LLVM and native, Linux and bare metal) prints `3 16` and fails.
-- Fix: give S fields of a size that is the same on every target (`int32`), so the line reads `3 16` everywhere.
+Landed binate `dd4ede4c8` and `d1b066aa5` (2026-12-07; user: "yes (and fix 213)", then "yes, go ahead"): conformance
+int-int runs in 24 shards (~284 tests each; by run 47716702624's times ~22-37 min of tests, ~47 min at most with the
+builds), and the single-VM unit lanes skip pkg/binate/format's 14 deep-nest tests, 608 of the package's 635 s on the
+single VM locally (two builder-comp-comp-int shards were cut in unit run 47378743851 with 755 s and 635 s of
+format).  Open: confirm on the next completed unit and conformance runs, then close this entry.  Each int-int
+conformance test's 5-8 s is nearly all the outer bni loading cmd/bni; one outer bni running many tests would remove
+that cost, where more shards only spread it (raised with the user 2026-12-07).
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
@@ -881,15 +881,6 @@ counts).  An unwinder that looks the table up by `__exidx_start` / `__exidx_end`
 `*(.ARM.extab*)` to both drivers, after their code, as baremetal-arm does; (b) also make the builder reject
 an unplaced index, as it rejects an unplaced array, with an explicit way for a driver to discard one; (c)
 leave the two drivers minimal.  Recommendation: (a) and (b), so no driver loses the index without saying so.
-
-### bnld dynamic Mach-O: `strip` corrupts the output -- the stripped program is killed at launch — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing: the same without it)
-
-`strip` on an executable bnld linked (`bnc --linker bnld`, macOS arm64) prints `_libcd_validate_csblobs: superblob is
-invalid` and writes a file `nm` rejects ("symbol table at offset 114688 ... overlaps dyld rebase info at offset
-114688"); the stripped program is killed (exit 137).  A program ld64 linked strips cleanly.  Suspects: bnld writes no
-LC_DYSYMTAB, and lays __LINKEDIT out as rebase, bind, symtab, strtab, code signature (emit_dynmacho.bn), where
-strip expects ld64's layout.  Fix: find what strip needs (compare `otool -l` with an ld64 output), then write it;
-an e2e step that strips and runs a bnld output.
 
 ### bnld dynamic Mach-O: a program's own `__mh_execute_header` replaces the linker's header — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing)
 
@@ -1351,16 +1342,6 @@ and relocation are `.Ltmp2`, bnas's `.Ltmp0`.  bnas numbers only the generated l
 `.Ltmp2`).  **Fix:** number generated labels as clang numbers its temporaries, probed against clang where a
 listed one follows unlisted ones (numeric labels, pool entries, `.` labels).
 
-### asm/parse: on arm32 with the object format unknown, some steps take ELF and others reject it — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) 🟢 LOW (latent: an in-process Parser that never calls SetTargetOs; found 2026-12-07, work-3, closing the temporary-label entry)
-
-arm32 has no Mach-O output, and some of asm/parse takes it as ELF before the format is known: objFormatHere
-(undefined_symbol.bn, binate `7635c907e`), a difference in data (parse_data.bn) and the difference checks in
-expr_diff.bn.  Others reject the unknown format on arm32 as on the other arches: `.type` / `.size`
-(symAttrFormatOk), the visibility directives (parse_visibility.bn), `.local` and the binding checks
-(parse_binding.bn), and the format checks in parse_common.bn, parse_directive.bn and parse_region.bn.  AssembleFile
-sets arm32's format before parsing, so no tool reaches either.  Fix: one rule -- take arm32's unknown format as ELF
-in every step (objFormatHere), or in none -- with a test through `arm32SourceIn(…, asm.OBJ_UNKNOWN)` for each.
-
 ### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — 🔴 OPEN on (b) (unclaimed; (a) DONE, binate `7635c907e`), DECIDED 2026-11-02: match clang on both (found 2026-10-28, work-2, the arm32 2a review's probe lists)
 
 (b) A constant used before its definition (`add r0, r1, #K` and then `K = 4`) is an error in bnas ("'K' is
@@ -1386,13 +1367,6 @@ bnas folds a `.`-difference at parse time, so `ldp x1, x2, [x0, #. - .]`, `ldr x
 rejects it; and an offset led by a name (`ldr x1, [x0, g-.]`, g a later label) is rejected ("expected a page
 offset") where clang on ELF encodes `ldr x1, [x0, #8]`.  **Fix:** probe each against clang (ELF and Mach-O) and
 match it in `aarch64_addr.bn` / `aarch64_items_sym.bn`.
-
-### bnld dynamic Mach-O: `__mh_execute_header` is not in the output symbol table — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (minor: lookup by name only; found 2026-10-30, temp-5, review of the `__mh_execute_header` change)
-
-bnld defines `__mh_execute_header` for a reference (`LinkDynMacho`), but does not list it in the output symtab, where
-ld64 lists it as `[referenced dynamically] external`.  Only a lookup by name (dlsym and the like) sees the difference.
-**Fix:** list it in `buildMachoSymtab` with REFERENCED_DYNAMICALLY (0x10) in n_desc, as ld64 does, checked with
-`nm -m` against an ld64-linked executable.
 
 ### asm ELF: an instruction in a data section aligns the section to 4, where clang leaves it 1 — 🔴 OPEN, DECIDED 2026-11-02: keep bnas's alignment, unclaimed (found 2026-10-26, work-2, comparing arm32 objects with clang's for the `.ARM.attributes` work; its part (b), arm32 `bl` to a local label, DONE binate `e7ea2d33a`, see the done log)
 
@@ -1740,19 +1714,6 @@ Notes (2026-12-07, work-3, reading for the fix; no code written):
   test should go through a real compiled caller: an e2e host like e2e/xmfuncvalue.sh whose native-injected fixture
   calls a VM function value with a struct-of-`@[]char` argument after the VM program has nearly exhausted its stack.
 
-### A package-qualified name of a package with no `.bni` reaches the universe: `plib.panic(...)` is accepted, and IR-gen fails with an internal error — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (minor: an invalid program gets an internal error; found 2026-11-14, work-6, review of plan-irgen-checker-types 6-1; pre-existing, on main at binate `d7f9c914e`)
-
-- **Symptom:** package pkg/plib has a `.bn` and no `.bni`; main writes `plib.panic("x")`, and bnc fails with
-  "panic: internal error: IR-gen has no signature for the called function pkg/plib.panic (compiler bug)":
-  the checker accepted it.  Conformance 1750 (`.xfail.all`) expects "undefined: panic".
-  On main as of binate `12c077301` the message names no function ("... for the called function  (compiler
-  bug)"), seen in a VM sweep of every conformance program.
-- **Cause:** checkSelectorExpr looks a qualified name up with `pkgScope.Lookup` (check_expr_access.bn), which
-  walks the scope's parents; a package with no `.bni` is registered with its implementation scope
-  (checkPackageImpl's `registerPackage(c, path, c.PackageScope, false)`), whose parent is the universe.
-  `_func_handle(pkg.F)` and `__c_entry(pkg.F)` (cEntryFuncSym) look up the same way.
-- **Fix:** look a qualified name up in the package's own scope only (`LookupLocal` on the package scope).
-
 ### Checker: a generic head's qualifier that names no import is looked up by its spelling, so `main.Bx[int]` names the program's own generic — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (found 2026-11-30, work-6, review of the shadowed-head fix; pre-existing: a bnc from main as of binate `4f596b89e`)
 
 - Symptom: in package `main`, with `type Bx[T any] struct { a T }`, `var y main.Bx[int]` compiles, and so do
@@ -1824,18 +1785,6 @@ quote numbers from this file (they go stale):**
   x64/arm32 codegen changes (a revert looks "neutral"). Measure non-host
   backends by static instruction/reload counting on a `--target` build, or on
   real hardware/CI.
-
-### The inliner never inlines a call emitted by bare local name -- the struct equality helpers and the dtor helper calls — 🟡 IN PROGRESS (claimed 2026-12-07, work-3, self-drive batch); was 🔴 OPEN (found 2026-11-03, work-3, review of the struct-equality helper)
-
-irbuild.EmitCallLocal stores the callee's bare name (`__eq_<type>`, irutil.MsElemsDtorName, DtorNameForType) in the
-call's StrVal, while the callee's ir.Func is named by ir.NewFunc's QualifyName (`<pkg>.__eq_<type>`), and the
-inliner resolves a callee by an exact name match (iropt/inline_facts.bn lookupFunc, ir.LookupModuleFunc) -- so
-these calls are never inline candidates.  Callers: irgen/gen_eq_helper.bn, gen_dtor_emit.bn, gen_dtor_emit_bodies.bn,
-gen_dtor_emit_ms.bn, irbuild/emit_refdec.bn.  On the native backends at -O a nested struct field past 16 leaves
-always pays an out-of-line call to its equality helper, and a managed-slice's elements dtor call likewise, where
-LLVM can inline the linkonce_odr helper itself.  Proposed fix: resolve a bare local callee by its qualified name
-(QualifyName(m.PkgPath, StrVal)) in the inliner's lookup, then measure (perf/ab-binaries.sh) whether inlining the
-equality and dtor helpers pays at their sizes.
 
 ### Inliner, two VM-only gaps: a stack check whose call moved to the next block is dropped, and an inlined dtor leaves its cleanup context — 🔴 OPEN (minor: reachable only with the VM's inlining on, `bni -finline`, and not at the default threshold; found 2026-12-07, work-3's review of the inliner's bare-name lookup; by reading; pre-existing)
 
@@ -3334,24 +3283,6 @@ reports "unexpected token after the instruction's operands", not "unknown instru
 `pcmpestriq xmm0, xmm1, 1`).  Found 2026-12-03 (review of the notrack change): `fs {disp32} notrack`, prefixes
 alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
 
-### bnas is slow on large inputs: each x86-64 instruction scans the AVX table's text, and `.section` finds a section by a linear search — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (performance; found 2026-12-07, temp-5, comparing ELF extended section numbering with clang's on a 65,300-section input, which bnas took 114 s to assemble)
-
-Measured with a bnas built from binate main plus the ELF extended-numbering change (which touches neither path),
-`-target linux-x64`, user CPU time:
-
-- 20,000 `ret` lines in one section: 7.8 s, about 390 µs an instruction.  A sample puts the time in `avx.Has`
-  (`pkg/binate/asm/x64/avx/avx_emit.bn`), which the parser's `x64AvxInstruction` calls for an x86-64 mnemonic:
-  `tableOf` runs `optab.LineOf` over each part of the AVX table's text, a byte scan of the whole table for a
-  mnemonic that is not in it -- every non-AVX instruction.  Fix: find a mnemonic's line through an index of the
-  table's mnemonics built once, not a scan of its text.
-- 20,000 `.section text.t<i>` lines: 5.1 s, growing with the square of the number of sections (65,300 take about
-  a minute of the 114 s).  `Assembler.SetSection` (`pkg/binate/asm/asm_section.bn`) finds a section by name with
-  `findSection` (`asm.bn`), a linear scan of the sections.  Fix: a table from name to section index on the
-  Assembler, kept by `appendSection`.
-
-bnc's native backends call the encoders directly and make few sections; bnc runs the text parser only on the
-`.s` files of packages and of the runtime, so the cost falls on bnas and on large `.s` inputs.
-
 ## bnld (self-hosted linker)
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
@@ -3372,17 +3303,6 @@ DEFERRED 2026-09-02 (reviewed alongside the other bnld follow-ups): confirmed pr
 nothing currently reaches the reject (the only section-relative relocs are in the dropped
 unwind sections), so this stays parked until a real clang/LLVM object needs a
 section-relative reloc in a KEPT section.
-
-### bnld arm32: a call to an undefined weak symbol branches to address 0, not to the next instruction — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (found 2026-11-01, work-2, review of the R_ARM_CALL interworking change; pre-existing)
-
-AAELF32 says a branch (R_ARM_CALL, R_ARM_JUMP24) to an undefined weak reference is treated as a
-jump to the next instruction; lld (`getARMUndefinedRelativeWeakVA`) and GNU ld do that.  bnld
-resolves the symbol to 0 (`choiceAddr`), so the branch targets address 0: in an image placed
-more than 32 MiB above 0 a guarded call (`if (&f) f()`) fails to link ("branch out of range"),
-and below that the call goes to 0 (a BLX in Thumb state).  No test yet.  **Fix:** in Relocate,
-when a branch's reference is a weak symbol nothing defines, patch it to branch to P + 4 (a BLX
-becoming BL), as lld does, with a unit test; and check whether bnld's AArch64 CALL26 / JUMP26
-has the same gap.
 
 ## bnfmt (self-hosted formatter)
 
@@ -3730,37 +3650,6 @@ pointer-level message for a method selected through `**T` wherever it is read.  
 `addCheckError` of the selector check) sends a struct or a named type with methods to errNoMember, and an interface
 value falls through to the field-access message.  Fix: report an interface value's missing method as errNoMember
 does.  Repro: `interface I { m() int }` and `func f(i *I) int { return i.nope() }`.
-
-### IR-gen finds a generic's instances by scanning them by name — compile time superlinear in a package's instance count — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) 🟢 LOW (found 2026-11-03, work-3, measuring the checker's instance index)
-
-With the checker's funcInstance indexed (binate work-3 batch, "check: find a generic function's instance by an index"),
-`--emit-llvm` on a program naming n instances of one generic (`g[T0]() … g[Tn]()`, each Ti a struct) takes 0.58 s
-at n = 3000 and 7.7 s at n = 12000 (user CPU), 13x for 4x.  `sample` at n = 12000: irutil.Streq about 40% of the
-samples, under IR-gen's ensureInstantiated and matchInstanceCopy (irgen), with Type.Identical / IdenticalStrict /
-NamedIdentityName under them, and the checker's keepInstanceBody, checkDuplicateDecls and collectDeclNames after.
-Fix: index IR-gen's instances by name (and the checker's remaining per-instance scans) as funcInstance's are.
-
-### IR-gen keeps a generic instance list it copies on every append -- compile time quadratic in a package's instance count — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) 🟢 LOW (compile time; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing)
-
-GenCtx.EmittedInstantiations grows by `slices.Append` (ensureInstantiated, emitInstantiatedMethod), which copies the
-whole list and RefIncs each name, and dropping the old list RefDecs them all.  With the scans by name indexed (the
-instance-scan entry above, work-3's batch), a program naming 12,000 instances of one generic spent about 34% of its
---emit-llvm time there (a `sample`: 717 of 2,986 samples copying in slices.Append, 280 releasing the old list).
-Fix: hold the names in a vec (amortized Push), with ReplEntry recording a length to truncate to, and the REPL's
-rename / forget paths (gen_repl_shadow.bn, gen_repl_reemit.bn) editing it -- rebuilding EmittedSet on those paths,
-since a same() check cannot see a vec shrunk and grown back in place (CLAUDE.md).
-
-### REPL: a generic function's instance copies keep the names IR-gen gave them before a later entry shadows the generic — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (minor: an internal error at the prompt; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing, from reading -- not reproduced)
-
-IR-gen names each checked copy of an instance once (GenCtx.InstanceCopyNames, per Clone) with the generic's name at
-the time, and matches a lookup by that name.  When a later entry shadows the generic (ShadowReplFunc renames it and
-its emitted instances to a hidden name), a lookup of one of its instances not emitted yet uses the hidden name, so a
-copy named before the shadow is not found: "internal error: no checked copy of generic instance".  A copy is named
-when a lookup reaches it, so it takes copies [A, B] with B emitted before the shadow (naming A on the way) and A
-emitted after -- the review's sequence: g[T any]; Box[T] with a method M calling g[T]; `var bi Box[int]` and `var bb
-Box[bool]` (checking g[int], g[bool]); `bi.M()`; `var g int = 5`; `bb.M()`.  Fix: when ShadowReplFunc /
-ShadowReplGenericMethod shadow a generic, drop its copies' names (InstanceCopyNames) and its FuncCopies entry, with
-a REPL test of the sequence.
 
 ### bnfmt's time grows exponentially with the nesting depth of commented function literals and types, and of literals in blocks on one line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`, blocks, struct types and uncommented literals in binate `9090deeff`, commented function types in binate `65e34ee53`)
 
