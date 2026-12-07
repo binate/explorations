@@ -1,3 +1,19 @@
+### bnld: an ELF object's null symbol is an absolute 0 (bnas's `jmp 0x1000`) — DONE (binate `514424dd8`, 2026-12-07, work-2; user: "wait 4 minutes, then land")
+
+From the x86-64 parser coverage entry: bnld's half of `jmp N` / `call N` / `jcc N` to an absolute address, after
+the assembler's (binate `32450983d`: R_X86_64_PC32 against r_sym 0, addend N - 4).  The todo note and `32450983d`'s
+commit message said bnld did not resolve a relocation against the null symbol; it did, by accident: symbol 0's
+empty name was looked up, found nowhere, and fell to the weak-undefined rule's address 0, so the branches already
+reached their addresses, and a far one failed with "relocation out of range for ", naming nothing.  binate
+`514424dd8`: the ELF reader reads entry 0 as a local, unnamed absolute 0 whatever its bytes (the gABI reserves it;
+a named global entry 0 would have defined that name at 0), the IFUNC check skips it, the out-of-range error names
+`*ABS*` and the addend, and the GOT-import test uses the symbol's own name, not the diagnostic's.  GNU ld and lld
+link it the same way into a fixed-address executable, all bnld makes for ELF; in -pie / -shared both link the PC32
+against the unslid image (wrong once it moves), and bnld's PIE is Mach-O only, where the reader takes r_symbolnum
+as a real symbol.  Tests (relocate_nullsym_test.bn): TestReadElfNullSymbolIsAbsoluteZero,
+TestReadElfNullSymbolIgnoresItsBytes, TestLinkAbsoluteBranches (jmp / call / je / xbegin, below and inside the
+image), TestAbsoluteBranchOutOfRangeNamed.
+
 ### A generic instance's result read at a `len` head had its own head operands checked at once (entry "A constant read while it is being resolved", its generic-instance bullet) — DONE (binate `1c8934db8`, 2026-12-06, temp-5; user: "Derivations first (Recommended)", then "wait 16 minutes, then land; then continue")
 
 A resolution of an instance's types for their identity alone (Speculative: a generic function's or method's result
