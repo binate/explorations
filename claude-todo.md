@@ -590,7 +590,7 @@ the design and its cost; awaiting a decision).
   assert (`__assert_rtn` in `ld::DynamicAtomFile::makeNamedAtom`), probably on the symbol's length; the struct-only
   variant is exponential in IR-gen's mangling the same way.
 
-### The checker spells an instance's type arguments out in its label — a generic alias nested in itself takes time exponential in the depth — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-14, work-6, review of plan-irgen-checker-types 5e-2; pre-existing)
+### The checker spells an instance's type arguments out in its label — a generic alias nested in itself takes time exponential in the depth — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN 🟢 LOW (compile time; found 2026-11-14, work-6, review of plan-irgen-checker-types 5e-2; pre-existing)
 
 - **Symptom:** `type P[T any] = *func(T, T)` and `var g P[P[...P[int]...]]`, n deep, with no type error, compiles
   (`bnc -c`) in 0.13 s at n = 14, 0.75 s at 20, 42 s at 26, and more than 60 s at 40 (binate `d7f9c914e`).  A
