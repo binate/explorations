@@ -3103,6 +3103,25 @@ its type, v3 is never checked again and its error is lost.  The program is rejec
 investigation): a variable whose check, while types are collected, read a deferred variable is deferred too, and
 checked again after it; a unit test with the program above.
 
+### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report -- 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
+
+```
+func g(x int) int { return x }
+type B [g(V2)]int
+var V2 [len(B{})]int
+```
+reports `5:14: cyclic type definition involving `B`` before `4:10: array length must be a constant integer`.
+B's length is a call, so its evaluation (constval) stops there, not constant, without reading V2; but the walk that
+resolves ahead what B's collection reads also reads a call's arguments (collectExprReads,
+check/check_by_name_reads.bn), so it resolves V2's type inside B's collection, and V2's `len(B{})` finds B being
+collected.  The same holds for a name read after an operand whose evaluation poisons the length: `[len(fv) +
+len(V2)]int` with a function value fv, or `[len(t) + len(V2)]int` with a variable t that is no array or has the
+error type.  Main reports it with t or fv declared with a type; once the inferred-variable read-ahead lands, a bound
+variable whose type is inferred reads the same way.  Fix: needs investigation -- the reads of an array length or a
+constant's value stop where its evaluation would (a call outside a `len` operand's head; after an operand that can
+poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
+decl.var.type-acyclic and type.named).  Test: the program above as an error test.
+
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 `type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
