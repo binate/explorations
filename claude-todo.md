@@ -3201,6 +3201,18 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
   body, 8 deep takes 12 s.
   A statement with a comment no list prints on its last line is printed twice to reserve the comments after it
   (printTrailing, print_trail.bn; see the inner-comment entry), which doubles this per level.
+  Where the time goes (2026-12-06): per level, `return func() int {` … `}()` prints the inner literal three
+  times -- in the measure of the call at column 0 (exprListSingleLine), rendered alone there first so that the
+  lists in it claim their comments before the head's gap does (claimAfterExpr) and again inside the call, then
+  in place -- and each print of a body takes its comments through a fresh cursor (innerCursor), so nothing
+  rendered in it is read again.  Without the comments the nest is polynomial (print_deep_cost_test.bn).
+  Keeping one cursor per body and struct type across its prints, with the claims made through it (a WIP
+  commit, not landed), made 32 deep 0.01 s but changed 4,025 of 38,661 outputs and lost comments: a marked
+  line's one-line trial claims a body's `/* c */` through one printer, and the expanded print then skips it as
+  claimed.  A fix that holds: each print of a body starts with no claims, under a cursor id kept across its
+  prints, and a rendering read again -- from the render cache, the type renderings (print_typememo.bn) or the
+  overrides (setOverride) -- makes again the claims it made, as a reading back's shared renderings do
+  (replayClaims); that would also cover what the claims epoch does.
 - A function literal passed as an argument in blocks nested on one line (`if x { k(func() { … }) }` in each
   literal's body): about 3x per level (12 deep 0.67 s, 14 deep 6.4 s, 16 deep 57 s; a review's timing).  A
   block's one-line trial prints a literal's body whole (printFuncLit clears inBlockTrial, as a rendering of the
