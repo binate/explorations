@@ -3217,6 +3217,10 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
   literal's body): about 3x per level (12 deep 0.67 s, 14 deep 6.4 s, 16 deep 57 s; a review's timing).  A
   block's one-line trial prints a literal's body whole (printFuncLit clears inBlockTrial, as a rendering of the
   literal may be kept and reused outside the trial).
+- Function literals nested in one another's bodies written on one line (`func() int { return func() int { … }()
+  }()`): about 2x per level (16 deep 0.49 s, 20 deep 7.8 s, past 60 s 24 deep; a bnfmt built from binate
+  `65e34ee53`).  The 127 of `lits` in conformance/spec/16-packages/125_source_nesting_at_limit.bn do not
+  format in 15 minutes (found 2026-12-06 comparing outputs on the tree).
 - Struct types nested over lines with a comment in each (`struct {` / `/* c */ a int` / `b struct {` …): about
   2x per level (18 deep 0.94 s, 20 deep 3.9 s, 22 deep 16 s, timed with a bnfmt built from binate
   `65e34ee53`; found 2026-12-06 working on this entry).
