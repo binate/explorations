@@ -3682,9 +3682,22 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
 - Struct types nested over lines with a comment in each (`struct {` / `/* c */ a int` / `b struct {` …): about
   2x per level (18 deep 0.94 s, 20 deep 3.9 s, 22 deep 16 s, timed with a bnfmt built from binate
   `65e34ee53`; found 2026-12-06 working on this entry).
+- Struct types nested on one line with no comments (`type S struct { f struct { f … int } }`): about 3x per level
+  past 12 deep (12 deep 0.04 s, 14 deep 0.44 s, 16 deep 3.2 s, 20 deep past 60 s; main and the pinned bnfmt the
+  same).  Written over lines they take no time (bnfmt's own output, a level a line, 16 deep: 0.00 s; 1,024 levels
+  written eight a line: 0.02 s).  Found 2026-12-07 timing conformance/spec/07-types/305_type_depth_nested_syntax.bn.
 The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an element holding a function literal
 keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second is not
 looked at yet.  Real code does not nest this deep.
+
+### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
+
+`type F *func(*func(` … `int)` … `) int` with 1,024 levels, the F of
+conformance/spec/07-types/305_type_depth_nested_syntax.bn (the file takes 13.5 s to format): the time grows about
+4.5x per doubling of the depth (128 deep 0.11 s, 256 deep 0.48 s, 512 deep 2.3 s, 1,024 deep 12 s; the pinned bnfmt
+52 s).  The output grows 4x per doubling, each level's line indented a tab more (1 MB at 1,024 deep), but the file's
+struct type S, as deep and with as much output, takes 0.01 s.  Cause not looked at yet.  Hygiene does not format
+conformance/, so only sweeps over the tree pay it.
 
 ### bnfmt's time grows with chains nested in call arguments (`gg(a * (b + …), c)`) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-12-04, temp-4, review of binate `226231728`, which made the nests without the call polynomial; pre-existing)
 
