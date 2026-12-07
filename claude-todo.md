@@ -1628,7 +1628,7 @@ Notes (2026-12-07, work-3, reading for the fix; no code written):
   test should go through a real compiled caller: an e2e host like e2e/xmfuncvalue.sh whose native-injected fixture
   calls a VM function value with a struct-of-`@[]char` argument after the VM program has nearly exhausted its stack.
 
-### A generic interface's duplicate parent is reported for each instance as well as at its declaration — 🔴 OPEN (minor: a repeated diagnostic; found 2026-12-07, work-7, a review of the interface method-clash change; on main before it too)
+### A generic interface's duplicate parent is reported for each instance as well as at its declaration — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a repeated diagnostic; found 2026-12-07, work-7, a review of the interface method-clash change; on main before it too)
 
 With `interface PG[U any] { Get() U }`, `interface V[T any] : PG[T], PG[T] {}`, `var a *V[int]` and `var b
 *V[bool]` report "duplicate parent interface" three times at the second parent, naming `PG[T]`, `PG[int]` and
