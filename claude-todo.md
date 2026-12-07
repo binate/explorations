@@ -3510,7 +3510,7 @@ not grouped, but it is written inside a grouped block's member.  Decide: undefin
 iota, wherever it is written), or the enclosing member's (as now); say so in decl.const.iota, with a conformance
 test either way.
 
-### A bare constant member's own generic instance names the explicit member's text as where it is instantiated — 🔴 OPEN (minor: a misleading diagnostic; found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
+### A bare constant member's own generic instance names the explicit member's text as where it is instantiated — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN (minor: a misleading diagnostic; found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
 
 With `type Box[X any] struct { a X; pad [2 - sizeof(X) / 8]int8 }` and `const ( A = len(func() [iota + 1]int { var
 b Box[[iota + 1]int]; return b.a }()); B; C )`, the check reports "array length is too large (in Box[[3]int],
