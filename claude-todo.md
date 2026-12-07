@@ -264,6 +264,17 @@ its placeholder) along its declaration's chain, as an alias on the chain is foll
 collectLenChainReads, stepHeadAlias), and have lenChainMatches go through a named type's underlying type.  Test:
 both programs as unit tests (check_len_chain_test.bn), in a `.bn` and in a `.bni`.
 
+### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
+
+Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
+`type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
+[3]J` declared first "variable type cycle involving `V`"; J is a `[3]int8`.  With `type J [len(V)]int8`, a named
+type, or a struct holding the length (`type S struct { x [len(V)]int8 }`, `var V = [3]S{}`), the length is 3.
+Likely cause (not traced): V's type -- declared, or its initializer's head type -- is resolved in full, J included,
+while J's length reads V.  Fix: type a variable read as a `len` operand along the chain its length reads, as a head
+is (lenChainType): its declared type, or its initializer's head type, along that chain, its full type left to its
+own turn.  Test: the three programs as unit tests and a conformance test.
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
@@ -1647,6 +1658,10 @@ each type in it -- `type T [len(U{})]int8; type U [len(T{})]int8` is three error
 [len(T{})]int8` two, the "cyclic type definition involving `T`" and one length error -- where the same cycle in a
 `.bn`, and the `sizeof` form in a `.bni`, report the cycle once.  TestBniVarLenHeadCycle (check) pins only that
 the cycle is reported.
+
+The alias form (found 2026-12-07, temp-5, a review of the len head chain change): in a `.bni`, `type S = [K]int`
+with `const K = len(S{})` is "array length must be a constant integer" at S's length and "constant definition cycle
+involving `K`", where the `.bn` reports the cycle alone (before that change both panicked).
 
 ### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN, BACK-BURNERED (work-3's self-drive batch, 2026-12-07: larger than self-contained; notes below) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
