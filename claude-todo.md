@@ -2911,7 +2911,8 @@ immediate-classification fix): (a) encodings that differ from clang's for the sa
 known nearby label is always rel32 (`e9` / `0f 8x`) where clang relaxes to rel8 (`eb` / `7x`) (left to
 plan-native-code-placement.md step 12, user 2026-11-11); (b) forms clang accepts that bnas rejects (no wrong
 code): `shl eax, N` (an APX form), a displacement past 32 bits (clang
-keeps the low 32), constants whose labels come later in an operand, and a label difference across Mach-O
+keeps the low 32), constants whose labels come later in an operand (IN PROGRESS, claimed 2026-12-07,
+work-2), and a label difference across Mach-O
 atoms.  **aarch64 → ELF is DONE** (`846802a77`): `bnas -target linux-aarch64`
 routes aarch64+linux to `elf.WriteAArch64` (the object format now follows the OS
 via `AssembleFile`'s `osName`; `""` keeps the per-arch host default).  The aa64
