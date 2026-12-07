@@ -2686,6 +2686,19 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
   method value (genMethodValue) -- check what IR-gen reads for the instance's selector.  Tests: a conformance
   test with a pointer, a value and a managed type argument, and the generic body's check.
 
+### REPL: a capturing `*func` a prompt statement stores in a session variable dangles once the statement ends, and calling it panics the VM — 🔴 NEEDS DECISION (a VM panic at the prompt; found 2026-12-07, work-6, review of the interface method-value change; pre-existing, also for named types' method values)
+
+- Symptom: at the prompt, `var pm @M = box(M{v: 3})`, `var f *func() int = pm.Get`, then `f = pm.Get` and
+  `testing.Println(f())` panics: `vm: TrampolinePacked: data is not a VM closure record`.  The `var` form works.
+- Cause: a method value's (or capturing function literal's) closure record lives in the frame of the code
+  that makes it (func.closure.allocation); a prompt statement runs in a frame of its own, which has ended when
+  `f` is called, while a prompt `var`'s initializer is a package-level initializer, whose record is static.
+  By the spec the call is a raw `*func` outliving its frame -- the program's error -- but the VM panics.
+- Decision: a prompt statement's closure records could live as long as the session (as a prompt `var`'s do:
+  they are made once per statement typed), which makes the prompt read as one program's top level; or the
+  VM could report the dead record as such.  Recommendation: the session lifetime, since a statement at the
+  prompt cannot otherwise keep a method value it makes.
+
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
