@@ -1409,7 +1409,7 @@ Also (found 2026-12-04, temp-5, review of binate `7155cbe31`; the same on its pa
 `len` head that needs only its result type, is undefined while its signature is resolved (bniFuncOnDemand), as G is
 in the first bullet.
 
-### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🔴 OPEN (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
+### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
 
 A compiled caller hands a VM function value an argument the callee owns (a struct holding a managed reference: a
 field-RefInc'd copy, `__copy_T`) and moves it into the call.  If the VM callee's first frame does not fit the VM's
