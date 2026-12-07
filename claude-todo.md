@@ -702,7 +702,7 @@ position and text) and the naming is dropped or never attached.  Fix: keep the c
 repeats one another package's check reported.  Test: conformance 1745_err_generic_impl_instance_two_importers
 (xfail.all; binate `928f6784b`).
 
-### A generic alias of a struct type that takes the size of a type being collected is a false cycle — 🔴 OPEN (a valid program rejected; found 2026-10-28, work-7, review of the abstract-declaration wait; reproduced on main; pre-existing)
+### A generic alias of a struct type that takes the size of a type being collected is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-10-28, work-7, review of the abstract-declaration wait; reproduced on main; pre-existing)
 
 `type A[T any] = struct { a [sizeof(N)]uint8; t T }` with `type N struct { v int64; w int64; p *A[int] }` is
 "cyclic type definition involving `N`", though N holds A[int] only through a pointer; N's field then keeps the
