@@ -238,6 +238,20 @@ resolved for a head that way is not kept); have the by-name walk read ahead only
 reads the constant); and have drainLenChecks compare such a head's chain with the operand's type, not the whole
 type.  A cycle through the chain (`type S = [K]int`) is then the constant's, as with a named type.
 
+### A `len` operand's head of a named type resolves the named type in full: false cycles where the length reads only its array — 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, probing beside the alias entry above)
+
+Spec decl.var.type-acyclic: "`len(e)` needs only the array its length is read from — through a named type's
+underlying type, an alias or `readonly` — not the types that array holds".  Two valid programs are rejected:
+`type S [3][len(S{})]int8` ("cyclic type definition involving `S`": the inner length reads only S's own `[3]`,
+so S is a `[3][3]int8`); and `type T2 = [K]uint8`, `type S [3]T2`, `const K = 16 + len(S{})` ("invalid
+recursive type alias T2": K is 19).  With `type T2 [K]uint8` the second gives 19.  Cause: a head of a named type
+is read for its declaration (readHeadType from collectLenHeadReads / addHeadTypeName; a `.bni` constant's hdeps,
+stepBniType with k.head), which collects the type -- its underlying type resolved in full, the element included
+-- and lenChainType resolves a named type in full.  Fix: follow a named type not collected yet (its name bound to
+its placeholder) along its declaration's chain, as an alias on the chain is followed (lenChainType,
+collectLenChainReads, stepHeadAlias), and have lenChainMatches go through a named type's underlying type.  Test:
+both programs as unit tests (check_len_chain_test.bn), in a `.bn` and in a `.bni`.
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
