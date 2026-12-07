@@ -3006,7 +3006,7 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
-### asm x64: `call A` / `jmp A` to an alias `A = x + 4` is R_X86_64_PC32 where clang's is PLT32 — 🔴 OPEN, unclaimed (found 2026-11-11, work-2, the review of TLS stage 3d2)
+### asm x64: `call A` / `jmp A` to an alias `A = x + 4` is R_X86_64_PC32 where clang's is PLT32 — 🔴 NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch: the code chose PC32 on purpose; found 2026-11-11, work-2, the review of TLS stage 3d2)
 With `A = x + 4`, `call A` (and `jmp A`) assembles to clang's bytes and addend, but its relocation is
 R_X86_64_PC32 x where clang's is R_X86_64_PLT32 x: clang makes a branch to a target written as a lone
 name a PLT reference, the alias's addend riding along, while a written `call x + 4` is PC32 in both.
@@ -3016,6 +3016,13 @@ and the ELF writer decide "plain" from the resolved addend, not from whether the
 one name.  Fix: carry "written as one name" to the branch's fixup, so an alias's addend goes with a
 PLT32.  Found by the review of the x64 memory-symbol change (TLS stage 3d2), not caused by it: bnas
 before it does the same.
+
+Decision needed (2026-12-07, work-3): bnas emits PC32 here on purpose -- binate `9e2c7e695` (2026-10-03, before this
+entry) says so in elfRelocType's comment: clang's PLT32 `ext+4` for `call E` (`E = ext + 8`) sends a call through
+the PLT to the stub plus 4 wherever ext is preemptible (a `-shared` link), so it links and jumps into the middle of
+the stub; PC32 makes the linker reject the reference instead ("recompile with -fPIC").  In an executable both reach
+ext + 4.  Options: (a) keep PC32 -- a link error over a silent misroute (recommended); (b) match clang's PLT32,
+for objects that link wherever clang's do.  Under (a) this entry moves to done as decided.
 
 ### bnas x64 → ELF: typical integer programs LANDED; SSE/exotic-addressing remain — 🟡 PARTIAL; the x86-64 parser coverage 🟡 IN PROGRESS (claimed 2026-11-11, work-2; user 2026-10-18: after the TLS stage 3)
 `bnas -arch x64` → ELF64 landed (`d7e924a2c`): the CLI wiring
