@@ -3392,7 +3392,7 @@ Fix: hold the names in a vec (amortized Push), with ReplEntry recording a length
 rename / forget paths (gen_repl_shadow.bn, gen_repl_reemit.bn) editing it -- rebuilding EmittedSet on those paths,
 since a same() check cannot see a vec shrunk and grown back in place (CLAUDE.md).
 
-### REPL: a generic function's instance copies keep the names IR-gen gave them before a later entry shadows the generic — 🔴 OPEN (minor: an internal error at the prompt; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing, from reading -- not reproduced)
+### REPL: a generic function's instance copies keep the names IR-gen gave them before a later entry shadows the generic — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (minor: an internal error at the prompt; found 2026-12-07, work-3's review of the instance-scan indexes; pre-existing, from reading -- not reproduced)
 
 IR-gen names each checked copy of an instance once (GenCtx.InstanceCopyNames, per Clone) with the generic's name at
 the time, and matches a lookup by that name.  When a later entry shadows the generic (ShadowReplFunc renames it and
