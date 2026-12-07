@@ -3622,14 +3622,24 @@ The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an eleme
 keeps the read-back check, as a block's layout follows its source.  Where the time goes in the second is not
 looked at yet.  Real code does not nest this deep.
 
-### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
+### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
 
 `type F *func(*func(` … `int)` … `) int` with 1,024 levels, the F of
 conformance/spec/07-types/305_type_depth_nested_syntax.bn (the file takes 13.5 s to format): the time grows about
 4.5x per doubling of the depth (128 deep 0.11 s, 256 deep 0.48 s, 512 deep 2.3 s, 1,024 deep 12 s; the pinned bnfmt
 52 s).  The output grows 4x per doubling, each level's line indented a tab more (1 MB at 1,024 deep), but the file's
-struct type S, as deep and with as much output, takes 0.01 s.  Cause not looked at yet.  Hygiene does not format
-conformance/, so only sweeps over the tree pay it.
+struct type S, as deep and with as much output, takes 0.01 s.  Hygiene does not format conformance/, so only
+sweeps over the tree pay it.
+
+Cause (found 2026-12-07, counting calls in a scratch build): a function type's parameter is a list item whose text is
+rendered at column 0 (typeItem, kept by itemNodeAt) for whether it spans lines, its first line and its one-line width;
+a rendering that spans lines prints a nested item in place (printItem), not from a kept rendering, so each level's
+text prints the whole nest below it again, at indents of its own.  At 512 deep printFuncType runs 351,707 times (about
+2.7 d²/2) and 87 million tabs are written (about ⅔ d³) for 257 KB of output.  A struct type's fields are not list
+items, so its layout follows its source with no such text.  Only the first line of an item text that spans lines is
+read (hasNewline, firstLineLen, lineShare), and the one-line width (listItem.flat) only against the cap, so a fix
+would measure such an item without rendering it whole: a change to every list's item measure, for nests no real code
+reaches.  Unclaimed for that reason (temp-4 self-drive batch).
 
 ### bnfmt's time grows with chains nested in call arguments (`gg(a * (b + …), c)`) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-12-04, temp-4, review of binate `226231728`, which made the nests without the call polynomial; pre-existing)
 
