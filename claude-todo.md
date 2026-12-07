@@ -707,7 +707,7 @@ struct { b *Box[R]; q *([sizeof(Box[R])]int8) }`, with `type R struct { p P }` a
 beside a function-value form, the checker panics (the MAJOR entry "The checker panics on a field's function-value
 type whose result's length calls a generic function's instance").
 
-### An imported generic impl's instance error loses its instance when two packages form the instance — 🔴 OPEN (minor: an error without its "(in the impl for …, instantiated at …)" context; found 2026-11-11, temp-5, review of the repeated-interface check; reproduced with a compiler built from binate `d172aa052`; pre-existing)
+### An imported generic impl's instance error loses its instance when two packages form the instance — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: an error without its "(in the impl for …, instantiated at …)" context; found 2026-11-11, temp-5, review of the repeated-interface check; reproduced with a compiler built from binate `d172aa052`; pre-existing)
 
 With `impl *Wrap[K] : Sized[K]` in a `.bni` (Sized's method `Put(x [sizeof(T)]uint8)`, Wrap's `Put(x [sizeof(K) +
 6]uint8)`), and both main and an imported package `pkg/b` naming `plib.Wrap[int16]`, the check prints
