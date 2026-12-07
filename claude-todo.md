@@ -3325,6 +3325,17 @@ binate `f1194e7e2` (the break after an array's `[`) adds one more of the third k
 literal and a line comment in an array length after a function type's `...`, deep in a call's function literal,
 whose array lengths break at other places the second time.
 
+### bnfmt aligns a struct's fields differently a second time around a nested struct's comment on another field's line, or a comment over lines between a field's name and its type — 🔴 OPEN 🟢 LOW (found 2026-12-06, temp-4, review of the commented-struct first-line change; main the same)
+
+1. `type T struct {` / `a int` / `bb struct {` / `x int` / `/* d */ }; zz int` / `ccc int` / `}`: the first format
+   aligns `a` and `bb` at width 2 and `zz` and `ccc` at 3, the second all four at 3.  structRunEnd's
+   ownLineCommentBefore (print_type.bn) takes the `/* d */` inside bb's struct, which starts zz's source line,
+   for an own-line comment before zz, which breaks the run (the review's reading); it prints inside bb's struct,
+   on a line of its own, and the second format finds no break.
+2. `type T struct {` / `a int` / `bb /* c` / `d */ struct {` / `x int` / `}` / `ccc int` / `}`: the first format
+   puts `struct {` on a line of its own after the comment and pads `a   int` to ccc's width; the second leaves
+   `a int` unpadded.  Not looked at yet.
+
 ### bnfmt formats a signature whose one-line struct result expands after the `)` differently a second time — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, a sweep of signatures with long results, working on the parameter-list width entry; pre-existing, main the same)
 
 `func f(nnnnnnnnnn Box[Aaaa, Bbbb]) struct { a <70 A's>; b int } {` / `return nil` / `}`: the parameter list leaves
