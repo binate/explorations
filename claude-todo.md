@@ -3603,7 +3603,7 @@ whose array lengths break at other places the second time.
    puts `struct {` on a line of its own after the comment and pads `a   int` to ccc's width; the second leaves
    `a int` unpadded.  Not looked at yet.
 
-### bnfmt drops the `;` between a statement ending in a string literal and one starting with one, which joins them — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, review of the block-trial change; main the same; only ill-typed code starts a statement with a string literal)
+### bnfmt drops the `;` between a statement ending in a string literal and one starting with one, which joins them — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, review of the block-trial change; main the same; only ill-typed code starts a statement with a string literal)
 
 `x = "aaa"; "bbb"()` formats to `x = "aaa"` / `"bbb"()` on two lines, and that parses as one statement,
 `x = "aaa" "bbb"()`: the parser joins a string literal to one on the next line, dropping the inserted semicolon
