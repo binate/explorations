@@ -3511,6 +3511,16 @@ array whose length reads none of the generic's type parameters (the head is that
 result's length reads -- telling a type parameter's name in the length from a package name of the same spelling --
 for a generic of the batch and of a `.bni`; test with a chain of byNameLevels (check's deep tests).
 
+Also (found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it):
+a chain of constants each read through a generic type's instance whose length reads its type parameter overflows the
+stack at 1,000 links -- `const Ki = len(GB[[K(i+1)]uint8]{})` with `type GB[E any] [sizeof(E)]uint8`: a composite
+literal head's constant dependencies never hold the instance's type arguments, so each constant resolves the next
+where the head is resolved in full.  And alternating chains through a generic function's instance (`type Ai
+[len(Fi[T2]())]T2` with `func Fi[T any]() [len(A(i+1){})]T`, and with aliases for the Ai) compile in time about
+n^2.3 with that change (0.79 s at 400 links, 2.35 s at 700) and overflow the stack at 800 to 1,000 links (before it
+they were exponential: 2.2 s at 18 links); likely each link's signature derivation follows the rest of the chain in
+place, the chains it computes there not kept (headChainsKept), not traced.  Test: both shapes at byNameLevels.
+
 ### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
@@ -3555,6 +3565,30 @@ literal's: "A function literal called at a `len` operand's head has its whole si
 walk and the constant's dependencies would read only the type arguments the result reads, and K is 3; (b) needed
 -- an instance is its whole type-argument list; the spec would say so ("of a generic function's instance, its type
 arguments"), and the checker is unchanged.  Recommended: (a), as for parameters.
+
+Facts (2026-12-07, temp-5, probed with bncs built before the len head chain change and with it): a type argument
+spelled through an alias is not needed today -- with `type T2 = [K]uint8`, `const K = 16 + len(G[T2]())` is 19 for
+`func G[T any]() [3]int` and for `func G[T any]() [3]T` -- while the same argument spelled in place is a cycle
+(`len(G[[K]uint8]())`, `len(Id[GA[[K]uint8]]())`), whether the result reads it as its element or not at all: the
+constant's dependencies hold the constants an instance's type arguments name in place (lenHeadConstDeps).  So (b)
+would make the alias forms cycles too, and (a) the in-place forms 19.  A generic type's instance at the head
+(`len(GA[[K]uint8]{})` with `type GA[E any] [3]E`) is 19 with the len head chain change, spelled either way, as a
+named type's underlying type (decl.var.type-acyclic).
+
+### A generic type declared as its type parameter, at a `len` head, is resolved in full: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
+
+With `type GI[E any] E`, `const K = len(GI[[3][K]int8]{})` is "constant definition cycle involving `K`"; the length
+is 3 (decl.var.type-acyclic: through a named type's underlying type, only the array the length is read from).
+lenChainGeneric (check_len_chain_named.bn) gives up when the generic's chain reaches one of its type parameters, so
+the instance is resolved in full.  Fix: at a type parameter, go on along the matching type argument's chain, in the
+instance's scope; test in a `.bn` and a `.bni`.  (The call form, `len(G[[3][K]int8]())` with `func G[T any]()
+GI[T]`, rests on the decision above.)
+
+### A `.bni` constant indexing a literal of a named type that reads it reports "cannot index this type", not the cycle — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
+
+In a `.bni`, `type A [3][K]int` with `const K = len(A{}[0])` reports only "cannot index this type"; the `.bn` form
+reports "cyclic type definition involving `A`".  Not traced: likely the index sees A's placeholder, its underlying
+type not set while K is resolved.  Fix: report the cycle as the `.bn` does; test: the `.bni` program as an error test.
 
 ### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
