@@ -650,7 +650,7 @@ counts).  An unwinder that looks the table up by `__exidx_start` / `__exidx_end`
 an unplaced index, as it rejects an unplaced array, with an explicit way for a driver to discard one; (c)
 leave the two drivers minimal.  Recommendation: (a) and (b), so no driver loses the index without saying so.
 
-### bnld dynamic Mach-O: `strip` corrupts the output -- the stripped program is killed at launch — 🔴 OPEN (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing: the same without it)
+### bnld dynamic Mach-O: `strip` corrupts the output -- the stripped program is killed at launch — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing: the same without it)
 
 `strip` on an executable bnld linked (`bnc --linker bnld`, macOS arm64) prints `_libcd_validate_csblobs: superblob is
 invalid` and writes a file `nm` rejects ("symbol table at offset 114688 ... overlaps dyld rebase info at offset
