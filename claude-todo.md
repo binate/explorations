@@ -2714,6 +2714,18 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
   method value (genMethodValue) -- check what IR-gen reads for the instance's selector.  Tests: a conformance
   test with a pointer, a value and a managed type argument, and the generic body's check.
 
+### A method call through a pointer to a type parameter is "cannot access field on this type": `p.Get()` with `p *T` or `@T` — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-07, work-6, probing method values of a type parameter; pre-existing, the same with a bnc built without that change)
+
+- Symptom: in `func viaPtr[T Getter](p *T) int { return p.Get() }` (Getter declaring Get) the call is rejected
+  with "cannot access field on this type", and so is `p @T`; `(*p).Get()` is accepted and runs.  The method
+  value `p.Get` is rejected alike, as func.method-value.receiver ties it to the call.
+- Spec: func.method.auto-deref -- `x.M()` looks one level through a pointer or managed wrapper for the receiver
+  base, here the type parameter T, whose constraint has Get (gen.mono.constraint-call).
+- Fix: look through one pointer level to a type parameter where the checker takes a constraint call and a
+  constraint method value, so `p.M` reads as `(*p).M`; check what IR-gen reads for the instance's selector (its
+  receiver a pointer to the type argument).  Tests: conformance with `*T` and `@T`, a pointer and a value type
+  argument, the call and the method value.
+
 ### REPL: a capturing `*func` a prompt statement stores in a session variable dangles once the statement ends, and calling it panics the VM — 🔴 NEEDS DECISION (a VM panic at the prompt; found 2026-12-07, work-6, review of the interface method-value change; pre-existing, also for named types' method values)
 
 - Symptom: at the prompt, `var pm @M = box(M{v: 3})`, `var f *func() int = pm.Get`, then `f = pm.Get` and
