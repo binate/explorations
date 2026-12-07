@@ -3243,6 +3243,16 @@ alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past
 
 ## bnld (self-hosted linker)
 
+### bnld: two weak absolute definitions of a name coalesce silently, where ld64 reports a duplicate symbol — 🔴 OPEN (minor: a wrong program linked where ld64 rejects it; found 2026-12-07, work-3's review of the strong `__mh_execute_header`; reproduced by the review)
+
+ResolveWithAbs (pkg/binate/link/resolve.bn) keeps the first of two weak definitions of a name, an absolute one
+included, so two objects each defining a weak absolute `_foo` (`.weak_definition _foo` / `_foo = 5`, and `= 6`)
+link, the program reading 5; ld64 treats a weak absolute as strong and reports "duplicate symbol '_foo'" (probed
+with clang on macOS: a driver calling link.LinkDynMacho on the same objects, under the review's
+scratchpad/review2/).  Check what lld and GNU ld do for ELF before changing the shared resolver; then make a weak
+absolute a strong definition there (the dynamic Mach-O header claim already does, claimMachoExecuteHeader), with
+a test of each format.
+
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 
 `parse_macho` resolves only EXTERN (symbol-indexed) relocations; a non-extern
