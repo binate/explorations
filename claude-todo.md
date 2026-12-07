@@ -1081,16 +1081,15 @@ and relocation are `.Ltmp2`, bnas's `.Ltmp0`.  bnas numbers only the generated l
 `.Ltmp2`).  **Fix:** number generated labels as clang numbers its temporaries, probed against clang where a
 listed one follows unlisted ones (numeric labels, pool entries, `.` labels).
 
-### asm/parse: with the object format unknown, `applySymbolAttrs` / `applyVisibilities` take arm32's temporary labels by Mach-O's rule — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (found 2026-11-03, work-3, a review of the undefined-name change)
+### asm/parse: on arm32 with the object format unknown, some steps take ELF and others reject it — 🔴 OPEN 🟢 LOW (latent: an in-process Parser that never calls SetTargetOs; found 2026-12-07, work-3, closing the temporary-label entry)
 
-`Finish`'s attribute steps decide whether a name is a temporary label with `asm.IsTemporaryLabel(name,
-p.Asm.ObjFormat)` (parse_symtype.bn `applySymbolAttrs`, parse_visibility.bn `applyVisibilities`).  With the format
-not yet known that is Mach-O's rule (`L…`), where arm32, which has no Mach-O output, is ELF (`.L…`), as
-`fixedDistance` and `emitDataDifference` take it.  So on arm32 with the format unknown, `.type .Lx, %function` with
-no reference to `.Lx` enters it as a global, and `.type Lx, %function` is skipped.  Latent: only an in-process
-Parser user that never calls `SetTargetOs` reaches it (AssembleFile sets arm32's format before parsing).  Fix: take
-the format as the undefined-name change's `objFormatHere` does (asm/parse undefined_symbol.bn, binate `7635c907e`) in
-both steps, with a test through `arm32SourceIn(…, asm.OBJ_UNKNOWN)`.
+arm32 has no Mach-O output, and some of asm/parse takes it as ELF before the format is known: objFormatHere
+(undefined_symbol.bn, binate `7635c907e`), a difference in data (parse_data.bn) and the difference checks in
+expr_diff.bn.  Others reject the unknown format on arm32 as on the other arches: `.type` / `.size`
+(symAttrFormatOk), the visibility directives (parse_visibility.bn), `.local` and the binding checks
+(parse_binding.bn), and the format checks in parse_common.bn, parse_directive.bn and parse_region.bn.  AssembleFile
+sets arm32's format before parsing, so no tool reaches either.  Fix: one rule -- take arm32's unknown format as ELF
+in every step (objFormatHere), or in none -- with a test through `arm32SourceIn(…, asm.OBJ_UNKNOWN)` for each.
 
 ### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — 🔴 OPEN on (b) (unclaimed; (a) DONE, binate `7635c907e`), DECIDED 2026-11-02: match clang on both (found 2026-10-28, work-2, the arm32 2a review's probe lists)
 

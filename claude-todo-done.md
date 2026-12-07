@@ -1,3 +1,21 @@
+### asm/parse: with the object format unknown, `applySymbolAttrs` / `applyVisibilities` take arm32's temporary labels by Mach-O's rule — NOT REACHABLE AS FILED (closed 2026-12-07, work-3, self-drive batch; found 2026-11-03, work-3, a review of the undefined-name change)
+
+`Finish`'s attribute steps decide whether a name is a temporary label with `asm.IsTemporaryLabel(name,
+p.Asm.ObjFormat)` (parse_symtype.bn `applySymbolAttrs`, parse_visibility.bn `applyVisibilities`).  With the format
+not yet known that is Mach-O's rule (`L…`), where arm32, which has no Mach-O output, is ELF (`.L…`), as
+`fixedDistance` and `emitDataDifference` take it.  So on arm32 with the format unknown, `.type .Lx, %function` with
+no reference to `.Lx` enters it as a global, and `.type Lx, %function` is skipped.  Latent: only an in-process
+Parser user that never calls `SetTargetOs` reaches it (AssembleFile sets arm32's format before parsing).  Fix: take
+the format as the undefined-name change's `objFormatHere` does (asm/parse undefined_symbol.bn, binate `7635c907e`) in
+both steps, with a test through `arm32SourceIn(…, asm.OBJ_UNKNOWN)`.
+
+Closed 2026-12-07 (work-3): the steps never see an attribute with the format unknown.  `.type` / `.size`
+(symAttrFormatOk, binate `846af1665`, 2026-10-15) and the visibility directives (binate `311b04c57`, 2026-10-13)
+reject an unknown object format on every architecture, arm32 included, before recording anything, so Finish's
+applySymbolAttrs / applyVisibilities run with the format unknown only on a parse that already failed.  What the
+reading did find -- arm32 taken as ELF with the format unknown in some places and rejected in others -- is its own
+entry ("asm/parse: on arm32 with the object format unknown, some steps take ELF and others reject it").
+
 ### VM: a VM-made capturing `@func`'s vtable destructor slot held a VM-only sentinel (-1), which compiled code called if it released the last reference — DONE (binate `39019d82a`, 2026-12-07, work-7; MAJOR, reproduced 2026-12-07; user: "yes" to the fix, "yes" to landing)
 
 A capturing closure the bytecode VM makes carries a heap COMPILED_CLOSURE record ({kind, vm, fnIdx+1, captured})
