@@ -1117,7 +1117,7 @@ rejects it; and an offset led by a name (`ldr x1, [x0, g-.]`, g a later label) i
 offset") where clang on ELF encodes `ldr x1, [x0, #8]`.  **Fix:** probe each against clang (ELF and Mach-O) and
 match it in `aarch64_addr.bn` / `aarch64_items_sym.bn`.
 
-### bnld dynamic Mach-O: `__mh_execute_header` is not in the output symbol table — 🔴 OPEN, unclaimed (minor: lookup by name only; found 2026-10-30, temp-5, review of the `__mh_execute_header` change)
+### bnld dynamic Mach-O: `__mh_execute_header` is not in the output symbol table — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) (minor: lookup by name only; found 2026-10-30, temp-5, review of the `__mh_execute_header` change)
 
 bnld defines `__mh_execute_header` for a reference (`LinkDynMacho`), but does not list it in the output symtab, where
 ld64 lists it as `[referenced dynamically] external`.  Only a lookup by name (dlsym and the like) sees the difference.
