@@ -1,3 +1,23 @@
+### VM: a VM-made capturing `@func`'s vtable destructor slot held a VM-only sentinel (-1), which compiled code called if it released the last reference — DONE (binate `39019d82a`, 2026-12-07, work-7; MAJOR, reproduced 2026-12-07; user: "yes" to the fix, "yes" to landing)
+
+A capturing closure the bytecode VM makes carries a heap COMPILED_CLOSURE record ({kind, vm, fnIdx+1, captured})
+as its data word, and ensureHandle put -1 in its vtable's slot 0, which only the VM's BC_REFDEC_INLINE_FAST knew.
+Compiled code releases a managed function value with rt.RefDec(data, vtable[0]), calling slot 0 as a destructor
+handle at zero, so native code holding a VM closure's last reference faulted: a host as e2e/xmfuncvalue.sh's whose
+injected package kept a bytecode closure in a package variable and later cleared it segfaulted in
+rt.ZeroRefDestroy (EXC_BAD_ACCESS at 0x7).
+
+binate `39019d82a`: slot 0 holds the registered handle of releaseClosureRec, a native function
+RegisterVmTrampolines binds beside the trampolines; it finds the VM and the function from the record and releases
+the closure struct, running the struct's destructor through execFunc at zero.  The VM keeps a reference to the
+handle (VM.closureRecDtor), and execRefDecZeroDtor recognizes it (isOwnClosureRec) to keep its frame-push path for
+a record it made; a record another VM made goes through the handle (the -1 arm would have read the other VM's
+function index in this VM's table).  Tests: e2e/xmfuncvalue.sh prog3 (a closure capturing a Box released natively,
+its refcount back to 1; one capturing an int alone, rt.LiveBlocks 0; with the VM before the change it faults after
+the 42 line) and TestIsOwnClosureRecNeedsOwnHandleAndVm.  Validated: vm and interp unit tests, xmfuncvalue and
+xmclosure e2e, 217 closure / function-value conformance tests on builder-comp-int, 8 on builder-comp-int-int,
+hygiene.  Untested: a closure passed between two VMs and released by the other one (neither path has a test).
+
 ### A constant whose value needs itself through a variable read in an array length was accepted — DONE (binate `a9ae8d2c6`, 2026-12-07, temp-5; user: "wait 8 minutes, then land")
 
 With `type S struct { a [3]int; k int }`, `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z
