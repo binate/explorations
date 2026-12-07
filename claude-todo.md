@@ -1494,7 +1494,7 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### REPL: a by-value use of a forward-declared type is rejected as opaque while its definition is parked, instead of waiting for it — 🔴 OPEN (minor: a declaration rejected that would check once the parked definition resolves, with a misleading message; found 2026-12-03, work-7, probing the forward-type use recording; on main at binate `7a9782ba5`)
+### REPL: a by-value use of a forward-declared type is rejected as opaque while its definition is parked, instead of waiting for it — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a declaration rejected that would check once the parked definition resolves, with a misleading message; found 2026-12-03, work-7, probing the forward-type use recording; on main at binate `7a9782ba5`)
 
 At the prompt: `type F`; `type F struct { u U }` ("type F parked (pending: U)"); `var v F` and `func k(x F) int {
 return 2 }` are each rejected, "cannot use an opaque type by value (its layout is not available here; hold it via *T
