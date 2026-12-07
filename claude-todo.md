@@ -800,6 +800,19 @@ then check what the constant's own check does with the call on the placeholder (
 and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
 test (the main package's generic and an imported one).
 
+### A member an instance does not have, selected inside that instance's own build, is a "cyclic type definition", not "undefined" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
+
+With `type Box[U any] struct { a [sizeof(U)]uint8 }` (in main, or imported as `q.Box`), `var bw Box[X]`, `type X
+struct { b [K]uint8 }` and `const K = 16 + len(bw.zz(0))`, where Box has no member zz, the error is "cyclic type
+definition involving `Box`" at `zz`, and so for a method private to q's `.bn` (`func (b Box[U]) h(x int)
+[3]int`) called from main as `bw.h(0)`; read where the instance is built already (`var bw q.Box[int]`, `const K =
+len(bw.h(0))`), that is "undefined: h".  memberMissingNotBuilt (check_member_read.bn) takes any name missing on an
+instance in progress for a member not built yet (memberNotBuilt: wait, or report the cycle); for an interface being
+collected it does so only when the interface's declaration has the method (ifaceDeclHasMethod).  Fix: the same for
+an instance -- only when its generic's declaration has a field of that name (fieldPath) or a method that may be
+selected here (genericMethodNamed, privateGenericMethodPkg); otherwise the selector's own error.  Tests: the forms
+above, for main's generic and an imported one.
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
