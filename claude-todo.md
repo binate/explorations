@@ -2646,6 +2646,18 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
   interface value's methods count.  Tests: conformance on every backend (raw and managed, a parent's method
   through a child interface, an `@I` outliving its source), a checker test for the object-unsafe case.
 
+### Method values of a type parameter: `f := x.Get` with `x T`, T constrained by an interface declaring Get, is "cannot access field on this type" — 🔴 OPEN (a missing feature; found 2026-12-07, work-6, while adding method values of interface values; pre-existing)
+
+- Symptom: in `func call[T Getter](x T) int { var f *func() int = x.Get; return f() }` the method value is
+  rejected with "cannot access field on this type", while the call `x.Get()` is accepted.
+- Cause: checkSelectorExpr (check/check_expr_access.bn) takes a method value only off a named type's method
+  set (methodRecvBase) or, now, an interface value's; a type parameter has neither, and falls to the final
+  error.  func.method-value.receiver ties `x.M` to the call `x.M()`, which a constraint method allows.
+- Fix: type `x.M` for a type parameter x whose constraint has M as M's signature (no receiver, `Self`
+  substituted as the constraint call does); each instance's body then has a concrete receiver, a named type's
+  method value (genMethodValue) -- check what IR-gen reads for the instance's selector.  Tests: a conformance
+  test with a pointer, a value and a managed type argument, and the generic body's check.
+
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
