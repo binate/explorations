@@ -1650,6 +1650,18 @@ instantiation of a function, whose head is checked for being a generic function 
 resolved.  Fix: resolve the head's qualifier first, reporting it (or waiting for it at the prompt) as the
 one-argument form does.  Test: the declaration, one error "undefined: nosuch", in a file and at the prompt.
 
+### A generic interface's instance built for another's method signature takes that one for a cycle: a valid program rejected — 🔴 OPEN MAJOR (a valid program rejected; found 2026-12-07, work-7, a review of the generic interface duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
+
+With `interface V[T any] { M() *B[T] }`, `interface B[T any] : V[T] { N() int }` and `var x *V[int]`, bnc reports
+"interface extension cycle: `B` (instantiated) transitively extends itself via `V[int]`", though V extends nothing:
+it names B only in a method's signature.  The same program with `var y *B[int]` instead, the non-generic form, and
+no instance at all compile.  populateIfaceInstance (check/check_generic_build.bn) keeps the instance on
+Generics.IfacePopulating across populateInstantiatedInterface (check_generic_populate.bn), which resolves its
+methods before its parents, so B[int], built for M's signature, finds V[int] "being populated" and drops its
+parent edge as a cycle (resolveInterfaceParents, check_iface_extends.bn).  Fix: an instance counts as being
+populated, for the cycle check, only while its own parents are resolved.  Test: the program above as a check unit
+test, and in the other order (`var y *B[int]` first).
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
