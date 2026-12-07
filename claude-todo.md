@@ -1796,6 +1796,21 @@ LLVM can inline the linkonce_odr helper itself.  Proposed fix: resolve a bare lo
 (QualifyName(m.PkgPath, StrVal)) in the inliner's lookup, then measure (perf/ab-binaries.sh) whether inlining the
 equality and dtor helpers pays at their sizes.
 
+### Inliner, two VM-only gaps: a stack check whose call moved to the next block is dropped, and an inlined dtor leaves its cleanup context — 🔴 OPEN (minor: reachable only with the VM's inlining on, `bni -finline`, and not at the default threshold; found 2026-12-07, work-3's review of the inliner's bare-name lookup; by reading; pre-existing)
+
+- `dropOrphanedStackChecks` / `stackCheckOrphaned` (`iropt/inline_calls.bn`) take a stack check as orphaned when
+  no call of its callee follows it in its block.  genCall can put an argument's `__copy_<T>` call between a check
+  and its call; if that copy is inlined as a multi-block callee, the block splits, the call moves to the next
+  block, and the live check is dropped.  Today the default threshold (15) keeps every multi-block helper out.
+  Fix: follow the split (scan into the continuation block the inliner made), or pair checks with calls by
+  instruction rather than by name, with a test inlining a multi-block copy between a check and its call.
+- The inliner ignores `Func.RunsAsCleanup` (`ir.bni`), so a generated copy or dtor inlined into an ordinary
+  function no longer runs at the VM's cleanup depth (`stackLimit(vm, depth)` gives cleanup code its reserve).
+  Nested helper calls still push their own cleanup frames, so only the inlined body's own ops lose the reserve.
+  Decide whether an inlined `RunsAsCleanup` body should keep the reserve (mark the spliced ops) or whether such
+  callees should not be inlined in the VM; then a test of an inlined dtor's stack-overflow behavior under
+  `-finline`.
+
 ### IR-level optimizations for large-aggregate copies — shared by every backend — 🟡 IN PROGRESS (raised 2026-09-30, work-1; user decision: "This and other optimizations are what we need"; claimed 2026-09-30, work-1)
 
 The LLVM backend now carries a large aggregate (more than 16 scalar leaves) as memory and copies it with
