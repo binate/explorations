@@ -651,7 +651,7 @@ binate main `b95356b0c`, where such a call has a head (binate `b05fbd053`): in a
 crash, as before it.  The by-name walk should read the head ahead, as it reads a declared method's (methodHeadMaybe,
 pushMethodHeadFrom, pushBniMethodHeadFrom); a deep unit test of both.
 
-### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🔴 OPEN (tests only: found fixed on main 2026-12-07, work-1; was minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
+### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🟡 IN PROGRESS (claimed 2026-12-07, work-1; user: "I guess we should add the bit_cast tests."); was 🔴 OPEN (tests only: found fixed on main 2026-12-07, work-1; was minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
 `var V S` with `type S struct { y uint8; x [len(bit_cast([8]uint8, V))]uint8 }` compiles and prints 8 and 9: a
 9-byte S taken for an `[8]uint8`.  So does `var V [3]S` with `type S struct { x [len(bit_cast([24]uint8, V))]uint8 }`
