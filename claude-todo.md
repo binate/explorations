@@ -103,6 +103,19 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 The comments of a builtin's type operand's type-argument list are claimed through the wrong list or skipped.
 Root cause not yet found.  The probes are in the session scratch (not durable); the shapes above reproduce.
 
+### bnfmt drops the `;` between a statement ending in a string literal and one starting with one, which joins them — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter changing what valid code means; found 2026-12-07, temp-4, review of the block-trial change; main the same; filed LOW, raised by the fix's review)
+
+`x = "aaa"; "bbb"()` formats to `x = "aaa"` / `"bbb"()` on two lines, and that parses as one statement,
+`x = "aaa" "bbb"()`: the parser joins a string literal to one on the next line, dropping the inserted semicolon
+(parse_primary.bn; an explicit `;` still ends the statement), so a second format indents `"bbb"()` as a
+continuation of `x = "aaa"`.  bnfmt must keep the `;` (or the line) there.  The spec does not say this either:
+its grammar has `string_literal { string_literal }` (PrimaryExpr) and §5.13 inserts a semicolon after a string
+literal at a newline, with no exception for a string literal on the next line, which the tree's code relies on
+(every multi-line string run in a test).
+
+Valid code is hit too, not only ill-typed code (the fix's review): `s = "x"; "abc"[0:g()]` formats to `s =
+"x"` / `"abc"[0:g()]`, which slices `"xabc"`, so a program that exits 1 exits 3 once formatted.
+
 ### A bare member of a constant group that repeats an initializer holding a function literal keeps the first member's `iota` in the literal's types: a wrong constant value, silently — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN MAJOR (wrong code with no diagnostic; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 ```
@@ -3820,16 +3833,6 @@ whose array lengths break at other places the second time.
 2. `type T struct {` / `a int` / `bb /* c` / `d */ struct {` / `x int` / `}` / `ccc int` / `}`: the first format
    puts `struct {` on a line of its own after the comment and pads `a   int` to ccc's width; the second leaves
    `a int` unpadded.  Not looked at yet.
-
-### bnfmt drops the `;` between a statement ending in a string literal and one starting with one, which joins them — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, review of the block-trial change; main the same; only ill-typed code starts a statement with a string literal)
-
-`x = "aaa"; "bbb"()` formats to `x = "aaa"` / `"bbb"()` on two lines, and that parses as one statement,
-`x = "aaa" "bbb"()`: the parser joins a string literal to one on the next line, dropping the inserted semicolon
-(parse_primary.bn; an explicit `;` still ends the statement), so a second format indents `"bbb"()` as a
-continuation of `x = "aaa"`.  bnfmt must keep the `;` (or the line) there.  The spec does not say this either:
-its grammar has `string_literal { string_literal }` (PrimaryExpr) and §5.13 inserts a semicolon after a string
-literal at a newline, with no exception for a string literal on the next line, which the tree's code relies on
-(every multi-line string run in a test).
 
 ### bnfmt formats a deep nest of builtins and calls differently a second time: `box(` moves back to the line of the `(` before it — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, the comment check of a review's probes of the builtin item-depth change; main the same, bnfmt `bnc-0.0.17` stable)
 
