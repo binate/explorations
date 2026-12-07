@@ -1484,7 +1484,7 @@ Notes (2026-12-07, work-3, reading for the fix; no code written):
   bound to something other than a package asks), and read `x.F[i]` as a selector when x is not a package.
   Tests: check unit tests for the accepted forms and the rejected valid program, and a conformance error test.
 
-### Checker: a package-level type qualified by a name the package declares later is reported twice, "undefined" and then "is not a package" — 🔴 OPEN (minor: a duplicate, partly wrong diagnostic; found 2026-12-07, work-7, probing the generic-head qualifier fix; pre-existing: a bnc from binate main `acaf203a6`)
+### Checker: a package-level type qualified by a name the package declares later is reported twice, "undefined" and then "is not a package" — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a duplicate, partly wrong diagnostic; found 2026-12-07, work-7, probing the generic-head qualifier fix; pre-existing: a bnc from binate main `acaf203a6`)
 
 In package main, `type S struct { a int }`, `var y main.S` and then `func main() {}` reports both "undefined: main"
 and "main is not a package" at `main`, and so does a parameter type (`func k(p main.S) {}` before `func main`);
