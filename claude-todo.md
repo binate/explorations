@@ -153,7 +153,7 @@ package being checked declares or imports a type of the same name -- in reportCo
 and, if taken generally, in every message that names a type; the general form changes many conformance `.error`
 regexes.
 
-### An array length's `sizeof` / `alignof` never applies the pointer-to-embedding rule: an ill-formed operand is accepted — 🔴 OPEN (MAJOR: an invalid program accepted; found 2026-11-07, work-1, review of the slice-element layout fix; reproduced on main; pre-existing)
+### An array length's `sizeof` / `alignof` never applies the pointer-to-embedding rule: an ill-formed operand is accepted — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (MAJOR: an invalid program accepted; found 2026-11-07, work-1, review of the slice-element layout fix; reproduced on main; pre-existing)
 
 With `pkg/q` exporting `type Opaque` (its `.bni` only), `type S q.Opaque` and `type X struct { a [sizeof(*([2]S))]uint8
 }` compile, in either declaration order; `const K uint = sizeof(*([2]S))` is rejected ("cannot form a pointer to a type
