@@ -619,7 +619,7 @@ signature naming a dropped instance type, so the fix needs care.  Also noted by 
 a lookup made from an imported generic's instance-signature scope (which sets `c.curPkgPath` to the generic's home)
 could define a same-named local function on demand, and `enterPackageDecl` does not reset `curPkgPath`.
 
-### asm object writers: narrow index fields bind the wrong symbol or section past their range, with no error — 🔴 OPEN (minor: needs over 16M symbols or about 65,000 sections; found 2026-10-31, work-1, review of the 4 GiB checks; pre-existing; by reading)
+### asm object writers: narrow index fields bind the wrong symbol or section past their range, with no error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: needs over 16M symbols or about 65,000 sections; found 2026-10-31, work-1, review of the 4 GiB checks; pre-existing; by reading)
 
 - A relocation's symbol index is 24 bits in ELF32 (r_info, `ri32 << 8` in elf.bn) and in Mach-O (r_symbolnum,
   `& 0x00FFFFFF` in macho_reloc.bn and macho_pair.bn): past 2^24 symbols it names another symbol.
