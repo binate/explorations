@@ -1305,7 +1305,7 @@ Spec §7.13.9 `type.layout.func-value` and §10.8 `func.value.repr` give the vta
 docs/abi/03-dispatch-convention.md never names slot 2.  Each mode reads slot 2 of the other's values, so it is part
 of the cross-mode contract.  Fix: the spec and the ABI document state the third slot and what it receives.
 
-### VM: a VM-made capturing `@func`'s vtable destructor slot holds a VM-only sentinel (-1), which compiled code would call if it released the last reference — 🟡 IN PROGRESS (claimed 2026-12-06, work-7/session; user: "yes") (suspected MAJOR: a crash in cross-mode code; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+### VM: a VM-made capturing `@func`'s vtable destructor slot holds a VM-only sentinel (-1), which compiled code would call if it released the last reference — 🟡 IN PROGRESS (claimed 2026-12-06, work-7/session; user: "yes") (MAJOR: a crash in cross-mode code; reproduced 2026-12-07; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
 ensureHandle (vm/vm_funcvalue_handle.bn) stores compiledClosureDtorMark (-1) in slot 0 of a capturing VM function's
 vtable, which the VM's BC_REFDEC_INLINE_FAST recognizes so that it releases the closure struct the record points at.
@@ -1314,7 +1314,12 @@ gen_util_refcount.bn) passes the vtable's destructor to OP_REFDEC, and rt.RefDec
 rt_managed.bn) calls a non-nil destructor (`_call_dtor`) when the count reaches zero.  So compiled code holding the
 last reference to a VM-made capturing `@func` -- a host embedding the VM that keeps a callback, a compiled package
 storing one -- would call through -1.  Spec §19.4 `exec.interop.self-describing` has a function value's destructor
-reached through its vtable's destructor slot in every mode.  Not reproduced yet.  Fix: slot 0 of a VM closure's
+reached through its vtable's destructor slot in every mode.  Reproduced (2026-12-07, gen1 of binate `acaf203a6`): a
+host as e2e/xmfuncvalue.sh's, injecting a native package that keeps a bytecode closure (capturing an `@Box`) in a
+package variable and later sets the variable to an empty `@func`, prints the closure's result and then segfaults
+in rt.ZeroRefDestroy, loading the handle's data word from -1 + 8 (EXC_BAD_ACCESS at 0x7).  A native struct or
+managed-slice holding such a closure and released last by its native destructor reaches the same call.  Fix: slot 0
+of a VM closure's
 vtable holds a real destructor (a native function releasing the record's closure struct), so either mode may release
 the last reference.  Test: an e2e host (as e2e/injected-iface-runfunc.sh) that keeps a VM closure past the VM's
 copies and releases it last.
