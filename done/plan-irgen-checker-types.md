@@ -1,8 +1,9 @@
 # Plan: IR-gen takes its names' meanings from the checker — one resolver
 
-Status: REVISED after adversarial review (2026-10-12, work-6).  User: "What's the *right* thing to do,
-regardless of effort" → this; "yes (and get it reviewed)".  Prerequisite for REPL type / interface
-shadowing (plan-repl-type-shadowing.md, approach B).  Open questions for the user at the end.
+Status: DONE (2026-12-07, work-6; moved to done/ -- user: "yes, I think we should move that plan to the done
+directory").  Its stages landed as the sections below record.  Written 2026-10-12 (work-6) and revised after
+adversarial review; user: "What's the *right* thing to do, regardless of effort" → this; "yes (and get it
+reviewed)".  It was the prerequisite for REPL type / interface shadowing (plan-repl-type-shadowing.md, approach B).
 
 ## Problem
 
