@@ -3273,15 +3273,31 @@ alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past
 
 ## bnld (self-hosted linker)
 
+### bnld: `rangeOk(off, size, dlen)` adds before it compares, so on a 32-bit host a malformed file's offset near 2^31 passes it — 🔴 OPEN (minor: a malformed input reaches an out-of-range index instead of an error; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
+
+rangeOk (pkg/binate/link/parse_elf.bn) is `off >= 0 && size >= 0 && off + size <= dlen`; off and size come from
+readOff, which bounds each below 2^31, so on a 32-bit host `off + size` can wrap negative and pass, and the caller
+then indexes past the buffer (e.g. readSoname's section header 0 at an e_shoff in [2^31 - 64, 2^31), or its
+`rangeOk(dynOff, dynSize, ...)`; about ten callers outside tests).  Fix: `off >= 0 && size >= 0 && off <= dlen &&
+size <= dlen - off`, which fixes every caller, with a unit test of rangeOk at the edge.
+
+### bnld: the ELF writer keeps the low 16 bits of a program-header count, with no PN_XNUM — 🔴 OPEN (minor, latent: 65,535 or more segments; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
+
+emit_elf.bn writes e_phnum with `writeLE(out, 56, phnum, 2)` (ELF64; 44 for ELF32), and writeLE keeps the low 16
+bits, so an output of 65,535 or more segments (a linker script's PHDRS through DefineSegment, nothing capping it)
+gets a silently wrong count.  Fix: write PN_XNUM and the real count in section header 0's sh_info (gABI), or reject
+the link past 65,534, with a test.
+
 ### bnld: two weak absolute definitions of a name coalesce silently, where ld64 reports a duplicate symbol — 🔴 OPEN (minor: a wrong program linked where ld64 rejects it; found 2026-12-07, work-3's review of the strong `__mh_execute_header`; reproduced by the review)
 
 ResolveWithAbs (pkg/binate/link/resolve.bn) keeps the first of two weak definitions of a name, an absolute one
 included, so two objects each defining a weak absolute `_foo` (`.weak_definition _foo` / `_foo = 5`, and `= 6`)
 link, the program reading 5; ld64 treats a weak absolute as strong and reports "duplicate symbol '_foo'" (probed
 with clang on macOS: a driver calling link.LinkDynMacho on the same objects, under the review's
-scratchpad/review2/).  Check what lld and GNU ld do for ELF before changing the shared resolver; then make a weak
-absolute a strong definition there (the dynamic Mach-O header claim already does, claimMachoExecuteHeader), with
-a test of each format.
+scratchpad/review2/).  GNU ld 2.42 (aarch64, binate-ci) keeps the first of two weak absolutes, as bnld does (`nm`:
+5, or 6 with the objects swapped), and a strong absolute over a weak one; so ELF is right as it is.  Fix: for
+Mach-O only (LinkDynMacho), a weak absolute definition is a strong one, so two are a duplicate, as ld64 has it (the
+header claim, claimMachoExecuteHeader, already takes one so), with a test.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 
