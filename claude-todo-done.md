@@ -1,3 +1,206 @@
+### VM: a managed function value built from an extern binding takes no reference to its data word — DONE (binate `c15740c98`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (suspected: a refcount imbalance when the binding's data word is a VM record; not reproduced; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+
+BC_FUNC_VALUE's extern branch (vm/vm_exec_funcref.bn, taken when LookupFunc misses) copies the binding's VtableAddr
+and DataAddr into the new value with no RefInc, where the VM's own branch RefIncs the shared record for a managed
+`@func` (Imm != 0) to balance the release at the value's scope end.  A compiled function's binding has a null data
+word, so nothing is counted; a binding whose data word is a VM closure record -- a host that is itself interpreted
+(bni run by bni) registering functions it lowered -- would be released once more than it was taken.  Not reproduced
+yet.  Fix: RefInc a non-null data word for a managed value in the extern branch as the VM's own branch does.  Test:
+a vm unit test that registers a VM-made handle as an extern and builds and releases a managed value of it.
+
+Fixed by binate `c15740c98` ("vm: a managed function value built from an extern binding owns a reference to its
+data", 2026-12-07, work-7, self-drive batch): the extern branch of BC_FUNC_VALUE takes the reference for a managed
+value with a non-null data word, as the VM's own branch does (an immortal record is left alone).  The test
+reproduced the imbalance: TestExternFuncValueManagedTakesReference (vm) registers a VM function's own handle as an
+extern, builds, calls and releases a managed value of it, and checks the record's count, one lower without the
+change.
+
+### Checker: a method whose receiver is a qualified name is reported twice, and as on another package's type when the qualifier is no package — DONE (binate `cf28d0665`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (minor: a duplicate, partly wrong diagnostic; found 2026-12-03, work-7, review of binate `c2e3da78b`; pre-existing: also on a bni from main as of binate `7a9782ba5`)
+
+With `import "pkg/std/strings"` and `type Box struct { v int }`, a file's `func (b *Box.Q) M() {}` reports both "cannot
+define methods on types from other packages" (at the `func`) and "Box is not a package" (at `Box`; "undefined: Box"
+before binate `c2e3da78b`), and `func (n *nosuch.T) K() {}` both that and "undefined: nosuch"; `func (s
+*strings.Builder) N() {}` reports the first alone.  At the REPL `func (n *nosuch.T) K() {}` parks ("method T.K
+parked (pending: nosuch)") though no binding of nosuch can make it valid.  resolveMethodReceiver
+(check/check_decl_func.bn) rejects any receiver with a qualifier as one on another package's type, by its spelling,
+and the receiver's type is resolved too, whose qualifier report (resolveNamedTypeExpr's errNotPackage) follows.
+Fix: report a qualified receiver once: on another package's type when the qualifier names a package, and otherwise
+as a receiver that is not a type of this package ("method receiver must be a named type defined in this package"),
+without resolving its qualifier -- so it never parks at the REPL.  Test: a check unit test of the three receivers,
+in a file and at the prompt.
+
+Fixed by binate `cf28d0665` ("check: a qualified method receiver is reported once", 2026-12-07, work-7, self-drive
+batch): the receiver is judged once, where the method is collected -- a qualifier bound to an import makes it
+another package's type, any other qualifier no type of this package ("method receiver must be a named type defined
+in this package") -- and neither waits at the prompt; the method's type lookup and the `.bni` sizing pass over a
+qualified receiver (isQualifiedReceiver), and a generic receiver (`*nosuch.Box[T]`) is split the same way.  Tests:
+TestQualifiedReceiverReportedOnce, TestQualifiedReceiverAtPrompt, TestQualifiedGenericReceiverReportedOnce and
+TestQualifiedReceiverInBniReportedOnce (check_decl_func_recv_test.bn).
+
+### An array length's `sizeof` / `alignof` never applies the pointer-to-embedding rule: an ill-formed operand is accepted — DONE (binate `b0fe565b0`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (MAJOR: an invalid program accepted; found 2026-11-07, work-1, review of the slice-element layout fix; reproduced on main; pre-existing)
+
+With `pkg/q` exporting `type Opaque` (its `.bni` only), `type S q.Opaque` and `type X struct { a [sizeof(*([2]S))]uint8
+}` compile, in either declaration order; `const K uint = sizeof(*([2]S))` is rejected ("cannot form a pointer to a type
+that embeds an opaque type by value").  validateDimExpr (check/eval_const_int.bn) checks an array length's `sizeof` /
+`alignof` operand only for embedding an opaque type by value -- it mirrors the opaque part of checkBuiltinCall's
+sizeof arm, not its rules on forming a type (requireFormedType) or its size limit (requireFitting) -- and the array
+length's expression is not checked anywhere else.  Fix: hold the operand to the whole check checkBuiltinCall makes
+(checkValueOfType, check_opaque_recheck.bn once the slice-element fix lands).  Test: the program above as a conformance
+error test, in both orders.
+
+Fixed by binate `b0fe565b0` ("check: an array length's sizeof/alignof operand keeps the type-formation rules",
+2026-12-07, work-7, self-drive batch): validateDimExpr applies requireFormedType to the operand too; the size limit
+was already applied by the length's constant evaluation, so checkValueOfType's was not needed.  Tests:
+TestEvalConstIntDimOperandFormed (both orders), conformance 1791_err_sizeof_array_len_pointer_embedding and
+1792_err_alignof_array_len_pointer_embedding_forward.
+
+### Checker: a generic head's qualifier that names no import is looked up by its spelling, so `main.Bx[int]` names the program's own generic — DONE (binate `08fd8c4fe`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (MINOR: found 2026-11-30, work-6, review of the shadowed-head fix; pre-existing: a bnc from main as of binate `4f596b89e`)
+
+- Symptom: in package `main`, with `type Bx[T any] struct { a T }`, `var y main.Bx[int]` compiles, and so do
+  `one[main.Bx[int]]()` and `main.Bx[int].get`, under a parameter `main int` too; `var y main.S` for a
+  non-generic S is "undefined: main".  A valid program is rejected: with a local `var main S` whose field `Bx` is
+  an array, `main.Bx[1].v = 5` reports "unsupported type-argument form", read as a method expression's head.
+- Cause: resolveQualifiedGenericDeclPkg (check/check_generic_type.bn) keys the stash lookup on the qualifier's
+  own text when the qualifier is not bound to an import; a program's generics are stashed under its package
+  path, `main`, so the text matches.  isGenericStructInstHead (check_expr_access.bn) takes the selector for a
+  generic's head on that lookup.
+- Fix: a qualified head whose qualifier is not bound to an import names no generic: report the qualifier as
+  errNotGenericHead does (undefined when unbound; when bound to something else, as the entry for a qualifier
+  bound to something other than a package asks), and read `x.F[i]` as a selector when x is not a package.
+  Tests: check unit tests for the accepted forms and the rejected valid program, and a conformance error test.
+
+Fixed by binate `08fd8c4fe` ("check: a generic head's qualifier that names no package names no generic", 2026-12-07,
+work-7, self-drive batch): resolveQualifiedGenericDeclPkg reports whether the qualifier names a package, and every
+caller (a type expression's head, an explicit type argument, isGenericStructInstHead, the generic-expansion and
+REPL-shadow walks, fieldPath) finds no generic when it does not; the head is reported as any qualified name is
+("main is not a package"), and a failed head's bracketed type argument is not checked as a value (indexNamesType,
+which looks a package's member up with packageMember, as binate `2fe7194cf` made every member lookup).  Tests:
+TestGenericHeadQualifierNamesNoPackage, TestGenericHeadQualifierLocalIndexes and TestGenericHeadFailedTypeArgForms
+(check_generic_head_qualifier_test.bn), conformance 1793_err_generic_head_qualifier_not_package and
+1794_generic_head_qualifier_local_field.
+
+### A method missing on an interface value is reported as "cannot access field on this type" — DONE (binate `b0b623fd4`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (minor: a misleading diagnostic; found 2026-11-23, work-1, testing the interface-ancestor walks; pre-existing)
+
+`i.nope()` with `i *I` (no method nope on I or its ancestors) reports `cannot access field on this type`, while
+`t.nope()` on a `*T` struct reports `undefined: nope`: the member read's miss path (check_expr_access.bn, the last
+`addCheckError` of the selector check) sends a struct or a named type with methods to errNoMember, and an interface
+value falls through to the field-access message.  Fix: report an interface value's missing method as errNoMember
+does.  Repro: `interface I { m() int }` and `func f(i *I) int { return i.nope() }`.
+
+Fixed by binate `b0b623fd4` ("check: a method missing on an interface value or a type parameter is undefined",
+2026-12-07, work-7, self-drive batch): an interface value's missing method, and a type parameter's whose constraint
+lacks it, are "undefined: <name>".  Tests: TestIfaceMissingMethodUndefined, TestIfaceDeclaredMethodsCall and
+TestTypeParamMissingMethodUndefined (check_expr_access_iface_test.bn), conformance 1795_err_iface_method_missing.
+
+### Checker: a non-generic interface alias of a bare generic interface is reported twice at one position: `interface X = G` — DONE (binate `a689f7e8d`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (MINOR: a duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+
+- Symptom: with `interface G[T any] { Get() T }`, `interface X = G` reports "generic interface used without
+  type arguments" and "interface alias target must be an interface", both at the target.
+- Cause: collectInterfaceAlias (check/check_interface.bn) reports a target that is no interface without first
+  testing whether its resolution already failed (the bare generic resolves to the error type); the generic
+  form's resolveAliasTarget skips an error type.  The .bni path (resolveInterfaceDeclInScope) skips it already.
+- Fix: no "must be an interface" error for a target that resolved to the error type, with a check unit test
+  asserting the one error.
+
+Fixed by binate `a689f7e8d` ("check: an interface alias of a target that failed is reported once", 2026-12-07,
+work-7, self-drive batch): a target that failed -- the error type, or void after a reported alias cycle, followed
+through type aliases (aliasTargetReported) -- is reported only where it failed, and the alias then names the error
+type, so its uses report nothing; an undefined target and a cycle of aliases had the same extra errors.  Tests:
+TestIfaceAliasFailedTargetReportedOnce and TestIfaceAliasPendingTargetAtPrompt (check_interface_test.bn).
+
+### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — DONE (binate `2128e519a`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (MAJOR: a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
+
+A `.bni` of 4,000 links `var A<i> [sizeof(T<i>)]int8` / `type T<i> [len(A<i+1>)]int8` (ending `var A4000
+[3]int8`), imported by a main reading `len(q.A0)`, crashes bnc with SIGSEGV (stack overflow), and so does one whose
+variables' lengths read a type by a `len` head instead (`var A<i> [len(S<i>{})]int8`); the same chains in a `.bn`
+compile and print 3.  stepBniVar (bni_by_name_walk.bn) resolves ahead only the constants and variables its type's
+lengths name (collectTypeExprConstDeps), so a type such a length reads is resolved where finishBniVar resolves the
+type, on demand, in a nested run of the walk (startBniFrame; readyBniValueType for a head, with the `.bni` len head
+type change), whose next variable does the same, one level of recursion per link.  The batch's variable walk
+reads them ahead (check_by_name_vars.bn: collectTypeExprReads, its reads stepped like a type's and a function's).
+Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhead) after its constants and
+variables.
+Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
+
+Also (found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same before it): chains whose variables'
+lengths call a function, or a method of a variable, whose result's length reads the next variable (`var X<i>
+[len(F<i>())]int8` with `func F<i>() [len(X<i+1>)]int8`; `var X<i> [len(V<i>.M())]int8` with `func (r R<i>) M()
+[len(X<i+1>)]int8`) crash bnc at 6000 links in a `.bni`.  The same reads ahead cover them: the walk reads function
+and method heads ahead (readResult, readMethodHead).
+
+Fixed by binate `2128e519a` ("check: a .bni variable resolves ahead what its array lengths read", 2026-12-07,
+work-7, self-drive batch): a `.bni` variable's call collects what its type's array lengths read
+(collectTypeExprReads) and steps them ahead (stepBniReadsAhead), as a type's does, and a `len` operand's head
+literal's type is resolved ahead in a `.bni` too (readHeadType), which also covered a `.bni` type whose length reads
+the next type by a `len` head.  Tests: TestDeepBniVarSizeofChain, TestDeepBniVarLenHeadChain,
+TestDeepBniTypeLenHeadChain and TestBniVarLenHeadCycle (bni_by_name_walk_test.bn).  The "Also" chains (a function's
+result, a method's) compile and print 3 at 30,000 links with a bnc built before this batch and with one built from
+the landed tree (checked 2026-12-07: each chain's `.bni` and `.bn`, imported by a main printing `len(q.X0)`), so the
+crash that paragraph describes does not reproduce from them.
+
+### Checker: a package-level type qualified by a name the package declares later is reported twice, "undefined" and then "is not a package" — DONE (binate `ec365b186`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (minor: a duplicate, partly wrong diagnostic; found 2026-12-07, work-7, probing the generic-head qualifier fix; pre-existing: a bnc from binate main `acaf203a6`)
+
+In package main, `type S struct { a int }`, `var y main.S` and then `func main() {}` reports both "undefined: main"
+and "main is not a package" at `main`, and so does a parameter type (`func k(p main.S) {}` before `func main`);
+with `func main` declared first it is "main is not a package" alone.  The declaration's type is resolved while the
+package's declarations are collected, before `main` is bound, and again once it is, and each resolution reports the
+qualifier (errNotPackage) as it finds it then.  The same goes for a generic head (`var y main.Bx[int]`).  Fix: a
+qualifier not bound yet while declarations are collected is resolved on demand (as an unqualified name of the
+package is) or its report waits for collection to end; one report, "main is not a package".  Test: the programs
+above, in both orders, as check unit tests.
+
+Fixed by binate `ec365b186` ("check: a type naming a later variable or function of the package is reported once",
+2026-12-07, work-7, self-drive batch): a name a type uses that is bound to nothing, or to a predeclared type, but
+that the batch declares as a variable or a function (laterPackageValue) is reported at once as what it will be --
+not a type, not a package, not a generic type -- the same error the later resolution reports, so the list keeps one;
+a `.bni` sees only its own declarations (hiddenFromBniView), and the prompt waits for such a name as before.  It
+covered `var y later` before `func later()` or `var later = 1`, a generic head (`later[int]`), and a later variable
+shadowing a predeclared type (`func f(x int) {}` before `var int = 3`, accepted in that order only) as well.  Tests:
+TestLaterValueNameInTypeReportedOnce, TestLaterValueNameInBniTypeUndefined and TestLaterValueNameInTypeAtPrompt
+(resolve_type_named_test.bn).
+
+### Checker: an interface method that clashes with its parent's is reported "inherited from multiple parents", and twice for a generic interface — DONE (binate `e710fc2ce`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (MINOR: wrong diagnostic; found 2026-11-30, work-6, review of binate `16ad4625b`; pre-existing: a bnc from main as of binate `4f596b89e`)
+
+- Symptom: with `interface P { Get() int }`, `interface Q : P { Get() bool }` is reported "conflicting
+  signatures for method `Get` in interface Q (inherited from multiple parents)", though the clash is between Q's
+  own method and its one parent's.  `interface V[T any] : P { Get() bool }`, used as `V[int]`, is reported so
+  twice at its declaration, once naming `V[int]` and once `V[T]`; the error list keeps both, as they differ in
+  text.
+- Cause: addIfaceMethodWithConflictCheck (check/check_iface_extends.bn) has one message for every clash, between
+  two parents or between a parent and the interface's own method; a generic interface's method set is checked for
+  each instance (its declaration's own check, checkGenericDeclAbstract, builds the instance over its type
+  parameters), and the message names the instance.
+- Fix: word a clash with the interface's own method as such (naming the parent it clashes with), keeping
+  "inherited from multiple parents" for two parents; report a clash that does not depend on the type arguments
+  once, at the declaration, and one that does at the use that makes it (spec iface.extend, gen.mono.check).
+  Tests: check unit tests for both wordings and for the generic interface's single report.
+
+Fixed by binate `e710fc2ce` ("check: an interface method clash names its sources, and a generic's is reported once",
+2026-12-07, work-7, self-drive batch): a clash with the interface's own method reads "(declared in Q and inherited
+from P)" (parentWithMethod), and "(inherited from multiple parents)" stays for two parents; a clash the generic's
+own check reports is one report with an instance's (contextualizeInstanceErrors, addCoveringError), and one only an
+instance makes is named by its instance context, a deferred check's included (deferIfaceConflictCheck).  Conformance
+spec/12-generics/212 names the generic.  Tests: TestInterfaceOwnMethodClashWording and
+TestGenericInterfaceClashReportedOnce (check_iface_extends_test.bn).  A generic interface's duplicate parent is
+still reported for each instance (an entry of its own).
+
+### A `sizeof` of a type too large is reported twice: at the `sizeof` and at its type — DONE (binate `c2caf6d51`, 2026-12-07, work-7, self-drive batch; landed on "yes, go ahead; then do a self-drive for another 10 bugs") (minor: a duplicate diagnostic; found 2026-12-07, work-7, checking the array-length `sizeof` fix; pre-existing: a bnc built from binate `acaf203a6`)
+
+- Symptom: `var k uint = sizeof([1 << 62]uint64)` in a function reports "type is too large (its size exceeds the
+  target's maximum object size)" at 4:15 (the `sizeof`) and at 4:22 (its type); a constant's initializer
+  (`const K uint = sizeof([1 << 62]uint64)`) does the same.  In an array length, the one report is at the type.
+- Cause: unknown -- needs investigation; the `sizeof` arm's size limit (requireFitting) and the type's own
+  resolution both report it, at their own positions, so the error list keeps both.
+- Fix: report it once, at the type.  Tests: a check unit test asserting the one error, in a function and in a
+  constant.
+
+Fixed by binate `c2caf6d51` ("check: a builtin operand too large for the target is reported once, at its type",
+2026-12-07, work-7, self-drive batch): checkValueOfType reports the size limit where the operand's type is written
+(builtinTypePos), for make, make_slice, sizeof and alignof alike, so the builtin's report and the constant
+evaluation's coincide and the list keeps one; a check deferred until a pending type is collected keeps that
+position, though no test reaches that path (a size check of a later type's operand resolves the type first).  Test:
+TestTooLargeBuiltinOperandReportedOnce (check_too_large_test.bn), each report's column, a later type's included.
+
 ### asm x64: `call A` / `jmp A` to an alias `A = x + 4` is R_X86_64_PC32 where clang's is PLT32 — DECIDED: keep PC32 (2026-12-07; user: "go with your rec") (found 2026-11-11, work-2, the review of TLS stage 3d2)
 With `A = x + 4`, `call A` (and `jmp A`) assembles to clang's bytes and addend, but its relocation is
 R_X86_64_PC32 x where clang's is R_X86_64_PLT32 x: clang makes a branch to a target written as a lone
