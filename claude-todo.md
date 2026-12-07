@@ -702,7 +702,7 @@ position and text) and the naming is dropped or never attached.  Fix: keep the c
 repeats one another package's check reported.  Test: conformance 1745_err_generic_impl_instance_two_importers
 (xfail.all; binate `928f6784b`).
 
-### A generic alias of a struct type that takes the size of a type being collected is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-10-28, work-7, review of the abstract-declaration wait; reproduced on main; pre-existing)
+### A generic alias of a struct type that takes the size of a type being collected is a false cycle — 🔴 OPEN, waits on a decision (back-burnered 2026-12-07, work-7 self-drive) (a valid program rejected; found 2026-10-28, work-7, review of the abstract-declaration wait; reproduced on main; pre-existing)
 
 `type A[T any] = struct { a [sizeof(N)]uint8; t T }` with `type N struct { v int64; w int64; p *A[int] }` is
 "cyclic type definition involving `N`", though N holds A[int] only through a pointer; N's field then keeps the
@@ -715,6 +715,15 @@ A generic alias of an array type reading the size of a type being walked is the 
 `type Al[X any] = [sizeof(R)]X`, with `var v [sizeof(R)]int`, `type R struct { p P }` and `type P struct { b
 *Al[int] }`, is "cyclic type definition involving `R` (in Al[int] ...)"; a generic struct type in Al's place
 compiles, its instance waiting for R's walk.
+
+Back-burnered 2026-12-07 (work-7): this waits on the NEEDS DECISION entry "A member read is a cycle when another
+member of its type depends on the reader", whose 2026-12-07 note ("A pointer's target is read the same way") is
+this class.  An alias is its target (`type.alias.transparency`), so N's `p *A[int]` is `p *struct { a
+[sizeof(N)]uint8; t int }`, and that inline form is "cyclic type definition involving `N`" too, as is a
+non-generic alias of the struct ("invalid recursive type alias A"); only a generic struct type, a distinct
+type whose instance's build waits, compiles.  If such programs are decided valid, the fix is to resolve a
+pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
+alias alike -- not to give the generic alias alone a layout frame.
 
 ### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the fix of "A `len` head inside an imported generic is typed by the importing package's function"); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
 
