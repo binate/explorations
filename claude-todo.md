@@ -178,6 +178,16 @@ length's expression is not checked anywhere else.  Fix: hold the operand to the 
 (checkValueOfType, check_opaque_recheck.bn once the slice-element fix lands).  Test: the program above as a conformance
 error test, in both orders.
 
+### A `sizeof` of a type too large is reported twice: at the `sizeof` and at its type — 🔴 OPEN (minor: a duplicate diagnostic; found 2026-12-07, work-7, checking the array-length `sizeof` fix; pre-existing: a bnc built from binate `acaf203a6`)
+
+- Symptom: `var k uint = sizeof([1 << 62]uint64)` in a function reports "type is too large (its size exceeds the
+  target's maximum object size)" at 4:15 (the `sizeof`) and at 4:22 (its type); a constant's initializer
+  (`const K uint = sizeof([1 << 62]uint64)`) does the same.  In an array length, the one report is at the type.
+- Cause: unknown -- needs investigation; the `sizeof` arm's size limit (requireFitting) and the type's own
+  resolution both report it, at their own positions, so the error list keeps both.
+- Fix: report it once, at the type.  Tests: a check unit test asserting the one error, in a function and in a
+  constant.
+
 ### CI red: the slow lanes hit their job time limits — unit int-int shards, conformance int-int and comp-comp-comp — 🟡 IN PROGRESS on option (a) (claimed 2026-10-28, work-3; user: "both", then "(a)") (filed 2026-10-28, work-3)
 
 Unit run 40643666280 (at f7e99b80b): builder-comp-int-int shards 3, 5 and 6 of 12 cancelled at the 45-minute limit.
