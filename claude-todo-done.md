@@ -1,3 +1,27 @@
+### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — DONE (binate `f257fd573`, 2026-12-07, work-1; landed on "yes, go ahead and land"); claimed 2026-12-07, work-1; user: "I guess we should add the bit_cast tests."; was 🔴 OPEN (tests only: found fixed on main 2026-12-07, work-1; was minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
+
+`var V S` with `type S struct { y uint8; x [len(bit_cast([8]uint8, V))]uint8 }` compiles and prints 8 and 9: a
+9-byte S taken for an `[8]uint8`.  So does `var V [3]S` with `type S struct { x [len(bit_cast([24]uint8, V))]uint8 }`
+(V is 72 bytes).  With `type S` declared before V the first is "cyclic type definition involving `S`".  S's length is checked while S is
+collected, when V's layout is not built, and `checkBitCastShapes` (check_c_interop.bn) compares the sizes only when
+both are known (`SizeIfFits`), so it says nothing.  Fix: a size check whose operand's layout is still being built
+waits for it (the layout wait, check_layout_wait.bn) or is made again once it is built; tests for both declaration
+orders and for a correctly sized `bit_cast` (`x [len(bit_cast([8]uint8, V))]uint8` alone in S, valid: 8).  The
+placeholder-reads plan (explorations/plan-placeholder-reads.md) touches the same check, for an operand of the error
+type.
+
+Found fixed 2026-12-07 (work-1) with a bnc built from the batch landed at binate main `b95356b0c`: both ill-sized
+programs, and the first with S declared before V, are "bit_cast requires the source and target to be the same size",
+and `x [len(bit_cast([8]uint8, V))]uint8` alone in S compiles; probably since binate `72f27138d` ("check: a len
+operand's head bit_cast needs its type, not its layout"), not bisected.  No test runs these programs: what remains is
+the tests named above.
+
+Tests added by binate `f257fd573` ("conformance: a len head's bit_cast of a variable of the type being laid out"):
+spec/09-declarations-and-scope/218_err_len_head_bit_cast_operand_size pins the size error for each form (the variable
+first, the type first, an array of the type), and 219_len_head_bit_cast_operand_layout compiles the correctly sized
+forms in both orders.  bnc-0.0.17 fails both: it accepts 218's first and third forms and takes the type-first form of
+each as a cycle.
+
 ### asm Mach-O: a constant's label difference across atoms (`N = _b - _a`) — DONE (binate `fdf03dd45`, 2026-12-07, work-2; user: "Keep rejecting (Recommended)", landed on "yes, go ahead")
 
 From the x86-64 parser coverage entry (found 2026-10-18): a difference of two labels in one Mach-O section but in
