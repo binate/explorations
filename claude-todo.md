@@ -3391,7 +3391,7 @@ binate `f1194e7e2` (the break after an array's `[`) adds one more of the third k
 literal and a line comment in an array length after a function type's `...`, deep in a call's function literal,
 whose array lengths break at other places the second time.
 
-### bnfmt aligns a struct's fields differently a second time around a nested struct's comment on another field's line, or a comment over lines between a field's name and its type — 🔴 OPEN 🟢 LOW (found 2026-12-06, temp-4, review of the commented-struct first-line change; main the same)
+### bnfmt aligns a struct's fields differently a second time around a nested struct's comment on another field's line, or a comment over lines between a field's name and its type — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-06, temp-4, review of the commented-struct first-line change; main the same)
 
 1. `type T struct {` / `a int` / `bb struct {` / `x int` / `/* d */ }; zz int` / `ccc int` / `}`: the first format
    aligns `a` and `bb` at width 2 and `zz` and `ccc` at 3, the second all four at 3.  structRunEnd's
