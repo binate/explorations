@@ -3370,7 +3370,7 @@ Related (2026-12-03): temp-5 takes the variable form of "A constant read while i
 you can take over the variable form"); it does not come from this walk after all -- a variable with a declared type
 fails the same way (that entry).
 
-### A variable that reads a deferred variable while types are collected loses its own error -- 🔴 OPEN, unclaimed (MINOR: an error lost behind another; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
+### A variable that reads a deferred variable while types are collected loses its own error -- 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN, unclaimed (MINOR: an error lost behind another; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
 
 ```
 type B1 [len(v3)]int
