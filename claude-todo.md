@@ -3380,7 +3380,7 @@ constant's value stop where its evaluation would (a call outside a `len` operand
 poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
 decl.var.type-acyclic and type.named).  Test: the program above as an error test.
 
-### In a generic type's declaration, what a `len` operand's head does not need is read at once: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+### In a generic type's declaration, what a `len` operand's head does not need is read at once: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type Box[T any] struct { a [len(f(len(Box[T]{}.a)))]T }`, with `func f(n int) [3]int`, is "cyclic type definition
 involving `Box`", with an instance of it or none; the same declaration of a non-generic `S` compiles, its length 3.
