@@ -1,3 +1,232 @@
+### A variable that reads a deferred variable while types are collected loses its own error — DONE (binate `b95356b0c`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN, unclaimed (MINOR: an error lost behind another; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
+
+```
+type B1 [len(v3)]int
+var v3 = v0[0]
+var v0 = len(f(1))
+```
+reports only `5:14: undefined: f`; without the `type B1` line it also reports `4:10: cannot index this type` (v0 is an
+int).  B1's length reads v3 while types are collected, and v3's check reads v0, whose check is deferred (its error
+may only name a declaration not collected yet: endVarOnDemand, check/check_decl_batch_var.bn), so v0 has the error
+type meanwhile and v3's index of it reports nothing.  v3 is not deferred itself, so once recheckDeferredVars gives v0
+its type, v3 is never checked again and its error is lost.  The program is rejected either way.  Fix (needs
+investigation): a variable whose check, while types are collected, read a deferred variable is deferred too, and
+checked again after it; a unit test with the program above.
+
+Fixed by binate `b95356b0c` ("check: a variable that reads a deferred variable while types are collected is deferred
+too"): a read, while types are collected, of the symbol a deferred variable is defined with meanwhile is counted
+(noteDeferredRead, from lookupDeclOnDemand), and the variable whose check made it is deferred too, checked again after
+the one it read.  One deferred for such a read alone that then checks cleanly reports nothing of its own
+(VarsDeferredByRead), and keeps the type its check found unless that is the error type.  The program reports both
+errors.  Test: TestVarReadingDeferredVarDeferred.
+
+### A bare constant member's own generic instance names the explicit member's text as where it is instantiated — DONE (binate `f52f5f706`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN (minor: a misleading diagnostic; found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
+
+With `type Box[X any] struct { a X; pad [2 - sizeof(X) / 8]int8 }` and `const ( A = len(func() [iota + 1]int { var
+b Box[[iota + 1]int]; return b.a }()); B; C )`, the check reports "array length is too large (in Box[[3]int],
+instantiated at <A's line>:42)": the instance is C's (iota 2).  Likely (not traced): its naming position is the
+copy's node, which keeps the explicit member's position (ast.CloneExpr), and claimErrors moves only an error's own
+position to the member.  Fix: an instance first named in a bare member's copy is named at the member (the naming's
+position claimed as the error's is, check/check_const_bare.bn), with a unit test.
+
+Fixed by binate `f52f5f706` ("check: a bare constant member's own generic instance is named at the member"):
+claimedSite gives the member's position for a site among the nodes of the copy being checked, as claimErrors does for
+an error -- the batch's copy (LenHeads.Claim) or a `.bni` group's (BniBuild.Claim, set by defineBniGroupMember) -- for
+InstWork.Site, InstCheckState.Site, the instance chain's edges and GenericInstantiation.NamedAt.  Test:
+TestBareMemberErrorElsewhereStays (a `.bn`, a function literal's body, a `.bni`).
+
+### The checker panics on a field's function-value type whose result's length calls a generic function's instance reading the type's size — DONE (binate `cdd526a0a`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN MAJOR (an internal compiler panic; found 2026-12-07, work-1, review of the walked-type layout wait; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`type R struct { p P }`, `type P struct { b *Box[R]; f *func() [len(mk[R]())]int8 }`, `func mk[T any]()
+[sizeof(T)]int8 { ... }`, `type Box[X any] struct { pad [sizeof(X)]uint8 }` panics bnc with "internal error: a len
+operand's type differs from its head's" (drainLenChecks, check/check_len_head.bn).  With `var v [sizeof(R)]int`
+declared first it is "cyclic type definition involving `R`" instead, as is `type R struct { f *func()
+[len(mk[R]())]int8 }` alone; whether such a program is a cycle is the NEEDS DECISION entry "A member read is a
+cycle when another member of its type depends on the reader"; either way the check must not panic.  Likely (not
+traced): the head's instance mk[R] is formed while R is collected, its result's length read against R's layout not
+built, and the operand's later check, with R built, types it otherwise.  Fix: needs investigation; the program as a
+conformance test.
+
+Fixed by binate `cdd526a0a` ("check: a layout read that met a type still being collected leaves its walked declaration
+unprepared"): the read of R's size while P is collected met P, a cycle, reported, but R was recorded as prepared all
+the same, so the operand's head, typed again during P's collection, took R's layout from the fields of P collected so
+far, and the drain, with P complete, typed it otherwise.  A declaration whose walk met a type still being collected is
+no longer prepared: it is recorded with what it met (DeclBatch.TypesCycled, check_layout_prepare_met.bn), and a read
+of it while those are collected meets them at once, without walking it again; a walk that met a declaration another
+read is walking is kept for its own read only (prepareMachine.incomplete).  The program is now a cycle reported at the
+read, never a panic (whether it should be a cycle is the NEEDS DECISION entry "A member read is a cycle when another
+member of its type depends on the reader"), and a cycle is reported at each read that meets one, where a second read
+used to take the partial layout silently.  Tests: TestLayoutReadAgainDuringCollection,
+TestLayoutReadMetCollectionWalkedOnce, TestLayoutReadHolderOfIncompleteWalk, TestLayoutReadRecordOfSeveralCollections,
+TestLayoutReadRecordKeepsHeight; conformance regressions/sizeof-read-again-during-collection.
+
+### In a generic type's declaration, what a `len` operand's head does not need is read at once: a false cycle — DONE (binate `030c7651f`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`type Box[T any] struct { a [len(f(len(Box[T]{}.a)))]T }`, with `func f(n int) [3]int`, is "cyclic type definition
+involving `Box`", with an instance of it or none; the same declaration of a non-generic `S` compiles, its length 3.
+The length needs only f's result (spec decl.var.type-acyclic): the call's argument is checked later
+(check/check_len_head.bn).  A function literal's head whose parameter's type reads `Box[T]{}.a` is the same.  Likely,
+the generic's declaration, resolved with its type parameters abstract, checks its queued operands in a state it then
+restores, so the argument is read inside the declaration's resolution, reading Box's layout (not traced).  Fix: needs
+investigation; a unit test of both forms.
+
+Fixed by binate `030c7651f` ("check: a build's len operands typed by their heads wait for the batch's check after
+collection too"): a `len` operand typed by its head was queued for the batch's check only while the batch collected or
+resolved a declaration, and the generic's declaration, resolved abstractly by its own check or for an instance a body
+names, came after, so the operand was checked at once, inside it.  lenChecksQueue now also queues an operand in the
+scope of an instance's build or a generic's abstract resolution after collection, checked in the build's state
+(lenBuildState) with the batch's operands or, for a build made after those, when the outermost instantiation is done
+(drainLateLenChecks).  An error in such an operand is now reported with the batch's operands, after the function
+bodies' errors.  Tests: TestLenHeadOperandAfterCollection; conformance
+spec/09-declarations-and-scope/217_len_head_generic_reads_own_field.
+
+### An interface value's method at a `len` head needs the whole interface: what its other methods, or its own parameters, read is a false cycle, in some declaration orders — DONE (binate `b25509fe7`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN (minor: valid programs rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; the same before that change; pre-existing)
+
+With `var iv *I` and `var V [len(iv.M())]int`: `interface I { M() [3]int; N(x [len(V)]int) }` declared first
+compiles, but with N declared before M it is "cyclic type definition involving `I`", and with V declared first and
+I last it is "variable type cycle involving `V`"; the constant form (`const K = len(iv.M())`, `N(x [K]int)`, K
+first) compiles.  The head method's own parameter is the same: `M(x *([len(V)]int)) [3]int` with `var V
+[len(iv.M(nil))]int`, and `type T struct { a [len(iv.M(nil))]int }` with `M(x *([sizeof(T)]int8)) [3]int`, are
+cycles, while the same with a function `f` in M's place compiles; so is a generic interface's instance whose other
+method returns a `Box[T]` reading the constant (`const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] {
+M(x int) [3]T; N() Box[T] }`, `type Box[T any] struct { a [K]T }`).  The head needs the function's one result,
+and the variable's type (spec decl.var.type-acyclic), and a signature needs only a named type's declaration (the
+user's decision of 2026-11-01, in "A type whose array length reads a variable of that type"): readying the
+interface for the call (readyIfaceMembers, check/check_member_read_iface.bn) collects all its methods' signatures.
+Fix: resolve the called method's result alone, as a function's is (definingFuncResult), in the walk
+(methodHeadDecl) and the head (calleeResult); unit tests of each form, both orders.
+
+Fixed by binate `b25509fe7` ("check: an interface value's method at a len head needs only the method's result") for
+every form but the generic interface's: while the package's types are collected, a head on one of the package's
+interfaces finds the method through the declarations (ifaceHeadSource, ifaceMethodSource, check_len_head_iface.bn),
+its ancestors searched the same way, and resolves its result type alone (definingFuncResult); the by-name walk
+resolves that result's reads ahead (methodHeadDecl).  A method with type parameters, other than one result, or a
+signature naming Self has no head.  Tests: TestLenHeadIfaceResultAlone, TestLenHeadIfaceResultAloneCycle; conformance
+spec/09-declarations-and-scope/216_len_head_iface_method_alone.  The generic interface's form stays open: "A generic
+interface's instance at a `len` head has all its methods resolved".
+
+### A generic method copied onto an instance, whose signature takes a size that depends on that instance: the second shape, a method declared before its type, compiles — DONE (binate `9cf7b1c18`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"; found fixed) (found 2026-11-01, work-7, review of the `.bni` generic-instance method fix)
+
+`func (b Box[X]) Other() [sizeof(Box[X])]uint8 { … }` declared before `type Box[X any] struct { t [sizeof(X)]uint8 }`,
+`func (b Box[X]) Get() [3]X { … }`, `var B Box[N]`, `type N struct { v int64; arr [len(B.Get())]int; p *Box[N] }` was
+"cyclic type definition involving `Box`" at Other's `sizeof` (the second shape of the open entry "A generic method
+copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle").  It
+compiles on main: a bnc built from binate main `a9ae8d2c6` already passed
+regressions/generic-method-own-size-declared-first, and binate `9cf7b1c18` drops its stale xfail.  The commit that
+fixed it was not identified.
+
+### A bare member of a constant group that repeats an initializer holding a function literal keeps the first member's `iota` in the literal's types: a wrong constant value, silently — DONE (binate `52910a7cb`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN MAJOR (wrong code with no diagnostic; found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+```
+const (
+	A = len(func() [iota + 1]int { var r [iota + 1]int; return r }())
+	B
+	C
+)
+```
+gives A, B and C all 1, and `var x [B]int` has length 1; B should be 2 and C 3, as `len([iota + 1]int{})` gives
+in the same position (1, 2).  A bare member repeats the previous spec's initializer with `iota` incremented, each
+member checked with its own copy (RepeatedInit); likely, the copies share the literal's declaration (its DeclRef and
+the signature's type expressions), so its result type is resolved once, at the first member's `iota` (not traced).
+Fix: give each member's copy a declaration of its own for a function literal in it, or resolve the literal's
+signature per copy; a run test printing A, B and C, and a unit test of the values.
+
+Fixed by binate `52910a7cb` ("check: a bare constant member's copy of a function literal mentioning iota is its own"):
+a bare member makes its own checked copy of the repeated initializer when iota appears anywhere in a function literal
+in it -- its parameters' and results' types or its body (iotaIn, funcLitMentionsIota) -- and an error a copy reports
+inside the literal is reported at the member (funcLitSpans), once when the explicit member's literal has it too.  The
+program prints 1 2 3.  Tests: TestRepeatedInitIotaInFuncLit, TestBareMemberFuncLitErrorAtMember; conformance
+regressions/const-group-func-lit-iota and const-group-func-lit-iota-error.  The local constant it raised is the NEEDS
+DECISION entry "Does `iota` in a non-grouped local constant inside a group member's function literal take the member's
+iota?".
+
+### A layout read from a variable's array length makes an instance's build report a false cycle, in one declaration order — DONE (binate `c96accc2a`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN (minor: a valid program rejected; found 2026-11-09, work-1, review of the deep-nesting dependencies-first stage; on main at binate `f55523b7e`; pre-existing)
+
+`var v [sizeof(R)]int` declared first, then `type R struct { p P }`, `type P struct { b *Box[R] }` and `type Box[X any]
+struct { pad [sizeof(X)]uint8 }`: "cyclic type definition involving `R` (in Box[R], instantiated at" P's field);
+with the variable declared last the program compiles.  R's size is P's, a pointer's, so there is no cycle.  The same
+happens through `var v [K]int` with `const K = sizeof(R)`.  The reviewer's hypothesis, unverified: the read comes
+from a variable's length, where no type is being collected, so when flushLayoutWaits builds no instance in a round it
+goes on to the last build, which does not wait, and reports the cycle while R is still being walked.  Related: the
+entry below.  Root cause: to investigate.  Test: conformance regressions/var-length-reads-instance-holder, xfailed
+(binate `a384b3777`).
+
+Fixed by binate `c96accc2a` ("check: an instance waiting for a type being walked is built when the walk is done"): the
+hypothesis held -- v's length walks R's by-value parts, collecting P makes Box[R], whose build waits for R's walk, and
+the next flush of the layout waits, finding no progress, took the wait for a cycle in its last build.  An instance
+that waits for a type whose walk is going on records it (GenericInstantiation.LayoutAwaits, noteWalkAwaited) and stays
+waiting, not built again, until that walk is done (walkHeld, rebuildRound); each walk's end flushes the waits.  Over a
+200-link chain of such types, `type Q struct { q [sizeof(R0)]int8 }` takes 0.37 s of user CPU, where the parent took
+8.19 s.  Tests: TestLayoutWaitThroughVariableLength, TestLayoutWaitBuiltWhenWalkEnds, TestLayoutWaitNestedWalks;
+conformance regressions/var-length-reads-instance-holder (its xfail removed) and var-length-nested-walks-instance.
+
+### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — DONE (binate `b05fbd053`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)
+
+With `interface I { M(x int) [3]int }` and `var iv @I`, `var V [len(iv.M(len(V)))]int` is "variable type cycle
+involving `V`", though V's length needs only M's result type; `var V [len(iv.M(1))]int` compiles and prints 3.
+calleeResult (check/check_var_head.bn) looks for a method call's head among the methods declared for the
+receiver's named type (methodNotDefined, lookupVisibleMethod), and an interface's methods are not among them, so the
+operand has no head and is checked at once, reading V.  Fix: take an interface method's result type from the
+interface's methods (resolved ahead when the interface is one of the batch's not yet collected).  Test: conformance
+spec/09-declarations-and-scope/198_var_type_len_head_iface_method (`.xfail.all`).
+
+Fixed by binate `b05fbd053` ("check: an interface value's method call at a len head is typed by the method's result"):
+calleeResult takes an interface value's method -- raw, managed or behind a pointer, inherited too -- from its
+interface (ifaceMethodFunc), and the by-name walk's head decision (methodHeadDecl) does the same; a method whose
+signature names Self has no head.  198_var_type_len_head_iface_method passes (its xfail removed).  Tests:
+TestLenHeadIfaceMethod, TestMemberReadIfaceMethod; conformance 215_len_head_iface_method_forms.  What the interface's
+other methods read was fixed by binate `b25509fe7`.  The deep chain of interfaces the entry also noted still crashes
+bnc, and is its own entry now ("A long chain of interfaces whose methods' result lengths each call the next variable's
+method crashes bnc").
+
+### A function literal called at a `len` operand's head has its whole signature resolved: a constant read in a parameter's type is a false cycle — DONE (binate `b64185e3a`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-12-07, work-1, self-drive batch; was 🔴 OPEN (minor: a valid program rejected; found 2026-12-03, temp-5, review of binate `24da9995b`; the same on its parent; pre-existing)
+
+`const K = len(func(p *([K]int)) [3]int { var r [3]int; return r }(nil))` is "constant definition cycle involving
+`K`", though the head of a function literal called where it is written is its one result (spec decl.var.type-acyclic),
+`[3]int`, which needs no K.  calleeResult (check_var_head.bn) resolves the literal's whole type
+(resolveFuncDeclType), its parameters with it, as the constant's walk does since binate `24da9995b`
+(lenHeadConstDeps).  Fix: resolve the result alone, as definingFuncResult does for a declared function, in the head
+and in the walk; then check the parameter's type with the operand, later.  Test: a unit test (lenConstIs).
+
+Fixed by binate `b64185e3a` ("check: a function literal at a len head is typed by its result alone"): calleeResult
+takes a function literal's head from funcLitResult, which resolves its one result type alone (a result of the error
+type resolves the whole signature, so a parameter's error is still reported), and a constant's walk (lenHeadConstDeps)
+reads a called literal's parameters' types only when it has no head.  Tests: TestLenHeadFuncLitResultAlone,
+TestLenHeadFuncLitResultAloneReads; conformance spec/09-declarations-and-scope/214_len_head_func_lit_result_alone and
+regressions/bni-const-len-head-func-lit.
+
+### A chain of variables with inferred types (`var v0 = v1 + 1`, ...) crashes the checker at 2,000 links — DONE (binate `b9b01b0bc`, 2026-12-07, work-1, self-drive batch; landed on "go ahead and land them"); claimed 2026-11-23, work-1; user: "Land; add it to my list"; 🟢 LOW (found 2026-11-23, work-1, measuring the init-order walk; pre-existing, bnc from main at binate `2bf8681b9` alike)
+
+`var v0 = v1 + 1` / `var v1 = v2 + 1` / ... / `var vN = 0` compiles at 1,000 links (0.2 s) and crashes bnc (SIGSEGV,
+stack overflow, 0.05 s in) at 2,000 on an 8 MB stack; with a 64 MB stack 20,000 still crash.  The same chain with
+declared types (`var v0 int = v1 + 1`) compiles at 20,000 once the init-order walk is iterative.  batchVarOnDemand
+(check/check_decl_batch_var.bn) checks a variable whose type is inferred from its initializer when it is read
+(defineVarOnDemand), and that check reads the next one, so the expression checker recurses once per link, a few KB
+of stack each.  The deep-nesting stage 3a walk (check_by_name_vars.bn) resolves ahead only a variable with a
+declared type or a function.  Fix (needs investigation): resolve what an inferred-type variable's initializer reads
+ahead, in the walk, before checking it.  No test yet: a deep unit test would crash the package's test binary; a
+generated conformance chain (`.xfail.all`) would do.
+
+Also (2026-11-28, temp-5, on binate main `2a8626bea`): a chain of variables with declared types whose lengths call an
+inferred-type function value -- `var fv = f` (`func f(x int) [3]int`), `var V0 [len(fv(len(V1)))]int`, `var V1
+[len(fv(len(V2)))]int`, ..., `var VN [1]int` -- compiles at 100 links and crashes bnc (SIGSEGV) at 2,000; with `var
+fv @func(int) [3]int = f`, 6,000 compile.  Each V's first read, fv, has no declared type, so pushReadFrom
+(check_by_name_batch.bn) leaves it and every read after it in place (byNameReadStop), and the next V is checked on
+demand inside this one's length.  The fix above covers it.
+Related (2026-12-03): temp-5 takes the variable form of "A constant read while it is being resolved" (user: "I think
+you can take over the variable form"); it does not come from this walk after all -- a variable with a declared type
+fails the same way (that entry).
+
+Fixed by binate `b9b01b0bc` ("check: a chain of variables with inferred types is checked with no recursion"): once an
+inferred variable's check has begun, the by-name walk resolves ahead the names its initializer's check reads first
+(collectInitReads: names, unary and binary operands up to the first other form or `iota`), defining each of the
+batch's variables among them as the check would (byNameBatchInferredVar, check_by_name_inferred.bn; defineVarOnDemand
+is split into startVarOnDemand / endVarOnDemand), and a walk of another declaration passes an inferred variable
+already defined, which lets the `fv` chain through.  6,000 links compile.  Diagnostics move only in erroneous
+programs: such a walk goes on past a defined inferred variable where an evaluation stops, so a cycle can be reported
+in place of another error (the entry on the by-name walk reading past where an array length's evaluation stops).
+Tests: TestDeepBatchInferredVarChain, TestDeepBatchChainThroughInferredFuncValue, check_by_name_inferred_test.bn.
+
 ### asm Mach-O writer: section alignment minimums by name (8 for data / bss / relro, 4 otherwise), where clang's is the contents' — DONE (binate `047443141`, 2026-10-23, by another session; closed 2026-12-07, work-3, found fixed) (found 2026-10-15, work-2, review of the ELF alignment change)
 
 `machoSectAlign` (pkg/binate/asm/macho/macho_sect.bn) gives `__data` / `__bss` / relro 2^3 and every other section
