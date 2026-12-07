@@ -1672,6 +1672,24 @@ parent edge as a cycle (resolveInterfaceParents, check_iface_extends.bn).  Fix: 
 populated, for the cycle check, only while its own parents are resolved.  Test: the program above as a check unit
 test, and in the other order (`var y *B[int]` first).
 
+### A method expression on a generic type with the wrong number of type arguments is reported twice: `Bx[int, bool].get` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a duplicate diagnostic; found 2026-12-07, work-7, review of the two-argument generic head change; pre-existing: a bnc built from binate main `c2caf6d51`)
+
+With `type Bx[T any] struct { a T }` and `func (b Bx[T]) get() T`, `_ = Bx[int, bool].get` reports "wrong number of
+type arguments to generic type" and "generic instantiation requires a generic function head", both at the head.
+checkSelectorExpr (check/check_expr_access.bn) resolves a generic struct instance's head with typeArgFromExpr,
+which reports the arity, and on an error type falls through to the field path, which checks the head again as an
+index (checkInstantiateOrIndex).  Fix: return the error type once the head's type is one.  Test: a check unit
+test, one error for the form above and for a qualified head.
+
+### A generic method's signature error names its instance twice: `(in G2[int8, int32], instantiated at …; in G2[int8, int32].n, instantiated at …)` — 🔴 OPEN (minor: a cluttered diagnostic; found 2026-12-07, work-7, review of the duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
+
+With `type G2[S any, U any] struct { s S }`, `var g G2[int8, int32]` and `func (g *G2[S, U]) n(a *([sizeof(U) -
+5]uint8)) int`, bnc reports "array length is too large (in G2[int8, int32], instantiated at k05.bn:6:9; in G2[int8,
+int32].n, instantiated at k05.bn:6:9)": the instance's build and its method's check each find the length, and
+nameReportedError (check/check_instance_naming.bn) merges the second into the first by adding its context.  Both
+contexts name one instance at one site.  Fix: name the method's check only when the instance's build has not
+already named that instance at that site -- or decide that the two contexts are wanted.  Test: a check unit test.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
