@@ -923,7 +923,7 @@ call (CI wiring).
   check that the lookups of a package's members pass over the markers as they do an expose's.  Tests: check
   unit tests for both kinds, qualified and in the .bni, and a conformance error test.
 
-### Checker: a generic alias whose target grows without bound reports "nested too deeply" at its target's declaration too: `type Q[T any] = Box[*Q[*T]]` — 🔴 OPEN MINOR (a misplaced duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+### Checker: a generic alias whose target grows without bound reports "nested too deeply" at its target's declaration too: `type Q[T any] = Box[*Q[*T]]` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (a misplaced duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
 
 - Symptom: with `type Box[T any] struct { v T }`, `type Q[T any] = Box[*Q[*T]]` reports "generic instantiation
   nested too deeply (cyclic or unbounded type argument?)" at Q (7:1) and at Box's declaration (3:1), though Box
