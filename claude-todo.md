@@ -438,13 +438,6 @@ Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
   `.bni`; the same on its parent): with `type S [3]T2`, `const K = 16 + len(S{})` is the K cycle and length errors
   at U and T2, where the `.bn` gives 19.  Likely (not traced): the constant's type dependencies take the head's own
   named type S (collectBniConstTypeNames), and resolving S resolves what it holds, T2, which reads K.
-- A generic function's instance at the head (found likewise): with `func gf[T any](x T) [len([4]T2{})]int`,
-  `const K = 16 + len(gf[int](1))` is the K cycle; with U declared after K it is 20.  Likely (not traced): the
-  instance's signature is derived with its length's literal checked at once, which collects T2.  A bit_cast there
-  fails even with no U (found 2026-12-02, temp-5, probing binate `72f27138d`; the same on its parent): with `type T2
-  struct { d [K]uint8 }`, `func gf[T any](x T) [len(bit_cast([3]T2, [57]uint8{}))]int` and the same K, a valid
-  program (`[3]T2` is 57 bytes), it is "bit_cast requires the source and target to be the same size", for any size
-  of the array of uint8: the bit_cast is checked at once, with T2's size not yet known.
 Fix: each needs T2's declaration only; a conformance test with each fix.
 
 ### A call of an interface method of a package variable gets no `len` head: a length reading its variable in the call's arguments is a false type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (a); reproduced on binate main `2a8626bea`; pre-existing)

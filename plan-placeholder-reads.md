@@ -314,6 +314,11 @@ Each lands on its own, with the tree green and its tests seen to fail before it 
 5. 3.6.  Also pc1 (found in step 2): `var V [len(W)]int`, `var W = S{k: K}.a`, `const K = len(V)`, `var Z [K]int`
    compiles (K 3), through the pending constant 3.6 removes, as TestPendingConstVarCheckedAgain pins; S2 makes it a
    cycle, as x2 (claude-todo.md).
+   2026-12-06: the removal's second review showed 3.6's premise failing where an instance's types are derived for
+   identity alone, whose `len` operands were checked at once (crashes, false cycles); the user chose to fix that
+   first, which landed as binate `1c8934db8` (claude-todo-done.md).  The removal itself waits on top, with a
+   constant's own placeholder reads judged (judgeConstReads) and reads through a poisoned constant counted
+   (notePoisonerRead).
 
 ## 6. Tests
 

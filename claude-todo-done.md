@@ -1,3 +1,22 @@
+### A generic instance's result read at a `len` head had its own head operands checked at once (entry "A constant read while it is being resolved", its generic-instance bullet) — DONE (binate `1c8934db8`, 2026-12-06, temp-5; user: "Derivations first (Recommended)", then "wait 16 minutes, then land; then continue")
+
+A resolution of an instance's types for their identity alone (Speculative: a generic function's or method's result
+read at a `len` head, a satisfaction probe, a method's signature copied onto an instance already built) checked
+each `len` operand at once, so `const K = 16 + len(gf[int](1))` with `func gf[T any](x T) [len([4]T2{})]int` and U,
+reading K, declared before `type T2 struct { d [K]uint8 }` was the K cycle, and a head bit_cast there failed its
+size check with T2's size unknown.  Found blocking plan-placeholder-reads.md step 5 (its second review): with the
+pending re-resolution removed, `var V [len(gf[int](1))]int`, `func gf[T any](x T) [len(f(P))]int`, `const P =
+len(V)` crashed IR-gen, and `const K = len(f2(V))` there was a false cycle; main already rejected the same through a
+method of an instance or a group's iota member.  binate `1c8934db8`: such an operand is typed by its head alone,
+unchecked (the copy is resolved again where the instance is formed); a method whose body is not checked for the
+instance has its signature judged again when its copy took a head unchecked (sigCopiedUnjudged, a review's find);
+a head of the error type whose error is reported, there or before, is the operand's type (as lenQueuedHead); and a
+package declaration checked on demand is checked outside any derivation (enterPackageDecl clears DerivingInstanceSig
+and Speculative), so its operands wait and its instantiations are judged as uses (`const P = sizeof(Ord[S])`, S not
+Orderable, first read in a derivation was accepted).  Tests: TestDerivedResultReadsHeadAlone,
+TestDeclOnDemandInDerivationChecked, TestSpeculativeCopyJudgedWithInstance.  The review also found the MAJOR "A
+`len` head inside an imported generic is typed by the importing package's function of the same name" (pre-existing).
+
 ### bnfmt's time grew exponentially with the nesting depth of function types with comments — DONE (binate
 `65e34ee53`, 2026-12-06, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries", landed on "wait 12
 minutes, then land; then continue") (a part of the entry "bnfmt's time grows exponentially with the nesting
