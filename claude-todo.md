@@ -3367,6 +3367,18 @@ the generic's declaration, resolved with its type parameters abstract, checks it
 restores, so the argument is read inside the declaration's resolution, reading Box's layout (not traced).  Fix: needs
 investigation; a unit test of both forms.
 
+### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`type T struct { a [len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, is "cyclic type definition
+involving `T`" at sizeof's operand, and so is `alignof(T)`, or an interface value's method (`iv.M(...)`) in f's
+place.  The length needs only f's result (spec decl.var.type-acyclic): `len(f(len(T{}.a)))` or `len(f(cast(int,
+sizeof(@T))))` there compiles, its length 3.  Likely (read, not traced): validateDimExpr (check/eval_const_int.bn),
+which checks an array length's `sizeof` / `alignof` operands for opaque types, descends into a `len` operand's call's
+arguments, and lays T out there while T is collected.  Fix: validateDimExpr leaves a `len` operand that has a head
+to the operand's queued check (check/check_len_head.bn), which checks its `sizeof` in full.  The entry "An array
+length's `sizeof` / `alignof` never applies the pointer-to-embedding rule" (claimed by work-7) changes the same
+function: take this after it lands.  Test: the program above, with `sizeof` and `alignof`, as a conformance run test.
+
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 `type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
