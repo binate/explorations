@@ -202,7 +202,7 @@ Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhe
 variables.
 Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
 
-### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
+### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🟡 IN PROGRESS (claimed 2026-12-07, work-5 / temp-5) MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
 
 `type T2 = [K]uint8` with `const K = 16 + len([3]T2{})` panics bnc with "internal error: a len operand's type
 differs from its head's" (drainLenChecks, check_len_head.bn), and so does `func F(x int) [3]T2` with `const K =
