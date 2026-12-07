@@ -789,7 +789,7 @@ instances its check built cached" is the first case.  Fix: resolving one of the 
 makes the batch's package current (enterPackageDecl, leavePackageDecl); a conformance test of each form, with the
 package under the test.
 
-### A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; split out 2026-12-07 from "Inside an imported generic's build, a method of the package's own type not defined yet is "undefined""; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
+### A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition" — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; split out 2026-12-07 from "Inside an imported generic's build, a method of the package's own type not defined yet is "undefined""; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
 
 With `pkg/q` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int`, a
 main package declaring `var bw q.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))` is
