@@ -3207,6 +3207,15 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
+### asm: AssembleFile writes the object format of the input's last `.arch`, which can differ from the one the input was read in — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) (minor: a file that switches architecture; found 2026-12-07, work-3's review of the arm32 Mach-O change; pre-existing)
+
+With no OS named, a `.arch` sets the object format the input is read in (parse_arch.bn: UseMachoFor of that arch, the
+first `.arch` deciding), and AssembleFile (asm/assemble/assemble.bn) sets it again after the parse from the last
+arch, overwriting it.  So `.arch aarch64` then `.arch x64` is read as Mach-O (label differences, temporary-label
+rules) and written as ELF, and the reverse as ELF and written as Mach-O.  (`.arch arm` meeting a Mach-O format is
+an error since the arm32 change.)  Fix: an error when the format the last arch takes differs from the one the
+parse read the input in, with a test of each direction.
+
 ### bnas x64 → ELF: typical integer programs LANDED; SSE/exotic-addressing remain — 🟡 PARTIAL; the x86-64 parser coverage 🟡 IN PROGRESS (claimed 2026-11-11, work-2; user 2026-10-18: after the TLS stage 3)
 `bnas -arch x64` → ELF64 landed (`d7e924a2c`): the CLI wiring
 (`x64.ResolveFixups` + `elf.WriteX86_64`) plus the x64 text-parser essentials real
