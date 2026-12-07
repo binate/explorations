@@ -732,6 +732,15 @@ e_shstrndx is SHN_XINDEX), and an SHN_XINDEX symbol's index from the SHT_SYMTAB_
 symbol table; reject an SHN_XINDEX with no such section.  Tests: a unit test reading an object of 0xFEFF
 sections written by asm/elf, and a link of one.
 
+### bnld's shared-object reader does not read an extended program-header count (PN_XNUM) — 🔴 OPEN (minor: a valid shared object rejected with a wrong diagnostic; found 2026-12-07, temp-5, in a review of the extended-section-numbering reader; by reading)
+
+From PN_XNUM (0xFFFF) program headers on, an ELF file's e_phnum is 0xFFFF and section header 0's sh_info holds the
+count (gABI).  readSoname (link/parse_so.bn) takes e_phnum alone, so such a shared object's table is read as
+65,535 entries: the range check fails with "program-header table out of range", or, in a file that large, the
+read runs past the real table.  Fix: when e_phnum is PN_XNUM, read the count from section header 0's sh_info (at
+e_shoff, as elfSectionCount reads its sh_size), and reject a file with no section header 0 then.  Test: a unit
+test patching a built shared object's e_phnum to PN_XNUM with the count in section header 0's sh_info.
+
 ### asm Mach-O writer: init / fini / preinit arrays are rejected — map them to `__mod_init_func` / `__mod_term_func`? — 🔴 NEEDS DECISION (found 2026-10-15, work-2, review of the section-flags change)
 
 The Mach-O writer (`machoSectionsOk`, pkg/binate/asm/macho/macho_sect.bn) rejects a section named
