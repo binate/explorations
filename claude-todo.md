@@ -3249,7 +3249,7 @@ pointer-level message for a method selected through `**T` wherever it is read.  
 value falls through to the field-access message.  Fix: report an interface value's missing method as errNoMember
 does.  Repro: `interface I { m() int }` and `func f(i *I) int { return i.nope() }`.
 
-### IR-gen finds a generic's instances by scanning them by name — compile time superlinear in a package's instance count — 🔴 OPEN 🟢 LOW (found 2026-11-03, work-3, measuring the checker's instance index)
+### IR-gen finds a generic's instances by scanning them by name — compile time superlinear in a package's instance count — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch) 🟢 LOW (found 2026-11-03, work-3, measuring the checker's instance index)
 
 With the checker's funcInstance indexed (binate work-3 batch, "check: find a generic function's instance by an index"),
 `--emit-llvm` on a program naming n instances of one generic (`g[T0]() … g[Tn]()`, each Ti a struct) takes 0.58 s
