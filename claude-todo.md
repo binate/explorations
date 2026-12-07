@@ -152,6 +152,29 @@ checked -- not in a view of an earlier generation, whose names mean what they me
 declared.  Tests: a REPL unit test of the inputs above, and of the forms reading a variable, a constant and a
 method.
 
+### At the REPL, an input that shadows a predeclared name changes what an earlier generic reads — 🔴 OPEN MAJOR (a generic's layout changes silently, and valid inputs are rejected; found 2026-12-07, temp-5, review of the fix of "At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function"; reproduced with a bni whose checker has neither that fix nor the one before it; pre-existing)
+
+A generic declared at the prompt resolves its names in a view of the session as of its input (viewedScope,
+check_repl_versions.bn), so that its instances read what it read.  A name its input resolved in the universe (a
+predeclared type, function or constant) is no binding of the session, so once a later input declares it, the
+view's lookup -- lookupAtGen's last `return cur`, for a name the generation did not bind -- gives the new one:
+
+    type Box[X any] struct { a [sizeof(int8)]X }
+    type int8 struct { q [5]byte }
+    var b Box[byte]
+
+makes len(b.a) 5, where Box was declared when int8 was the predeclared type (1), and no shadow of int8 is reported.
+With `type ( W struct { b Box[byte] }; int8 [5]byte )` after a `type int8 [3]byte`, an instance formed in the group
+reads 3 and one formed later 5: the layout depends on when an instance is first formed.  Valid inputs are rejected:
+`func gg[T any](b bool) int { if b { panic("x") }; return 1 }`, then `func panic(x int) int { return 7 }`, then
+`gg[int](false)` reports "cannot assign [1]readonly uint8 to int (in gg[int], ...)" though the second input's warning
+says existing callers keep the old definition; with `const panic = 3` it is "cannot call non-function", and no
+shadow is reported.  Fix: in a view, a name its generation resolved outside the session -- no session binding of a
+generation at or before it, and no version -- resolves in the session scope's parent (the universe), not to the
+binding now.  Check it against lookupAtGen's other case of a name the generation did not bind, a type defined since
+(a forward-declared type), which keeps reading the binding now.  Tests: the inputs above, in a checker unit test
+(sessionChecker / replCheckDecl, check_repl_versions_test.bn) and a repl test.
+
 ### A `.bni` variable's walk never reads ahead what its type's array lengths read: a long chain through types overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, writing a deep test for the `.bni` len head type change; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
 
 A `.bni` of 4,000 links `var A<i> [sizeof(T<i>)]int8` / `type T<i> [len(A<i+1>)]int8` (ending `var A4000
