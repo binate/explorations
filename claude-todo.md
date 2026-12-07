@@ -215,6 +215,12 @@ Fix: give stepBniVar the same reads ahead (collectTypeExprReads, stepBniReadsAhe
 variables.
 Test: both chains as deep unit tests (bni_by_name_walk_test.bn, byNameLevels links).
 
+Also (found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same before it): chains whose variables'
+lengths call a function, or a method of a variable, whose result's length reads the next variable (`var X<i>
+[len(F<i>())]int8` with `func F<i>() [len(X<i+1>)]int8`; `var X<i> [len(V<i>.M())]int8` with `func (r R<i>) M()
+[len(X<i+1>)]int8`) crash bnc at 6000 links in a `.bni`.  The same reads ahead cover them: the walk reads function
+and method heads ahead (readResult, readMethodHead).
+
 ### The checker panics on a field's function-value type whose result's length calls a generic function's instance reading the type's size — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic; found 2026-12-07, work-1, review of the walked-type layout wait; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type R struct { p P }`, `type P struct { b *Box[R]; f *func() [len(mk[R]())]int8 }`, `func mk[T any]()
@@ -284,6 +290,9 @@ returning A, `Id[A]()`, `func() A { ... }()` and a variable `V A`, and with `typ
 already).  A long chain of named array types each of whose lengths' heads reaches the next through a call, a function
 literal, an instance or a variable (`type A0 [len(F0())]int8` with `func F0() A1`, ...; `type A0 [len(V0)]int8` with
 `var V0 A1`, ...) overflows the stack at 5000 links; a chain of composite literals of them (`len(A1{})`) resolves.
+
+In a `.bni` too (found 2026-12-07, a review of the `.bni` method-head walk): `type T<i> [len(F<i>())]int8` with `func
+F<i>() T<i+1>`, and with a method of a variable returning the next type, crash bnc at 2000 / 6000 links.
 
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
@@ -647,6 +656,12 @@ receiver's named type (methodNotDefined, lookupVisibleMethod), and an interface'
 operand has no head and is checked at once, reading V.  Fix: take an interface method's result type from the
 interface's methods (resolved ahead when the interface is one of the batch's not yet collected).  Test: conformance
 spec/09-declarations-and-scope/198_var_type_len_head_iface_method (`.xfail.all`).
+
+Also (found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main): a long chain of interfaces
+whose methods' result lengths each call the next variable's method (`interface I<i> { M() [len(V<i+1>.M())]int8 }`,
+`var V<i> *I<i>`, `const Z = len(V0.M())`) crashes bnc (stack overflow) at 6000 links, in a `.bn` and in a `.bni`.
+Once such a call has a head, the by-name walk should read it ahead, as it reads a declared method's
+(methodHeadMaybe, pushMethodHeadFrom, pushBniMethodHeadFrom); a deep unit test of both.
 
 ### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — 🔴 OPEN (minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
@@ -3576,6 +3591,10 @@ len(F())` does ("constant definition cycle involving `K`").  F is not bound whil
 The `.bni` counterpart is the first bullet of "A `.bni` constant reading a variable whose type names the constant
 is reported otherwise than in a `.bn`".  Fix: report a function whose signature's length reads its own call as a
 cycle involving it; a unit test for the plain and the generic form.
+
+So is a method named in its own result type through a variable: `func (r R) M() [len(V.M())]int8` with `var V R` is
+"undefined: M", in a `.bn` and in a `.bni` alike (found 2026-12-07, temp-5, a review of the `.bni` method-head walk;
+the same on main).
 
 ### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
 
