@@ -3630,7 +3630,7 @@ The len head chain change reaches it in one more form, which reported the cycle 
 typeBeingBuilt (check_layout_not_built.bn), which the index check asks (valueTypeNotBuilt), knows a batch's types
 being collected and instances being built, not a `.bni`'s types being resolved (BniBuild.TypesResolving).
 
-### An instance of a cyclic generic type is "an opaque type by value" after its cycle is reported — 🔴 OPEN (minor: a misleading extra diagnostic for an invalid program; found 2026-12-07, temp-5, testing the len head chain change; the same with a bnc built before it)
+### An instance of a cyclic generic type is "an opaque type by value" after its cycle is reported — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a misleading extra diagnostic for an invalid program; found 2026-12-07, temp-5, testing the len head chain change; the same with a bnc built before it)
 
 `type GA[E any] GA[E]` with `var V GA[int]` reports "cyclic type definition involving `GA`" and then, at V, "cannot use
 an opaque type by value (its layout is not available here; hold it via *T or @T)"; `const K = len(GA[int]{})` adds it
