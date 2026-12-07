@@ -3516,7 +3516,7 @@ one reading it.  Fix: tell an index key from a field name by the literal's type 
 aliases -- in the walk; collecting a field name as a dependency would make a false cycle.  Test: a generated
 conformance chain beside regressions/const-chain-through-types.
 
-### A long chain of constants read through generic functions' instances overflows the stack: `const K0 = len(G0[int8]())` with `func G0[T any]() [K1]T`, ... — 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+### A long chain of constants read through generic functions' instances overflows the stack: `const K0 = len(G0[int8]())` with `func G0[T any]() [K1]T`, ... — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 With `const Z = len(G0[int8]())` and, for each i, `func Gi[T any]() [K(i+1)]T { var r [K(i+1)]T; return r }` and
 `const K(i+1) = len(G(i+1)[int8]())` (the last G's length a literal 3), bnc crashes with no message at 750 levels; at
