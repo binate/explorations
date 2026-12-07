@@ -253,7 +253,8 @@ error), split by class into sub-packages as they grow, as `asm/x64/sse` already 
   before the bare mnemonic writes them.  Corrected 2026-12-03 by 7b's review: the question said psmash keeps no
   explicit form, but bnas, clang and GNU as all take `psmash rax`, so the rule chosen takes `psmash eax` (as GNU as);
   and GNU as does take a 32-bit INVLPGB, spelled with three operands (`invlpgb eax, ecx, edx`, 67 0F 01 FE; clang has
-  no such spelling) — whether to take that spelling is open.
+  no such spelling) — left out (user, 2026-12-07: "Leave it out (Recommended)"), as 1j's monitor / mwait
+  forms; `addr32 invlpgb` writes 67 0F 01 FE.
 - riz / eiz (user, 2026-12-02: "Yes, as clang, own commit (Recommended)"): 7c, as clang — `[rax + riz]` a SIB with
   no index (8B 04 20), a scale with it kept (`[eax + eiz*4]` 67 8B 04 A0), `[riz]` / `[eiz]` errors; through
   x64.Operand.Sib with a scale for the empty index.  GNU as encodes `[rax + riz]` with no SIB and rejects the scaled
@@ -767,8 +768,8 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   an absolute address beside it is 32-bit (`movdir64b eax, [0xffffffff]`, as clang); the implicit registers written
   out take eax for rax (clzero, invlpga, invlpgb, vmload, vmsave, vmrun, psmash; x64Addr32Implicit), as GNU as.
   After `addr32` a 64-bit address register is an error (both tools take it; the user landed it as asked).  Sweep 780
-  lines, 591 = clang, the rest decided / existing; 10 mutations caught.  Open: GNU as's three-operand INVLPGB
-  (`invlpgb rax, ecx, edx`, `eax, ecx, edx`), asked when landing and not answered; recommended leaving it out, as
+  lines, 591 = clang, the rest decided / existing; 10 mutations caught.  GNU as's three-operand INVLPGB
+  (`invlpgb rax, ecx, edx`, `eax, ecx, edx`) is left out (user, 2026-12-07: "Leave it out (Recommended)"), as
   1j's GNU-only spellings.
 
 - Stage 7c (riz / eiz) — landed binate `f47412e49` (2026-12-03; user: "yes"): riz (eiz in a 32-bit address) in
@@ -777,14 +778,14 @@ MOVDIR64B, ENQCMD(S), WRSS / WRUSS).
   an index, a second riz or rip, or of the other size, an error.  With no base its displacement is a signed 32-bit
   value (clang keeps the low 32 bits).  The review (no wrong bytes) found MOVABS's moffs form and the TLS descriptor
   call dropping riz's SIB and a negative Sib scale taken; all rejected before landing.  Sweep 2,301 lines, 2,111 =
-  clang, the rest relocated fields and addr32's decided error; 16 mutations caught.  Open, asked when landing and
-  not answered ("yes" read as the landing's): on Mach-O a symbol in a 32-bit address with a SIB byte (`[esp + x]`,
-  `[eax + ecx*2 + x]`, `[eax + eiz + x]`) is X86_64_RELOC_UNSIGNED, as clang's `[eax + x]`, where clang rejects the
-  SIB forms; recommended keeping it.
+  clang, the rest relocated fields and addr32's decided error; 16 mutations caught.  Decided 2026-12-07 (user:
+  "Keep accepting (Recommended)"): on Mach-O a symbol in a 32-bit address with a SIB byte (`[esp + x]`,
+  `[eax + ecx*2 + x]`, `[eax + eiz + x]`) stays X86_64_RELOC_UNSIGNED, as clang's `[eax + x]`, where clang rejects
+  the SIB forms.
 
 Stage 7 finishes the plan's stages; the multi-byte NOP (binate `96a4dfc14`), notrack (binate `a2c659606`), the
 segment-statement check before a slot (binate `4a23bcb1c`), `[rip + N]` (binate `c480fd5a7`), `jmp N` / `call N`
 to an absolute address (binate `32450983d`, bnld's half `514424dd8`), a constant whose labels come later (binate
-`87a71744f`) and a constant's label difference across Mach-O atoms (binate `fdf03dd45`) landed after it.  What
-remains of the series is the two questions above (INVLPGB's three operands, Mach-O's SIB forms); the x86-64
-parser coverage entry in claude-todo.md keeps its other findings.
+`87a71744f`) and a constant's label difference across Mach-O atoms (binate `fdf03dd45`) landed after it, and the
+two questions above are decided (2026-12-07: INVLPGB's three operands left out, Mach-O's SIB forms kept): the
+series is complete.  The x86-64 parser coverage entry in claude-todo.md keeps its other findings.
