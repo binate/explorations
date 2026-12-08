@@ -3664,6 +3664,24 @@ batch resolves such a method's result along its chain alone for the instance (in
 check_var_head.bn); a `.bni` has no counterpart, so Box[int]'s M is resolved with the instance's whole build.  Fix:
 the `.bni` counterpart; a unit test against the `.bn` twin.
 
+### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
+
+`const K = len(f())` with `func f() A`, `type A N` and `type N struct { x [K]int }` is "cyclic type definition
+involving `N`" on main (a compiler built from main before temp-5's self-drive batch) and with that batch; bnc-0.0.17
+reports "len argument must be slice or array" and that K's initializer is not a constant expression.  The same with
+a function literal called at the head (`len(func() A { ... }())`), and through an interface value's method
+(ifaceHeadResult), which adds "constant definition cycle involving `K`".  The head's type is resolved in full where
+its chain reaches no array -- lenChainType (check_len_chain.bn) resolves the first named type it followed in full
+when the chain reaches a type expression that is no array (lenChainNeverArray) -- and A's fields read K.
+
+Fix: give such a head a type that is no array without resolving the named type's fields, so that `len` reports its
+own error -- while keeping lenChainMatches (drainLenChecks' check that an operand's full type is its head's along
+the chain) satisfied, which a stand-in type would not be as it stands: a design point.
+
+Also (pre-existing, bnc-0.0.17 the same): when a function literal's chain length is itself an error, its whole
+signature is resolved (funcLitResult), which can add "invalid recursive type alias T" for a cycle running T -> K ->
+T: `type T = [K]int` with `const K = len(func() [Undef]T { ... }())` reports it beside "undefined: Undef".
+
 ### A `.bni` generic whose parameter's type reads the constant, called at a `len` head, is "undefined" — 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
 
 In a `.bni`, `var Z [3]int`, `func G[T any](x [K]int) T` and `const K = len(G[[3]int8](Z))` (G declared before K or
