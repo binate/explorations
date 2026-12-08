@@ -4007,13 +4007,16 @@ read (hasNewline, firstLineLen, lineShare), and the one-line width (listItem.fla
 would measure such an item without rendering it whole: a change to every list's item measure, for nests no real code
 reaches.  Unclaimed for that reason (temp-4 self-drive batch).
 
-### bnfmt's time grows with chains nested in call arguments (`gg(a * (b + …), c)`) — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-12-04, temp-4, review of binate `226231728`, which made the nests without the call polynomial; pre-existing)
+### bnfmt's time grows with chains nested in call arguments (`gg(a * (b + …), c)`) — 🔴 OPEN 🟢 LOW (found 2026-12-04, temp-4, review of binate `226231728`, which made the nests without the call polynomial; pre-existing)
 
 `x = gg(aaaa * (bbbb + gg(aaaa * (bbbb + …), cccc)), cccc)`, chains in parentheses nested in call arguments, take
 0.89 s 14 deep, 1.7 s 18, 2.3 s 22 and 3.5 s 26 with a bnfmt built from binate `226231728` (main before it: 11.1 s
 26 deep; a review's timing): growing about as d^2.2, near the output's own quadratic growth, but some 50 times
 slower than the same nest without the calls (0.06 s 30 deep, 2.3 s 120).  Real code does not nest this deep.
-Where the time goes is not looked at yet.
+Where the time goes (a profile, 2026-12-08, temp-4, which unclaimed the entry): each call level renders its
+arguments at the call's column, and each chain inside renders its operands again at other columns, so the
+render cache, keyed by column, misses, and each level renders its subtree again: about d^2 times the nest's
+size.  A fix reworks how renderings are keyed (what a rendering at one column can tell about another).
 
 ### bnfmt formats some comments in lists differently a second time: a nested list's closing comment, and a comment in an empty `()` before results that span lines — 🔴 OPEN 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
 
