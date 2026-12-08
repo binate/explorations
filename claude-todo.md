@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### asm: a `.arch` that switches instruction set mid-file assembles both into one object of the last one — 🔴 OPEN, NEEDS DECISION (major: a silent wrong object; found 2026-12-07, work-3's review of the late-format change; pre-existing)
+### asm: a `.arch` that switches instruction set mid-file assembles both into one object of the last one — 🔴 OPEN, DECIDED 2026-12-07: (b) (major: a silent wrong object; found 2026-12-07, work-3's review of the late-format change; pre-existing)
 
 bnas reads every `.arch` naming an instruction set as a switch to it (parse_arch.bn's parseArchDirective; `SetArch`
 changes the word size too), and AssembleFile resolves the fixups and writes the object with the LAST instruction
@@ -109,7 +109,7 @@ to AArch64 on purpose (parse_arch.bn's comment), where clang reads them as ARMv8
 armv7-none-eabi takes `.arch aarch64` before ARM code, probed 2026-12-07).  (a) The error for them too: they name
 another instruction set.  (b) Read them as ARMv8-A in arm32 code, as clang does, and the error for the x64 names.
 Recommendation: (b) -- bnas reads ARM architecture names as clang does, and a file clang assembles as ARM code would
-otherwise be rejected.  Also: AssembleFile's comment "An explicit arch name overrides the file's `.arch`" is wrong
+otherwise be rejected.  Decided 2026-12-07 (user: "for 1., doing as clang does seems fine."): (b).  Also: AssembleFile's comment "An explicit arch name overrides the file's `.arch`" is wrong
 today (the directive wins); with the fix a conflicting directive is the error, and the comment should say so.
 
 ### bnfmt deletes or moves a comment in a nested builtin's type-argument list — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter deleting a comment; found 2026-12-07, temp-4, review of the builtin item-depth change; main the same)
