@@ -4015,6 +4015,21 @@ reaches.  Unclaimed for that reason (temp-4 self-drive batch).
 slower than the same nest without the calls (0.06 s 30 deep, 2.3 s 120).  Real code does not nest this deep.
 Where the time goes is not looked at yet.
 
+### bnfmt formats some comments in lists differently a second time: a nested list's closing comment, and a comment in an empty `()` before results that span lines — 🔴 OPEN 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
+
+- A list nested in a list, its outer closing comment after a trailing comma: inside ten nested `if x {` blocks, `var v
+  Gx[Gx[int, any], G<39 x>[/* c<38> */ T /* c73 */, Tx] /* c75 */] // c<60>` first formats to `T, /* c73 */ Tx], /*
+  c75 */` / `] // ...` -- the inner list breaking after its opener's comment, the outer closing comment not fitting
+  before the `]` with the tail -- and a second time to `T, /* c73 */` / `Tx] /* c75 */] // ...`.  Where a closing
+  comment goes is decided by whether it starts its line (closerBreakTail, writeGapComments, by OwnLine), which the
+  first format changes.
+- `func f(/* ccccc7586 */) G<40 x>[**T<40 x>, any, // l7587` / `int] {}` (names of 0 to 34 x's) first breaks after the
+  `(` and a second time keeps the comment after it: results that span lines however they are laid out (here a line
+  comment) get room for their first line as the source wraps them (sigTailLen), which the first format changes.
+Fix: measure a closing comment without regard to whether it starts its line, and give results that span lines room for
+their first line as they break wherever they can (from the width cap's column), not as the source wraps them.  Repros:
+as written above (the first also as session scratch rev_c1/r2/p/nest2_2537.bn, not durable).
+
 ### bnfmt: what the non-idempotence work left open: a right-hand side's type arguments, a one-character last part — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-23, temp-4, landing binate `ae0e0a63c`; pre-existing)
 
 pkg/binate/check/check_instances.bn's right-hand side `table.NewTable[…](…)` will wrap its type arguments inline (`…,
