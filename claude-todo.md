@@ -224,155 +224,13 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head inside an imported generic is typed by the importing package's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-06, temp-5, review of the instance-derivation head change; reproduced with a compiler built from binate main `a4839eb61`; pre-existing)
+### A `len` head through a generic type's instance whose type argument points to an alias reading the constant panics — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the len head chain change; still on binate main `f2053194c`; split from "The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved", now done)
 
-With `q.bni` declaring `func f(x int) [3]int` and `type Box[X any] struct { a [len(f(1))]X }`, a main package with
-`var B q.Box[int]` and its own `func f(x int) [5]int` panics bnc with "internal error: a len operand's type differs
-from its head's", main's f declared before B or after it; with main's function renamed it compiles.  calleeResult's
-funcNotDefined looks the callee's name up in the batch being checked, with no check of the package the operand is
-in (methodNotDefined checks `curPkgPath == b.Pkg`), so the head inside q's generic is typed by main's f, and the
-operand's later check, typed by q's f, disagrees.  Where a head is typed alone, unchecked (a resolution of an
-instance's types for its identity alone), the same capture would give the instance a wrong type silently; no such
-case was found (probes of imported generics' method copies, impl probes, interface conversions).  Fix: take the
-batch's functions only for an operand of the batch's own package, in funcNotDefined and calleeResult's other batch
-lookups; a run test with the program above.
-Also (found 2026-12-07, temp-5, review of that guard): enterPackageDecl moves to the package's scope but leaves
-`c.curPkgPath` as it was, so one of the batch's declarations resolved on demand inside an imported generic's build is
-checked as that package's code.  With the guard alone, valid programs are then rejected (`var C q.Box[V]` with q's
-`type Box[X any] struct { a [sizeof(X)]int8 }`, then `type V struct { a [len(h(nil))]int8 }` and `func h(p
-*([sizeof(V)]int8)) [4]int`: "cyclic type definition involving `V`"); and on main a generic of the batch named
-there resolves as the imported package's, silently: `var B q.Box[W]`, `type W struct { a [len(P.a)]int8 }`, `type
-Pair[T any] struct { a [2]T }` and `var P Pair[int]`, with q declaring its own Pair of `[7]T`, prints `len(B.a),
-len(P.a)` as `7 2`, not `2 2`.  The batch's by-name fallbacks (batchVarOnDemand, batchFuncOnDemand,
-batchConstOnDemand) also run from another package's code: main's `var panic = len(B.a) * 10`, with q's length
-reading the predeclared `panic`, is a false "the type of `panic` is needed while the package's types are collected".
-Fix, as well: enterPackageDecl makes the package of the scope it enters current, leavePackageDecl restores it, and
-those fallbacks run only for the batch's own code.
-It lets a package call another package's private method too: an invalid program is accepted (MAJOR; found
-2026-12-07, work-6, self-drive batch).  With q's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }`
-and q's `.bn` alone `func (b Box[U]) h(x int) [3]int`, main's `var bw q.Box[X]`, `var bi q.Box[int]`, `type X
-struct { b [K]uint8 }` and `const K = 16 + len(bi.h(0))`, in that order, compile and print 19 (with `bi` declared
-before `bw`, it is "undefined: h"): K is checked inside Box[X]'s build with q current, so methodHiddenHere takes h
-for q's own.  With the fix, `bw.h(0)` there (the instance being built) is "undefined: h" too (instanceGetsMember,
-check_member_read.bn): add that case to TestMemberReadInstanceLacksMember, and the program above as an error test.
-Two more symptoms, valid programs rejected (found 2026-12-07, work-6, a review of the instance-member change): with
-p's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func F() int`, p's `.bn` `func (b Box[U])
-zz(x int) [3]int`, `var bw Box[X]`, `type X struct { w q.W[Y] }` (q's `type W[U any] struct { a [sizeof(U)]uint8
-}`), `type Y struct { b [K]uint8 }` and `const K = 16 + len(bw.zz(0))` is "undefined: zz" -- inside q.W[Y]'s build
-instanceGetsMember compares zz's package, p, with q (with that change; a cycle before it) -- where the same with a
-generic of p's own in place of q.W compiles and prints 19; and with `var w q.W[X]` declared before `var bw Box[X]`
-(X holding `[K]uint8`, F returning `K + len(w.a)`), the error is "Box is not a generic type" (on main too).  Add
-both as error-free tests.
-
-### At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on valid input; found 2026-12-07, temp-5, review of the fix of "A `len` head inside an imported generic is typed by the importing package's function"; reproduced with a bni whose checker has that fix and with one whose checker does not; pre-existing)
-
-At `bni -repl <module>`, the inputs
-
-    func f(x int) [3]int { var r [3]int; return r }
-    type Box[X any] struct { a [len(f(1))]X }
-    func f(x Box[int]) [5]int { var r [5]int; return r }
-
-panic at the third: "internal error: a len operand's type differs from its head's".  The third input's signature
-builds Box[int].  Box's body resolves its names in a view of the session as of its own input (viewedScope,
-check_repl_versions.bn), where f is the first input's ([3]int), but the head of `len(f(1))` comes from
-funcNotDefined (check_var_head.bn), which finds the batch's f by name -- the third input's, whose signature is
-being resolved (FuncsDefining).  The batch's by-name fallbacks serve only code of the batch's package, and every
-input is the session's package, so the guard does not tell an earlier input's generic from the current input's
-code.  The other fallbacks (batchVarOnDemand, batchFuncOnDemand, batchConstOnDemand, methodNotDefined,
-batchMethodOnDemand) likely have the same gap (not probed).  Fix: the fallbacks serve only code that resolves its
-names in the batch's own scope -- the package scope, or at the REPL a view of it as of the generation being
-checked -- not in a view of an earlier generation, whose names mean what they meant where the generic was
-declared.  Tests: a REPL unit test of the inputs above, and of the forms reading a variable, a constant and a
-method.
-
-### At the REPL, an input that shadows a predeclared name changes what an earlier generic reads — 🟡 IN PROGRESS (claimed 2026-12-07, work-5 / temp-5) MAJOR (a generic's layout changes silently, and valid inputs are rejected; found 2026-12-07, temp-5, review of the fix of "At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function"; reproduced with a bni whose checker has neither that fix nor the one before it; pre-existing)
-
-A generic declared at the prompt resolves its names in a view of the session as of its input (viewedScope,
-check_repl_versions.bn), so that its instances read what it read.  A name its input resolved in the universe (a
-predeclared type, function or constant) is no binding of the session, so once a later input declares it, the
-view's lookup -- lookupAtGen's last `return cur`, for a name the generation did not bind -- gives the new one:
-
-    type Box[X any] struct { a [sizeof(int8)]X }
-    type int8 struct { q [5]byte }
-    var b Box[byte]
-
-makes len(b.a) 5, where Box was declared when int8 was the predeclared type (1), and no shadow of int8 is reported.
-With `type ( W struct { b Box[byte] }; int8 [5]byte )` after a `type int8 [3]byte`, an instance formed in the group
-reads 3 and one formed later 5: the layout depends on when an instance is first formed.  Valid inputs are rejected:
-`func gg[T any](b bool) int { if b { panic("x") }; return 1 }`, then `func panic(x int) int { return 7 }`, then
-`gg[int](false)` reports "cannot assign [1]readonly uint8 to int (in gg[int], ...)" though the second input's warning
-says existing callers keep the old definition; with `const panic = 3` it is "cannot call non-function", and no
-shadow is reported.  Fix: in a view, a name its generation resolved outside the session -- no session binding of a
-generation at or before it, and no version -- resolves in the session scope's parent (the universe), not to the
-binding now.  Check it against lookupAtGen's other case of a name the generation did not bind, a type defined since
-(a forward-declared type), which keeps reading the binding now.  Tests: the inputs above, in a checker unit test
-(sessionChecker / replCheckDecl, check_repl_versions_test.bn) and a repl test.
-
-### The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved — 🟡 IN PROGRESS (claimed 2026-12-07, work-5 / temp-5) MAJOR (an internal compiler panic on a valid program; found 2026-12-04, temp-5, review of the `.bni` head change; reproduced on binate main `8c0102d00`; pre-existing)
-
-`type T2 = [K]uint8` with `const K = 16 + len([3]T2{})` panics bnc with "internal error: a len operand's type
-differs from its head's" (drainLenChecks, check_len_head.bn), and so does `func F(x int) [3]T2` with `const K =
-16 + len(F(1))`; with `type T2 [K]uint8` (a named type, not an alias) both give 19, as the spec says
-(decl.var.type-acyclic: `len(e)` needs only the array its length is read from, through an alias too).  In a
-`.bni` the literal form panics too, and the call form is "invalid recursive type alias T2".  Likely cause (not
-traced): the head type is formed while K is resolved, the alias's target not resolved yet, and the operand checked
-later has `[3][19]uint8`, so the later check's identity test against the head fails.  Fix: needs investigation --
-the head's element type should be the alias as resolved once K is, or the later check should compare only what the
-length read (the outer array).  Test: the two programs above as run tests.
-Also (found 2026-12-07, temp-5, review of the `.bni` len head type change; reproduced on binate main `a9ae8d2c6`):
-an invalid program of the same shape panics the same way where it should report its cycle -- `const K = len(S{})`
-with `type S = [K]int`, in a `.bn` and in a `.bni`, and in a `.bn` `const K = len(S{})` with `type S = GB[T2]`,
-`type GB[E any] [sizeof(E)]uint8` and `type T2 struct { d [K]uint8 }` (its `.bni` reports "invalid recursive type
-alias S" and a length error).  With `type S [K]int`, no alias, the `.bn` reports "cyclic type definition involving
-`S`".  Test: those programs as error tests.
-Investigated (2026-12-07, temp-5, self-drive batch; unclaimed as too large for the batch): in every form the head
-type's resolution (initHeadType, resolveTypeExpr) names the alias while its declaration is being resolved and reports
-"invalid recursive type alias" (resolvePendingAliasNamed), and resolveTypeName then gives `void`, not the error
-type; lenQueuedHead queues the head holding it (`void` for `S{}`, `[3]void` for `[3]T2{}`), and drainLenChecks
-panics before any error is printed.  In the invalid programs only the queued head is wrong; in the valid ones the
-error is false too: the alias is in the element of the array the length reads, off its chain.  More valid forms
-panic the same way: the constant declared first (types are collected first), the alias reached through one on the
-chain (`type S = [3]T2`, `const K = 16 + len(S{})`), a struct alias (`type T2 = struct { d [K]uint8 }`), and a
-`.bn` type's length (`type U struct { a [len([3]T2{})]int8 }`, `const K = 16 + sizeof(U)`; its `.bni` form gives
-19).  A named type works because its placeholder keeps its identity and gets its underlying type later; an alias's
-placeholder is replaced by a new alias type when it is resolved, so a head formed with it never matches.
-Proposed fix: form a `len` head along its chain alone -- an array's length, an alias's declared target (its
-declaration's type expression in its scope, the alias not resolved), `readonly`, parentheses -- leaving out the
-element of the array the length reads, for a composite literal's, a cast's and a call's result type (a result
-resolved for a head that way is not kept); have the by-name walk read ahead only that chain's reads
-(collectLenHeadReads collects the whole type expression's, so a pending alias in the element is resolved first and
-reads the constant); and have drainLenChecks compare such a head's chain with the operand's type, not the whole
-type.  A cycle through the chain (`type S = [K]int`) is then the constant's, as with a named type.
-
-Also (found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the
-len head chain change): the alias reached through a generic type's instance's type argument, behind a pointer,
-panics the same way -- `type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8`, `const K = 16 + len(GB[*T2]{})` (K
-is 24 on a 64-bit target).
-
-### A `len` operand's head of a named type resolves the named type in full: false cycles where the length reads only its array — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, probing beside the alias entry above)
-
-Spec decl.var.type-acyclic: "`len(e)` needs only the array its length is read from — through a named type's
-underlying type, an alias or `readonly` — not the types that array holds".  Two valid programs are rejected:
-`type S [3][len(S{})]int8` ("cyclic type definition involving `S`": the inner length reads only S's own `[3]`,
-so S is a `[3][3]int8`); and `type T2 = [K]uint8`, `type S [3]T2`, `const K = 16 + len(S{})` ("invalid
-recursive type alias T2": K is 19).  With `type T2 [K]uint8` the second gives 19.  Cause: a head of a named type
-is read for its declaration (readHeadType from collectLenHeadReads / addHeadTypeName; a `.bni` constant's hdeps,
-stepBniType with k.head), which collects the type -- its underlying type resolved in full, the element included
--- and lenChainType resolves a named type in full.  Fix: follow a named type not collected yet (its name bound to
-its placeholder) along its declaration's chain, as an alias on the chain is followed (lenChainType,
-collectLenChainReads, stepHeadAlias), and have lenChainMatches go through a named type's underlying type.  Test:
-both programs as unit tests (check_len_chain_test.bn), in a `.bn` and in a `.bni`.
-
-More forms (found 2026-12-07, temp-5, a review of the len head chain change; the same before it): with `type T2 =
-[K]uint8` and `type A [3]T2`, `const K = 16 + len(X)` is "invalid recursive type alias T2" for X `A{}`, `F()`
-returning A, `Id[A]()` and `func() A { ... }()`, and with `type GA[E any] [3]E` for `GA[T2]{}`, `Id[GA[T2]]()` and
-`G[T2]()` returning `GA[T]` -- each is 19 (with a struct T2 holding `[K]uint8` they are accepted already).  A long
-chain of named array types each of whose lengths' heads reaches the next through a call, a function literal or an
-instance (`type A0 [len(F0())]int8` with `func F0() A1`, ...) overflows the stack at 5000 links; a chain of
-composite literals of them (`len(A1{})`) resolves.  (The variable forms are the entry below's.)
-
-In a `.bni` too (found 2026-12-07, a review of the `.bni` method-head walk): `type T<i> [len(F<i>())]int8` with `func
-F<i>() T<i+1>`, and with a method of a variable returning the next type, crash bnc at 2000 / 6000 links.
+`type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(GB[*T2]{})` panic bnc with
+"internal error: a len operand's type differs from its head's" (K is 24 on a 64-bit target).  The other forms of
+an alias reading the constant in the element of a head's array resolve since binate `341102006`, which forms a head
+along its chain alone; this one, through an instance's type argument behind a pointer, was not traced.  Test: the
+program as a run test.
 
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
@@ -733,25 +591,6 @@ remove the outer bni's load from each test; then close this entry.
   pointeeEmbedsOpaque stops at an instance whose type arguments cannot bring an opaque type in, a later `*G[...]`
   would not judge it again — an opaque type held by value could be accepted.  Needs a repro attempt first.
 
-### A constant read while it is being resolved, where its value is not needed, is a false constant definition cycle — 🟡 IN PROGRESS (claimed 2026-11-04, temp-5, with the placeholder-reads entries, per explorations/plan-placeholder-reads.md) (minor: valid programs rejected; found 2026-10-31, work-7, testing the fix for constants resolved without a value and by its review; reproduced on main at binate `e595ee5bb`; pre-existing)
-
-The programs it was filed for (x1-x3 of explorations/plan-placeholder-reads.md) are right since binate
-`5568bf8c2`: x1 and x3 compile, and x2 is a cycle (spec decl.const.acyclic).  `const K = len(v.m(K))` with `var
-v T` and `func (t T) m(x int) [3]int` compiles since binate `bea49c260`, a group's member `A = len([iota +
-1]int{}) + len(f(B))` followed by a bare member `B` since binate `e2f9c012c`, and `const K = 16 + len(mv.h(K))`
-first resolved inside an instance's build since binate `897297bf8` (claude-todo-done.md).
-With `type U struct { u [K]uint8 }` and `type T2 struct { d [K]uint8 }`, in that order, `const K = 16 +
-len([3]T2{})` compiles (19) since binate `1569db8e2` (claude-todo-done.md): a head literal needs only its type's
-declaration (as a signature needs only a named type's: the user's decision of 2026-11-01, in "A type whose array
-length reads a variable of that type").  So does `const K = 16 + len(bit_cast([3]T2, [3]T2{}))` since binate
-`72f27138d`: a head bit_cast needs only its type, not its layout.
-Left, each with U, reading K, declared before T2 (on binate main `72f27138d`):
-- A `.bni` with a named head type (found 2026-12-04, review of binate `7155cbe31`, which made the form above 19 in a
-  `.bni`; the same on its parent): with `type S [3]T2`, `const K = 16 + len(S{})` is the K cycle and length errors
-  at U and T2, where the `.bn` gives 19.  Likely (not traced): the constant's type dependencies take the head's own
-  named type S (collectBniConstTypeNames), and resolving S resolves what it holds, T2, which reads K.
-Fix: each needs T2's declaration only; a conformance test with each fix.
-
 ### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
 
 `interface I<i> { M() [len(V<i+1>.M())]int8 }`, `var V<i> *I<i>`, `const Z = len(V0.M())` crashes bnc (stack overflow)
@@ -838,39 +677,6 @@ private to another package's `.bn`); whether the cause is theirs (the foreign bu
 Fix: to trace -- where the read of an imported instance's method gives up rather than waiting -- with a conformance
 test of both forms.
 
-### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the fix of "A `len` head inside an imported generic is typed by the importing package's function"); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
-
-With a package `pkg/gq` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int)
-[3]int`, a main package declaring, in this order, `type N struct { v int64; p *gq.Box[X] }`, `type X struct { b
-[K]uint8 }`, `type M struct { q int }`, `func (m M) h(x int) [3]int`, `var mv M` and `const K = 16 + len(mv.h(0))`
-is "undefined: h" at the call.  With `p *X` it compiles (19), and so does the program with Box declared in main, or
-with a function `hf` called in place of the method.  K is first resolved inside gq.Box[X]'s build, which sets
-`c.curPkgPath` to pkg/gq (check_generic_populate.bn), and enterPackageDecl does not set it back for the constant
-resolved on demand there; batchMethodOnDemand (check_decl_batch_method.bn) defines a method on demand only while
-`curPkgPath` is the batch's package, so h is not found (likely, from reading those lines; not traced).  With
-`len(mv.h(K))` it is "constant definition cycle involving `K`" as well.  The forms whose receiver is the instance
-being built are an entry of their own ("A method of an imported generic's instance read inside that instance's own
-build").  The note about `curPkgPath` at the end of "A deferred early read of a variable leaves the function
-instances its check built cached" is the first case.  Fix: resolving one of the batch's declarations on demand
-makes the batch's package current (enterPackageDecl, leavePackageDecl); a conformance test of each form, with the
-package under the test.
-
-### A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition" — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; split out 2026-12-07 from "Inside an imported generic's build, a method of the package's own type not defined yet is "undefined""; reproduced with a compiler built from binate main `a9ae8d2c6`; pre-existing)
-
-With `pkg/q` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int`, a
-main package declaring `var bw q.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))` is
-"cyclic type definition involving `Box`" at `H`, and with `len(bw.H(K))` "constant definition cycle involving
-`K`"; with Box declared in main both compile (K is 19).  K is first read inside q.Box[X]'s build: its field's
-`sizeof(X)` needs X, whose length is K, and the head of `len(bw.H(0))` needs the method H of the instance being
-built.  populateInstantiatedType (check_generic_populate.bn) resolves an instance's fields before it copies the
-generic's methods onto it (copyPlaceholderMethods), so the read finds no H, and memberMissingNotBuilt
-(check_member_read.bn) reports the cycle when nothing can wait (waitForLayoutHere).  Why the generic declared in
-main does not hit it is not traced.  A head needs only the method's signature, which does not depend on the
-instance's fields, so the read could take H's signature from the generic's declaration with the type arguments
-substituted, or the instance could be given its methods before its fields are resolved.  Tests: the forms above
-(with and without a `type N struct { v int64; p *q.Box[X] }` declared first), as conformance tests with the
-package under the test.
-
 ### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` -- declared in main,
@@ -888,20 +694,6 @@ expression -- a generic's method entries (genericMethodNamed), a named type's de
 then check what the constant's own check does with the call on the placeholder (calleeResult returns no head there,
 and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
 test (the main package's generic and an imported one).
-
-### A bare constant-group member repeating a `len` head on a generic instance's method, first read inside that instance's build, panics IR-gen — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing: every bnc built in temp-5 since 2026-12-06 (bnc-0.0.18-pre1) panics, while bnc-0.0.17 compiles it)
-
-With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` declared in main, `var
-bw Box[X]`, `type X struct { b [K2]uint8 }` and `const ( K = 16 + len(bw.H(0)); K2 )`, with `func main() {
-fmt.Println(K2) }`, bnc panics: "internal error: IR-gen has no type for the checker's <error> (compiler bug)".  It
-should print 19 (K = K2 = 19); bnc-0.0.17 prints it.  With Box imported as `q.Box` the program is rejected
-("cyclic type definition involving `Box`") until that fix, which takes the head from the generic's method entry,
-and panics the same way with it.  With X reading the explicit member K (`K = 16 + len(bw.H(0)) + iota` after `K0 =
-iota`, K2 bare) it compiles (K is 20), and so does a non-generic receiver type (`type T struct { b [K2]uint8 }` with
-a method H; 19).  So the bare member K2's repeated initializer, first read inside bw's instance build (the field's
-`sizeof(X)` needs X, whose length is K2), is where it goes wrong -- probably K2 left with an error type and nothing
-reported; not traced.  Tests: the forms above, as a conformance test (main's generic and an imported one) and a
-check unit test that K2 is 19.
 
 ### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
 
@@ -952,31 +744,6 @@ The program is rejected either way.  The REPL undoes such caches (`markInstCache
 signature naming a dropped instance type, so the fix needs care.  Also noted by that review, with no concrete case:
 a lookup made from an imported generic's instance-signature scope (which sets `c.curPkgPath` to the generic's home)
 could define a same-named local function on demand, and `enterPackageDecl` does not reset `curPkgPath`.
-
-### asm object writers: narrow index fields bind the wrong symbol or section past their range, with no error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: needs over 16M symbols or about 65,000 sections; found 2026-10-31, work-1, review of the 4 GiB checks; pre-existing; by reading)
-
-- A relocation's symbol index is 24 bits in ELF32 (r_info, `ri32 << 8` in elf.bn) and in Mach-O (r_symbolnum,
-  `& 0x00FFFFFF` in macho_reloc.bn and macho_pair.bn): past 2^24 symbols it names another symbol.
-- ELF's section count and indices are 16 bits (e_shnum in elf.bn, st_shndx in elf_symtab.bn): from 0xFF00 the
-  indices are reserved (SHN_LORESERVE), and the gABI's escape (SHN_XINDEX, an SHT_SYMTAB_SHNDX section, the
-  real count in section 0's sh_size) is not written; nothing caps the count.  The Mach-O writer does check its
-  255-section limit (macho_sect.bn).
-Fix: an error past each field's range, or (ELF sections) the SHN_XINDEX encoding, as clang writes it.
-
-### bnld's ELF reader does not read extended section numbering: an object of 0xFF00 or more sections is "object has no section headers" — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a valid object rejected with a wrong diagnostic; found 2026-12-07, temp-5, reading the reader for the asm writers' narrow index fields; by reading)
-
-From SHN_LORESERVE (0xFF00) section headers, an ELF object's e_shnum is 0 and section header 0's sh_size holds the
-count; a symbol in a section at index 0xFF00 or past has st_shndx SHN_XINDEX (0xFFFF), its index in the
-SHT_SYMTAB_SHNDX section (a 32-bit word per symbol); and an e_shstrndx of SHN_XINDEX is in section header 0's
-sh_link.  clang writes them (`clang -c` of a file with 65,300 `.section` directives), and so does bnas once the
-writer's narrow-index entry is fixed.  bnld reads none of them: parseObjectBytes (link/parse_elf.bn) takes e_shnum
-as the count and rejects 0 as "object has no section headers"; parseSymbols takes an st_shndx of SHN_XINDEX, which
-is past the count, as undefined (`shndx >= shnum`), which would bind the symbol to another definition or leave it
-unresolved; readDynSymbolNames (libsearch.bn) reads a shared object's e_shnum alone (0: "has no .dynsym").  Fix:
-read the count from section header 0 when e_shnum is 0 (and the string table index from its sh_link when
-e_shstrndx is SHN_XINDEX), and an SHN_XINDEX symbol's index from the SHT_SYMTAB_SHNDX section that links to the
-symbol table; reject an SHN_XINDEX with no such section.  Tests: a unit test reading an object of 0xFEFF
-sections written by asm/elf, and a link of one.
 
 ### asm Mach-O writer: init / fini / preinit arrays are rejected — map them to `__mod_init_func` / `__mod_term_func`? — 🔴 NEEDS DECISION (found 2026-10-15, work-2, review of the section-flags change)
 
@@ -3619,27 +3386,6 @@ one reading it.  Fix: tell an index key from a field name by the literal's type 
 aliases -- in the walk; collecting a field name as a dependency would make a false cycle.  Test: a generated
 conformance chain beside regressions/const-chain-through-types.
 
-### A long chain of constants read through generic functions' instances overflows the stack: `const K0 = len(G0[int8]())` with `func G0[T any]() [K1]T`, ... — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (a compiler crash on a valid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
-
-With `const Z = len(G0[int8]())` and, for each i, `func Gi[T any]() [K(i+1)]T { var r [K(i+1)]T; return r }` and
-`const K(i+1) = len(G(i+1)[int8]())` (the last G's length a literal 3), bnc crashes with no message at 750 levels; at
-500 it compiles and prints 3.  The by-name walk reads a `len` head's needs ahead so that such chains resolve with no
-recursion, but collectLenHeadReads (check_by_name_reads.bn) stops at the call of an instance whose generic's result
-is an array, so each constant resolves the next by recursion.  Fix: for an instance whose generic's one result is an
-array whose length reads none of the generic's type parameters (the head is that result), walk ahead what the
-result's length reads -- telling a type parameter's name in the length from a package name of the same spelling --
-for a generic of the batch and of a `.bni`; test with a chain of byNameLevels (check's deep tests).
-
-Also (found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it):
-a chain of constants each read through a generic type's instance whose length reads its type parameter overflows the
-stack at 1,000 links -- `const Ki = len(GB[[K(i+1)]uint8]{})` with `type GB[E any] [sizeof(E)]uint8`: a composite
-literal head's constant dependencies never hold the instance's type arguments, so each constant resolves the next
-where the head is resolved in full.  And alternating chains through a generic function's instance (`type Ai
-[len(Fi[T2]())]T2` with `func Fi[T any]() [len(A(i+1){})]T`, and with aliases for the Ai) compile in time about
-n^2.3 with that change (0.79 s at 400 links, 2.35 s at 700) and overflow the stack at 800 to 1,000 links (before it
-they were exponential: 2.2 s at 18 links); likely each link's signature derivation follows the rest of the chain in
-place, the chains it computes there not kept (headChainsKept), not traced.  Test: both shapes at byNameLevels.
-
 ### A variable's or a type's length read through generic functions' results that each read two instances of the next takes time exponential in the chain — 🔴 OPEN (found 2026-12-07, temp-5, testing the len head chain change's review fixes; pre-existing, the same with a bnc built before that change)
 
 `var V [len(G0[int8]())]int` or `type A [len(G0[int8]())]int`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
@@ -3798,16 +3544,6 @@ length that takes some type parameters' layouts, have the head need only those t
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
 
-### A `.bni` constant indexing a literal of a named type that reads it reports "cannot index this type", not the cycle — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
-
-In a `.bni`, `type A [3][K]int` with `const K = len(A{}[0])` reports only "cannot index this type"; the `.bn` form
-reports "cyclic type definition involving `A`".  Not traced: likely the index sees A's placeholder, its underlying
-type not set while K is resolved.  Fix: report the cycle as the `.bn` does; test: the `.bni` program as an error test.
-The len head chain change reaches it in one more form, which reported the cycle before: `type C A`, `type A [3][K]int`,
-`const K = len(C{}) + len(C{}[0])` in a `.bni` (the head of `len(C{})` no longer resolves A in full).  Cause:
-typeBeingBuilt (check_layout_not_built.bn), which the index check asks (valueTypeNotBuilt), knows a batch's types
-being collected and instances being built, not a `.bni`'s types being resolved (BniBuild.TypesResolving).
-
 ### A named type over the error type still cascades: a conversion, an untyped constant assigned to it, arithmetic, a method call — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-7, review of the cyclic-type change; pre-existing)
 
 `type E Nope` reports "undefined: Nope", and then, in `func f(a E, b E)`, `var e E = 5` is "cannot assign
@@ -3873,19 +3609,14 @@ that mistake.  Fix: such an instance has its signature alone judged again (rejud
 of a generic whose body check failed does -- a generic type's method instances too -- with a unit test of a function
 and of a generic type's method.
 
-### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the `.bni` index-cycle diagnostic below: the index and slice checks report nothing of a type whose wrappers stripped are the error type, as `len` does); was 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
+### An alias of an undefined type still cascades in a constraint and in assignments — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, reviews' probes; still on binate main `f2053194c`; split from "An alias of the error type is not taken as the error type", now done)
 
-`type A = [3]Undef`, `var V A` and `V[0] = 1` report "undefined: Undef" and then "cannot index this type" at the
-index.  An array of an undefined element resolves to the error type, so A is an alias of the error type; isErrType
-(check_cascade.bn) sees only the error type itself, so the index check (checkIndexExpr) goes on, StripWrappers reaches
-the error type, and it is no array.  With the len head chain change a recursive alias (`type A = [3]A`) resolves to
-the error type too (it was void), and gets the same extra error.  Fix: an alias whose target is the error type is the
-error type -- bound to it (collectTypeDecl), or seen through by isErrType; a unit test with both programs.
-
-The same in a constraint and in assignments (found 2026-12-07, work-6, reviews' probes): with `type A = Nope`, `func
-G[T A]` adds "constraint must be `any` or an interface name" after "undefined: Nope", and with `type Q int` and `a A`,
-`var q Q = a`, `var n int = a` and `var b A = n` each add "cannot assign" -- A could be Q or int itself (the batch's
-undecidedBeside, check_cascade.bn, decides it as it does a named type over a mistake).
+With `type A = Nope`, `func G[T A]()` adds "constraint must be `any` or an interface name" after "undefined: Nope",
+and with `type Q int` and `var a A`, `var q Q = a`, `var n int = a` and `var b A = n` each add "cannot assign" -- A
+could be Q or int itself (the batch's undecidedBeside, check_cascade.bn, decides it as it does a named type over a
+mistake).  An index or a slice of such an alias's value adds nothing since binate `7ebe6fea7`.  Related: "A named
+type over the error type still cascades".  Test: both programs as error tests, each reporting only the undefined
+name.
 
 ### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
