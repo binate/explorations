@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### bnas resolves a branch to a local indirect function (STT_GNU_IFUNC) in place, or relocates a reference to one against its section: the linked program runs the resolver as the function — 🔴 OPEN (MAJOR: wrong code after linking; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
+### bnas resolves a branch to a local indirect function (STT_GNU_IFUNC) in place, or relocates a reference to one against its section: the linked program runs the resolver as the function — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (MAJOR: wrong code after linking; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
 
 With `.type f, %gnu_indirect_function` and `f:` in the same section, clang keeps every reference to f a relocation
 against f, which the linker sends through an IPLT entry (a call or branch) or an IRELATIVE (an address), reaching the
