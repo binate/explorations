@@ -4181,7 +4181,7 @@ remains: actual big-endian byte-EMISSION (object writers, `ir.DataGlobal` int te
 target. `SetTarget` currently `panic`s on a big-endian target, so there is no
 silent-wrong-code risk meanwhile; do this when such a target is actually needed.
 
-### debug info: an inlined callee's lines are written in the caller's subprogram, with no inlinedAt — 🔴 OPEN (minor: -g -O1 line tables; found 2026-12-07, work-3's review of the statement-line change; pre-existing)
+### debug info: an inlined callee's lines are written in the caller's subprogram, with no inlinedAt — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: -g -O1 line tables; found 2026-12-07, work-3's review of the statement-line change; pre-existing)
 
 The inliner keeps an inlined instruction's own line and gives the call's line only to one with none
 (iropt/inline_calls.bn's clone: `if c.Line <= 0 { c.Line = callLine }`), and the LLVM backend writes every
