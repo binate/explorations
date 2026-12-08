@@ -3236,7 +3236,7 @@ check_decl_func.bn, check_pending_impl.bn, ...), and the constant evaluator's se
 qualifier's lookup that takes `iota` as no package where iotaIsIndex holds, used at every site (grep `SYM_PKG`); a
 conformance error test (a value, a type and a generic head qualified by such an import).
 
-### A bare const-group member repeating a declared type that holds a function literal takes the explicit member's `iota` in it — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, a review of self-drive batch 2's rebase; pre-existing on binate main `97f3eb503`)
+### A bare const-group member repeating a declared type that holds a function literal takes the explicit member's `iota` in it — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, with the iota batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, a review of self-drive batch 2's rebase; pre-existing on binate main `97f3eb503`)
 
 With `type W[T any] int8` and `const ( A W[[len(func() [iota + 2]int8 { var r [iota + 2]int8; return r }())]int8] =
 1; B )`, `var b W[[3]int8] = B` is "cannot assign W[[2]int8] to W[[3]int8]", at package level and in a function body
