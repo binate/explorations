@@ -4127,12 +4127,18 @@ own results so too fixes all 12 but reverses TestStructTypeMeasuredByItsFirstLin
 result the source wrote over lines would leave room for its one-line form, and its parameters could wrap for
 it); the user kept the rule (2026-11-24, "Function types only (Recommended)").
 
-### bnfmt formats some deep nests of slices differently a second time, around a high bound's break after its `:` — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `303dc49d1` the same)
+### bnfmt formats some deep nests of slices differently a second time, around a high bound's break after its `:` — 🔴 OPEN 🟢 LOW (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `303dc49d1` the same)
 
 Two of that review's fuzz files format differently a second time, with main's bnfmt and the ones before binate
 `303dc49d1` and `fd4f3a7fd` alike.  In the one below (reduced from the first, 927 bytes) the first format puts a
 slice's high bound on a continuation line after `])]]:` (`(qqq… +` below it) and the second keeps it after the `:`
-(`])]]:(qqq… +`), the operands below moving two tabs deeper.  Cause not looked at yet.
+(`])]]:(qqq… +`), the operands below moving two tabs deeper.  Cause (2026-12-08, temp-4, which unclaimed the entry):
+the first format splits the high bound's string literal to make room for the selector chain after it (`"sssssssss…"`
+/ `"s"`, the one-character last part of the non-idempotence entry), and the second reads the split back as a run its
+author broke across lines, which it keeps as written, so the bound spans lines wherever it goes and stays after the
+`:`.  With a literal short enough not to be split (1 to 3 characters) the file formats alike a second time; from 10
+characters on it does not.  The same root as the string-run entries: a split bnfmt makes reads back as one the author
+made.
 ```
 package "p"
 func f(){aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa[((dxxxxxxxx))]
