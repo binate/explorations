@@ -4018,7 +4018,7 @@ arguments at the call's column, and each chain inside renders its operands again
 render cache, keyed by column, misses, and each level renders its subtree again: about d^2 times the nest's
 size.  A fix reworks how renderings are keyed (what a rendering at one column can tell about another).
 
-### bnfmt formats some comments in lists differently a second time: a nested list's closing comment, and a comment in an empty `()` before results that span lines — 🔴 OPEN 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
+### bnfmt formats some comments in lists differently a second time: a nested list's closing comment, and a comment in an empty `()` before results that span lines — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
 
 - A list nested in a list, its outer closing comment after a trailing comma: inside ten nested `if x {` blocks, `var v
   Gx[Gx[int, any], G<39 x>[/* c<38> */ T /* c73 */, Tx] /* c75 */] // c<60>` first formats to `T, /* c73 */ Tx], /*
