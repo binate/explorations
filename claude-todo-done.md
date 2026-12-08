@@ -1,3 +1,27 @@
+### asm x64: the parser batch -- `ptr` after a size, `#` comments, `@` terms in parentheses, `@PLT` / `@GOT` in a memory operand, `[rsp*1 + rax]`, prefixes alone, unknown mnemonics — DONE (binate `34311eb41` .. `a54a0d888`, 2026-12-07, work-2; user: "go ahead and take all of them, but batch up the commits before asking to land", landed on "yes, go ahead and land")
+
+From the x86-64 parser coverage entry's findings, seven commits, each form read as clang reads it or, where
+clang lacks it or misreads it, as GNU as does:
+- binate `34311eb41`: a size keyword takes `ptr` (clang: "Expected 'PTR' or 'ptr' token!"; GNU as reads
+  `dword [rax]` as [rax + 4], which bnas read as [rax]), and clang's `float ptr`, `long ptr` and `double ptr`
+  are sizes.  clang's size names count in lower or upper case only (a mixed-case one is a symbol: `jmp
+  Byte`), GNU as's in any case before `ptr`, its `oword ptr` too; a size is no target of a conditional jump,
+  LOOP, JRCXZ or XBEGIN (`je byte`).
+- binate `649be3d04`: `#` starts a comment on x86-64, after an `.arch` that makes the line x86-64 too (and `@`
+  after an `.arch arm` on a line that was not arm32's).
+- binate `046de1080`: a symbol's `@` term in parentheses (`[rax + (4 + x@TPOFF + 4)]`, nested, beside rip).
+- binate `2ad52e240`: `@PLT` / `@GOT` in a memory operand -- R_X86_64_PLT32 / GOT32 at a disp32 that is not
+  RIP-relative, the addend as written; `[rip + x@PLT]` a PC-relative PLT32, resolved in place to a local label
+  on ELF as GNU as does; R_X86_64_GOT32 keeps a local symbol; Mach-O's writer rejects them all; `[rip +
+  x@GOT]`, `offset x@PLT` / `@GOT` and a constant before either are errors.  `[ebx + x@GOT]` is taken, as
+  clang takes it (GNU as rejects it).
+- binate `7f8d11f6f`: rsp / esp with a written scale is no index (`[rsp*1 + rax]`), as both tools have it.
+- binate `3773dbd87`: a pseudo-prefix between prefixes written alone (`fs {disp32} notrack`: 64 3E), as GNU as.
+- binate `a54a0d888`: an unknown mnemonic is "unknown instruction: <name>", before its operands are read.
+Two reviews: the first found the encoder rejecting every `@PLT` / `@GOT` operand off rip (the commit's own
+tests failed) and R_X86_64_GOT32 against a local symbol moved onto its section's symbol (the wrong GOT slot),
+both fixed and tested before landing.  Their findings that predate the batch are in the coverage entry.
+
 ### A `bit_cast` whose operand's layout is still being built skips its size check: an ill-sized `bit_cast` in an array length is accepted — DONE (binate `f257fd573`, 2026-12-07, work-1; landed on "yes, go ahead and land"); claimed 2026-12-07, work-1; user: "I guess we should add the bit_cast tests."; was 🔴 OPEN (tests only: found fixed on main 2026-12-07, work-1; was minor: ill-typed code that is never compiled accepted; found 2026-11-04, temp-5, review of the placeholder-reads decisions; reproduced on binate main `b52e54139`; pre-existing)
 
 `var V S` with `type S struct { y uint8; x [len(bit_cast([8]uint8, V))]uint8 }` compiles and prints 8 and 9: a

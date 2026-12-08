@@ -3378,10 +3378,10 @@ the GOT `:got:`/`:got_lo12:` operands remain absent from the text parser (the na
 backend emits those via the library, not text asm; and bnld rejects GOT relocs — a
 hermetic linker — so there is no consumer for them yet).
 Re-probed 2026-12-07 (work-2) against clang and GNU as: 32-bit addressing, `[rip + N]` / `[rip]`, `~8` and
-`(1 + 2)` as immediates, `extrq xmm0, 1, 2` and `shl eax, N` now assemble as both do; the findings below remain.
-Found 2026-11-09 (review of the x86-64 TLS operators, binate `ed7d60e28`), no wrong code: clang takes and bnas
-rejects a parenthesized term `[rax + (x@TPOFF)]` and a `#` comment; bnas takes and clang rejects an explicitly
-scaled RSP index (`[rsp*1 + rax]`, swapped into the base; GNU as rejects it too).
+`(1 + 2)` as immediates, `extrq xmm0, 1, 2` and `shl eax, N` assemble as both do; and a size's `ptr` (with
+clang's float / long / double), `#` comments, an `@` term in parentheses, `@PLT` / `@GOT` in a memory operand,
+`[rsp*1 + rax]`, `fs {disp32} notrack` alone and an unknown mnemonic's error are done (binate `34311eb41` ..
+`a54a0d888`, claude-todo-done.md).  The findings below remain.
 Found 2026-11-14 (review of plan-asm-x64-isa.md stage 1g2, which made `[rip + x@GOTPCREL]` a memory operand to
 every instruction, binate `8b1b4f48c`), no wrong code: bnld rejects R_X86_64_GOTPCREL and R_X86_64_GOTPCRELX /
 REX_GOTPCRELX at any opcode but a MOV load (`pkg/binate/link/relocate_x64.bn`), so an object using the newly taken
@@ -3402,23 +3402,27 @@ a legacy MOVRS's R_X86_64_CODE_5_GOTPCRELX / CODE_5_GOTTPOFF (46, 47; and CODE_4
 a REX), which GNU ld relaxes into `mov r, imm32`.  GNU ld also rewrites the 8B of a legacy 16-bit MOVRS GOT load
 (plain R_X86_64_GOTPCREL, GNU as's and bnas's) into 8D as for a MOV, leaving no MOVRS: bnld's relaxation, when it
 has one, must not do the same.
-Found 2026-11-16 (review of plan-asm-x64-isa.md stage 1i, BMI / TBM / ADX / MOVBE / CRC32), no wrong code: `@PLT`
-/ `@GOT` in a memory operand are rejected (`mov eax, [x@PLT]` and `[x@GOT]`, clang's and GNU as's absolute
-[disp32] with R_X86_64_PLT32 / GOT32; `mov rax, [rip + x@GOT]`, clang's R_X86_64_GOTPC32, which GNU as rejects, as
-bnas does).  The `#` comment above matters past hand-written source: clang's own x86-64 `-S` output writes them
-(`# %bb.0:`, `# @f`).
-Found 2026-11-20 (review of plan-asm-x64-isa.md stage 2, x87, binate `7ac5508c0`), no wrong code: clang's size
-keywords `float ptr` (a dword), `double ptr` (a qword) and `long ptr` (a dword) are rejected (`fld double ptr [rax]`,
-`mov eax, long ptr [rax]`); bnas takes a size keyword without `ptr` (`mov eax, dword [rax]`), where clang requires it
-("Expected 'PTR' or 'ptr' token!") — fix the two together, as the new keywords would otherwise take symbols named
-`float` / `double` / `long`; and `offset st` (an `offset` of a register's name) is rejected where clang reads the
-name as a symbol (R_X86_64_32 against `st`).  Re-probed 2026-12-07: GNU as reads `dword [rax]` as `[rax + 4]`
-(8B 40 04), so bnas's reading of it matches neither tool; GNU as rejects the three `ptr` keywords and `offset st`.
-Found 2026-11-23 (review of plan-asm-x64-isa.md stage 3c), no wrong code: an unknown mnemonic reports what its
-operands lack, not "unknown instruction" (`blah eax, 1, 2` and `pcmpestriq xmm0, xmm1, 1`: "unexpected token
-after the instruction's operands"; `blah eax`: "expected ','").  Found 2026-12-03 (review of the notrack change):
-`fs {disp32} notrack`, prefixes
-alone, is an error where GNU as writes 64 3E (x64PrefixesOnly does not look past a pseudo-prefix).
+Found 2026-11-20 (review of plan-asm-x64-isa.md stage 2, x87, binate `7ac5508c0`), no wrong code: `offset st`
+(an `offset` of a register's name) is rejected, as GNU as rejects it, where clang reads the name as a symbol
+(R_X86_64_32 against `st`).
+Found 2026-12-07 (the two reviews of the parser batch above), no wrong code:
+- APX's new data destination is decided from an operand's first token, a symbol counting as an immediate
+  (x64NddImmStart, pkg/binate/asm/parse/x64_ndd.bn), so `imul eax, ebx, foo` is rejected ("'foo' is not a
+  constant defined before this line"), and `x@GOT`, `x[rbx]`, `8[rbx]` and `(x@TPOFF)` there, where clang and
+  GNU as encode the NDD IMUL with the memory operand (62 F4 7C 18 AF 1C 25 for `[foo]`: a bare symbol is a
+  memory operand in Intel syntax unless it names a constant); clang encodes a shift's (`shl eax, foo`) the same
+  way, which GNU as rejects.
+- `call x@PLT` and `jmp x@PLT` are taken on Mach-O, the `@PLT` dropped (an X86_64_RELOC_BRANCH, or resolved in
+  place to a local label), where clang rejects them ("unsupported symbol modifier in branch relocation"), as
+  bnas rejects `@PLT` in a memory operand there.
+- `call (x@PLT)` is rejected ("expected ')' in expression"), where clang and GNU as both write E8 and
+  R_X86_64_PLT32 x-4.
+- `.globl` is an unknown directive; clang and GNU as take it as `.global`.
+- bnld has no R_X86_64_GOT32, so an object with `[rbx + x@GOT]` fails to link with `--linker bnld`
+  ("unsupported relocation").
+- After `lock`, a repeat prefix or a lock-elision hint, an unknown mnemonic gets that prefix's error (`lock
+  blah eax`: "lock takes an instruction that writes memory atomically ..."), where clang and GNU as name the
+  mnemonic.
 
 ## bnld (self-hosted linker)
 
