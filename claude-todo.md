@@ -3250,6 +3250,16 @@ plain `W[[iota + 1]int8]` (conformance spec/09 227).  Fix: resolve a repeated ty
 type in it from a clone at the bare member's index, as the initializer is; a unit test, and a conformance test of a
 group at package level and in a function body.
 
+### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
+
+`const ( A W[[2 - iota]int8] = 1; B; C; D )` reports "array length must be non-negative" at A's type (its `2 - iota`),
+though A is fine and D's repeat is the one in error; with a function literal in the type (`A W[[len(func() [2 -
+iota]int8 { ... }())]int8] = 1; B; C; D`) the same, at A's literal.  The same shape in an initializer is claimed for
+the bare member and reported at it (claimErrors in checkBareGroupMember).  Fix: claim the errors found resolving a
+bare member's repeated type -- its copy (repeatedTypeRef) or the shared expression -- for the member, as the
+initializer copy's are, around the type resolutions in checkBareGroupMember / defineCheckedConst and
+defineBniGroupMember; an error test of both shapes.
+
 ### A constant's declared type naming a constant declared after it is `undefined` at package level — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
 
 `const A W[[N]int8] = 3`, `type W[T any] int8`, `const N = 2` is "undefined: N" at A's type, and a group member's
