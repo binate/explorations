@@ -1303,7 +1303,7 @@ both reject, mostly clang's messages; these message differences are left (no enc
   register (fpinst2) in register list"); a lone `$` in an expression ("invalid token in expression"); a VMOV lane
   written as a label difference; `#1.0+0` (the lexer's message).
 
-### bnas and clang differ on `.comm` of a `.Ltmp` name, `.zero` / `.fill` of a label difference, and an ELF `call` to a local label `@PLT` — 🔴 OPEN (minor; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
+### bnas and clang differ on `.comm` of a `.Ltmp` name, `.zero` / `.fill` of a label difference, and an ELF `call` to a local label `@PLT` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
 
 Probed with clang (the review's rev_b15/e1, e2 and e4 cases, session scratch):
 - `.comm .Ltmp0, 4, 4` is rejected ("a temporary label cannot be global or weak"); clang makes the common, on arm32,
