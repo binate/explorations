@@ -1258,6 +1258,18 @@ both reject, mostly clang's messages; these message differences are left (no enc
   register (fpinst2) in register list"); a lone `$` in an expression ("invalid token in expression"); a VMOV lane
   written as a label difference; `#1.0+0` (the lexer's message).
 
+### bnas and clang differ on `.comm` of a `.Ltmp` name, `.zero` / `.fill` of a label difference, and an ELF `call` to a local label `@PLT` — 🔴 OPEN (minor; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
+
+Probed with clang (the review's rev_b15/e1, e2 and e4 cases, session scratch):
+- `.comm .Ltmp0, 4, 4` is rejected ("a temporary label cannot be global or weak"); clang makes the common, on arm32,
+  aarch64 and x86-64 ELF.
+- `.zero .Ltmp0 - .Ltmp0` before `.Ltmp0:` is rejected ("a count, size or alignment cannot depend on a label after
+  it"), where clang takes the difference of a label with itself as 0; `.fill 1, 2, .Ltmp0 - .Ltmp0` there assembles,
+  where clang rejects it ("expected absolute expression").
+- x86-64 ELF `call .Ltmp1@PLT` to a later local label is resolved in place, where clang keeps an R_X86_64_PLT32
+  against it.
+Fix: match clang in each, probed on the three architectures.
+
 ### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
 
 On arm32 ELF, `x: nop` / `y: nop` / `A = x` / `.short A` / `A = y` / `.short A` keeps both relocations against A's
