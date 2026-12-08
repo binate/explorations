@@ -4142,7 +4142,7 @@ func f(){aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 		:])]]:((qqqqqqqqqqqqqqqqqqqqqqqqqq)+"sssssssssssssssssssssssssssssssssssssssssssss".dxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx).aqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq]!=nil{}}
 ```
 
-### bnfmt's operator chain moves a function literal to a continuation line for what follows its last line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-26, temp-4, working on the statement trailing-comment entry; pre-existing)
+### bnfmt's operator chain moves a function literal to a continuation line for what follows its last line — ⏸ BACK-BURNERED (2026-12-08, temp-4, self-drive batch: needs a new measure, below; the attempts kept unlanded by temp-4) 🟢 LOW (found 2026-10-26, temp-4, working on the statement trailing-comment entry; pre-existing)
 
 printBinaryWrapped keeps an operand on the line when binOperandWidth plus the operand's tail fits there
 (print_chain.bn).  An operand that spans lines is measured by all its bytes, unindented, so the tail -- which goes
@@ -4159,6 +4159,15 @@ A call whose lone name moves below its opener for what follows the list (binate 
 same way: `total := base + computeTheAdjustedOffsetForTheCurrentFrameAndSlot(frame) // <41 bytes>` prints
 `total := base +` / `computeThe…(` / `frame) // …`, where `total := base + computeThe…(` / `frame) // …`
 fits (print_trail_test.bn pins the three lines).
+Tried (2026-12-08, temp-4): leaving the tail out for an operand that spans lines where it would go, with its tail.  It
+gives the three layouts above, but a call that spans lines only because it lands far right then stays and wraps inside
+(`IsMultiReturnCall(` / `ins)`: TestChainNestedOperandSubWraps, which turns unstable), and a tail too long for any
+line makes the trial render span where the print, which leaves such a tail out, does not (a 161-byte `total := ...`
+line): 8 format tests fail.  Leaving the tail out only where the operand spans lines at the continuation line too (a
+function literal) leaves 4 failing, TestChainTrialRendersGrowSlowly among them: the extra render at the continuation
+column takes 2.4 million renderings 48 deep.  The fix needs a measure of whether an operand spans lines wherever it
+goes that renders it at no other column -- a property of the operand (a function literal's body) rather than of a
+rendering, or one the render cache already holds.
 
 ## bnlint rules, unused-entity checks & lint skips
 
