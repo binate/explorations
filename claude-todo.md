@@ -3558,7 +3558,7 @@ type", which changes the collection's side of the index and slice checks (`a[0]`
 landed: overErrType at the index-operand guards and at `unsafe_index`'s collection guard (`isErrType(collType)`),
 with cases in check_cascade_test.bn's TestCheckTypeOverMistakeOneError.
 
-### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
+### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
 `func G[T Nope](x T) { x.M(); var f = x.M; _ = f }` reports "undefined: Nope" at the constraint and then "undefined: M"
 at each selection: the constraint resolves to the error type, and the member lookup through the type parameter's
