@@ -1420,6 +1420,18 @@ generic directives in any case (`.GLOBAL`, `.ASCII`, `.FPU`, `.EABI_ATTRIBUTE`) 
 (`.TEXT`: "unknown directive"); bnas matches every directive name as written.  **Fix:** decide each with the user;
 for (a), string tokens carrying their escape errors to the directives that decode them.
 
+### bnas rejects a literal-pool operand computed from a label difference, and a constant holding one not fixed at its definition, where clang evaluates them at the pool — 🔴 OPEN (minor: valid input rejected; found 2026-12-07, temp-4, a review of the literal-pool label-difference change; pre-existing)
+
+clang evaluates a literal-pool operand where the pool is emitted, whatever its form: forward across Mach-O atoms, `ldr
+x1, =((_end - _start) >> 2)`, `=((_e - _f) * 2)` and `=((_e - _f) - (_e - _f))` fold to 4, 16 and 0; a constant `x =
+_e - _f` defined before `_e`, loaded twice (`ldr x1, =x`), is one shared entry, folded; and arm32's `ldr r0, =(ext -
+.)` is an R_ARM_REL32.  bnas evaluates the operand at the load and keeps for the pool only a location minus another
+plus a number (AArch64), so it rejects the computed forms ("takes only a number added or subtracted"), the constant at
+its definition, and arm32's difference.  (In data clang rejects `.quad (_e - _f) * 2` written before `_e`: this is the
+pool's.)  Fix: keep the operand itself in the entry and evaluate it where the pool is emitted, its `.` the load's
+location, and a constant's likewise.  Probes (session scratch, not durable): the review's rev_b9/n6, n7, n9, cdef,
+cshare and a32x.
+
 ### bnas keeps a label difference across Mach-O atoms a SUBTRACTOR pair under `.subsections_via_symbols`, where clang folds it — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, working on the literal-pool forward-difference entry; pre-existing)
 
 With `.subsections_via_symbols`, clang folds a difference of two labels in different atoms of one section to a number
