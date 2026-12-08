@@ -834,7 +834,7 @@ in q's `.bni`, and reads as an error of pkg/q's generic.  The head resolves the 
 instance, as copyGenericMethod does (pushInstanceNaming, check_instance_naming.bn).  Fix: name the instance there
 too.  Tests: the forms above, the error naming `Box[X, int64].H`.
 
-### A member an instance does not have, selected inside that instance's own build, is a "cyclic type definition", not "undefined" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
+### A member an instance does not have, selected inside that instance's own build, is a "cyclic type definition", not "undefined" — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` (in main, or imported as `q.Box`), `var bw Box[X]`, `type X
 struct { b [K]uint8 }` and `const K = 16 + len(bw.zz(0))`, where Box has no member zz, the error is "cyclic type
