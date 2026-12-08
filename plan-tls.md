@@ -64,9 +64,14 @@ the x86-64 parser coverage (claude-todo.md), then stage 4.
    under a non-TLS relocation, or a TLS relocation against a non-TLS symbol, is an error.
 6. **bnld: initial-exec** — a GOT slot per TLS symbol holding its TP offset (a constant for a definition
    in the executable; R_AARCH64_TLS_TPREL64 / R_X86_64_TPOFF64 / R_ARM_TLS_TPOFF32 for an import from a
-   shared library, e.g. glibc's), and the IE relocations; relaxed to LE where lld relaxes.
+   shared library, e.g. glibc's), and the IE relocations; relaxed to LE where lld relaxes.  On x86-64 these
+   include the forms bnas writes for APX and MOVRS instructions: R_X86_64_CODE_4_GOTTPOFF (43, a REX2
+   instruction's), CODE_5_GOTTPOFF (47, a legacy MOVRS's) and CODE_6_GOTTPOFF (50, a map-4 EVEX form's),
+   relaxed to LE where GNU ld relaxes them, by rewriting the instruction's own opcode (its prefix left in
+   place).  (User 2026-12-07: folded here from the x86-64 parser coverage entry's bnld findings.)
 7. **bnld: general / local-dynamic and TLSDESC in an executable** — relaxed to IE / LE as lld does per
-   arch (x86-64 GD / LD code rewrites, aarch64 TLSDESC; on arm32, lld's handling, checked first).
+   arch (x86-64 GD / LD code rewrites, aarch64 TLSDESC; on arm32, lld's handling, checked first).  On
+   x86-64 that includes R_X86_64_CODE_4_GOTPC32_TLSDESC (45), a REX2 `lea`'s, beside GOTPC32_TLSDESC.
 8. **bnld scripted layouts**: a builder call (and script item) placing `.tdata` / `.tbss` with PT_TLS,
    for bare-metal images whose runtime sets the thread pointer.
 9. **bnld Mach-O TLV**: `__thread_vars` / `__thread_data` / `__thread_bss` in the dynamic Mach-O writer
