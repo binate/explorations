@@ -3575,15 +3575,14 @@ arguments at the call's column, and each chain inside renders its operands again
 render cache, keyed by column, misses, and each level renders its subtree again: about d^2 times the nest's
 size.  A fix reworks how renderings are keyed (what a rendering at one column can tell about another).
 
-### bnfmt moves a line comment after a trailing block comment that spans lines to the next declaration — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review of the leading comment-run change; main the same)
+### bnfmt moves a comment after a spanning comment after a block's `{` to a line of its own — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, working on the spanning trailing-comment entry; main the same)
 
-`var x int = 1 /* a` / `   a2 */ // c` / `var y int = 2` prints `var x int = 1 /* a` / `   a2 */`, a blank line,
-`// c` / `var y int = 2`: the line comment that ended x's line goes on to y's, where it reads as y's doc comment,
-after a blank line the source does not have.  In a statement (`x := 1 /* a` … `a2 */ // c` in a block) it goes to a
-line of its own with no blank line.  Formatting the output again keeps it.  Cause not looked at yet.  The comment
-should stay where the source put it, after the block comment on its last line.
+`func f() { /* a` / `   a2 */ // c` / `\tx := 1` prints `// c` on a line of its own after `a2 */` (the same a second
+time): the comments after a block's `{` (emitBraceComments) go a comment a line after one that spans lines, since the
+lexer marks `// c` as on a line of its own (no code precedes it there).  The trailing comment writers take such a
+comment where it fits (binate `d1406e89c`: followsOnLine, trailingEndLine); emitBraceComments needs the same.
 
-### bnfmt formats some comments in lists differently a second time: a nested list's closing comment, and a comment in an empty `()` before results that span lines — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
+### bnfmt formats some lists differently a second time: a nested list's closing comment, and results with a line comment after a wrapped parameter list — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
 
 - A list nested in a list, its outer closing comment after a trailing comma: inside ten nested `if x {` blocks, `var v
   Gx[Gx[int, any], G<39 x>[/* c<38> */ T /* c73 */, Tx] /* c75 */] // c<60>` first formats to `T, /* c73 */ Tx], /*
@@ -3591,20 +3590,28 @@ should stay where the source put it, after the block comment on its last line.
   before the `]` with the tail -- and a second time to `T, /* c73 */` / `Tx] /* c75 */] // ...`.  Where a closing
   comment goes is decided by whether it starts its line (closerBreakTail, writeGapComments, by OwnLine), which the
   first format changes.
-- `func f(/* ccccc7586 */) G<40 x>[**T<40 x>, any, // l7587` / `int] {}` (names of 0 to 34 x's) first breaks after the
-  `(` and a second time keeps the comment after it: results that span lines however they are laid out (here a line
-  comment) get room for their first line as the source wraps them (sigTailLen), which the first format changes.
-Fix: measure a closing comment without regard to whether it starts its line, and give results that span lines room for
-their first line as they break wherever they can (from the width cap's column), not as the source wraps them.  Repros:
-as written above (the first also as session scratch rev_c1/r2/p/nest2_2537.bn, not durable).
+  Tried (2026-12-08, temp-4, not landed): counting the block comments after the comma only where a line comment
+  ends them on one line, and none where the first would go on to a line of its own (deciding as writeGapComments
+  does).  A review found 10 generated inputs that then formatted differently a second time, as `var x
+  Gxxxxxxx[aaaaaaaa, bbbbbbbbbb, cccccccc, /* <b×80> */ /* c */ // l` / `]`: the rule saw the first block comment
+  fit after the item, closerBreakTail still counted the whole run, and writeGapComments, which keeps a run together
+  only where it fits at the continuation indent, split it, so a second format found `/* c */` on a line of its own.
+  Two more rules of that kind failed alike.
+- Results with a line comment in them after a wrapped parameter list: `func f<n×26>(<a×16> int, <b×20> int,
+  <c×16> int, <d×12> int) (Gxxxxxxxx[T<x×80>, // l` / `int], error) {}` first formats with the results broken
+  after their `(`, one a line, and a second time keeps `(Gxxxxxxxx[` after the `)`: the results' own layout is
+  decided from how the source wrapped them.
+Fix: decide where a closing comment goes by simulating writeGapComments on the comments after the item at the
+continuation indent, so the measure and the writer cannot disagree; for the results, a measure of their layout that a
+first format does not change.  Repros: as written above (the first also as session scratch rev_c1/r2/p/nest2_2537.bn,
+not durable).
 
 ### bnfmt: what the non-idempotence work left open: a right-hand side's type arguments — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-23, temp-4, landing binate `ae0e0a63c`; pre-existing)
 
 pkg/binate/check/check_instances.bn's right-hand side `table.NewTable[…](…)` will wrap its type arguments inline (`…,
 instanceDeclHasher,` / `instanceDeclEq](`) at the next CHECK_TOOLS bump, where it moved to a continuation line only
 because its inline form ran a byte past the cap; giving right-hand sides the fill measure's first-line rule instead
-changes 330 tree files.  Minor: trailWidth reserves nothing for a line comment after a block comment in a gap (`x, /* b
-*/ // c`); a statement's leading `/* a */ // b` on a line of its own still prints as two lines (stable).
+changes 330 tree files.
 
 ### bnfmt joins a slice's string-run low bound onto its head's line, past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-10, temp-4, review of the slice break; pre-existing, bnfmt `bnc-0.0.17-pre3` does the same)
 
@@ -3643,15 +3650,14 @@ comment> */ {` prints 133 wide (before binate `b8a91ad06` the comment went above
 `type <an 80-character name> /* <…> */ struct {` 142 wide (bnfmt `bnc-0.0.17-pre3` moves the comment, 99 wide).  A
 line break there would end the declaration, so such a line fits only if the comment moves.
 
-### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch of the LOW bnfmt entries); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
+### bnfmt's type-parameter fill puts a block comment in an empty `()` after a deeply broken constraint past the cap — 🔴 OPEN 🟢 LOW (found 2026-12-08, temp-4, validating binate `c4fa55e40`, which made it 103 wide where main fit it in 100)
 
-printSigTypeParams (binate `cdc8b93df`) fills a list by what follows each entry up to the next break, but: it counts
-no comment -- before an entry (`…, /* c */ TT7 any](` 106 wide), between a name and its constraint (106), before
-the `]` (101), after the `]` (`] /* c */ struct {` 101; `] /* c */ = Other[` 110); a function with an empty
-parameter list reserves `(` as if the list could break after it (`…, TT7 any]() {}` 102); an alias reserves ` =`
-though its type may not break there (`= Other[TT0]` 102, `= struct {` 104); a breakable constraint on the last entry
-is measured to its first line but printed whole (103); and a receiver's type arguments (`func (rr *Tt[TT0, …,
-TT12]) m() {}` 105) are not filled.  Each prints as wide as before the fill.
+A function whose `(` follows a type-parameter constraint broken four tabs deep, with a block comment inside its empty
+`()`, prints a line six tabs deep holding the comment, the `)` and the results, 103 wide (one input of the fill's
+fuzz set).  With comments inside the `()`, emptyParamsTail reserves only a line comment glued to the `(`, as a block
+comment there can go to the next line -- and where it does, nothing makes room for that line.  A fix would measure
+the line the comment then goes on, from its indent, and wrap the type parameters for it where it does not fit.
+Repro: not kept; build one from the shape above.
 
 ### bnfmt formats some parameter-list types differently a second time, or past the cap, around comments, structs and calls in array lengths — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, the reviews of the parameter-list width change; with binate `de0af0686`; the user: "File them, land without (Recommended)")
 

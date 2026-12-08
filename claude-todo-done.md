@@ -1,3 +1,60 @@
+### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — DONE (binate `c4fa55e40`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land. (A) seems fine, btw"); was 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch of the LOW bnfmt entries); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
+
+Resolution: an entry needs, on its line, all of it on one line and what follows it (entryFlatWidth) where they fit on
+a line of their own, where it cannot break, or where what follows it would not fit after a break inside it either --
+else its first line as it breaks wherever it can (typeParamShare).  What follows it (entryAfter) counts the comments,
+the `,` or the `]` and the tail.  An empty `()` reserves itself and what follows it (emptyParamsTail), a type
+declaration the comments after the `]` and its type's first line (an alias its ` =`), a receiver's type what follows
+its `]`, an interface ` {}` and the tail (print_typeparam_fill.bn).  Tests: TestTypeParamFillCountsWhatFollows,
+TestTypeParamFillCommentsAndTails.  One fuzz input comes out newly past the cap, 103 wide against main's 100: the
+open entry "bnfmt's type-parameter fill puts a block comment in an empty `()` after a deeply broken constraint past
+the cap".
+
+printSigTypeParams (binate `cdc8b93df`) fills a list by what follows each entry up to the next break, but: it counts
+no comment -- before an entry (`…, /* c */ TT7 any](` 106 wide), between a name and its constraint (106), before
+the `]` (101), after the `]` (`] /* c */ struct {` 101; `] /* c */ = Other[` 110); a function with an empty
+parameter list reserves `(` as if the list could break after it (`…, TT7 any]() {}` 102); an alias reserves ` =`
+though its type may not break there (`= Other[TT0]` 102, `= struct {` 104); a breakable constraint on the last entry
+is measured to its first line but printed whole (103); and a receiver's type arguments (`func (rr *Tt[TT0, …,
+TT12]) m() {}` 105) are not filled.  Each prints as wide as before the fill.
+
+### bnfmt moves a line comment after a trailing block comment that spans lines to the next declaration — DONE (binate `d1406e89c`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land. (A) seems fine, btw"); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review of the leading comment-run change; main the same)
+
+Resolution: the trailing comment writers (emitTrailingCommentBefore, emitTrailingCommentAt) take a comment that
+starts on the line where the trailing comment before it ended, whatever precedes it there, where it fits there within
+the cap (followsOnLine), and trailingEndLine follows such a run.  Tests:
+TestCommentAfterASpanningTrailingCommentStays, TestCommentAfterASpanningTrailingCommentGoesOnWhereItDoesNotFit
+(print_trail_test.bn).  The comments after a block's `{` (emitBraceComments) are not covered: the open entry "bnfmt
+moves a comment after a spanning comment after a block's `{` to a line of its own".
+
+`var x int = 1 /* a` / `   a2 */ // c` / `var y int = 2` prints `var x int = 1 /* a` / `   a2 */`, a blank line,
+`// c` / `var y int = 2`: the line comment that ended x's line goes on to y's, where it reads as y's doc comment,
+after a blank line the source does not have.  In a statement (`x := 1 /* a` … `a2 */ // c` in a block) it goes to a
+line of its own with no blank line.  Formatting the output again keeps it.  Cause not looked at yet.  The comment
+should stay where the source put it, after the block comment on its last line.
+
+### bnfmt formats a comment in an empty `()` before results that span lines differently a second time — DONE (binate `a99bdf61d`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land. (A) seems fine, btw"); split from the list-comments entry, was 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch) 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
+
+Resolution: results that span lines however they are laid out get room after the `)` for their first line as they
+break wherever they can, rendered from the width cap's column (sigTailLen, into which resultsTail, used by an empty
+`()`, is folded), not as the source wrapped them.  Test: TestEmptyParamsBeforeSpanningResultsMeasuredAlike
+(print_closegaps_test.bn).
+
+`func f(/* ccccc7586 */) G<40 x>[**T<40 x>, any, // l7587` / `int] {}` (names of 0 to 34 x's) first breaks after the
+`(` and a second time keeps the comment after it: results that span lines however they are laid out (here a line
+comment) get room for their first line as the source wraps them (sigTailLen), which the first format changes.
+
+### bnfmt: two minor non-idempotence leftovers: a line comment after a block comment in a list's gap, and a statement's leading `/* a */ // b` — DONE (binate `3188a5e7a`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land. (A) seems fine, btw"); split from the entry "bnfmt: what the non-idempotence work left open", was 🟡 IN PROGRESS (claimed 2026-12-02, temp-4) 🟢 LOW (found 2026-10-23, temp-4; pre-existing)
+
+Resolution: a comment after another on its line, leading a statement, a declaration, a field, a method, a case or a
+group's member, follows it after a space where it fits within the cap (followsOnLine, binate `3188a5e7a`; tests in
+print_comment_runs_test.bn).  A line comment after a block comment in a list's gap was already measured with it:
+block comments ended by a line comment go on a line together, beginning a continuation line where they do not fit on
+the line before (binate `809253da7`, TestListCommentRunEndedByLineCommentFitsWhole).
+
+Was: trailWidth reserves nothing for a line comment after a block comment in a gap (`x, /* b */ // c`); a statement's
+leading `/* a */ // b` on a line of its own still prints as two lines (stable).
+
 ### bnfmt splits a string so its last part has one character where what follows leaves room for no more — WON'T FIX: decided 2026-12-08 (user: "(A) seems fine, btw"); was 🔴 NEEDS DECISION (2026-12-08, temp-4, self-drive batch; split from the non-idempotence entry) 🟢 LOW (found 2026-10-23, temp-4; pre-existing)
 
 Resolution: kept as it is (option A).  The split line fits the cap, the comment stays where the source put
