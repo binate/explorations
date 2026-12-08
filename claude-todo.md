@@ -4018,7 +4018,7 @@ arguments at the call's column, and each chain inside renders its operands again
 render cache, keyed by column, misses, and each level renders its subtree again: about d^2 times the nest's
 size.  A fix reworks how renderings are keyed (what a rendering at one column can tell about another).
 
-### bnfmt moves a line comment after a trailing block comment that spans lines to the next declaration — 🔴 OPEN 🟢 LOW (found 2026-12-08, temp-4, a review of the leading comment-run change; main the same)
+### bnfmt moves a line comment after a trailing block comment that spans lines to the next declaration — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review of the leading comment-run change; main the same)
 
 `var x int = 1 /* a` / `   a2 */ // c` / `var y int = 2` prints `var x int = 1 /* a` / `   a2 */`, a blank line,
 `// c` / `var y int = 2`: the line comment that ended x's line goes on to y's, where it reads as y's doc comment,
