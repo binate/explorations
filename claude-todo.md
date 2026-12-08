@@ -3485,6 +3485,17 @@ to the operand's queued check (check/check_len_head.bn), which checks its `sizeo
 length's `sizeof` / `alignof` never applies the pointer-to-embedding rule" (claimed by work-7) changes the same
 function: take this after it lands.  Test: the program above, with `sizeof` and `alignof`, as a conformance run test.
 
+### In an array length already in error, a `sizeof` / `alignof` of the type in a `len` operand the evaluation does not reach is a false cycle — 🔴 OPEN 🟢 LOW (a spurious second error; found 2026-12-07, work-7, fixing the false cycle of a `sizeof` in a `len` head call's arguments; pre-existing on binate main `dd1eaac17`)
+
+`var x int` and `type T struct { a [x + len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, report
+"array length must be a constant integer" and also "cyclic type definition involving `T`".  The length's evaluation
+stops at `x`, so it never reaches the `len` operand to queue it for its full check (check/check_len_head.bn), and
+the length's validation (check/eval_const_int.bn) checks the operand at once, laying T out while T is collected.  An
+operand the evaluation reaches is queued and checked once T is laid out, which reports nothing more.  Fix (needs
+design): queue an operand the evaluation does not reach for the batch's check too -- with no head to compare its type
+with, and not checked twice when a later evaluation of a length that is not known yet reaches it.  Test: the program
+above, expecting the one error (a check unit test beside the `len` head tests).
+
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 `type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
