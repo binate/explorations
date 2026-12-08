@@ -3588,7 +3588,7 @@ n^2.3 with that change (0.79 s at 400 links, 2.35 s at 700) and overflow the sta
 they were exponential: 2.2 s at 18 links); likely each link's signature derivation follows the rest of the chain in
 place, the chains it computes there not kept (headChainsKept), not traced.  Test: both shapes at byNameLevels.
 
-### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
 [len(G[int]())]T { var r [1]T; return r }` is "undefined: G" and "int is a type, not a value" (`G[int]` read as an
