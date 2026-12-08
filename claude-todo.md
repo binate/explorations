@@ -90,6 +90,28 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### asm: a `.arch` that switches instruction set mid-file assembles both into one object of the last one — 🔴 OPEN, NEEDS DECISION (major: a silent wrong object; found 2026-12-07, work-3's review of the late-format change; pre-existing)
+
+bnas reads every `.arch` naming an instruction set as a switch to it (parse_arch.bn's parseArchDirective; `SetArch`
+changes the word size too), and AssembleFile resolves the fixups and writes the object with the LAST instruction
+set's resolver and writer.  So `.arch x64`, `ret`, `.arch arm32`, `bx lr` assembles (exit 0) into an ELF32 ARM
+object holding x86's `c3` before the ARM `bx lr`, and the reverse into an x86-64 object (probed 2026-12-07 with a
+tree bnas).  Since the late-format change, a switch between instruction sets whose objects take different formats
+(with no OS named, AArch64's Mach-O against the others' ELF) is an error at the `.arch` line; a switch between two
+that agree -- any switch with an OS named, arm32 and x64 with none -- still mixes them silently.  No in-tree `.s`
+file switches (each runtime, e2e and memzero file has one `.arch`, matching its -arch / -target); several parser
+unit-test files name more than one instruction set (parse_test.bn's word-size test, parse_arch_test.bn,
+parse_comment_test.bn, parse_symtype_test.bn) -- check whether any one parser switches.
+
+The fix: a `.arch` that changes an instruction set already chosen (by -arch / the target, or an earlier `.arch`)
+is that line's error.  The decision is `.arch aarch64` / `.arch arm64` in arm32 code, which bnas reads as a switch
+to AArch64 on purpose (parse_arch.bn's comment), where clang reads them as ARMv8-A (that comment; clang -target
+armv7-none-eabi takes `.arch aarch64` before ARM code, probed 2026-12-07).  (a) The error for them too: they name
+another instruction set.  (b) Read them as ARMv8-A in arm32 code, as clang does, and the error for the x64 names.
+Recommendation: (b) -- bnas reads ARM architecture names as clang does, and a file clang assembles as ARM code would
+otherwise be rejected.  Also: AssembleFile's comment "An explicit arch name overrides the file's `.arch`" is wrong
+today (the directive wins); with the fix a conflicting directive is the error, and the comment should say so.
+
 ### Compiled code calling a bytecode function value silently drops every argument word past the seventh — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; self-drive batch 2) MAJOR (a silent wrong result; found 2026-12-07, work-3, review of the unstarted-callee release; reproduced)
 
 - **Symptom:** native code calling a bytecode `func(a, b, c, d, e, g, h, k int) int` value with 1 .. 8 runs it with
@@ -4248,6 +4270,17 @@ silent-wrong-code risk meanwhile; do this when such a target is actually needed.
   function's first location on them, before the parameter is stored.  Fix: recognize the split stores too (an SROA
   field slot of a parameter's slot, fed by an extract of the OP_PARAM), or have IR-gen / SROA mark the prologue's
   instructions so the backend need not infer them.  Not yet probed with lldb.
+
+### debug info: an inlined callee's lines are written in the caller's subprogram, with no inlinedAt — 🔴 OPEN (minor: -g -O1 line tables; found 2026-12-07, work-3's review of the statement-line change; pre-existing)
+
+The inliner keeps an inlined instruction's own line and gives the call's line only to one with none
+(iropt/inline_calls.bn's clone: `if c.Line <= 0 { c.Line = callLine }`), and the LLVM backend writes every
+instruction's `!DILocation` in its function's own scope with no `inlinedAt` (pkg/binate/codegen writes none).  So
+at -O1 a step, a breakpoint or a backtrace in inlined code shows the callee's line numbers as lines of the caller.
+Since a statement's branches and jumps carry its line, an inlined callee's control flow does too (it took the call's
+line before).  Fix: write an inlined instruction's location in the callee's DISubprogram with `inlinedAt` the
+call's location (the inliner records which call each cloned instruction came from), with an e2e lldb test of a
+breakpoint and a backtrace in an inlined function.
 
 ### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — 🔴 OPEN (found 2026-11-14, work-3)
 
