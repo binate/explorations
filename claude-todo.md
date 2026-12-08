@@ -2697,6 +2697,22 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
+### The VM's function-value dispatch: a slot count past 16 bits wraps, and bytecode calls a destructor handle through call_packed — 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
+
+(1) A bytecode call of a function value or an interface method packs its user arguments' slot count into the
+low 16 bits of the instruction's Imm, under the argument-interface-layout index at bits 16-25 (packFuncValueImm,
+packIfaceMethodImm in pkg/binate/vm/vm_crossmode_ret64.bn), and nothing checks that the count fits: a call
+whose arguments take 65,536 slots or more (one or two each, argSlots) reads back the count mod 65,536 and a
+layout index with the count's high bits in it -- the wrong arguments, silently.  Fix: lowering stops loudly on
+a count that does not fit.
+(2) Bytecode `_call_dtor` / `_call_free_fn` lower to OP_CALL_HANDLE, run as BC_CALL_FUNC_VALUE
+(pkg/binate/vm/lower_call.bn), which calls the handle's slot 2, call_packed.  The LLVM backend's
+closure-environment destructor triple puts its slot-1 shim in slot 2 too (codegen/emit_funcvals.bn: "its slot 2
+is never dispatched via call_packed"), so such a call would hand `(data, args, nSlots, retbuf)` to a function
+taking `(data, object)`.  Only the runtime's RefDec calls `_call_dtor`; whether it ever runs as bytecode, which
+would make this reachable, is not checked.  Fix: give the destructor triple a packed twin, or show that no
+bytecode calls one and say so where the triple is emitted.
+
 ### Compiled code can call a bytecode function value of at most seven argument words — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; DECIDED 2026-12-07 (user: "(d) seems fine"), after (a) turned out wrong on macOS arm64: (d)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
 
 The trampolines a compiled caller reaches through a VM function value's call slot (TrampolineScalar /
