@@ -3768,9 +3768,20 @@ as written above (the first also as session scratch rev_c1/r2/p/nest2_2537.bn, n
 pkg/binate/check/check_instances.bn's right-hand side `table.NewTable[…](…)` will wrap its type arguments inline (`…,
 instanceDeclHasher,` / `instanceDeclEq](`) at the next CHECK_TOOLS bump, where it moved to a continuation line only
 because its inline form ran a byte past the cap; giving right-hand sides the fill measure's first-line rule instead
-changes 330 tree files.  And making room for a tail can leave a one-character last part (`"hello worl"` / `"d"}, //
-<85-byte comment>`).  Minor: trailWidth reserves nothing for a line comment after a block comment in a gap (`x, /* b
+changes 330 tree files.  The one-character last part a tail can leave is an entry of its own (NEEDS DECISION,
+below).  Minor: trailWidth reserves nothing for a line comment after a block comment in a gap (`x, /* b
 */ // c`); a statement's leading `/* a */ // b` on a line of its own still prints as two lines (stable).
+
+### bnfmt splits a string so its last part has one character where what follows leaves room for no more — 🔴 NEEDS DECISION (2026-12-08, temp-4, self-drive batch; split from the non-idempotence entry above) 🟢 LOW (found 2026-10-23, temp-4; pre-existing)
+
+Where what follows a string literal on its line (a `)` and a line comment) leaves its last line room for few
+characters, splitStringLit's last part holds only what fits there (finalPartStart), down to one character: `var v int
+= f("hello … hello ww")` with a 60-byte line comment after it prints `f("hello hello … hello w"` / `\t\t"w") //
+cccc…`.  The result is legal, within the cap, and formats alike a second time.  Options: (A) keep it -- the line
+fits and the comment stays where the source put it (recommended); (B) give the last part at least a word, or some
+number of bytes, its line passing the cap by as much.  The deep slice-nest entry's second-format difference starts
+from such a split (`"sssssssss…"` / `"s"`), but its cause is that a split bnfmt made reads back as one the author
+made, which stays in that entry.
 
 ### bnfmt joins a slice's string-run low bound onto its head's line, past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-10, temp-4, review of the slice break; pre-existing, bnfmt `bnc-0.0.17-pre3` does the same)
 
