@@ -3557,6 +3557,12 @@ alias, variable and batch walks), and the instance's reads end with one, so the 
 resolved by recursion.  Fix: needs investigation; test: the type and variable chains at byNameLevels (check's deep
 tests).
 
+Also (found 2026-12-07, temp-5, a second review of the len head generic-result change; the same with a bnc built
+before the len head chain change): a generic function's instance called before the next link overflows the same way
+-- `func H[T any]() [1]T` with `var Vi [len(H[int8]()) + len(V(i+1))]int`, at 6,000 links -- and so does such a call
+inside a generic function's result length that the walk reads ahead: collectLenHeadReads appends a stop after the
+head of a generic function's instance.
+
 ### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
