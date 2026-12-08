@@ -90,6 +90,27 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### Compiled code calling a bytecode function value passes a narrow integer argument with the caller's high bits, and the VM compares them — 🔴 OPEN (major: silent wrong results; found 2026-12-07, work-3, probing narrow arguments while lifting the seven-word limit; pre-existing)
+
+ABI doc 03 §3.3 says a narrow scalar rides its dispatch slot with only its low bits guaranteed, and a consumer
+shall not rely on the high bits.  The VM's fixed trampolines do: closureArgv (pkg/binate/vm/vm_trampoline.bn)
+copies a0 .. a6 verbatim into the callee's argument slots, and the VM keeps a narrow integer in canonical form
+(sign-extended for a signed type, zero-extended for an unsigned one; vm/lower_cast.bn), so a comparison reads the
+whole word.  Probe (e2e/xmfuncvalue.sh's host, built by gen1 with its default backend, LLVM, on aarch64 macOS):
+compiled code calling a bytecode `func(i8 int8, i16 int16, i32 int32, u8 uint8, u16 uint16, t bool, f32
+float32) int` with -3, -300, -70000, 250, 65000, true, 1.5 -- seven words, through TrampolineScalar -- and the
+callee testing `i8 == -3`, `i16 == -300`, `i32 == -70000`, `u8 == 250`, `u16 == 65000`: all five were false
+(the bool, the float32 and `cast(int, i8) < 0` held, a cast re-extending from the width).  The native backends'
+callers were not probed.  The sub-word RESULT direction is fixed VM-side already (the 25117a2e VM-narrow
+mechanism, see "cross-mode coerced-agg func-value ABI"); this is the argument direction.
+
+Fix: the trampolines canonicalize each narrow integer user argument from its width and signedness before
+execFunc -- lowering records them per user parameter slot, as CaptureBytes / CaptureSigned do for captures
+(writeCaptures reads a narrow capture with loadSubWord).  closureArgvPacked too, so a host's packed words get the
+same treatment (compiled code's call_packed words are canonical already: the wide-call rewrite sign-extends a
+signed narrow argument).  Test: that probe as an e2e/xmfuncvalue.sh case (expect every bit, 255), and one with
+the same arguments past the seventh word (call_packed), which passes today.
+
 ### A declared `iota` read by a non-grouped constant computed through a float is replaced by 0 in IR-gen -- silent wrong value on native, a clang error on LLVM — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-07, work-7, a review of the grouped `iota` false-cycle fix; pre-existing)
 
 `const iota = 2.5` and `const G = 2.0 * iota`, then `testing.Println(G)`: the native backend prints 0.000000, where
