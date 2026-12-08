@@ -3464,7 +3464,7 @@ check_decl_func.bn, check_pending_impl.bn, ...), and the constant evaluator's se
 qualifier's lookup that takes `iota` as no package where iotaIsIndex holds, used at every site (grep `SYM_PKG`); a
 conformance error test (a value, a type and a generic head qualified by such an import).
 
-### A constant's declared type naming a constant declared after it is `undefined` at package level — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
+### A constant's declared type naming a constant declared after it is `undefined` at package level — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
 
 `const A W[[N]int8] = 3`, `type W[T any] int8`, `const N = 2` is "undefined: N" at A's type, and a group member's
 declared type alike; spec decl.order.forward allows the forward reference.  registerConstPlaceholders
