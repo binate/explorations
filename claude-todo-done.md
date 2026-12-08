@@ -1,3 +1,28 @@
+### A `len` head through a generic type's instance whose type argument points to an alias reading the constant panics — DONE (binate `50e43076d`, 2026-12-08, temp-5, self-drive batch; landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic, filed as on a valid program -- it is not, see below; found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the len head chain change; still on binate main `f2053194c`; split from "The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved", now done)
+
+`type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(GB[*T2]{})` panicked bnc with
+"internal error: a len operand's type differs from its head's".  This entry first called the program valid, with K
+24 on a 64-bit target; as the checker reads the spec, it is not.  An alias is its target, so `*T2` names K and T2
+is a recursive alias, as `const K = 16 + sizeof(*T2)` already reported.  Whether a pointer's target should be
+exempt is the question in the open entry "A generic type's length `sizeof(*E)`, E an alias reading the constant
+being resolved, is accepted".
+
+Resolution: GB[*T2] is resolved in full (GB's length depends on its type parameter) and its error reported; the
+head is GB[<error>], not itself the error type, so lenQueuedHead queued it, the operand, checked later, found T2
+resolved, and the drain's sanity check took the two for different types.  lenQueuedHead (check_len_head.bn) now
+takes a head that reaches the error type through a named type's underlying type as one of the error type: the
+operand's type when its error is reported, else (a variable's placeholder left it so) nil, the operand checked as
+one with no head.  The program is the one "invalid recursive type alias T2", through `*T2` in both orders, `@T2`,
+`*[]T2`, a struct field's length, a struct alias, an alias of the instance and a generic function's instance.
+Tests: TestLenChainInstanceArgRecursiveAlias (panics without the fix), conformance spec/09
+228_err_len_head_instance_arg_recursive_alias.  The head reading a variable's placeholder instead (`var V =
+[1][len(GB[*T2]{})]int8{}[0]`, `type T2 = [len(V)]uint8`) panicked the same way and is now rejected, with the
+collection-time error rather than V's type cycle; spec/09 229_err_len_head_instance_arg_reads_var pins the cycle
+and is expected to fail, under the open entry "A type whose array length reads a variable deferred while types are
+collected is left in error, nothing reported".  An operand's own errors (`undefined: zzz`) go unreported when its
+head reaches the error type through a named type, as main does for a head that is the error type itself; whether to
+check such operands in full is put to the user (2026-12-08).
+
 ### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — DONE (binate `c4fa55e40`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land. (A) seems fine, btw"); was 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch of the LOW bnfmt entries); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
 
 Resolution: an entry needs, on its line, all of it on one line and what follows it (entryFlatWidth) where they fit on

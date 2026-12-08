@@ -140,14 +140,6 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head through a generic type's instance whose type argument points to an alias reading the constant panics — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the len head chain change; still on binate main `f2053194c`; split from "The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved", now done)
-
-`type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(GB[*T2]{})` panic bnc with
-"internal error: a len operand's type differs from its head's" (K is 24 on a 64-bit target).  The other forms of
-an alias reading the constant in the element of a head's array resolve since binate `341102006`, which forms a head
-along its chain alone; this one, through an instance's type argument behind a pointer, was not traced.  Test: the
-program as a run test.
-
 ### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — 🔴 OPEN (a program the spec rejects is accepted, unlike its other spellings; the direction to confirm with the user; found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing)
 
 With `type G[E any] [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(G[T2]{})`, bnc accepts the
