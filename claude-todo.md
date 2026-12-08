@@ -3598,25 +3598,13 @@ Fix: measure a closing comment without regard to whether it starts its line, and
 their first line as they break wherever they can (from the width cap's column), not as the source wraps them.  Repros:
 as written above (the first also as session scratch rev_c1/r2/p/nest2_2537.bn, not durable).
 
-### bnfmt: what the non-idempotence work left open: a right-hand side's type arguments, a one-character last part — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-23, temp-4, landing binate `ae0e0a63c`; pre-existing)
+### bnfmt: what the non-idempotence work left open: a right-hand side's type arguments — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-23, temp-4, landing binate `ae0e0a63c`; pre-existing)
 
 pkg/binate/check/check_instances.bn's right-hand side `table.NewTable[…](…)` will wrap its type arguments inline (`…,
 instanceDeclHasher,` / `instanceDeclEq](`) at the next CHECK_TOOLS bump, where it moved to a continuation line only
 because its inline form ran a byte past the cap; giving right-hand sides the fill measure's first-line rule instead
-changes 330 tree files.  The one-character last part a tail can leave is an entry of its own (NEEDS DECISION,
-below).  Minor: trailWidth reserves nothing for a line comment after a block comment in a gap (`x, /* b
+changes 330 tree files.  Minor: trailWidth reserves nothing for a line comment after a block comment in a gap (`x, /* b
 */ // c`); a statement's leading `/* a */ // b` on a line of its own still prints as two lines (stable).
-
-### bnfmt splits a string so its last part has one character where what follows leaves room for no more — 🔴 NEEDS DECISION (2026-12-08, temp-4, self-drive batch; split from the non-idempotence entry above) 🟢 LOW (found 2026-10-23, temp-4; pre-existing)
-
-Where what follows a string literal on its line (a `)` and a line comment) leaves its last line room for few
-characters, splitStringLit's last part holds only what fits there (finalPartStart), down to one character: `var v int
-= f("hello … hello ww")` with a 60-byte line comment after it prints `f("hello hello … hello w"` / `\t\t"w") //
-cccc…`.  The result is legal, within the cap, and formats alike a second time.  Options: (A) keep it -- the line
-fits and the comment stays where the source put it (recommended); (B) give the last part at least a word, or some
-number of bytes, its line passing the cap by as much.  The deep slice-nest entry's second-format difference starts
-from such a split (`"sssssssss…"` / `"s"`), but its cause is that a split bnfmt made reads back as one the author
-made, which stays in that entry.
 
 ### bnfmt joins a slice's string-run low bound onto its head's line, past the cap — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-10, temp-4, review of the slice break; pre-existing, bnfmt `bnc-0.0.17-pre3` does the same)
 
@@ -3710,7 +3698,7 @@ Two of that review's fuzz files format differently a second time, with main's bn
 slice's high bound on a continuation line after `])]]:` (`(qqq… +` below it) and the second keeps it after the `:`
 (`])]]:(qqq… +`), the operands below moving two tabs deeper.  Cause (2026-12-08, temp-4, which unclaimed the entry):
 the first format splits the high bound's string literal to make room for the selector chain after it (`"sssssssss…"`
-/ `"s"`, the one-character last part of the non-idempotence entry), and the second reads the split back as a run its
+/ `"s"`, a one-character last part, kept by decision), and the second reads the split back as a run its
 author broke across lines, which it keeps as written, so the bound spans lines wherever it goes and stays after the
 `:`.  With a literal short enough not to be split (1 to 3 characters) the file formats alike a second time; from 10
 characters on it does not.  The same root as the string-run entries: a split bnfmt makes reads back as one the author

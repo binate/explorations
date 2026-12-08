@@ -1,3 +1,18 @@
+### bnfmt splits a string so its last part has one character where what follows leaves room for no more — WON'T FIX: decided 2026-12-08 (user: "(A) seems fine, btw"); was 🔴 NEEDS DECISION (2026-12-08, temp-4, self-drive batch; split from the non-idempotence entry) 🟢 LOW (found 2026-10-23, temp-4; pre-existing)
+
+Resolution: kept as it is (option A).  The split line fits the cap, the comment stays where the source put
+it, and a second format prints it alike; option B would have run that line past the cap.  The deep slice-nest
+entry's second-format difference starts from such a split, but its cause -- a split bnfmt made reads back as
+one the author made -- stays in that entry.
+
+Where what follows a string literal on its line (a `)` and a line comment) leaves its last line room for few
+characters, splitStringLit's last part holds only what fits there (finalPartStart), down to one character: `var v int
+= f("hello … hello ww")` with a 60-byte line comment after it prints `f("hello hello … hello w"` / `\t\t"w") //
+cccc…`.  The result is legal, within the cap, and formats alike a second time.  Options: (A) keep it -- the line
+fits and the comment stays where the source put it (recommended); (B) give the last part at least a word, or some
+number of bytes, its line passing the cap by as much.  The deep slice-nest entry's second-format difference starts
+from such a split (`"sssssssss…"` / `"s"`), but its cause is that a split bnfmt made reads back as one the author
+made, which stays in that entry.
 ### An import named `iota` wins over a grouped spec's `iota` in a selector: `iota.K` in a member compiles — DONE (binate `5cbfc6f58`, `f8a5751f8`, `25c9acedb`, 2026-12-08, work-1; landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, a batch with the iota tests follow-up; user: "take on the open filed things (as a batch)"); was 🔴 OPEN (minor: a program the rules reject is accepted; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
 
 With `import iota "pkg/qq"` (qq declaring `const K = 7` and `var Arr [5]int8`), `const ( A = iota.K; B = len(iota.Arr)
