@@ -570,6 +570,11 @@ format).  Open: confirm on the next completed unit and conformance runs, then cl
 conformance test's 5-8 s is nearly all the outer bni loading cmd/bni; one outer bni running many tests would remove
 that cost, where more shards only spread it: plan-int-int-fork-server.md (user, 2026-12-07: "3: yes" to writing up
 the design and its cost; awaiting a decision).
+CI 2026-12-07 (unit run 47901477729 at c2caf6d51, conformance 47889657808 at f50034f7b, the first completed runs
+with both changes): every lane inside its cap -- conformance int-int's slowest of 24 shards 52.3 min of 60 (the
+estimate was ~47), unit int-int's slowest of 12 52.4 of 60 (40-44 in the five runs before), builder-comp-comp-int's
+slowest 24.9 of 30.  Both int-int lanes keep ~8 min of room.  Open: the fork-server plan's decision, which would
+remove the outer bni's load from each test; then close this entry.
 
 ### conformance 483_any_no_method_call is red on main: its `.error` wants "cannot", the message is now "undefined: something" — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session; the fix is in work-7's self-drive batch, not landed yet) (found 2026-12-07, work-7, validating the batch; broken by work-7's own binate `b0b623fd4`)
 
