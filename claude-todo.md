@@ -559,13 +559,6 @@ estimate was ~47), unit int-int's slowest of 12 52.4 of 60 (40-44 in the five ru
 slowest 24.9 of 30.  Both int-int lanes keep ~8 min of room.  Open: the fork-server plan's decision, which would
 remove the outer bni's load from each test; then close this entry.
 
-### conformance 483_any_no_method_call is red on main: its `.error` wants "cannot", the message is now "undefined: something" — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session; the fix is in work-7's self-drive batch, not landed yet) (found 2026-12-07, work-7, validating the batch; broken by work-7's own binate `b0b623fd4`)
-
-`av.something()` on `av *any` is "undefined: something" since binate `b0b623fd4` made a method missing on an
-interface value undefined, as on a struct; 483's `.error` (`cannot`) and its comment still describe "cannot
-access" / "cannot call".  That commit's validation ran conformance filtered by name, and 483's name has no
-`err_`.  Fix: the `.error` and the comment name "undefined: something".
-
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
 - **pkg/binate/format's tests: confirm the lanes no longer time out on the package** -- 🟡 IN PROGRESS (claimed
@@ -705,18 +698,6 @@ struct { b *Box[R]; q *([sizeof(Box[R])]int8) }`, with `type R struct { p P }` a
 [sizeof(T)]int8` -- R's layout needs only that f is a pointer, but f's type needs its length.  With Box[R] in a field
 beside a function-value form, the checker panics (the MAJOR entry "The checker panics on a field's function-value
 type whose result's length calls a generic function's instance").
-
-### An imported generic impl's instance error loses its instance when two packages form the instance — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: an error without its "(in the impl for …, instantiated at …)" context; found 2026-11-11, temp-5, review of the repeated-interface check; reproduced with a compiler built from binate `d172aa052`; pre-existing)
-
-With `impl *Wrap[K] : Sized[K]` in a `.bni` (Sized's method `Put(x [sizeof(T)]uint8)`, Wrap's `Put(x [sizeof(K) +
-6]uint8)`), and both main and an imported package `pkg/b` naming `plib.Wrap[int16]`, the check prints
-"pkg/plib.bni:11:1: type Wrap[int16] does not implement Sized[int16] (method `Put` has wrong signature)" once,
-without "(in the impl for Wrap[int16], instantiated at ...)"; with one importer the context is there (conformance
-spec/12-generics 095_err_generic_impl_instance_imported).  The same holds for the new repeated-interface error.
-Cause unknown -- likely the second package's instance check finds the error already reported (deduplicated by
-position and text) and the naming is dropped or never attached.  Fix: keep the context when an instance's error
-repeats one another package's check reported.  Test: conformance 1745_err_generic_impl_instance_two_importers
-(xfail.all; binate `928f6784b`).
 
 ### A generic alias of a struct type that takes the size of a type being collected is a false cycle — 🔴 OPEN, waits on a decision (back-burnered 2026-12-07, work-7 self-drive) (a valid program rejected; found 2026-10-28, work-7, review of the abstract-declaration wait; reproduced on main; pre-existing)
 
@@ -950,45 +931,6 @@ unnoticed.  Locally that mode now passes the 805-test call/aggregate subset at -
 failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short" at -O2 …"), which needs its own
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
-
-### Checker: an imported generic's bare name is "undefined": `var g *gl.G` for a generic interface or type of gl — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (wrong diagnostic; found 2026-12-01, work-6, while binding generic interfaces' names; pre-existing, the same with a bnc built before it, from main as of binate `16ad4625b` with `51cab2fb3`'s fix)
-
-- Symptom: with a package `pkg/gl` whose .bni declares `interface G[T any] { Get() T }` and `type Box[T any]
-  struct { v T }`, an importer's `var g *gl.G` and `var b gl.Box` report "undefined: G" and "undefined: Box",
-  though gl declares both; inside gl a bare `Box` reports "generic type used without type arguments" (and a bare
-  `G` likewise once a generic interface binds its name in a file).  A bare use in gl.bni, when an
-  importer loads it, is reported twice at one position: "undefined: Box" from the importer's load and "generic
-  type used without type arguments" from gl's own check.
-- Cause: buildScopeFromFile's first pass (check/bni_scope.bn) stashes a .bni's generic types and interfaces without
-  binding their names, neither in the importer's view of the package nor in the .bni's own scope while it is
-  loaded; an expose defines a marker for each exposed generic (makeGenericMarker, bni_scope_expose.bn).
-- Fix: define such a marker for each generic of the .bni in both scopes, so a bare use reports the generic used
-  without type arguments (by its kind: the marker's message today says "generic type" for an interface too);
-  check that the lookups of a package's members pass over the markers as they do an expose's.  Tests: check
-  unit tests for both kinds, qualified and in the .bni, and a conformance error test.
-
-### Checker: a generic alias whose target grows without bound reports "nested too deeply" at its target's declaration too: `type Q[T any] = Box[*Q[*T]]` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (a misplaced duplicate diagnostic; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
-
-- Symptom: with `type Box[T any] struct { v T }`, `type Q[T any] = Box[*Q[*T]]` reports "generic instantiation
-  nested too deeply (cyclic or unbounded type argument?)" at Q (7:1) and at Box's declaration (3:1), though Box
-  is valid on its own; an interface alias (`interface R[T any] = G[*R[*T]]`) does the same at G.
-- Cause: unknown -- needs investigation.  The nesting bound is reached while Box's instances are built, and
-  errBuildNestedTooDeeply reports at the declaration of the generic being built.
-- Fix: report it once, at the alias -- perhaps the infinite-family analysis (expansionBlocked) should find an
-  alias naming itself with growing arguments, as it does a generic type's fields ("name instances with
-  ever-growing type arguments").  Tests: check unit tests for both alias kinds.
-
-### REPL: two shadowed versions of a generic's instances read alike in one diagnostic — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN MINOR (found 2026-11-30, work-6, review of plan-repl-type-shadowing.md 8-4d-1; since binate 8cb1b5b0c)
-
-- **Symptom**: after `type C[T any] struct { a T }`, `var o1 C[int]`, `type C[T any] struct { b T }`, `var o2
-  C[int]`, `type C[T any] struct { c T }`, the assignment `o2 = o1` reports `cannot assign C[int] (shadowed) to
-  C[int] (shadowed)`; the decision of 2026-11-28 (plan-repl-type-shadowing.md, "Number versions") numbers two
-  shadowed versions that would read alike, `T (shadowed #1)` / `T (shadowed #2)`.  The same across kinds (8-4d).
-- **Cause**: an instance of a shadowed generic displays as `C[int] (shadowed)` (types/repl_names.bn
-  writeInstanceName) with no version: an instance has no ReplVersion of its own, its generic's placeholder has.
-- **Fix**: give an instance of a session generic its generic's version (the placeholder's ReplVersion, numbered 1
-  when it is first shadowed, as shadowSessionType does), and write ` #k` after "shadowed" when
-  ReplVersionedTypeName writes it.
 
 ### The conformance runner has no compile-size / compile-memory guard — one pathological test can exhaust the machine — 🔴 OPEN (split out of the 1301 whole-array-load entry, 2026-09-28, work-1; user: "yes, keep the 1301 suggestion as its own todo")
 
@@ -1559,19 +1501,6 @@ the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `ty
 flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
 batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
 
-### REPL: a by-value use of a forward-declared type is rejected as opaque while its definition is parked, instead of waiting for it — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a declaration rejected that would check once the parked definition resolves, with a misleading message; found 2026-12-03, work-7, probing the forward-type use recording; on main at binate `7a9782ba5`)
-
-At the prompt: `type F`; `type F struct { u U }` ("type F parked (pending: U)"); `var v F` and `func k(x F) int {
-return 2 }` are each rejected, "cannot use an opaque type by value (its layout is not available here; hold it via *T
-or @T)"; `type U int` ("type F resolved").  Without the `type F` line, `var v F` parks ("variable v parked (pending:
-F)") and resolves with F.  F is not opaque: its definition is parked, and a declaration needing it would check once
-it resolves.  But F is bound (forward-declared), so the declaration misses nothing, and a use of a forward-declared
-type waits for nothing (so that a pointer `*F` does not wait for the definition): the by-value use is checked
-against the forward type and rejected.  Fix: a use that needs the layout of a session type with no definition
-yet, while a parked declaration defines it, waits for that declaration (it misses the type, as a use of a type
-whose only declaration is parked does); a use through a pointer still waits for nothing.  Test: a check unit test
-beside TestPendingUseOfForwardTypeDoesNotWait, and an e2e/repl.sh case.
-
 ### REPL: the wait for a forward-declared type's parked definition is too wide for an instance argument and too narrow for an instance body — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-7, review of the self-drive batch's by-value wait; by reading, not run in a REPL)
 
 The by-value wait (awaitsParkedDefinition, asked by embedsOpaqueStep: `var v F` waits while `type F struct { u U
@@ -1690,28 +1619,6 @@ So does a function's result (found 2026-12-07, temp-5, a review of the len head 
 `.bni`, `func F() [C]int8` with `const C = len(F())` is "array length must be a constant integer" at F's result and
 "constant definition cycle involving `C`", where the `.bn` reports the cycle alone.
 
-### A generic interface's duplicate parent is reported for each instance as well as at its declaration — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a repeated diagnostic; found 2026-12-07, work-7, a review of the interface method-clash change; on main before it too)
-
-With `interface PG[U any] { Get() U }`, `interface V[T any] : PG[T], PG[T] {}`, `var a *V[int]` and `var b
-*V[bool]` report "duplicate parent interface" three times at the second parent, naming `PG[T]`, `PG[int]` and
-`PG[bool]`: resolveInterfaceParents (check/check_iface_extends.bn) names the parent by ifaceShownName(p), the
-instance's, so an instance's report is not the generic's and neither drops it.  The extension-cycle errors there
-name a parent the same way.  Fix: name the parent as written (TypeExprLabel of the clause's type expression),
-which is the same in the generic and in every instance's copy of its declaration, so an instance's report is the
-generic's (contextualizeInstanceErrors when the generic's check comes first, addCoveringError when it comes after,
-as the method-clash report does), and a duplicate only some instances make (`interface V[T, U any] : PG[T],
-PG[U] {}` as `V[int, int]`) is named by its instance context.  Test: the program above, one error naming `PG[T]`,
-and the two-parameter form, one error naming `V[int, int]` in its context.
-
-### A generic head with two type arguments and an undefined qualifier is reported as no generic head — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a misleading diagnostic, and the REPL does not wait; found 2026-12-07, work-7, a review of the generic head qualifier change; on main before it too)
-
-`var g = nosuch.Bx[int, bool].get` reports only "generic instantiation requires a generic function head": the
-selector's qualifier `nosuch` is never reported, where `nosuch.Bx[int].get` reports "undefined: nosuch", and at
-the REPL the declaration fails where it would wait for `nosuch`.  The two-argument form is read as an
-instantiation of a function, whose head is checked for being a generic function before its qualifier is
-resolved.  Fix: resolve the head's qualifier first, reporting it (or waiting for it at the prompt) as the
-one-argument form does.  Test: the declaration, one error "undefined: nosuch", in a file and at the prompt.
-
 ### A generic interface's instance built for another's method signature takes that one for a cycle: a valid program rejected — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a valid program rejected; found 2026-12-07, work-7, a review of the generic interface duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
 
 With `interface V[T any] { M() *B[T] }`, `interface B[T any] : V[T] { N() int }` and `var x *V[int]`, bnc reports
@@ -1724,15 +1631,6 @@ parent edge as a cycle (resolveInterfaceParents, check_iface_extends.bn).  Fix: 
 populated, for the cycle check, only while its own parents are resolved.  Test: the program above as a check unit
 test, and in the other order (`var y *B[int]` first).
 
-### A method expression on a generic type with the wrong number of type arguments is reported twice: `Bx[int, bool].get` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a duplicate diagnostic; found 2026-12-07, work-7, review of the two-argument generic head change; pre-existing: a bnc built from binate main `c2caf6d51`)
-
-With `type Bx[T any] struct { a T }` and `func (b Bx[T]) get() T`, `_ = Bx[int, bool].get` reports "wrong number of
-type arguments to generic type" and "generic instantiation requires a generic function head", both at the head.
-checkSelectorExpr (check/check_expr_access.bn) resolves a generic struct instance's head with typeArgFromExpr,
-which reports the arity, and on an error type falls through to the field path, which checks the head again as an
-index (checkInstantiateOrIndex).  Fix: return the error type once the head's type is one.  Test: a check unit
-test, one error for the form above and for a qualified head.
-
 ### Two instances' reports of one interface method conflict, merged, lose their instance context — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-4, a review of the interface-instance cycle fix; pre-existing, main the same through the collection-time queue)
 
 With `interface V[T any] { M() @B[T]; f() [sizeof(T)]uint8 }`, `interface B[T any] : V[T] { f() [8]uint8 }` and both
@@ -1744,15 +1642,6 @@ made at once, keeps its context.  Main does the same with `var gx *B[int32]` and
 (the collection-time queue, runDeferredIfaceConflicts).  Cause not traced.  Fix: keep both instances' contexts in the
 merged report, as nameReportedError (check/check_instance_naming.bn) adds a second context.  Test: a check unit test
 of both shapes.
-
-### A generic method's signature error names its instance twice: `(in G2[int8, int32], instantiated at …; in G2[int8, int32].n, instantiated at …)` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a cluttered diagnostic; found 2026-12-07, work-7, review of the duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
-
-With `type G2[S any, U any] struct { s S }`, `var g G2[int8, int32]` and `func (g *G2[S, U]) n(a *([sizeof(U) -
-5]uint8)) int`, bnc reports "array length is too large (in G2[int8, int32], instantiated at k05.bn:6:9; in G2[int8,
-int32].n, instantiated at k05.bn:6:9)": the instance's build and its method's check each find the length, and
-nameReportedError (check/check_instance_naming.bn) merges the second into the first by adding its context.  Both
-contexts name one instance at one site.  Fix: name the method's check only when the instance's build has not
-already named that instance at that site -- or decide that the two contexts are wanted.  Test: a check unit test.
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
@@ -3573,16 +3462,6 @@ The len head chain change reaches it in one more form, which reported the cycle 
 `const K = len(C{}) + len(C{}[0])` in a `.bni` (the head of `len(C{})` no longer resolves A in full).  Cause:
 typeBeingBuilt (check_layout_not_built.bn), which the index check asks (valueTypeNotBuilt), knows a batch's types
 being collected and instances being built, not a `.bni`'s types being resolved (BniBuild.TypesResolving).
-
-### An instance of a cyclic generic type is "an opaque type by value" after its cycle is reported — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch); was 🔴 OPEN (minor: a misleading extra diagnostic for an invalid program; found 2026-12-07, temp-5, testing the len head chain change; the same with a bnc built before it)
-
-`type GA[E any] GA[E]` with `var V GA[int]` reports "cyclic type definition involving `GA`" and then, at V, "cannot use
-an opaque type by value (its layout is not available here; hold it via *T or @T)"; `const K = len(GA[int]{})` adds it
-too, after "len argument must be slice or array" (a `.bni` reports only the cycle).  GA is not opaque: its
-definition is cyclic, already reported.
-Likely the cyclic instance is left with no underlying type, which the by-value check takes for an opaque type, not
-traced.  Fix: give the instance of a cyclic generic the error type (as a cyclic named type is broken at detection,
-errCyclicType), so later uses report nothing more; test with both programs.
 
 ### A named type over the error type still cascades: a conversion, an untyped constant assigned to it, arithmetic, a method call — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-7, review of the cyclic-type change; pre-existing)
 
