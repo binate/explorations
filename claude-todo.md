@@ -1301,6 +1301,10 @@ clang says "invalid specifier '@PLT'".  With the object format unknown (a librar
 immediate a difference made (ExprResult.FromDiff) where a number is read, `:lo12:` and the ELF `:` specifiers on
 Mach-O, `@PLT` on Mach-O -- probed against clang on both formats.  Probes (session scratch, not durable): the review's
 rev_b12/c*.txt.
+Also on Mach-O, a memory offset whose difference crosses atoms (`l1: nop` / `nop` / `l2: nop` / `ldr x1, [x0, #(l2 -
+l1)]`, l1 and l2 not `L` temporaries) folds to a number, where clang keeps the fixup and errors "unknown AArch64 fixup
+kind!" (cause not traced; the same in bnas before this batch).  The reverse, seen in the same probes: clang takes
+`bl foo@GOT` (ELF and Mach-O, a plain call against foo), where bnas rejects "unsupported symbol specifier".
 
 ### asm aarch64: a memory offset of a `.` or label difference differs from clang — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-30, temp-5, review of the `.@PAGEOFF` memory-offset change; pre-existing for the `#` spellings)
 
