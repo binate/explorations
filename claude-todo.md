@@ -4018,6 +4018,14 @@ arguments at the call's column, and each chain inside renders its operands again
 render cache, keyed by column, misses, and each level renders its subtree again: about d^2 times the nest's
 size.  A fix reworks how renderings are keyed (what a rendering at one column can tell about another).
 
+### bnfmt moves a line comment after a trailing block comment that spans lines to the next declaration — 🔴 OPEN 🟢 LOW (found 2026-12-08, temp-4, a review of the leading comment-run change; main the same)
+
+`var x int = 1 /* a` / `   a2 */ // c` / `var y int = 2` prints `var x int = 1 /* a` / `   a2 */`, a blank line,
+`// c` / `var y int = 2`: the line comment that ended x's line goes on to y's, where it reads as y's doc comment,
+after a blank line the source does not have.  In a statement (`x := 1 /* a` … `a2 */ // c` in a block) it goes to a
+line of its own with no blank line.  Formatting the output again keeps it.  Cause not looked at yet.  The comment
+should stay where the source put it, after the block comment on its last line.
+
 ### bnfmt formats some comments in lists differently a second time: a nested list's closing comment, and a comment in an empty `()` before results that span lines — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
 
 - A list nested in a list, its outer closing comment after a trailing comma: inside ten nested `if x {` blocks, `var v
