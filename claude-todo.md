@@ -3384,7 +3384,7 @@ checkConstDeclAtIota, checkBareGroupMember, defineBniGroupMember); say so in dec
 also unspecified: a group's first spec with no expression (`const ( A; B )`) is `iota` itself in the checker
 (checkConstDeclAtIota), and section 9.1 does not say so.
 
-### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type T struct { a [len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, is "cyclic type definition
 involving `T`" at sizeof's operand, and so is `alignof(T)`, or an interface value's method (`iv.M(...)`) in f's
