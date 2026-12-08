@@ -782,6 +782,31 @@ then check what the constant's own check does with the call on the placeholder (
 and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
 test (the main package's generic and an imported one).
 
+### A bare constant-group member repeating a `len` head on a generic instance's method, first read inside that instance's build, panics IR-gen — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing: every bnc built in temp-5 since 2026-12-06 (bnc-0.0.18-pre1) panics, while bnc-0.0.17 compiles it)
+
+With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` declared in main, `var
+bw Box[X]`, `type X struct { b [K2]uint8 }` and `const ( K = 16 + len(bw.H(0)); K2 )`, with `func main() {
+fmt.Println(K2) }`, bnc panics: "internal error: IR-gen has no type for the checker's <error> (compiler bug)".  It
+should print 19 (K = K2 = 19); bnc-0.0.17 prints it.  With Box imported as `q.Box` the program is rejected
+("cyclic type definition involving `Box`") until that fix, which takes the head from the generic's method entry,
+and panics the same way with it.  With X reading the explicit member K (`K = 16 + len(bw.H(0)) + iota` after `K0 =
+iota`, K2 bare) it compiles (K is 20), and so does a non-generic receiver type (`type T struct { b [K2]uint8 }` with
+a method H; 19).  So the bare member K2's repeated initializer, first read inside bw's instance build (the field's
+`sizeof(X)` needs X, whose length is K2), is where it goes wrong -- probably K2 left with an error type and nothing
+reported; not traced.  Tests: the forms above, as a conformance test (main's generic and an imported one) and a
+check unit test that K2 is 19.
+
+### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
+
+With `type Box[U any, V any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U, V]) H(x int) [sizeof(V) - 100]int`
+declared in main, `var bw Box[X, int64]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))`, the
+first error is "array length is too large" at H's result length, with no "(in Box[X, int64].H, instantiated at
+…)"; the second, at the array in H's body, has it.  With Box imported as `q.Box` (and that fix) the first report is
+in q's `.bni`, and reads as an error of pkg/q's generic.  The head resolves the method's result for the instance
+(instanceMethodResult, check_var_head.bn, and the imported generic's counterpart from that fix) without naming the
+instance, as copyGenericMethod does (pushInstanceNaming, check_instance_naming.bn).  Fix: name the instance there
+too.  Tests: the forms above, the error naming `Box[X, int64].H`.
+
 ### A member an instance does not have, selected inside that instance's own build, is a "cyclic type definition", not "undefined" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` (in main, or imported as `q.Box`), `var bw Box[X]`, `type X
