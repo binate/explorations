@@ -3719,13 +3719,38 @@ type", which changes the collection's side of the index and slice checks (`a[0]`
 landed: overErrType at the index-operand guards and at `unsafe_index`'s collection guard (`isErrType(collType)`),
 with cases in check_cascade_test.bn's TestCheckTypeOverMistakeOneError.
 
-### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
+### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
 `func G[T Nope](x T) { x.M(); var f = x.M; _ = f }` reports "undefined: Nope" at the constraint and then "undefined: M"
 at each selection: the constraint resolves to the error type, and the member lookup through the type parameter's
 constraint finds no M.  Fix: a type parameter whose constraint is the error type (or a type over it, overErrType) has
 every member -- a selection on its value is the error type, reporting nothing more -- with a unit test of a call and a
 method value.
+
+A fix (not landed) resolved such a constraint to the error type (resolveTypeParamConstraint), made a selection on the
+parameter's value the error type (checkSelectorExpr), let the parameter satisfy any constraint
+(typeSatisfiesConstraintIn), skipped its instances' bodies as a generic's whose body check failed (BodyErrs), and kept
+the errors of `x.f = 1`, `&x.f` and `x.f++`.  Its second review found:
+- Letting the parameter satisfy any constraint moves "does not satisfy" out of the declaration into every instance
+  where the generic instantiates another with it -- a signature (`func G[T Nope](h *Holder[T])` with `type Holder[U
+  Getter] struct { u U }`), a struct field, a generic interface's method, an alias target, an impl: `G[int]` reports
+  "type argument int does not satisfy constraint Getter (in G[int], ...)" once per instance, where bnc-0.0.17
+  reports one error at the declaration.
+- Skipping the instances' bodies hides an error only an instance shows (`var b [sizeof(U)]uint8 = a` beside a second,
+  valid parameter U), as BodyErrs does for a generic whose body has an error; the program is still rejected.
+- A constraint that mentions the error type without being it (`[T Eq[Nope]]`) is not judged (constraintJudged), but
+  its instances' bodies are checked: `x.Same(x)` gives "cannot access field on this type (in G[int], ...)".
+- A selection typed the error type hides uses no constraint makes valid: `var n int = x.M`, `x.M[0]`, `x.M + 1`, `if
+  x.M {}`, `x.M() = 1` (a selection on a type parameter's value is a method value or nothing).
+- The selection guard looks through named types (selectorFieldBase), but a constraint's methods are reached through T
+  or an unnamed pointer to it alone: `p.M()` with `p PT[T]` (`type PT[U any] *U`) reports nothing more.
+- `x._ = 1` reports "`_` cannot be selected" and then "cannot assign to a non-addressable value".
+Decision needed -- what an instance of a generic over a mistaken constraint reports: (a) nothing of its own (body,
+signature, structure, impls: the BodyErrs policy, extended), hiding errors only an instance shows while the mistake
+stands -- recommended: one mistake, one error; (b) only what does not come from a mistaken parameter's argument, which
+needs each instantiation traced to the parameters it is formed from; (c) the parameter not taken as satisfying any
+constraint, so its "does not satisfy" errors stay at the declaration (one per use there), and only selections and
+instance bodies are quiet.
 
 ### A type argument that does not satisfy its constraint cascades into the instance's body: "cannot access field on this type (in G[int], ...)" — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the type-parameter-over-a-mistaken-constraint change; pre-existing)
 
@@ -3746,9 +3771,10 @@ the error type, and it is no array.  With the len head chain change a recursive 
 the error type too (it was void), and gets the same extra error.  Fix: an alias whose target is the error type is the
 error type -- bound to it (collectTypeDecl), or seen through by isErrType; a unit test with both programs.
 
-The same in a constraint (found 2026-12-07, work-6, a review's probe): `type A = Nope` and `func G[T A]` add
-"constraint must be `any` or an interface name" after "undefined: Nope" -- resolveTypeParamConstraint takes only the
-error type itself as a mistake already reported (isErrType), not an alias of it.
+The same in a constraint and in assignments (found 2026-12-07, work-6, reviews' probes): with `type A = Nope`, `func
+G[T A]` adds "constraint must be `any` or an interface name" after "undefined: Nope", and with `type Q int` and `a A`,
+`var q Q = a`, `var n int = a` and `var b A = n` each add "cannot assign" -- A could be Q or int itself (the batch's
+undecidedBeside, check_cascade.bn, decides it as it does a named type over a mistake).
 
 ### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
