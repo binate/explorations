@@ -90,6 +90,20 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A declared `iota` read by a non-grouped constant computed through a float is replaced by 0 in IR-gen -- silent wrong value on native, a clang error on LLVM — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-07, work-7, a review of the grouped `iota` false-cycle fix; pre-existing)
+
+`const iota = 2.5` and `const G = 2.0 * iota`, then `testing.Println(G)`: the native backend prints 0.000000, where
+5 is right, and on LLVM clang rejects the IR (`'%v4' defined with type 'i64' but expected 'double'`); the same
+with the name `jota` prints 5.  Reproduced with a bnc of binate main `dd1eaac17`.  IR-gen stashes a constant
+computed through a float to re-lower at each read (constFromInitializer -> stashConstExpr, irgen
+gen_const_fold.bn), and stashConstExpr runs substituteIota, which replaces every identifier named `iota` by the
+literal iota value -- 0 for a constant outside a group, whose `iota` is never the index (spec decl.const.iota; the
+checker looks it up, and constval reads it as the index only in a group).  The grouped-`iota` false-cycle fix
+makes more programs reach it: `const ( F = 1.5 * cast(float64, iota); iota; H )` with `const G = 2.0 * iota`
+now checks, and G is 0 where 3 is right.  Fix: substitute only for a group member (constFromInitializer's
+inGroup); a conformance test of both programs.  work-1's in-progress iota-hiding change names gen_const_fold.bn's
+match of the name too (for a declaration inside a member's function literal), so the two meet there.
+
 ### A generic built while a grouped const spec is checked reads the spec's `iota`: a declared `iota` in the generic is silently the member's index — 🔴 OPEN (MAJOR: silent wrong code; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing, a bnc from an earlier main alike)
 
 `const iota = 3`, `type G[T any] struct { a [iota]T; tail T }`, `func (g *G[T]) Fill(v T) { for i := 0; i < iota; i++
