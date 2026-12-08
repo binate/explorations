@@ -2610,21 +2610,6 @@ would run the wrong function.  Whether one can reach it (e.g. an interface value
 released by bytecode here) is not checked.  Fix: check the VM word, and call another VM's handle through its
 `vtable.call`.
 
-### Wide-call follow-ups: seven-word spill tests, ABI doc 03 and spec §19.5 — 🟡 IN PROGRESS (claimed 2026-12-08, work-3; user: "take on 1-3 in a batch")
-
-Compiled code's function-value and interface calls of more than seven words go through call_packed (binate
-`02831cba9`, see claude-todo-done.md "Compiled code can call a bytecode function value of at most seven argument
-words").  Remaining (item 1 of the batch, the narrow-argument MAJOR, is work-6's):
-- Tests written for the native call site's stack arguments of a wide function-value or interface call now take
-  the call_packed path and no longer reach that code: 1178, 895, 901, 931, 1652, 1259, 894, 718,
-  regressions/iface-method-many-args.  The code stays live for calls of up to seven words that spill (x86-64
-  words 6-7, arm32 words 4-7, aarch64 the last word of a call with a result buffer).  Add seven-word versions
-  that spill there; the wide ones stay, as coverage of the packed path.
-- Docs: ABI doc 03 §3.1 (a caller of more than seven words uses call_packed), §3.4 (the vtable is {dtor, call,
-  call_packed}), §3.5 (TrampolinePacked, call_packed both ways, no seven-slot cap; the `_call_shim_*` bank
-  description is stale); spec §19.5's tracked defect "a cap on the argument count of a cross-mode
-  function-value call".
-
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
 Only a raw slice of raw interface values passed directly as an argument (a `...*any` / `...*I` pack or spread) has its

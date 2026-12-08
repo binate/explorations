@@ -1,3 +1,28 @@
+### Wide-call follow-ups: seven-word spill tests, ABI doc 03 and spec §19.5 — DONE (binate `cb39e253f`, docs `a2f31f3`, 2026-12-08, work-3; user: "take on 1-3 in a batch")
+
+Compiled code's function-value and interface calls of more than seven words go through call_packed (binate
+`02831cba9`, see claude-todo-done.md "Compiled code can call a bytecode function value of at most seven argument
+words").  Remaining (item 1 of the batch, the narrow-argument MAJOR, is work-6's):
+- Tests written for the native call site's stack arguments of a wide function-value or interface call now take
+  the call_packed path and no longer reach that code: 1178, 895, 901, 931, 1652, 1259, 894, 718,
+  regressions/iface-method-many-args.  The code stays live for calls of up to seven words that spill (x86-64
+  words 6-7, arm32 words 4-7, aarch64 the last word of a call with a result buffer).  Add seven-word versions
+  that spill there; the wide ones stay, as coverage of the packed path.
+- Docs: ABI doc 03 §3.1 (a caller of more than seven words uses call_packed), §3.4 (the vtable is {dtor, call,
+  call_packed}), §3.5 (TrampolinePacked, call_packed both ways, no seven-slot cap; the `_call_shim_*` bank
+  description is stale); spec §19.5's tracked defect "a cap on the argument count of a cross-mode
+  function-value call".
+
+Done: binate `cb39e253f` adds to each of 1178, 895, 901, 931, 1652, 1259 and
+regressions/iface-method-many-args a call of seven words or fewer that spills at the call site (seen in the native
+disassembly on aarch64, x86-64 and arm32), beside its wide call, now the packed path's coverage.  894 and 718 needed
+none: 718 pins the shim's side, which the packed shim reaches; 901's new case covers 894's.  A seven-word call puts at
+most one word on aarch64's stack, so the macOS natural-size packing 895 / 901 pinned reaches only the packed shim
+now.  docs `a2f31f3`: ABI doc 03 §3.1 / §3.4 / §3.5 (call_packed past seven slots, the three-word vtable, the
+packed entry and TrampolinePacked; the seven-slot limit and the unenforced 64-byte result-image note dropped) and
+spec §19.5 (the one cap left: a bytecode call of a compiled interface method carries at most 63 argument slots,
+the VM's 64-word dispatch buffer).
+
 ### Compiled code can call a bytecode function value of at most seven argument words — DONE (binate `02831cba9`, 2026-12-08, work-3; DECIDED 2026-12-07 (user: "(d) seems fine"), after (a) turned out wrong on macOS arm64: (d)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
 
 The trampolines a compiled caller reaches through a VM function value's call slot (TrampolineScalar /
