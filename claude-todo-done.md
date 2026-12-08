@@ -1,3 +1,43 @@
+### Compiled code can call a bytecode function value of at most seven argument words — DONE (binate `02831cba9`, 2026-12-08, work-3; DECIDED 2026-12-07 (user: "(d) seems fine"), after (a) turned out wrong on macOS arm64: (d)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
+
+The trampolines a compiled caller reaches through a VM function value's call slot (TrampolineScalar /
+TrampolineScalar64 / TrampolineAggregate, pkg/binate/vm/vm_trampoline.bn) take `data, a0 .. a6`.  A callee whose
+user arguments take more words stops the program (closureArgv's vmPanic, the fix of the MAJOR "compiled code
+calling a bytecode function value silently drops every argument word past the seventh") instead of running with
+zeroes for the rest.  So a bytecode function of eight int arguments, or of four int64 arguments on a 32-bit host,
+cannot be called from compiled code at all.  The other direction, a VM caller of an extern, carries up to 64 slots
+(the cross-mode dispatch buffer).  Options:
+
+- (a) **Wide variants (recommended):** three more trampolines carrying up to 63 user words, which ensureHandle
+  (vm_funcvalue_handle.bn) selects for a callee of more than seven, so narrow callees keep the 7-word ones.  Each
+  reads the caller's stack-passed words per the ABI, as the narrow ones already read a3 .. a6 on arm32 and a5, a6
+  on x86-64; about 150 lines of parameter plumbing, and the limit becomes 63, loud past it.
+- (b) **Per-architecture assembly entries** handing the Binate side the register-save and stack-argument areas:
+  no limit, but pkg/binate/vm also runs as bytecode (the int-int lanes), where no assembly runs, so the nested VM
+  would keep the 7-word trampolines.
+- (c) Keep the 7-word limit, loud.
+
+Decided 2026-12-07: (d).  The user first chose (a) ("(a) sounds fine"); reading the code then showed (a) reads
+wrong values on macOS arm64: from the eighth argument word on, arguments go on the stack, and Apple's ABI packs a
+narrow one (int32, int8, bool, float32, which keep their narrow type in the function-value calling convention) at
+its natural size, so two int32s share one 8-byte word (clang probe, 2026-12-07), where a trampoline of `int`
+parameters reads 8-byte slots.  (d), chosen instead (user: "(d) seems fine"): compiled code calling a function value
+whose arguments take more than seven words calls its call_packed slot with the words packed in an array on its
+stack, `(data, args, count, retbuf)` -- TrampolinePacked for a bytecode function, the packed shim `__shimP` for a
+compiled one (the slot every interpreted call of a compiled function value already uses, any width).  No limit, no
+stack decoding; a compiled call of a compiled function value that wide stores the words and the packed shim loads
+them back.
+
+Fixed (binate `02831cba9`): iropt.PackWideCalls, run by the LLVM backend (EmitModule) and the native backends
+(native/common, per function, first), rewrites each OP_CALL_FUNC_VALUE and OP_CALL_IFACE_METHOD whose arguments
+take more than abi.CallSlotWords (7) words into a call of the callee's call_packed slot: the words in an array on
+the caller's stack (the VM's argument slots: an aggregate by a copy's address, a 64-bit scalar on 32-bit as two
+words, a signed narrow integer sign-extended), passing data and seven words (array, count, retbuf or 0, four
+zeros: the packed shim's defined shape).  The VM does not run it.  Interface methods of a bytecode impl had the
+same limit and are covered.  Tests: iropt and abi unit tests, conformance 1800 (compiled to compiled, every
+mode), e2e/xmfuncvalue.sh (compiled to bytecode, every argument and result shape, interface methods included).
+The follow-ups (seven-word spill tests, ABI doc and spec) stay open in claude-todo.md.
+
 ### A `len` head inside an imported generic is typed by the importing package's function of the same name: a compiler panic — DONE (binate `dd9667a18`, 2026-12-08, temp-5, self-drive batch); was 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-06, temp-5, review of the instance-derivation head change; reproduced with a compiler built from binate main `a4839eb61`; pre-existing)
 
 Fixed by binate `dd9667a18` ("check: a declaration resolved on demand is its own package's code"); every form below,
