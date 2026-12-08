@@ -3285,6 +3285,18 @@ GOTOFF64, GOT64, PLTOFF64, GOTPLT64 or GOTPC64.  Fix: the operators and the diff
 as writes them, and the relocations in bnld as lld computes them, a static link of each tested.
 Probes: Apple clang 21 (x86_64-linux-gnu), GNU as 2.46.
 
+### bnas and bnld arm32: the PIC operators `(GOT)`, `(GOTOFF)`, `(GOT_PREL)` are rejected, and bnld has no arm32 GOT — 🔴 OPEN (found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
+
+clang takes `.word x(GOT)`, `.word x(GOTOFF)` and `.word x(GOT_PREL)` (R_ARM_GOT32, the slot's offset
+from the GOT; R_ARM_GOTOFF32, S + A - GOT; R_ARM_GOT_PREL, the slot relative to the field), the
+operands of arm32's PIC code (GCC's `-fPIC`); bnas rejects each ("unexpected token after the
+directive's operands").  bnld has no arm32 GOT slots and links none of these relocations (only
+R_ARM_BASE_PREL, the GOT's start relative to the field, from the `_GLOBAL_OFFSET_TABLE_` work).  The
+operators share the `(...)` syntax of the TLS series' stage 4 (plan-tls.md: `(TPOFF)`, `(GOTTPOFF)`,
+...), and the slots its stage 6 (initial-exec's arm32 GOT slots).  Fix: the operators in bnas, as
+clang writes them (GNU as's where clang has none), and bnld's arm32 GOT, a static link of each
+tested.  Probes: Apple clang 21 (armv7-linux-gnueabihf).
+
 ## bnld (self-hosted linker)
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
