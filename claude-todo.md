@@ -1451,13 +1451,28 @@ instruction is aligned to at least 4 -- as a deliberate difference from clang, w
 place code at an address that is not a multiple of 4.  **Fix:** make the assemble tests' cases full-layout goldens
 of bnas's layout, each noting the difference from clang.
 
-### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
+### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🔴 OPEN, NEEDS DECISION (work-7 self-drive batch 2, 2026-12-07: the reject is deliberate, see below) (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
 
 `nop; nop` assembles to two `nop`s with clang -target aarch64-linux-gnu and to one with arm64-apple-macos (the rest of
 the line a comment); bnas rejects the line on both ("unexpected character ';'").  The `;` separator change (binate
 `fb4b124f3`, in the done log) made `;` separate statements on arm32 and x86-64 and left AArch64 rejecting it.  Fix: on
 AArch64, `;` separates statements in an ELF object and starts a comment in a Mach-O one, probed against clang (with the
 object format unknown -- a library caller's -- as the format decides it), with parse unit tests of both.
+
+**Decision needed (work-7, 2026-12-07).**  The rejection is deliberate: the AArch64 text assembler's first version
+(binate `0df814a41`) listed `;` among the lines clang accepts that bnas rejects, "a comment on Mach-O but a statement
+separator on ELF (so the same line would mean different things per target)" (TestGoldenDeliberateRejects' doc, in
+asm/parse/aarch64_golden_test.bn).  What clang does, probed with `clang -x assembler` (no preprocessor): on ELF `;`
+separates statements (`nop;;nop`, `; nop`, `l: ; nop` as written), and inside a string, a character literal or a
+`/* */` it is text; on Mach-O it starts a plain line comment, with no `/*` or quote inside it counting (`nop ; /* x`
+then `nop` is two nops), as bnas reads x86-64's `#` and arm32's `@`.  (`clang foo.s` for an Apple target runs the C
+preprocessor first, `-x assembler-with-cpp`, so there a `/*` inside the comment does open a block comment; it does
+not for a Linux target.)  clang's own `-S` output for arm64 Darwin writes `;` comments on most lines (`_f: ; @f`,
+`mov w8, #59 ; =0x3b`), which bnas cannot assemble today.  Options: (a) match clang by object format -- a separator
+in ELF, a comment in Mach-O, an error naming the missing format when it is not known (a library caller that set
+none); about 40 lines in asm/parse/parse_comment.bn and parse.bn (ParseLine already re-reads a line whose `.arch`
+changes its comment rules) plus tests.  (b) Keep rejecting it, as the deliberate reject says, and close this entry.
+Recommendation: (a), for clang's own Darwin output.
 
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
