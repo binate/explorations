@@ -3667,7 +3667,7 @@ Likely the cyclic instance is left with no underlying type, which the by-value c
 traced.  Fix: give the instance of a cyclic generic the error type (as a cyclic named type is broken at detection,
 errCyclicType), so later uses report nothing more; test with both programs.
 
-### A named type over the error type still cascades: a conversion, an untyped constant assigned to it, arithmetic, a method call — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-7, review of the cyclic-type change; pre-existing)
+### A named type over the error type still cascades: a conversion, an untyped constant assigned to it, arithmetic, a method call — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-7, review of the cyclic-type change; pre-existing)
 
 `type E Nope` reports "undefined: Nope", and then, in `func f(a E, b E)`, `var e E = 5` is "cannot assign
 untyped int to E", `cast(E, 1)` and `cast(int, a)` "cast does not support this conversion", `a + b`
