@@ -1562,7 +1562,7 @@ miss (bodies drained before the declaration decides whether it parks, or a decla
 drain), then let the argument walk answer "may bring" for such a type without waiting; make (3) wait the same
 way.  Tests: REPL check tests of each form, beside TestPendingByValueUseOfForwardTypeWaits.
 
-### Spec: a function value's vtable has a third slot, `call_packed`, which the spec and the ABI document never mention — 🔴 OPEN (minor: a cross-mode ABI fact missing from the spec; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+### Spec: a function value's vtable has a third slot, `call_packed`, which the spec and the ABI document never mention — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor: a cross-mode ABI fact missing from the spec; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
 
 The function-value vtable is `{dtor, call, call_packed}` (types/layout_offsets.bn FuncValueVtableCallPackedIndex is 2).
 The bytecode VM calls a compiled function value through slot 2 (`call_packed`, the packed-argument entry), which every
