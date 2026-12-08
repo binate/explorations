@@ -223,7 +223,7 @@ Where the instance loses the dependency is not traced.  Fix: reject, as the othe
 prefers a carve-out for a pointer's target, accept the other spellings instead (a spec change).  Test: none yet; it
 pins the direction.
 
-### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch, resumed: user 2026-12-08, "fix the panic and resume the len-variable chain as a self-drive batch"; the attempt is on `archive/20261207-len-var-chain-backburnered`); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
+### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
 `type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
@@ -259,6 +259,30 @@ the tests pin the type (`var V S` with `type S [len(V)]int`: "cyclic type defini
 design: compute the chain in the framing defineVarOnDemand gives a head (enterDeclResolution, a demand frame,
 VarsHeadTyping), so a self-read takes the established branch and its waits; and a decision on which member a
 cycle through a variable and a type is named by when the chain closes it.
+
+Second attempt (2026-12-08, temp-5; not landed, on `archive/20261208-len-var-chain-framing`): the chain is resolved
+in the framing an on-demand definition gives (enterVarChain: enterPackageDecl, enterDeclResolution, a demand frame,
+V marked VarsResolving or VarsHeadTyping, its binding restored after), and a read of V inside its own chain (the
+set Following) is the ordinary read -- a placeholder, its cycle, or a wait.  The element forms above then compile
+whichever is declared first, but 11 check tests fail, nine of them on which declaration a real cycle is named by.
+Reading V's chain while V's own type is being resolved -- needed for `var V [3]J` declared before `type J =
+[len(V)]int8` -- re-enters whatever the chain reads, and the cycle is named by that: a variable typed `[K]int` with
+`const K = len(V)` gets K's constant cycle (TestVarTypeCycleThroughConst, which pins V's;
+TestConstValueReadingPlaceholderIsVarCycle gets L's, TestConstThroughInitializerIsVarCycle W's); `type J =
+[len(V)]int8` with `var V J` gets V's cycle (pinned: J's recursive alias); `type Arr[T any] [len(V)]T` with `var V
+[len(Arr[int]{})]int` gets Arr's (pinned: V's); a named type reading a variable of its own type fails
+TestLenOfTypeBeingBuiltIsItsCycle (V's cycle where the type's is pinned), TestDeclaredVarCycleNoBniMismatch and
+TestBniLenOfTypeBeingResolved; and `var A [len(B)]int` with `var B [len(A)]int` is not reported at A as
+TestBatchVarAndFuncCycles pins.  Two are not naming: `var f = func(a [len(f)]int) {}` gets "array length must be a
+constant integer" instead of f's cycle (TestVarTypeCycleFuncLitSignature), and `const K = 16 + len(V)` with `var V
+A`, `type A [3]T2`, `type T2 = [K]uint8` is still "cyclic type definition involving `A`" (K is 19; not traced --
+perhaps the walk's ahead read resolves A in full).  The base names these as it does, as read (not traced), because
+a variable with a declared type is typed during collection, before the constant, so the cycle closes at its
+placeholder.  Decision needed: may a cycle through a variable's chain be named by the declaration the chain
+re-enters (and the pinned tests change), or must the base's naming stay?  If it must, a candidate design: read V's
+chain only when none of the chain's own reads is being resolved (a constant resolving, an alias or named type being
+followed or collected, a variable being typed), and otherwise take the ordinary read, whose placeholder names the
+cycle as the base does.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
