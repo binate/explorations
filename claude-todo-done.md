@@ -1,3 +1,187 @@
+### bnfmt deletes or moves a comment in a nested builtin's type-argument list — DONE (binate `629be777c`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter deleting a comment; found 2026-12-07, temp-4, review of the builtin item-depth change; main the same)
+
+- `var vtop T = cast(V,` / `T{same(` / `cast(X[/* c2 */ C,` / `C], v), s)})`: main's bnfmt prints `cast(X[C,
+  C], v)`, deleting `/* c2 */`, and a second format keeps it deleted.
+- `var vtop T = cast(T, cast(U, cast(V[` / `C], cast(W[A /* c3 */], s))))`: main moves `/* c3 */` out of
+  `W[A]` to after `cast(W[A], s)`.
+- Building a builtin's operand items after raising listDepth (the fix for the builtins' d^3 time, not landed)
+  puts 622 of a review's 9,000 such probes right, but deletes the comment in 36 others: `var vtop T = cast(W[`
+  / `D], T{same(` / `cast(X[/* c2 */ C,` / `C], v), s)})` prints `cast(X[C, C], v)`.
+
+The comments of a builtin's type operand's type-argument list are claimed through the wrong list or skipped.
+Root cause not yet found.  The probes are in the session scratch (not durable); the shapes above reproduce.
+
+**Resolved (binate `629be777c`):** A kept type rendering read again makes again the claims its rendering made
+(print_typememo.bn), so the comment stays in the list where the source has it.
+
+### bnfmt drops the `;` between a statement ending in a string literal and one starting with one, which joins them — DONE (binate `c9aabee8e`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter changing what valid code means; found 2026-12-07, temp-4, review of the block-trial change; main the same; filed LOW, raised by the fix's review)
+
+`x = "aaa"; "bbb"()` formats to `x = "aaa"` / `"bbb"()` on two lines, and that parses as one statement,
+`x = "aaa" "bbb"()`: the parser joins a string literal to one on the next line, dropping the inserted semicolon
+(parse_primary.bn; an explicit `;` still ends the statement), so a second format indents `"bbb"()` as a
+continuation of `x = "aaa"`.  bnfmt must keep the `;` (or the line) there.  The spec does not say this either:
+its grammar has `string_literal { string_literal }` (PrimaryExpr) and §5.13 inserts a semicolon after a string
+literal at a newline, with no exception for a string literal on the next line, which the tree's code relies on
+(every multi-line string run in a test).
+
+Valid code is hit too, not only ill-typed code (the fix's review): `s = "x"; "abc"[0:g()]` formats to `s =
+"x"` / `"abc"[0:g()]`, which slices `"xabc"`, so a program that exits 1 exits 3 once formatted.
+
+**Resolved (binate `c9aabee8e`):** bnfmt writes a `;` after a statement whose last token is a string literal when the
+next statement starts with one (printStmtLines), so both shapes keep their two statements.  The spec's silence on the
+joining is an entry of its own (NEEDS DECISION).
+
+### bnfmt is slow on typed builtins nested deep: about depth^3, where calls nested alike are near-linear — DONE (binate `acb242aca`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-04, temp-4, review of the typed builtins' list layout)
+
+Since binate `1b6d3ed64` a builtin with a type operand prints its operands as list items (printBuiltinItems).
+Nested `cast(Tttttttt_i, …(vvvvvvvvvvvv))` takes 1.21 s 24 deep, 3.65 s 32 deep and 6.62 s 40 deep, where the same
+nesting of calls takes 0.08 s, 0.13 s and 0.24 s (and prints the same layout); `make_slice(Tt, gg(…, aa))` 18 deep
+0.59 s; `__c_call` with `cast` / `sizeof` arguments 14 deep 0.42 s against 0.07 s before.  Depths 2 to 6 cost at
+most 0.01 s. Likely cause: printBuiltinItems' measures (itemsOneLineLen, itemFitsAt, fillStrs) do not reuse the
+cached renderings that printArgList's do.  Probes: the review's review2/b5/ set (session scratch, not durable).
+
+**Resolved (binate `acb242aca`):** printBuiltin builds an operand list's items where they print, not ahead in
+renderings of their own, so the renderings no longer grow about as d^3 (4,750 where there were 161,281).
+
+### bnfmt aligns a struct's fields differently a second time around a nested struct's comment on another field's line, or a comment over lines between a field's name and its type — DONE (binate `1fcdea7d2`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-06, temp-4, review of the commented-struct first-line change; main the same)
+
+1. `type T struct {` / `a int` / `bb struct {` / `x int` / `/* d */ }; zz int` / `ccc int` / `}`: the first format
+   aligns `a` and `bb` at width 2 and `zz` and `ccc` at 3, the second all four at 3.  structRunEnd's
+   ownLineCommentBefore (print_type.bn) takes the `/* d */` inside bb's struct, which starts zz's source line,
+   for an own-line comment before zz, which breaks the run (the review's reading); it prints inside bb's struct,
+   on a line of its own, and the second format finds no break.
+2. `type T struct {` / `a int` / `bb /* c` / `d */ struct {` / `x int` / `}` / `ccc int` / `}`: the first format
+   puts `struct {` on a line of its own after the comment and pads `a   int` to ccc's width; the second leaves
+   `a int` unpadded.  Not looked at yet.
+
+**Resolved (binate `1fcdea7d2`):** An alignment run breaks by what prints between its elements, so both shapes format
+the same a second time.
+
+### bnfmt formats a deep nest of builtins and calls differently a second time: `box(` moves back to the line of the `(` before it — DONE (binate `314d16118`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, the comment check of a review's probes of the builtin item-depth change; main the same, bnfmt `bnc-0.0.17` stable)
+
+bnfmt's own output below (the first format of a review probe) formats differently again: the second format
+keeps `box(` after `g(x, ` and moves `make_slice(...` below it; that output is stable.  Cause not looked at yet.
+```
+package "p"
+
+func g() T {
+	vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv := make_slice(T, g(x,
+			box(make_slice(T, len(__c_call("f", T, make_slice(T, __c_call("f", T, box(len(__c_call("f", T, a[
+					gg(bit_cast(@func(int) Tttt, sizeof(int)),
+							unsafe_index(cast(@[]Ttttttttt, unsafe_cast(int,
+									cast(@func(int) T, bv + xyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy + zqqqqqqqqqqqq))),
+									cast(Tttt, func() int {
+										return zyy
+									})),
+							"ssssssss")])))))))))))
+}
+```
+
+**Resolved (binate `314d16118`):** fitsStably also tries the read-back layouts read back once more (m3, p3), at the
+place they came from, so the nest formats the same a second time.
+
+### A generic interface's instance built for another's method signature takes that one for a cycle: a valid program rejected — DONE (binate `7f2c7c6dc`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a valid program rejected; found 2026-12-07, work-7, a review of the generic interface duplicate-parent change; pre-existing: a bnc built from binate main `c2caf6d51`)
+
+With `interface V[T any] { M() *B[T] }`, `interface B[T any] : V[T] { N() int }` and `var x *V[int]`, bnc reports
+"interface extension cycle: `B` (instantiated) transitively extends itself via `V[int]`", though V extends nothing:
+it names B only in a method's signature.  The same program with `var y *B[int]` instead, the non-generic form, and
+no instance at all compile.  populateIfaceInstance (check/check_generic_build.bn) keeps the instance on
+Generics.IfacePopulating across populateInstantiatedInterface (check_generic_populate.bn), which resolves its
+methods before its parents, so B[int], built for M's signature, finds V[int] "being populated" and drops its
+parent edge as a cycle (resolveInterfaceParents, check_iface_extends.bn).  Fix: an instance counts as being
+populated, for the cycle check, only while its own parents are resolved.  Test: the program above as a check unit
+test, and in the other order (`var y *B[int]` first).
+
+**Resolved (binate `7f2c7c6dc`):** The interface instances under construction are tracked (Generics.IfacesBuilding,
+check_iface_building.bn): an extension cycle is found only at the edge that closes it, and an interface extending an
+instance under construction -- or one waiting for a layout, not built yet in its round (LayoutBlocked) -- has its
+conflict and `Self` checks made once that instance is whole.  Conformance 1796 calls through such instances.
+
+### Two instances' reports of one interface method conflict, merged, lose their instance context — DONE (binate `2a5872450`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-4, a review of the interface-instance cycle fix; pre-existing, main the same through the collection-time queue)
+
+With `interface V[T any] { M() @B[T]; f() [sizeof(T)]uint8 }`, `interface B[T any] : V[T] { f() [8]uint8 }` and both
+`var x *V[int32]` and `var y *V[int16]` in a function, the two instances' method-conflict checks report the same
+conflict at B's declaration, and the merged report is a bare "conflicting signatures for method `f` in interface B
+(declared in B and inherited from V)", with no "(in B[int32], instantiated at …)": it reads as an error of the
+generic declaration, which has none (the conflict needs an instance).  One instance's report, alone or beside a report
+made at once, keeps its context.  Main does the same with `var gx *B[int32]` and `var gy *B[int16]` at package level
+(the collection-time queue, runDeferredIfaceConflicts).  Cause not traced.  Fix: keep both instances' contexts in the
+merged report, as nameReportedError (check/check_instance_naming.bn) adds a second context.  Test: a check unit test
+of both shapes.
+
+**Resolved (binate `2a5872450`):** A deferred conflict check is made as the build would make it, naming its instance
+(checkConflictsNamed), on both deferred paths, so the merged report names every instance.
+
+### asm Mach-O: a literal-pool load of a forward label difference is rejected (`_f: ldr x1, =(_e - _f)` … `_e:`) — DONE (binate `57b34d803`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-24, work-2, review of the LC_DATA_IN_CODE change; probed 2026-10-30, temp-5, notes below)
+
+`bnas -target darwin-aarch64` rejects `_f: ldr x1, =(_e - _f)` / ` ret` / `_e: ret` with "a difference of locations
+in different sections or atoms is not a number", where clang assembles it into the pool with no relocation.  bnas
+accepts the backward form (`_e` defined before the load) and the same input for ELF.  Root cause not yet
+investigated (a guess: the pool operand's forward difference does not wait for the second pass, as other forward
+differences across atoms do without `.subsections_via_symbols`).  **Fix:** root-cause it; test against clang's
+object, with and without `.subsections_via_symbols`.
+
+Probed 2026-10-30 (temp-5; clang `--target=arm64-apple-macos`, bnas built from main `b770fccd4` + temp-5's batch):
+clang evaluates a pool entry where the pool is emitted (the section's end, or `.ltorg`), by the data rules: a
+difference of two labels both defined by then, with no alignment between them, folds to a number (the forward
+`_f: ldr x1, =(_e - _f)` … `_e:` is the word 8, no relocation, with or without `.subsections_via_symbols`); with a
+`.p2align` between them, or with the pool emitted (`.ltorg`) before `_e`, the entry is a SUBTRACTOR + UNSIGNED
+pair, as `.quad _e - _f` written forward is.  bnas evaluates the entry at the `ldr` (parseA64PoolLoad →
+parseSymExpr), where a forward difference across atoms is not fixed (fixedDistance), and a pool entry holds only a
+symbol plus a number, so it rejects every such entry — the forward one, and the backward one with
+`.subsections_via_symbols`.  A fix needs both: the difference evaluated where the pool is emitted (flushPool), and
+a pool entry able to carry a difference not fixed there, emitted as the data directives emit it
+(emitMachoDifference).  Related, for the data directives too: clang folds the backward `_f: nop` / `_e: ret` /
+`.quad _e - _f` with `.subsections_via_symbols` (the word 4), where bnas (fixedDistance's subsections rule) writes
+a SUBTRACTOR pair; check that rule against clang on each architecture before changing either.
+
+**Resolved (binate `57b34d803`):** A literal-pool entry's label difference not fixed at the load is kept in the entry
+and evaluated where the pool is emitted (aarch64_pool.bn), with errors reported at the load's line.  The computed pool
+forms clang takes are an entry of their own.
+
+### asm aarch64: a memory offset of a `.` or label difference differs from clang — DONE (binate `1bbd1e5dc`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-30, temp-5, review of the `.@PAGEOFF` memory-offset change; pre-existing for the `#` spellings)
+
+bnas folds a `.`-difference at parse time, so `ldp x1, x2, [x0, #. - .]`, `ldr x1, [x0, #. - .]!` and `ldar x1,
+[x0, #. - .]` (and, since the bare `.` offset, the same without `#`) are accepted where clang rejects all three;
+`ldr x1, [x0, .-_f]` (value 4) becomes an `ldur` where clang errors "fixup must be 8-byte aligned"; `ldr x1, [x0,
+.@PAGEOFF]` is accepted on ELF (bnas takes the Mach-O specifiers on ELF as general page fixups), where clang
+rejects it; and an offset led by a name (`ldr x1, [x0, g-.]`, g a later label) is rejected ("expected a page
+offset") where clang on ELF encodes `ldr x1, [x0, #8]`.  **Fix:** probe each against clang (ELF and Mach-O) and
+match it in `aarch64_addr.bn` / `aarch64_items_sym.bn`.
+
+**Resolved (binate `1bbd1e5dc`):** An offset a difference of locations made is taken only as the scaled offset of LDR,
+STR and PRFM, in range and aligned, as clang's fixup is, and none written as a constant's name alone; a name-led
+offset is read as an operand; the Mach-O `@` specifiers are rejected on ELF.  What bnas still accepts that clang
+rejects is an entry of its own.
+
+### asm ELF: a listed generated label is named `.Ltmp<n>` counting only the labels bnas lists, where clang counts every temporary — DONE (binate `dd1eaac17`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-29, work-2, the review of the arm32 `.` symbol order)
+
+`1: nop` / `.short (1f - 1b), 2f` / `1: nop` / `2: nop` on arm32 ELF (R_ARM_ABS16 keeps the label): clang's symbol
+and relocation are `.Ltmp2`, bnas's `.Ltmp0`.  bnas numbers only the generated labels it lists
+(`elf_symtab.bn` ltmpName); clang numbers each temporary it creates (here the third numeric-label instance is
+`.Ltmp2`).  **Fix:** number generated labels as clang numbers its temporaries, probed against clang where a
+listed one follows unlisted ones (numeric labels, pool entries, `.` labels).
+
+**Resolved (binate `dd1eaac17`):** The assembler gives the `.Ltmp<n>` names out as clang does
+(asm.Assembler.LtmpNames): an instance's temporary in the order instances are made, passing over a name the source
+named first, and a source label named after a temporary took its name listed as `<name><j>`.  A redefined alias's
+earlier definition is an entry of its own.
+
+### bnfmt's time grows exponentially with the nesting depth of function literals nested on one line, and of commented struct types nested over lines — DONE (binate `f948703ee`, `00dcc8899`, 2026-12-07, temp-4; the 30 LOW bnfmt entries); was part of the entry on commented function literals and types
+
+- Function literals nested in one another's bodies written on one line (`func() int { return func() int { … }()
+  }()`): about 2x per level (16 deep 0.49 s, 20 deep 7.8 s, past 60 s 24 deep; a bnfmt built from binate
+  `65e34ee53`).  The 127 of `lits` in conformance/spec/16-packages/125_source_nesting_at_limit.bn do not
+  format in 15 minutes (found 2026-12-06 comparing outputs on the tree).
+- Struct types nested over lines with a comment in each (`struct {` / `/* c */ a int` / `b struct {` …): about
+  2x per level (18 deep 0.94 s, 20 deep 3.9 s, 22 deep 16 s, timed with a bnfmt built from binate
+  `65e34ee53`; found 2026-12-06 working on this entry).
+
+**Resolved (binate `f948703ee`, `00dcc8899`):** a literal's body stays short in a block's one-line trial, the
+renderings made in a trial kept apart (64 deep 0.13 s, conformance 125 1.45 s); and a struct with comments only after
+its first line has that line read without printing the struct (structOpensLine; 32 deep 0.00 s).  The output is
+unchanged on their corpora.
+
 ### conformance 483_any_no_method_call is red on main: its `.error` wants "cannot", the message is now "undefined: something" — DONE (binate `e0cc6ee45`, 2026-12-07, work-7, self-drive batch) (found 2026-12-07, work-7, validating the batch; broken by work-7's own binate `b0b623fd4`)
 
 `av.something()` on `av *any` is "undefined: something" since binate `b0b623fd4` made a method missing on an
