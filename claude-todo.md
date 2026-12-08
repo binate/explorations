@@ -3426,6 +3426,27 @@ checkConstDeclAtIota, checkBareGroupMember, defineBniGroupMember); say so in dec
 also unspecified: a group's first spec with no expression (`const ( A; B )`) is `iota` itself in the checker
 (checkConstDeclAtIota), and section 9.1 does not say so.
 
+### An import named `iota` wins over a grouped spec's `iota` in a selector: `iota.K` in a member compiles — 🔴 OPEN (minor: a program the rules reject is accepted; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
+
+With `import iota "pkg/qq"` (qq declaring `const K = 7` and `var Arr [5]int8`), `const ( A = iota.K; B = len(iota.Arr)
+)` compiles and prints 7 5.  Within a grouped spec `iota` is the spec's index, and a file's import does not hide it
+(spec decl.const.iota, as the iota-hiding change words it), so `iota.K` selects on an untyped integer constant and
+should be an error.  The checker resolves a selector's qualifier by plain lookups that never ask iotaIsIndex:
+lookupQualifier (check_pending_uses.bn) and the many sites that call `c.Scope.Lookup(name)` and test for SYM_PKG
+(check_addr.bn, check_method.bn, check_member_read.bn, check_var_resolve.bn, check_scalar_prefill.bn,
+check_decl_func.bn, check_pending_impl.bn, ...), and the constant evaluator's selectors.  Fix: one helper for a
+qualifier's lookup that takes `iota` as no package where iotaIsIndex holds, used at every site (grep `SYM_PKG`); a
+conformance error test (a value, a type and a generic head qualified by such an import).
+
+### A constant's declared type naming a constant declared after it is `undefined` at package level — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
+
+`const A W[[N]int8] = 3`, `type W[T any] int8`, `const N = 2` is "undefined: N" at A's type, and a group member's
+declared type alike; spec decl.order.forward allows the forward reference.  registerConstPlaceholders
+(check_const_resolve.bn) resolves each constant's TypeRef in declaration order while it registers the names, so a
+constant declared later has no placeholder yet.  Fix: register every name first and resolve the declared types after,
+or let the by-name walk resolve a constant's type dependencies, as the `.bni` walk does (bniConstTypeRef).  Tests: a
+single constant and a group member, each naming a later constant in its declared type.
+
 ### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type T struct { a [len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, is "cyclic type definition
