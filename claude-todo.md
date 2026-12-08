@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### Compiled code calling a bytecode function value passes a narrow integer argument with the caller's high bits, and the VM compares them — 🔴 OPEN (major: silent wrong results; found 2026-12-07, work-3, probing narrow arguments while lifting the seven-word limit; pre-existing)
+### Compiled code calling a bytecode function value passes a narrow integer argument with the caller's high bits, and the VM compares them — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (major: silent wrong results; found 2026-12-07, work-3, probing narrow arguments while lifting the seven-word limit; pre-existing)
 
 ABI doc 03 §3.3 says a narrow scalar rides its dispatch slot with only its low bits guaranteed, and a consumer
 shall not rely on the high bits.  The VM's fixed trampolines do: closureArgv (pkg/binate/vm/vm_trampoline.bn)
