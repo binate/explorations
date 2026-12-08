@@ -1358,7 +1358,7 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
-### asm aarch64: a memory offset of a `.` or label difference differs from clang — 🔴 OPEN, unclaimed (found 2026-10-30, temp-5, review of the `.@PAGEOFF` memory-offset change; pre-existing for the `#` spellings)
+### asm aarch64: a memory offset of a `.` or label difference differs from clang — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-30, temp-5, review of the `.@PAGEOFF` memory-offset change; pre-existing for the `#` spellings)
 
 bnas folds a `.`-difference at parse time, so `ldp x1, x2, [x0, #. - .]`, `ldr x1, [x0, #. - .]!` and `ldar x1,
 [x0, #. - .]` (and, since the bare `.` offset, the same without `#`) are accepted where clang rejects all three;
