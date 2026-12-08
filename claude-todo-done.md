@@ -1,3 +1,160 @@
+### VM: a compiled caller's owned struct argument leaks when the VM callee's first frame does not fit the stack — DONE (binate `440002e89`, 2026-12-07, work-3, self-drive batch 2) (a leak on a fault path; found 2026-11-04, work-3, a review of the interp owned-argument fix; read, not reproduced)
+
+A compiled caller hands a VM function value an argument the callee owns (a struct holding a managed reference: a
+field-RefInc'd copy, `__copy_T`) and moves it into the call.  If the VM callee's first frame does not fit the VM's
+stack, `execFunc` returns FAULTED before the callee starts, so it never destroys that copy, and the trampoline
+(`TrampolineAggregate` / `TrampolineScalar` / `TrampolinePacked`, pkg/binate/vm/vm_trampoline.bn) returns without
+releasing it -- the copy's references leak.  (Compiled code treats the call's stack check as a no-op and has no pad
+for a VM fault.)  The host API has the same shape and refuses such a call before handing anything over
+(`FuncStartError` / `IfaceMethodStartError`, from the interp owned-argument fix); the trampolines need the same
+answer: check the callee's entry frame before taking the arguments, or release the owned ones (by the callee's
+parameter types) when its entry push fails.  Test: a compiled program calling a VM func value whose frame exceeds
+the VM stack, with a struct-of-@[]char argument, checking the string's refcount.
+
+Notes (2026-12-07, work-3, reading for the fix; no code written):
+- The check: before execFunc, each trampoline asks whether the callee's entry push would fault -- pushFrame's own
+  test, `vm.SP + frameReserve(f) > stackLimit(vm, depth)` with depth = vm.CleanupDepth (+1 if f.RunsAsCleanup).
+  Only depth 0 matters: at a cleanup depth the push's overflow is fatal (setFault vmPanics), so nothing leaks.
+- The release runs as cleanup, so it may use the red zone (vm.StackRedZone, 1/16 of the stack): a by-value
+  struct / array argument through the callee's own destructor (the `__dtor` emitStructDtor calls, run like a
+  generated destructor, RunsAsCleanup), an `@I` argument by a RefDec of its data through vtable slot 0 (a VM-index
+  vtable word substituted to its native vtable first, as substituteVtWords does).  Then raise the same recoverable
+  "stack overflow" fault execFunc raises.  Only the user arguments are owned: a closure's captures are loaded with
+  no acquire (the callee's prologue acquires them).
+- The destructor names: the VM's production code does not import irgen, and the name the callee calls is irgen's
+  elemDtorName (a struct's is package-qualified, an array's local), so IR-gen would record each owned parameter's
+  destructor name on ir.Func where it builds functions with parameters -- gen_func.bn, the method-value wrapper
+  (gen_method_value_wrapper.bn) and the interface thunk (gen_iv_thunk.bn) -- and VM lowering would resolve them.
+- Open: which argument shapes the slot-1 trampolines can carry at all (TrampolineScalar's comment says scalars and
+  pointers only, no aggregates; a by-address struct arrives as a pointer, but an `@I` may not be passable), so the
+  test should go through a real compiled caller: an e2e host like e2e/xmfuncvalue.sh whose native-injected fixture
+  calls a VM function value with a struct-of-`@[]char` argument after the VM program has nearly exhausted its stack.
+
+Fixed (binate `440002e89`): IR-gen records each function's owned parameters (by-value structs and arrays that need destruction, managed
+interface values) and their dtors; the VM lowers them to argument slots, and a trampoline whose callee's first frame
+does not fit releases them before it faults (releaseUnstartedArgs).
+
+### bnld dynamic Mach-O: a program's own `__mh_execute_header` replaces the linker's header — DONE (binate `60c5cc772`, 2026-12-07, work-3, self-drive batch 2) 🟢 LOW (found 2026-12-07, work-3's review of the `__mh_execute_header` listing; pre-existing)
+
+LinkDynMacho defines `__mh_execute_header` (and `___dso_handle`) as the Mach-O header only when no input defines it
+(referencedNotDefined, objDefinesSym count a weak definition too).  ld64 makes its header a strong definition: it
+overrides a weak `_mh_execute_header` in C (the program reads `feedfacf`, the header's magic) and a strong one is a
+duplicate symbol.  bnld keeps a weak definition (the program reads its value, 5 in the review's probe) and uses a
+strong one silently, and then lists no header symbol.  Fix: make the linker's header a strong definition of its
+own -- a weak one loses to it, a strong one is a duplicate-symbol error -- with a test of each.
+
+Fixed (binate `60c5cc772`): A weak or common `__mh_execute_header` in an input yields to the linker's header; a strong or absolute one is a
+duplicate-symbol error, as in ld64; the symbol table always lists the header (claimMachoExecuteHeader).
+
+### Compiled code calling a bytecode function value silently drops every argument word past the seventh — DONE (binate `7f0da6d8f`, 2026-12-07, work-3, self-drive batch 2) MAJOR (a silent wrong result; found 2026-12-07, work-3, review of the unstarted-callee release; reproduced)
+
+- **Symptom:** native code calling a bytecode `func(a, b, c, d, e, g, h, k int) int` value with 1 .. 8 runs it with
+  k = 0: a probe on e2e/xmfuncvalue.sh's host shape (a native-injected fixture calling a VM program's function
+  value; macOS aa64, LLVM) printed 28 where `a + ... + h + k * 100` is 828.  Nothing fails.
+- **Cause:** a VM function value's vtable call slot is TrampolineScalar / TrampolineScalar64 / TrampolineAggregate
+  (ensureHandle, pkg/binate/vm/vm_funcvalue_handle.bn), each taking `data, a0 .. a6`; closureArgv copies those
+  seven into argv (zero past them) and execFunc copies argv into the callee's parameter registers, so a callee
+  whose user arguments take more than seven words (a 64-bit scalar is two on a 32-bit host; an aggregate is one,
+  its address) reads 0 for the rest.  TrampolineScalar's comment states the 7-argument shape; the other
+  direction, a VM caller of an extern, fails loud past it (binate `17cfc16b`), this one does not.
+- **Fix:** carry every argument: e.g. trampolines that also take the caller's stack-passed words (a0 .. aN read
+  per the ABI, as the a0 .. a6 already are, copying only the callee's NumParamSlots), or a compiled caller of a
+  function value passing its arguments packed (the vtable's call_packed slot); at the least, fail loud in the
+  trampoline when the callee's user argument words exceed what it carries.  Test: the probe as an
+  e2e/xmfuncvalue.sh case, eight and more words, with a 64-bit scalar on the 32-bit lanes.
+
+Fixed (binate `7f0da6d8f`): closureArgv stops the program, naming the callee, when the callee takes more argument words than the 7-word
+trampolines carry.  Lifting the limit is the NEEDS DECISION entry "Compiled code can call a bytecode function value
+of at most seven argument words".
+
+### bnld's shared-object reader does not read an extended program-header count (PN_XNUM) — DONE (binate `2c6028684`, 2026-12-07, work-3, self-drive batch 2) (minor: a valid shared object rejected with a wrong diagnostic; found 2026-12-07, temp-5, in a review of the extended-section-numbering reader; by reading)
+
+From PN_XNUM (0xFFFF) program headers on, an ELF file's e_phnum is 0xFFFF and section header 0's sh_info holds the
+count (gABI).  readSoname (link/parse_so.bn) takes e_phnum alone, so such a shared object's table is read as
+65,535 entries: the range check fails with "program-header table out of range", or, in a file that large, the
+read runs past the real table.  Fix: when e_phnum is PN_XNUM, read the count from section header 0's sh_info (at
+e_shoff, as elfSectionCount reads its sh_size), and reject a file with no section header 0 then.  Test: a unit
+test patching a built shared object's e_phnum to PN_XNUM with the count in section header 0's sh_info.
+
+Fixed (binate `2c6028684`): readSoname reads a count of PN_XNUM from section header 0's sh_info (extendedPhnum), its bounds checked without
+adding.
+
+### asm: arm32 with a Mach-O target OS parses as Mach-O, which no writer takes — DONE (binate `ca890b3ee`, 2026-12-07, work-3, self-drive batch 2) 🟢 LOW (found 2026-12-07, work-3's review of the arm32 unknown-format change; pre-existing)
+
+`UseMachoFor(arch, "darwin" / "macos")` is true for any arch, so `AssembleFile(…, "arm32", "darwin")` (bnas with
+arm32 and a darwin target) parses arm32 as Mach-O.  Parts of asm/parse take arm32 as ELF whatever the format (the
+difference checks in expr_diff.bn, parse_data.bn's data values), others go by the Mach-O format (`.type` rejected
+as "is an ELF directive", `.private_extern` and `.data_region` taken), and the run fails only at the writer ("no
+Mach-O writer for arm32") unless a directive's error comes first.  Fix: reject arm32 with a Mach-O OS up front
+(UseMachoFor / AssembleFile, and parse_arch.bn where a `.arch arm` meets a Mach-O format set before it), so arm32
+never carries Mach-O; a test of each.
+
+Fixed (binate `ca890b3ee`): UseMachoFor rejects arm32 on Darwin, an `.arch arm` meeting a Mach-O format already set is that line's error,
+and AssembleFile's arm32 Mach-O writer branch is gone.
+
+### bnld: `rangeOk(off, size, dlen)` adds before it compares, so on a 32-bit host a malformed file's offset near 2^31 passes it — DONE (binate `490956899`, 2026-12-07, work-3, self-drive batch 2) (minor: a malformed input reaches an out-of-range index instead of an error; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
+
+rangeOk (pkg/binate/link/parse_elf.bn) is `off >= 0 && size >= 0 && off + size <= dlen`; off and size come from
+readOff, which bounds each below 2^31, so on a 32-bit host `off + size` can wrap negative and pass, and the caller
+then indexes past the buffer (e.g. readSoname's section header 0 at an e_shoff in [2^31 - 64, 2^31), or its
+`rangeOk(dynOff, dynSize, ...)`; about ten callers outside tests).  Fix: `off >= 0 && size >= 0 && off <= dlen &&
+size <= dlen - off`, which fixes every caller, with a unit test of rangeOk at the edge.
+
+Fixed (binate `490956899`): rangeOk checks `off <= dlen && size <= dlen - off`; the Mach-O reader's cmdsize check and the shared-library
+symbol reader's name-offset check compare the same way.
+
+### bnld: two weak absolute definitions of a name coalesce silently, where ld64 reports a duplicate symbol — DONE (binate `2fd21dfd1`, 2026-12-07, work-3, self-drive batch 2) (minor: a wrong program linked where ld64 rejects it; found 2026-12-07, work-3's review of the strong `__mh_execute_header`; reproduced by the review)
+
+ResolveWithAbs (pkg/binate/link/resolve.bn) keeps the first of two weak definitions of a name, an absolute one
+included, so two objects each defining a weak absolute `_foo` (`.weak_definition _foo` / `_foo = 5`, and `= 6`)
+link, the program reading 5; ld64 treats a weak absolute as strong and reports "duplicate symbol '_foo'" (probed
+with clang on macOS: a driver calling link.LinkDynMacho on the same objects, under the review's
+scratchpad/review2/).  GNU ld 2.42 (aarch64, binate-ci) keeps the first of two weak absolutes, as bnld does (`nm`:
+5, or 6 with the objects swapped), and a strong absolute over a weak one; so ELF is right as it is.  Fix: for
+Mach-O only (LinkDynMacho), a weak absolute definition is a strong one, so two are a duplicate, as ld64 has it (the
+header claim, claimMachoExecuteHeader, already takes one so), with a test.
+
+Fixed (binate `2fd21dfd1`): LinkDynMacho reports an absolute definition sharing its name with any other definition (machoExclusiveAbsolutes,
+one pass over a table of names), naming the definition ld64 keeps first; a common still yields to it.
+
+### bnld: the ELF writer keeps the low 16 bits of a program-header count, with no PN_XNUM — DONE (binate `e9911973a`, 2026-12-07, work-3, self-drive batch 2) (minor, latent: 65,535 or more segments; found 2026-12-07, work-3's review of the PN_XNUM reader; by reading)
+
+emit_elf.bn writes e_phnum with `writeLE(out, 56, phnum, 2)` (ELF64; 44 for ELF32), and writeLE keeps the low 16
+bits, so an output of 65,535 or more segments (a linker script's PHDRS through DefineSegment, nothing capping it)
+gets a silently wrong count.  Fix: write PN_XNUM and the real count in section header 0's sh_info (gABI), or reject
+the link past 65,534, with a test.
+
+Fixed (binate `e9911973a`): From PN_XNUM program headers on, the writer puts PN_XNUM in e_phnum and the count in the sh_info of a one-entry
+section header table after the image (elfPhnumShoff, writeElfPhnum).
+
+### `-g -O1`: a breakpoint on a function with a struct parameter can stop before the parameter is stored — DONE (binate `305b28e7a`, 2026-12-07, work-3, self-drive batch 2) (found 2026-11-14, work-3, review of the `-g` prologue fix, binate `b1a415c18`)
+
+- With -g, the LLVM backend emits a parameter slot's setup with no location (codegen/emit_debug_param.bn,
+  `isParamSlotSetup`: the slot's zero-fill and the store of the OP_PARAM into it), so a breakpoint on the function
+  stops after it.  At -O1+, SROA rewrites a struct parameter's store into per-field extracts and stores
+  (iropt/sroa_rewrite.bn), which no longer store the OP_PARAM and keep the declaration's line; LLVM may then put the
+  function's first location on them, before the parameter is stored.  Fix: recognize the split stores too (an SROA
+  field slot of a parameter's slot, fed by an extract of the OP_PARAM), or have IR-gen / SROA mark the prologue's
+  instructions so the backend need not infer them.  Not yet probed with lldb.
+
+Fixed (binate `305b28e7a`): The cause was not SROA's stores: every branch and jump had line 0 (genBlock stamped a statement's line only on
+the block it ended in), which the LLVM backend writes as line 1.  genStmtLine stamps every block a statement emitted
+into -- the statements of blocks, case bodies and else-ifs, and package-variable initializers -- and the breakpoint
+stops on the `if`'s line with the struct parameter read (e2e/debug-info-lldb.sh's -O1 case).
+
+### asm: AssembleFile writes the object format of the input's last `.arch`, which can differ from the one the input was read in — DONE (binate `fe717d961`, 2026-12-07, work-3, self-drive batch 2) (minor: a file that switches architecture; found 2026-12-07, work-3's review of the arm32 Mach-O change; pre-existing)
+
+With no OS named, a `.arch` sets the object format the input is read in (parse_arch.bn: UseMachoFor of that arch, the
+first `.arch` deciding), and AssembleFile (asm/assemble/assemble.bn) sets it again after the parse from the last
+arch, overwriting it.  So `.arch aarch64` then `.arch x64` is read as Mach-O (label differences, temporary-label
+rules) and written as ELF, and the reverse as ELF and written as Mach-O.  (`.arch arm` meeting a Mach-O format is
+an error since the arm32 change.)  Fix: an error when the format the last arch takes differs from the one the
+parse read the input in, with a test of each direction.
+
+Fixed (binate `fe717d961`): parseArchDirective checks each `.arch` against a format already set (by the target or an earlier `.arch`) and
+reports a clash at its line.  A switch between instruction sets whose formats agree is the MAJOR entry "asm: a
+`.arch` that switches instruction set mid-file assembles both into one object of the last one".
+
 ### asm x64: the parser batch -- `ptr` after a size, `#` comments, `@` terms in parentheses, `@PLT` / `@GOT` in a memory operand, `[rsp*1 + rax]`, prefixes alone, unknown mnemonics — DONE (binate `34311eb41` .. `a54a0d888`, 2026-12-07, work-2; user: "go ahead and take all of them, but batch up the commits before asking to land", landed on "yes, go ahead and land")
 
 From the x86-64 parser coverage entry's findings, seven commits, each form read as clang reads it or, where
