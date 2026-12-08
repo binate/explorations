@@ -1,3 +1,22 @@
+### bnas takes a value not fixed where it is read in an operand clang reads as an absolute expression — WON'T FIX: decided 2026-10-05 (work-7 self-drive batch 2 found the decision only after writing a fix, archived as `archive/20261207-asm-absolute-operands`); was 🟡 IN PROGRESS (claimed 2026-12-07, work-7), split out of temp-4's `.comm` / `.zero` / `@PLT` entry
+
+plan-aa64-asm-symbols.md decision (a) "Anywhere" (user, 2026-10-05) lets a label difference fixed at assembly
+stand wherever a number is read, "a superset of clang, which rejects it in operands without a layout fixup",
+and (c) "Second pass" rejects a forward difference only in a size-determining directive.  A `.fill` value or
+an alignment's fill read from a later label (`.fill 1, 2, x - x` before `x:`), and on ELF a difference across
+an alignment in a `.fill` size or value, an alignment or its fill, or a common's size or alignment, are that
+superset: clang says "expected absolute expression" and GNU as "bad or irreducible absolute expression".
+The fix written (Parser.AbsoluteOperand: such operands take only locations already reached, with no fragment
+boundary between them, through constants too) is on the archive branch, should the decision change.
+
+### bnas rejects a `.zero` count or a `.fill` repeat count read from labels after it — WON'T FIX: decided 2026-10-05 (found on re-reading the decisions, 2026-12-07, work-7); was 🔴 OPEN, back-burnered the same day
+
+plan-aa64-asm-symbols.md decision (c) "Second pass" (user, 2026-10-05) rejects a forward difference in a
+size-determining directive (`.zero`, a `.fill` count, `.balign`): bnas sizes a directive where it reads it.
+clang and GNU as 2.42 size `.zero l2 - l1` before l1 and l2 once laid out; a count that depends on its own
+size (`l1: .byte 1` / `.zero l2 - l1` / `l2:`) is GNU as's fatal "Infinite loop encountered" and 3 bytes
+from clang.
+
 ### bnfmt deletes or moves a comment in a nested builtin's type-argument list — DONE (binate `629be777c`, 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN MAJOR (a formatter deleting a comment; found 2026-12-07, temp-4, review of the builtin item-depth change; main the same)
 
 - `var vtop T = cast(V,` / `T{same(` / `cast(X[/* c2 */ C,` / `C], v), s)})`: main's bnfmt prints `cast(X[C,

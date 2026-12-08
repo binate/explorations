@@ -1308,19 +1308,6 @@ both reject, mostly clang's messages; these message differences are left (no enc
   register (fpinst2) in register list"); a lone `$` in an expression ("invalid token in expression"); a VMOV lane
   written as a label difference; `#1.0+0` (the lexer's message).
 
-### bnas takes a value not fixed where it is read in an operand clang reads as an absolute expression: a `.fill` value or size, an alignment or its fill, a common's size or alignment — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); split out of the `.comm` / `.zero` / `@PLT` entry below (minor: invalid input accepted; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
-
-clang reads these operands with parseAbsoluteExpression, which folds a label difference only when both labels
-are defined already and no alignment, relaxable jump or other variable-size fragment lies between them; GNU as
-alike ("bad or irreducible absolute expression").  bnas takes a label after the operand (a second pass reads
-its first-pass location) in a `.fill` value or a `.balign` fill, and on ELF any two labels of one section in
-all of them: `.fill 1, 2, X - X` before `X:` (clang rejects; GNU as takes it as 0), `.balign 4, X - X`, and
-after `L1: .byte 7` / `.p2align 1` / `L2:` each of `.fill 1, 2, L2 - L1`, `.fill 1, L2 - L1, 0`, `.balign 8, L2 -
-L1`, `.balign L2 - L1 + 2`, `.p2align L2 - L1` and `.comm c, L2 - L1, 4` (x86-64 ELF, probed 2026-12-07 with
-clang and GNU as 2.42).  Fix: evaluate those operands as an absolute expression -- both locations of a
-difference reached in this pass, with no fragment boundary between them (LabelFrags) -- with tests of each
-operand.  (A `.zero` count and a `.fill` repeat count are sized at layout in clang: the entry below.)
-
 ### bnas and clang (or GNU as) differ on `.comm` of a `.Ltmp` name and on an x86-64 ELF `@PLT` branch to a local symbol — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; re-probed 2026-12-07, work-7: the two reference assemblers disagree in each; pre-existing)
 
 - `.comm .Ltmp0, 4, 4`: bnas rejects it ("a temporary label cannot be global or weak").  clang accepts it but
@@ -1334,18 +1321,6 @@ operand.  (A `.zero` count and a `.fill` repeat count are sized at layout in cla
   x64_tls.bn says the rip form follows GNU as.  aarch64 (`bl .Ltmp1@PLT`, resolved in place) and arm32 (`bl g`,
   R_ARM_CALL) agree with clang already.  Options: keep following GNU as (both outputs run the same), or keep
   the relocation as clang does, in the branches and the rip form together.
-
-### bnas rejects a `.zero` count or a `.fill` repeat count read from labels after it, which clang and GNU as size once laid out — 🔴 OPEN, back-burnered 2026-12-07 (work-7 self-drive batch 2: needs new layout machinery) (minor: valid input rejected; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
-
-`.zero X - X` before `X:` (0 bytes), `.zero L2 - L1` before `L1: .byte 1` / `L2:` (1 byte), `.zero X - X + 2`
-and `.fill X - X, 1, 0` assemble with clang and GNU as 2.42 (x86-64 ELF); bnas rejects each ("a count, size or
-alignment cannot depend on a label after it"), because it fixes a directive's size where it reads it: a
-second pass knows the later labels' first-pass locations, but with alignments between them a count can change
-the distance it reads (`.byte 0` / `.zero L2 - L1` / `L1: .byte 1` / `.p2align 2` / `L2:` reads 3 with the
-count at 0 and 4 with it at 3).  A count that depends on its own size (`L1: .byte 1` / `.zero L2 -
-L1` / `L2:`) is GNU as's fatal "Infinite loop encountered" and 3 bytes from clang; bnas's rejection of it is
-right.  Fix: size such a directive after the labels it reads, iterating to a fixed point and rejecting one
-that does not settle, with tests of each form.
 
 ### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
 
@@ -1372,20 +1347,25 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
-### bnas accepts some AArch64 operands clang rejects: a label difference as an immediate, `:lo12:` and `@PLT` on Mach-O — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor: invalid input accepted; found 2026-12-07, temp-4, a review of the memory-offset change; pre-existing)
+### bnas takes some AArch64 forms clang rejects: ELF relocation operators and `@PLT` on Mach-O, and `bl foo@GOT` the other way — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, a review of the memory-offset change; re-probed 2026-12-07, work-7, which found the label-difference parts decided; pre-existing)
 
-Beside memory offsets (now as clang's): `prfm #(l2 - l1), [x0]` and a shift amount `lsl #((l2 - l1) - 1)` take a label
-difference, where clang wants a constant ("immediate value expected", "expected constant '#imm'"); on Mach-O, `ldr x1,
-[x0, :lo12:_f]` assembles, where clang errors "unknown AArch64 fixup kind!", and `bl foo@PLT` / `b foo@PLT` too, where
-clang says "invalid specifier '@PLT'".  With the object format unknown (a library caller's, not bnas's), the Mach-O
-`@` specifiers are still taken and the ELF writer maps them to ELF relocations.  Fix: reject each as clang does -- an
-immediate a difference made (ExprResult.FromDiff) where a number is read, `:lo12:` and the ELF `:` specifiers on
-Mach-O, `@PLT` on Mach-O -- probed against clang on both formats.  Probes (session scratch, not durable): the review's
-rev_b12/c*.txt.
-Also on Mach-O, a memory offset whose difference crosses atoms (`l1: nop` / `nop` / `l2: nop` / `ldr x1, [x0, #(l2 -
-l1)]`, l1 and l2 not `L` temporaries) folds to a number, where clang keeps the fixup and errors "unknown AArch64 fixup
-kind!" (cause not traced; the same in bnas before this batch).  The reverse, seen in the same probes: clang takes
-`bl foo@GOT` (ELF and Mach-O, a plain call against foo), where bnas rejects "unsupported symbol specifier".
+- Decided already, no change: a label difference fixed at assembly where clang reads only a constant
+  (`prfm #(l2 - l1), [x0]`, `lsl x0, x1, #((l2 - l1) - 1)`, `add x0, x1, x2, lsl #(l2 - l1)`, as in a
+  logical immediate, MOVK and a TBZ bit) is plan-aa64-asm-symbols.md decision (a) "Anywhere" (user,
+  2026-10-05: a superset of clang); and the fold across Mach-O atoms with no `.subsections_via_symbols`
+  (`mov x0, #(_b - _a)`, a memory offset), where clang says "unknown AArch64 fixup kind!", is binate
+  `9754ddf2f`'s, on purpose ("it reaches instruction immediates too").
+- On Mach-O bnas maps an ELF operator that has a Mach-O relocation -- `:lo12:` (PAGEOFF12), `:got:` /
+  `:got_lo12:` (GOT_LOAD_PAGE21 / PAGEOFF12), a plain `adrp x0, _f` (PAGE21), `bl _f@PLT` / `b _f@PLT`
+  (BRANCH26) -- and its writer rejects one that has none (`:abs_g*:`, `:prel_g*:`, the TLS operators).
+  clang (arm64-apple-macos) rejects every one ("unknown AArch64 fixup kind!", "ADR/ADRP relocations must
+  be GOT relative", "invalid specifier '@PLT'").  On ELF bnas rejects the Mach-O `@` specifiers as clang
+  does (parseLabelTail); with the format not yet known while parsing, the writer maps those too.  The
+  `@GOTPAGEOFF` fix (binate `d09f6f211`, done log) takes `:got_lo12:` on Mach-O as its spelling.  Options:
+  reject them on Mach-O as clang does (also where the format is decided after parsing), or keep the
+  mapping as a superset.
+- clang takes `bl foo@GOT` (ELF and Mach-O) as a plain call to foo, dropping the specifier; bnas rejects it
+  ("unsupported symbol specifier").  Recommended: keep rejecting.
 
 ### asm ELF: an instruction in a data section aligns the section to 4, where clang leaves it 1 — 🔴 OPEN, DECIDED 2026-11-02: keep bnas's alignment, unclaimed (found 2026-10-26, work-2, comparing arm32 objects with clang's for the `.ARM.attributes` work; its part (b), arm32 `bl` to a local label, DONE binate `e7ea2d33a`, see the done log)
 
