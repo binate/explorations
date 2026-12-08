@@ -3096,32 +3096,6 @@ and 1.  Section 9.1 says a bare member repeats the previous spec's type and expr
 repeat.  Decide: specify it as implemented (`iota`), or reject it like a non-grouped const with no expression; then
 say so in decl.const.iota, with a conformance test.
 
-### An import named `iota` wins over a grouped spec's `iota` in a selector: `iota.K` in a member compiles — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, a batch with the iota tests follow-up; user: "take on the open filed things (as a batch)"); was 🔴 OPEN (minor: a program the rules reject is accepted; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
-
-With `import iota "pkg/qq"` (qq declaring `const K = 7` and `var Arr [5]int8`), `const ( A = iota.K; B = len(iota.Arr)
-)` compiles and prints 7 5.  Within a grouped spec `iota` is the spec's index, and a file's import does not hide it
-(spec decl.const.iota, as the iota-hiding change words it), so `iota.K` selects on an untyped integer constant and
-should be an error.  The checker resolves a selector's qualifier by plain lookups that never ask iotaIsIndex:
-lookupQualifier (check_pending_uses.bn) and the many sites that call `c.Scope.Lookup(name)` and test for SYM_PKG
-(check_addr.bn, check_method.bn, check_member_read.bn, check_var_resolve.bn, check_scalar_prefill.bn,
-check_decl_func.bn, check_pending_impl.bn, ...), and the constant evaluator's selectors.  Fix: one helper for a
-qualifier's lookup that takes `iota` as no package where iotaIsIndex holds, used at every site (grep `SYM_PKG`); a
-conformance error test (a value, a type and a generic head qualified by such an import).
-
-### A bare const-group member repeating a declared type that holds a function literal takes the explicit member's `iota` in it — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, with the iota batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, a review of self-drive batch 2's rebase; pre-existing on binate main `97f3eb503`)
-
-With `type W[T any] int8` and `const ( A W[[len(func() [iota + 2]int8 { var r [iota + 2]int8; return r }())]int8] =
-1; B )`, `var b W[[3]int8] = B` is "cannot assign W[[2]int8] to W[[3]int8]", at package level and in a function body
-alike, and a variable declared before the group (`var early = B`) takes W[[2]int8].  B repeats A's type and
-initializer at its own index, in a function literal there too (spec decl.const.iota), so B is a W[[3]int8].
-checkConstGroupMember checks a bare member through a declaration sharing the explicit member's type expression
-(`rep.TypeRef = ex.TypeRef`), and checkBareGroupMember clones only the initializer where `iota` shapes a type in it
-(iotaShapesType); the type expression is resolved as it is, the literal's signature recorded at A's index.  The
-same literal in the initializer alone (`C = len(func() [iota + 2]int8 { ... }()); D`) repeats right, and so does a
-plain `W[[iota + 1]int8]` (conformance spec/09 227).  Fix: resolve a repeated type expression where `iota` shapes a
-type in it from a clone at the bare member's index, as the initializer is; a unit test, and a conformance test of a
-group at package level and in a function body.
-
 ### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
 
 `const ( A W[[2 - iota]int8] = 1; B; C; D )` reports "array length must be non-negative" at A's type (its `2 - iota`),

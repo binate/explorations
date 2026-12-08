@@ -1,3 +1,47 @@
+### An import named `iota` wins over a grouped spec's `iota` in a selector: `iota.K` in a member compiles — DONE (binate `5cbfc6f58`, `f8a5751f8`, `25c9acedb`, 2026-12-08, work-1; landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, a batch with the iota tests follow-up; user: "take on the open filed things (as a batch)"); was 🔴 OPEN (minor: a program the rules reject is accepted; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
+
+With `import iota "pkg/qq"` (qq declaring `const K = 7` and `var Arr [5]int8`), `const ( A = iota.K; B = len(iota.Arr)
+)` compiles and prints 7 5.  Within a grouped spec `iota` is the spec's index, and a file's import does not hide it
+(spec decl.const.iota, as the iota-hiding change words it), so `iota.K` selects on an untyped integer constant and
+should be an error.  The checker resolves a selector's qualifier by plain lookups that never ask iotaIsIndex:
+lookupQualifier (check_pending_uses.bn) and the many sites that call `c.Scope.Lookup(name)` and test for SYM_PKG
+(check_addr.bn, check_method.bn, check_member_read.bn, check_var_resolve.bn, check_scalar_prefill.bn,
+check_decl_func.bn, check_pending_impl.bn, ...), and the constant evaluator's selectors.  Fix: one helper for a
+qualifier's lookup that takes `iota` as no package where iotaIsIndex holds, used at every site (grep `SYM_PKG`); a
+conformance error test (a value, a type and a generic head qualified by such an import).
+
+Fixed by binate `f8a5751f8` ("check: a grouped spec's scope declares iota, hiding an import or a type so named"), not
+by the qualifier helper proposed above: the scope enterIotaSpec opens for a spec now declares `iota` itself, an
+untyped constant holding the index, as a block's declaration (level 0), so every lookup of the name inside the spec --
+as a package, a type, a generic head or a variable -- finds the constant, and iotaIsIndex asks whether the lookup
+reached that declaration.  `iota.K` in a member is "iota is not a package"; a generic, a type or a variable named iota
+around the group is hidden there too ("iota is not a generic type", "iota is not a type", "cannot assign to const
+iota").  Tests: conformance 240_err_const_iota_hides_import, TestIotaHidesImportAndTypeInSpec,
+TestIotaHidesGenericVarAndDeclaredType.  The batch's tests follow-up landed with it as `5cbfc6f58` (conformance
+237_const_iota_binders_and_outer_names, 238_const_iota_generic_constraint, 239_const_iota_generic_cross_pkg).
+
+### A bare const-group member repeating a declared type that holds a function literal takes the explicit member's `iota` in it — DONE (binate `5cbfc6f58`, `f8a5751f8`, `25c9acedb`, 2026-12-08, work-1; landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, with the iota batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, a review of self-drive batch 2's rebase; pre-existing on binate main `97f3eb503`)
+
+With `type W[T any] int8` and `const ( A W[[len(func() [iota + 2]int8 { var r [iota + 2]int8; return r }())]int8] =
+1; B )`, `var b W[[3]int8] = B` is "cannot assign W[[2]int8] to W[[3]int8]", at package level and in a function body
+alike, and a variable declared before the group (`var early = B`) takes W[[2]int8].  B repeats A's type and
+initializer at its own index, in a function literal there too (spec decl.const.iota), so B is a W[[3]int8].
+checkConstGroupMember checks a bare member through a declaration sharing the explicit member's type expression
+(`rep.TypeRef = ex.TypeRef`), and checkBareGroupMember clones only the initializer where `iota` shapes a type in it
+(iotaShapesType); the type expression is resolved as it is, the literal's signature recorded at A's index.  The
+same literal in the initializer alone (`C = len(func() [iota + 2]int8 { ... }()); D`) repeats right, and so does a
+plain `W[[iota + 1]int8]` (conformance spec/09 227).  Fix: resolve a repeated type expression where `iota` shapes a
+type in it from a clone at the bare member's index, as the initializer is; a unit test, and a conformance test of a
+group at package level and in a function body.
+
+Fixed by binate `25c9acedb` ("check: a bare const member repeats its type from a copy where iota occurs in it"):
+repeatedTypeRef (check_const_bare.bn) gives a bare member a clone of the repeated type expression when `iota` occurs
+in it (typeMentionsIota), so it is resolved, its function literal's signature included, at the member's own index;
+checkConstGroupMember, the tentative pass (check_pending_tentative.bn) and defineBniGroupMember use it.  Tests:
+TestBareMemberRepeatsLiteralInType (package level, a function body, a .bni, the prompt, and a parked member retried),
+conformance 241_const_iota_bare_member_literal_in_type (three members, each array length printed through a method).
+The error-position gap it showed is an entry of its own.
+
 ### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — DONE (binate `2f9750109`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a missing feature; decided 2026-12-07; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
 
 Resolution: the checker types `i.M` -- i a raw or managed interface value, a `readonly` handle of one or a
