@@ -3514,6 +3514,24 @@ to the operand's queued check (check/check_len_head.bn), which checks its `sizeo
 length's `sizeof` / `alignof` never applies the pointer-to-embedding rule" (claimed by work-7) changes the same
 function: take this after it lands.  Test: the program above, with `sizeof` and `alignof`, as a conformance run test.
 
+### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
+
+The batch's change (the entry above) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
+and a `.bni`, an instance's structure in a `.bn`, and a generic's declaration.  Two places still check the operand at
+once, so its `sizeof` lays out a type being resolved:
+- An instance built inside a `.bni`'s build: `pkg/lw.bni` with `func F(x int) [3]int`, `type D2[T any] struct { a
+  [len(F(cast(int, sizeof(W))))]int; t T }` and `type W struct { d D2[int8] }` is "cyclic type definition involving
+  W" (also with `var DV D2[int8]`, `func G() D2[int8]`, or a pointer field `d *D2[int8]` naming the instance); the
+  same declarations in a `.bn` compile.  Inside an instance's structure lenQueueRoot is lenRootBuild, so the operand
+  is checked in full, and lenChecksQueue (check/check_len_head.bn) queues nothing under BuildingIfaceScope.
+- A generic alias's target: `type A[T any] = [len(f(cast(int, sizeof(S))))]T` with `type S struct { a A[int] }` is
+  "cyclic type definition involving S (in A[int], ...)"; a non-generic alias `type B = [len(f(cast(int,
+  sizeof(S2))))]int` with `type S2 struct { a B }` compiles.  lenQueueRoot is lenRootNone for a generic alias's
+  target, so the operand is checked at once.  (The entry "A generic alias of a struct type that takes the size of a
+  type being collected is a false cycle" is a different shape: the `sizeof` is the alias target's length itself.)
+Fix: check such an operand once the declarations it reads are resolved -- in a `.bni`, at the build's end
+(endBniBuild); for a generic alias's target, through the batch's queue -- with unit tests of both shapes.
+
 ### In an array length already in error, a `sizeof` / `alignof` of the type in a `len` operand the evaluation does not reach is a false cycle — 🔴 OPEN 🟢 LOW (a spurious second error; found 2026-12-07, work-7, fixing the false cycle of a `sizeof` in a `len` head call's arguments; pre-existing on binate main `dd1eaac17`)
 
 `var x int` and `type T struct { a [x + len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, report
