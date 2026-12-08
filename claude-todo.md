@@ -2727,7 +2727,7 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### Compiled code can call a bytecode function value of at most seven argument words — 🔴 NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
+### Compiled code can call a bytecode function value of at most seven argument words — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; DECIDED 2026-12-07 (user: "(a) sounds fine"): (a)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
 
 The trampolines a compiled caller reaches through a VM function value's call slot (TrampolineScalar /
 TrampolineScalar64 / TrampolineAggregate, pkg/binate/vm/vm_trampoline.bn) take `data, a0 .. a6`.  A callee whose
