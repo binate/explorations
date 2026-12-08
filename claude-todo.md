@@ -2646,7 +2646,7 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### Compiled code can call a bytecode function value of at most seven argument words — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; DECIDED 2026-12-07 (user: "(a) sounds fine"): (a)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
+### Compiled code can call a bytecode function value of at most seven argument words — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; DECIDED 2026-12-07 (user: "(d) seems fine"), after (a) turned out wrong on macOS arm64: (d)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
 
 The trampolines a compiled caller reaches through a VM function value's call slot (TrampolineScalar /
 TrampolineScalar64 / TrampolineAggregate, pkg/binate/vm/vm_trampoline.bn) take `data, a0 .. a6`.  A callee whose
@@ -2664,6 +2664,17 @@ cannot be called from compiled code at all.  The other direction, a VM caller of
   no limit, but pkg/binate/vm also runs as bytecode (the int-int lanes), where no assembly runs, so the nested VM
   would keep the 7-word trampolines.
 - (c) Keep the 7-word limit, loud.
+
+Decided 2026-12-07: (d).  The user first chose (a) ("(a) sounds fine"); reading the code then showed (a) reads
+wrong values on macOS arm64: from the eighth argument word on, arguments go on the stack, and Apple's ABI packs a
+narrow one (int32, int8, bool, float32, which keep their narrow type in the function-value calling convention) at
+its natural size, so two int32s share one 8-byte word (clang probe, 2026-12-07), where a trampoline of `int`
+parameters reads 8-byte slots.  (d), chosen instead (user: "(d) seems fine"): compiled code calling a function value
+whose arguments take more than seven words calls its call_packed slot with the words packed in an array on its
+stack, `(data, args, count, retbuf)` -- TrampolinePacked for a bytecode function, the packed shim `__shimP` for a
+compiled one (the slot every interpreted call of a compiled function value already uses, any width).  No limit, no
+stack decoding; a compiled call of a compiled function value that wide stores the words and the packed shim loads
+them back.
 
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
