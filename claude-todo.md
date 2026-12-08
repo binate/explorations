@@ -125,7 +125,7 @@ now checks, and G is 0 where 3 is right.  Fix: substitute only for a group membe
 inGroup); a conformance test of both programs.  work-1's in-progress iota-hiding change names gen_const_fold.bn's
 match of the name too (for a declaration inside a member's function literal), so the two meet there.
 
-### A generic built while a grouped const spec is checked reads the spec's `iota`: a declared `iota` in the generic is silently the member's index — 🔴 OPEN (MAJOR: silent wrong code; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing, a bnc from an earlier main alike)
+### A generic built while a grouped const spec is checked reads the spec's `iota`: a declared `iota` in the generic is silently the member's index — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, with the iota-hiding entry; decided 2026-12-07: fix (b), a marker scope binding iota for each spec, in that change); was 🔴 OPEN (MAJOR: silent wrong code; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing, a bnc from an earlier main alike)
 
 `const iota = 3`, `type G[T any] struct { a [iota]T; tail T }`, `func (g *G[T]) Fill(v T) { for i := 0; i < iota; i++
 { g.a[i] = v } }` and `const ( A = sizeof(G[int8]) )`: G[int8] is built during A's check with the checker's iota still
@@ -3449,7 +3449,7 @@ in check_by_name_results.bn).  Fix: drop `iota` from the names collected for a g
 bare member's repeated initializer); funcLitConstDeps already drops the names a literal binds itself.  Tests: both
 programs as run tests, and a `.bni` variant.
 
-### What `iota` means in a grouped const spec's declared type — 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
+### What `iota` means in a grouped const spec's declared type — 🟡 IN PROGRESS (claimed 2026-12-07, work-1, with the iota-hiding change; decided 2026-12-07: the spec's index in its type too, the package-level path to agree); was 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
 
 With `type W[T any] int8`, a package-level `const ( A W[[iota + 1]int8] = 3; B )` is `undefined: iota` (from
 placeholder registration), while the same group in a function body compiles with A a `W[[1]int8]` and B a
