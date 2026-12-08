@@ -3231,6 +3231,23 @@ Found 2026-12-07 (the two reviews of the parser batch above), no wrong code:
   blah eax`: "lock takes an instruction that writes memory atomically ..."), where clang and GNU as name the
   mnemonic.
 
+### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
+
+GNU as and clang read a reference to `_GLOBAL_OFFSET_TABLE_` as the GOT's address relative to the
+field (the i386 PIC idiom): RIP-relative (`lea rbx, [rip + _GLOBAL_OFFSET_TABLE_]`, `+ 8`, `cmp
+dword ptr [rip + _GLOBAL_OFFSET_TABLE_], 5`) it is R_X86_64_GOTPC32 with the addend bnas gives its
+PC32 (the same value once linked); as an immediate it is GOTPC32 with the field's offset in the
+instruction added (`mov eax, offset _GLOBAL_OFFSET_TABLE_`: +1), and `movabs r11, offset
+_GLOBAL_OFFSET_TABLE_` -- the large code model's PIC prologue -- R_X86_64_GOTPC64 (+2): the GOT
+relative to the instruction.  bnas reads the name as any symbol's, so those immediates are
+R_X86_64_32 / R_X86_64_64, the GOT's absolute address: the same source assembles to a different
+value, with no error.  The two tools differ on an absolute memory operand (`mov rax,
+[_GLOBAL_OFFSET_TABLE_]`: clang GOTPC32 +4, GNU as +0) and a call (`call _GLOBAL_OFFSET_TABLE_`:
+clang GOTPC32, GNU as PLT32), which needs deciding.  Fix: write these relocations as both tools do
+(the ELF writer knows the symbol's name), a test per form against their objects; bnld then needs
+R_X86_64_GOTPC64 (GOT + A - P), beside the GOTPC32 the x86-64 GOT change reads (not yet landed).
+Probes: Apple clang 21 (x86_64-linux-gnu) and GNU as 2.46, Intel syntax.
+
 ## bnld (self-hosted linker)
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
