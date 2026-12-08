@@ -1,3 +1,235 @@
+### Method values of interface values: `f := i.Get` with `i *I` is "cannot access field on this type" — DONE (binate `2f9750109`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a missing feature; decided 2026-12-07; found 2026-12-03, work-6, review of the generic interface alias change; pre-existing, the same with a bnc built without it)
+
+Resolution: the checker types `i.M` -- i a raw or managed interface value, a `readonly` handle of one or a
+pointer to one -- as a function value of M's signature, M the interface's own method or a parent's, and rejects
+a method that uses `Self` as the call does (check_iface_method_value.bn).  IR-gen makes it as a named type's
+method value: a closure over a frame record holding the interface value (a managed one by its own reference),
+whose wrapper dispatches M through the vtable (gen_method_value_iface.bn), so every backend reuses its closure
+and interface-call lowering.  Tests: conformance 10-functions/225_method_value_iface and
+226_err_method_value_iface_self, checker and IR-gen unit tests.  The spec wording is not in docs yet: the open
+entry "Spec: method values of interface values and of type parameters ...".
+
+- Symptom: `var i *I = &s; f := i.Get` is rejected with "cannot access field on this type", compiled and on
+  the VM, while the call `i.Get()` works.
+- Spec: func.method-value (§10.11) makes `x.M` a method value for "x a value whose base type has method M"; it
+  does not say whether an interface value's methods count.  Related: "A method missing on an interface value is
+  reported as "cannot access field on this type"".
+- Decision (user, 2026-12-07): "I think method values of interface values should work? is there a reason for it
+  not to?" -- none found: nothing in the spec, the design notes or the function-value plans rules them out, and
+  func.method-value.receiver already ties `x.M` to the call `x.M()`, which is legal through an interface value
+  for any method but an object-unsafe one (iface.self.object-safety, which a method value inherits).
+- Fix: the checker types `i.M` (i `*I`, `@I` or a `readonly` handle of either) as `*func(args) results`, the
+  method's signature, and rejects an object-unsafe M as the call does; IR-gen builds a closure capturing the
+  interface value (a `@I` reference-counted, as a `@T` receiver is) whose body dispatches through the vtable, so
+  every backend reuses its closure and interface-call lowering.  Spec: say in func.method-value that an
+  interface value's methods count.  Tests: conformance on every backend (raw and managed, a parent's method
+  through a child interface, an `@I` outliving its source), a checker test for the object-unsafe case.
+
+### Method values of a type parameter: `f := x.Get` with `x T`, T constrained by an interface declaring Get, is "cannot access field on this type" — DONE (binate `708bf028b`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a missing feature; found 2026-12-07, work-6, while adding method values of interface values; pre-existing)
+
+Resolution: checkTypeParamMethodValue (check_tparam_method_value.bn) types `x.M`, x of a type parameter T whose
+constraint has M (its own or inherited), as a function value of M's signature with `Self` read as T, recording T
+as the constraint call does; an instance's check then takes the method the type argument's impl binds, never a
+same-named field, and IR-gen lowers it as a named type's method value.  Tests: conformance
+12-generics/243_method_value_type_param, checker unit tests.  The spec wording is not in docs yet: the open
+entry "Spec: method values of interface values and of type parameters ...".
+
+- Symptom: in `func call[T Getter](x T) int { var f *func() int = x.Get; return f() }` the method value is
+  rejected with "cannot access field on this type", while the call `x.Get()` is accepted.
+- Cause: checkSelectorExpr (check/check_expr_access.bn) takes a method value only off a named type's method
+  set (methodRecvBase) or, now, an interface value's; a type parameter has neither, and falls to the final
+  error.  func.method-value.receiver ties `x.M` to the call `x.M()`, which a constraint method allows.
+- Fix: type `x.M` for a type parameter x whose constraint has M as M's signature (no receiver, `Self`
+  substituted as the constraint call does); each instance's body then has a concrete receiver, a named type's
+  method value (genMethodValue) -- check what IR-gen reads for the instance's selector.  Tests: a conformance
+  test with a pointer, a value and a managed type argument, and the generic body's check.
+
+### A method call through a pointer to a type parameter is "cannot access field on this type": `p.Get()` with `p *T` or `@T` — DONE (binate `1072068b1`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-07, work-6, probing method values of a type parameter; pre-existing, the same with a bnc built without that change)
+
+Resolution: the checker rewrites the selector's receiver into a typed dereference `(*p)` (derefTypeParamRecv,
+check_tparam_call.bn), for the call and the method value alike, marked by a new ast.Expr field ImplicitDeref
+(kept by a clone, dropped by ast.ClearCheckerAnnotations for a REPL retry), so an instance's check and IR-gen
+see `(*p).M`.  Only aliases and `readonly` are seen through: a named pointer type keeps its own method set.
+Tests: conformance 12-generics/240 on LLVM, the VM and the native backends; check, ast and REPL unit tests.  The
+spec wording (gen.mono.constraint-call) is not in docs yet: the open entry "Spec: method values of interface
+values and of type parameters ...".
+
+- Symptom: in `func viaPtr[T Getter](p *T) int { return p.Get() }` (Getter declaring Get) the call is rejected
+  with "cannot access field on this type", and so is `p @T`; `(*p).Get()` is accepted and runs.  The method
+  value `p.Get` is rejected alike, as func.method-value.receiver ties it to the call.
+- Spec: func.method.auto-deref -- `x.M()` looks one level through a pointer or managed wrapper for the receiver
+  base, here the type parameter T, whose constraint has Get (gen.mono.constraint-call).
+- Fix: look through one pointer level to a type parameter where the checker takes a constraint call and a
+  constraint method value, so `p.M` reads as `(*p).M`; check what IR-gen reads for the instance's selector (its
+  receiver a pointer to the type argument).  Tests: conformance with `*T` and `@T`, a pointer and a value type
+  argument, the call and the method value.
+
+### A diagnostic names a type from another package by its bare name: ambiguous where the package being checked has a type of that name — DONE (binate `f48df0cf2`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a misleading message; found 2026-11-14, temp-5, the sibling-constraint fix; pre-existing)
+
+Resolution: diagTypeName (check_diag_name.bn) writes a type in its package-qualified identity form when the
+current scope binds a name it is written by -- its own, an instance's type arguments, a composite's parts -- to
+another type, and replaces TypeName() in the checker's messages that name types.  A constraint judged in its
+generic's package is reported in the scope of the use, a deferred check in the scope it was recorded in, and an
+instance label qualifies its generic's name the same way.  Tests: check_diag_name_test.bn, conformance
+12-generics/241 and 242; the .error files of 221, 300 and 753 expect the qualified names.
+
+In conformance 12-generics/221, package app declares its own `interface Tag[T any]`, and `var g *glib.Getter[*X]`
+(glib's Getter is constrained by glib's Tag) is rejected with "type argument *X does not satisfy constraint
+Tag[[8]uint8]": glib's Tag named `Tag`, which in app means app's own.  Messages print types with `TypeName()`
+(types/type_name.bn), which drops a named type's package by design ("Package", not "pkg/binate/loader.Package").
+Proposed fix: name a type declared in another package with its package's name (`glib.Tag`), at least when the
+package being checked declares or imports a type of the same name -- in reportConstraintMiss (check_generic.bn)
+and, if taken generally, in every message that names a type; the general form changes many conformance `.error`
+regexes.
+
+### A named type over the error type still cascades: a conversion, an untyped constant assigned to it, arithmetic, a method call — DONE (binate `940832884`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-7, review of the cyclic-type change; pre-existing)
+
+Resolution: overErrType (check_cascade.bn) looks through named types, aliases and `readonly` to the error type,
+and the checks whose answer depends on the underlying type ask it: unary operators, inc / dec, a range, an
+assertion, a spread, `present`, `same`, `make_slice`'s size, `cast` / `unsafe_cast`, conditions, a tagless
+switch's cases, a selector's missing-member report.  Assignability and the binary operators say nothing more
+only where the other side could fit some underlying type, so `var n int = a` and `a + n` are still errors.
+isErrType still tests the kind, so methods on E are registered and checked.  Tests:
+TestCheckTypeOverMistakeOneError and three more.  The index and slice forms are the open entry "A value of a
+type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand".
+
+`type E Nope` reports "undefined: Nope", and then, in `func f(a E, b E)`, `var e E = 5` is "cannot assign
+untyped int to E", `cast(E, 1)` and `cast(int, a)` "cast does not support this conversion", `a + b`
+"arithmetic op requires numeric operands", and a method call on such a value "cannot access field on this
+type".  A cyclic type (`type CA CA`), whose underlying type is the error type once its cycle is reported, does
+the same.  E's mistake is reported already; these checks test the underlying type's kind, and isErrType is false
+for the named type.  Fix: treat a named type whose underlying type is (through named types) the error type as
+the error type in those checks -- an isErrType that peels named types, or the resolver giving a use of such a
+name the error type -- with a unit test of each form.
+
+### A member an instance does not have, selected inside that instance's own build, is a "cyclic type definition", not "undefined" — DONE (binate `38f899508`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
+
+Resolution: instanceGetsMember (check_member_read.bn) asks the generic's declaration whether the instance will
+get the member -- a field (fieldPath), a method that may be selected here (genericMethodNamed,
+privateGenericMethodPkg), or for a generic interface a method it declares (any name when it extends another) --
+and a member it will not get is the selector's own "undefined", there and in memberAbsentFromDecl.  Tests:
+TestMemberReadInstanceLacksMember, TestMemberReadIfaceInstanceMember.  Left open as their own entries: an
+imported generic's method read from an importer inside the instance's build ("A member read of an imported
+generic's instance in progress is a cycle, where a local generic's waits"), a generic interface that extends
+another ("A method missing from a generic interface's instance that extends another ..."), and the private
+method's form in the last paragraph below (temp-5's `curPkgPath` entry).
+
+With `type Box[U any] struct { a [sizeof(U)]uint8 }` (in main, or imported as `q.Box`), `var bw Box[X]`, `type X
+struct { b [K]uint8 }` and `const K = 16 + len(bw.zz(0))`, where Box has no member zz, the error is "cyclic type
+definition involving `Box`" at `zz`, and so for a method private to q's `.bn` (`func (b Box[U]) h(x int)
+[3]int`) called from main as `bw.h(0)`; read where the instance is built already (`var bw q.Box[int]`, `const K =
+len(bw.h(0))`), that is "undefined: h".  memberMissingNotBuilt (check_member_read.bn) takes any name missing on an
+instance in progress for a member not built yet (memberNotBuilt: wait, or report the cycle); for an interface being
+collected it does so only when the interface's declaration has the method (ifaceDeclHasMethod).  Fix: the same for
+an instance -- only when its generic's declaration has a field of that name (fieldPath) or a method that may be
+selected here (genericMethodNamed, privateGenericMethodPkg); otherwise the selector's own error.  Tests: the forms
+above, for main's generic and an imported one.
+The private method's form (`bw.h(0)` from main) stays a cycle until main's constant, resolved on demand inside
+q.Box[X]'s build, is checked with main current: the `curPkgPath` part of "A `len` head inside an imported generic
+is typed by the importing package's function of the same name" (claimed by temp-5).
+
+### asm: a `.arch` that switches instruction set mid-file assembles both into one object of the last one — DONE (binate `a497c5bb8`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-07: (b) (major: a silent wrong object; found 2026-12-07, work-3's review of the late-format change; pre-existing)
+
+Resolution: a `.arch` naming another instruction set than the one chosen already (by the parser's caller or an
+earlier `.arch`) is that line's error, whichever two they are; in arm32 code `.arch aarch64` / `.arch arm64` are
+ARMv8-A, as clang reads them (decision (b)); AssembleFile's comment now says a conflicting `.arch` is the
+error.  The parser tests that switched now each take one instruction set.  Tests: TestArchKeepsInstructionSet,
+TestArm32ArchAArch64IsArmV8, TestAssembleFileArchKeepsInstructionSet.
+
+bnas reads every `.arch` naming an instruction set as a switch to it (parse_arch.bn's parseArchDirective; `SetArch`
+changes the word size too), and AssembleFile resolves the fixups and writes the object with the LAST instruction
+set's resolver and writer.  So `.arch x64`, `ret`, `.arch arm32`, `bx lr` assembles (exit 0) into an ELF32 ARM
+object holding x86's `c3` before the ARM `bx lr`, and the reverse into an x86-64 object (probed 2026-12-07 with a
+tree bnas).  Since the late-format change, a switch between instruction sets whose objects take different formats
+(with no OS named, AArch64's Mach-O against the others' ELF) is an error at the `.arch` line; a switch between two
+that agree -- any switch with an OS named, arm32 and x64 with none -- still mixes them silently.  No in-tree `.s`
+file switches (each runtime, e2e and memzero file has one `.arch`, matching its -arch / -target); several parser
+unit-test files name more than one instruction set (parse_test.bn's word-size test, parse_arch_test.bn,
+parse_comment_test.bn, parse_symtype_test.bn) -- check whether any one parser switches.
+
+The fix: a `.arch` that changes an instruction set already chosen (by -arch / the target, or an earlier `.arch`)
+is that line's error.  The decision is `.arch aarch64` / `.arch arm64` in arm32 code, which bnas reads as a switch
+to AArch64 on purpose (parse_arch.bn's comment), where clang reads them as ARMv8-A (that comment; clang -target
+armv7-none-eabi takes `.arch aarch64` before ARM code, probed 2026-12-07).  (a) The error for them too: they name
+another instruction set.  (b) Read them as ARMv8-A in arm32 code, as clang does, and the error for the x64 names.
+Recommendation: (b) -- bnas reads ARM architecture names as clang does, and a file clang assembles as ARM code would
+otherwise be rejected.  Decided 2026-12-07 (user: "for 1., doing as clang does seems fine."): (b).  Also: AssembleFile's comment "An explicit arch name overrides the file's `.arch`" is wrong
+today (the directive wins); with the fix a conflicting directive is the error, and the comment should say so.
+
+### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — DONE (binate `73d6815d9`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
+
+Resolution: a hidden alias is listed on ELF under its alias's name (asm.Symbol.ListAs, set by listConstants),
+and a redefined name's symbols take clang's order: the assembler can give a name a place in the order of first
+mentions other than its first (NewMention, MentionOf, SetMention), parseConstDef takes a new place for a name
+defined again, and hideAliasUses gives the hidden alias the place the name held.  Tests:
+TestAssembleFileElfAliasRedefinitionSymbols (arm32, aarch64 and x86-64 ELF against clang),
+TestAssembleFileMachoAliasRedefinitionSymbols, TestSetMention.
+
+On arm32 ELF, `x: nop` / `y: nop` / `A = x` / `.short A` / `A = y` / `.short A` keeps both relocations against A's
+definitions; clang lists the earlier one under the alias's own name (two symbols `A`), where bnas lists the hidden
+alias of the earlier definition (hideAliasUses, asm/parse/parse_alias.bn) as a generated label, `.Ltmp<n>`, numbered
+past the numeric labels' instances.  Fix: list a hidden alias under the name of the alias it hides, probed against
+clang on arm32 and aarch64 ELF (the relocations name the symbols by index, so two of one name are fine).  Probes
+(session scratch, not durable): the review's rev_b13/c*.txt `hidden`, `hidden2`.
+
+### Compiled code calling a bytecode function value passes a narrow integer argument with the caller's high bits, and the VM compares them — DONE (binate `037507665`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (major: silent wrong results; found 2026-12-07, work-3, probing narrow arguments while lifting the seven-word limit; pre-existing)
+
+Resolution: lowering records each user parameter narrower than a register (a bool, a narrow integer, a float32
+narrower than the word) with its slot, size and extension (lowerNarrowArgs, VMFunc.NarrowArgSlots / Bytes /
+Signed), and canonicalizeNarrowArgs extends each such word in closureArgv and TrampolinePacked.  A host's
+CallFunc, CallFuncAggregate and CallByVMFunc extend them in a copy of the host's words (hostArgs), and interp's
+RunFuncTyped extends a Value's bytes by the Value's own type.  Tests: vm's TestLowerNarrowArgs*,
+TestTrampolineExtendsNarrowArgs and TestHostCallsExtendNarrowArgs, interp's TestRunFuncTypedNarrowArgs, and
+e2e/xmfuncvalue.sh's cross-mode-narrow-args-extended.  Found on the way: the MAJOR entry "interp:
+`Value.AsInt` / `AsInt64` read a whole word from a narrow Value".
+
+ABI doc 03 §3.3 says a narrow scalar rides its dispatch slot with only its low bits guaranteed, and a consumer
+shall not rely on the high bits.  The VM's fixed trampolines do: closureArgv (pkg/binate/vm/vm_trampoline.bn)
+copies a0 .. a6 verbatim into the callee's argument slots, and the VM keeps a narrow integer in canonical form
+(sign-extended for a signed type, zero-extended for an unsigned one; vm/lower_cast.bn), so a comparison reads the
+whole word.  Probe (e2e/xmfuncvalue.sh's host, built by gen1 with its default backend, LLVM, on aarch64 macOS):
+compiled code calling a bytecode `func(i8 int8, i16 int16, i32 int32, u8 uint8, u16 uint16, t bool, f32
+float32) int` with -3, -300, -70000, 250, 65000, true, 1.5 -- seven words, through TrampolineScalar -- and the
+callee testing `i8 == -3`, `i16 == -300`, `i32 == -70000`, `u8 == 250`, `u16 == 65000`: all five were false
+(the bool, the float32 and `cast(int, i8) < 0` held, a cast re-extending from the width).  The native backends'
+callers were not probed.  The sub-word RESULT direction is fixed VM-side already (the 25117a2e VM-narrow
+mechanism, see "cross-mode coerced-agg func-value ABI"); this is the argument direction.
+
+Fix: the trampolines canonicalize each narrow integer user argument from its width and signedness before
+execFunc -- lowering records them per user parameter slot, as CaptureBytes / CaptureSigned do for captures
+(writeCaptures reads a narrow capture with loadSubWord).  closureArgvPacked too, so a host's packed words get the
+same treatment (compiled code's call_packed words are canonical already: the wide-call rewrite sign-extends a
+signed narrow argument).  Test: that probe as an e2e/xmfuncvalue.sh case (expect every bit, 255), and one with
+the same arguments past the seventh word (call_packed), which passes today.
+
+### bnas resolves a branch to a local indirect function (STT_GNU_IFUNC) in place, or relocates a reference to one against its section: the linked program runs the resolver as the function — DONE (binate `a5ebaf9f7`, 2026-12-08, work-6; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (MAJOR: wrong code after linking; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
+
+Resolution: asm.Assembler.DisplacementFixed fixes no reference to an indirect function (so the x86-64 and
+AArch64 resolvers leave it a relocation), the arm32 resolver checks the type too, and the ELF writer's
+section-relative retargeting (elf_locals.bn) keeps the symbol for one.  Through an alias the object lists as an
+indirect function the relocation is against the alias, as GNU as makes it on AArch64 and arm32 (clang resolves
+those in place).  A VFP or coprocessor load from a local indirect function is rejected, as clang rejects it.
+Tests: assemble_ifunc_test.bn (every form on each arch against clang's relocations, aliases against GNU as's),
+unit tests of DisplacementFixed and of the retargeting.  Left open: a same-section difference (`f - .`) still
+folds, as clang does -- the NEEDS DECISION entry "bnas folds a same-section difference with an indirect
+function".
+
+With `.type f, %gnu_indirect_function` and `f:` in the same section, clang keeps every reference to f a relocation
+against f, which the linker sends through an IPLT entry (a call or branch) or an IRELATIVE (an address), reaching the
+function the resolver returns; so does GNU as 2.42 on AArch64 and arm32 (x86-64 GNU as not probed).  bnas, with and
+without the batch's alias changes:
+- x86-64 ELF: `call f`, `jmp f` and `lea rax, [rip + f]` are resolved in place (clang: R_X86_64_PLT32, PLT32 and
+  PC32 against f), and `.uint64 f` is R_X86_64_64 against `.text`; a GOTPCREL reference keeps f.
+- AArch64 ELF: `bl f` and `b f` are resolved in place (clang: CALL26, JUMP26 against f); `adrp` / `add :lo12:` and
+  `.uint64 f` are against `.text`.
+- arm32 ELF: `bl f` keeps R_ARM_CALL against f; `b f` is resolved in place (clang: R_ARM_JUMP24) and `.uint32 f`
+  is R_ARM_ABS32 against `.text`.
+Through an alias of f the same (the review's probes).  Each such use calls the resolver, or takes its address, in
+place of the function's.  The x86-64 `@PLT` NEEDS DECISION entry (bnas section) is about ordinary local symbols;
+an indirect function's references are wrong code either way.  Fix: a reference to an indirect function keeps a
+relocation against the symbol, on every arch -- never resolved in place nor made section-relative -- with a test
+of each form above against clang's relocations.
+
 ### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — DONE (binate `9d1234e36`, bnld's GOTPC64 `8fb494a1b`, 2026-12-08, work-2; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"), user: "take on the new major next"); was 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
 
 Resolution: on ELF the parser retags an x86-64 instruction's fixups against the name (or an alias of it)
