@@ -1726,7 +1726,7 @@ which reports the arity, and on an error type falls through to the field path, w
 index (checkInstantiateOrIndex).  Fix: return the error type once the head's type is one.  Test: a check unit
 test, one error for the form above and for a qualified head.
 
-### Two instances' reports of one interface method conflict, merged, lose their instance context — 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-4, a review of the interface-instance cycle fix; pre-existing, main the same through the collection-time queue)
+### Two instances' reports of one interface method conflict, merged, lose their instance context — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-4, a review of the interface-instance cycle fix; pre-existing, main the same through the collection-time queue)
 
 With `interface V[T any] { M() @B[T]; f() [sizeof(T)]uint8 }`, `interface B[T any] : V[T] { f() [8]uint8 }` and both
 `var x *V[int32]` and `var y *V[int16]` in a function, the two instances' method-conflict checks report the same
