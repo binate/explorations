@@ -90,6 +90,20 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
+
+With `.type f, %gnu_indirect_function`, `f: nop`, `g: nop` and `.uint32 f - .` in f's section, bnas and clang write the
+distance to f -- the resolver -- with no relocation; GNU as 2.42 (AArch64, arm32) writes R_AARCH64_PREL32 /
+R_ARM_REL32 against f, which the linker resolves to the function the resolver returns, as it does `adr x0, f` (a
+relocation since the batch's change).  `.uint32 g - f` in f's section and `.uint64 f - g` in another one GNU as rejects
+("can't resolve .text - f", "can't resolve f - g"); bnas and clang fold them.  The fold is made while parsing
+(differenceOf, asm/parse/expr_diff.bn), and a `.type` may follow the uses, so GNU as's rule needs the first pass's
+recorded types in the second.  Options: (a) GNU as's rule -- `f - .` a PC-relative relocation against f, any other
+difference naming an indirect function an error -- recommended: every reference to an indirect function then
+reaches the function, as branches, addresses and references through aliases do (bnas follows GNU as over clang for
+those already); (b) clang's fold, documented as an offset to the resolver.  Test: assemble_ifunc_test.bn's
+TestAssembleFileElfIndirectFunctionLikeClang, whose TODO names this entry.
+
 ### bnas resolves a branch to a local indirect function (STT_GNU_IFUNC) in place, or relocates a reference to one against its section: the linked program runs the resolver as the function — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (MAJOR: wrong code after linking; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
 
 With `.type f, %gnu_indirect_function` and `f:` in the same section, clang keeps every reference to f a relocation
