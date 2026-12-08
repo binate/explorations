@@ -1298,7 +1298,7 @@ Probed with clang (the review's rev_b15/e1, e2 and e4 cases, session scratch):
   against it.
 Fix: match clang in each, probed on the three architectures.
 
-### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
+### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
 
 On arm32 ELF, `x: nop` / `y: nop` / `A = x` / `.short A` / `A = y` / `.short A` keeps both relocations against A's
 definitions; clang lists the earlier one under the alias's own name (two symbols `A`), where bnas lists the hidden
