@@ -3427,7 +3427,7 @@ decl.const.acyclic).  A non-generic interface's head method is found by its decl
 instance has all its methods resolved when it is formed, so N's result reads Box[int], whose length reads K.  Fix:
 resolve the head method's result alone for an instance too; a unit test of the form, in both declaration orders.
 
-### Does `iota` in a non-grouped local constant inside a group member's function literal take the member's iota? — 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
+### Does `iota` in a non-grouped local constant inside a group member's function literal take the member's iota? — 🟡 IN PROGRESS (claimed 2026-12-07, work-1; decided 2026-12-07: the member's iota, as now -- iota is usable directly anywhere in the literal, so a local constant reading it is no different; spec wording and a conformance test) (found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
 
 In `const ( A = len(func() [2]int { var r [2]int; const Z = len([1 - iota]int{}); _ = Z; return r }()); B; C )`,
 the local `const Z` takes the enclosing member's iota: the program is "array length must be non-negative" at C,
