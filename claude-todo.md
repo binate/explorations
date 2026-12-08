@@ -224,7 +224,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head through a generic type's instance whose type argument points to an alias reading the constant panics — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the len head chain change; still on binate main `f2053194c`; split from "The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved", now done)
+### A `len` head through a generic type's instance whose type argument points to an alias reading the constant panics — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the len head chain change; still on binate main `f2053194c`; split from "The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved", now done)
 
 `type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(GB[*T2]{})` panic bnc with
 "internal error: a len operand's type differs from its head's" (K is 24 on a 64-bit target).  The other forms of
@@ -232,7 +232,7 @@ an alias reading the constant in the element of a head's array resolve since bin
 along its chain alone; this one, through an instance's type argument behind a pointer, was not traced.  Test: the
 program as a run test.
 
-### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
+### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch, resumed: user 2026-12-08, "fix the panic and resume the len-variable chain as a self-drive batch"; the attempt is on `archive/20261207-len-var-chain-backburnered`); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
 `type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
@@ -269,7 +269,7 @@ design: compute the chain in the framing defineVarOnDemand gives a head (enterDe
 VarsHeadTyping), so a self-read takes the established branch and its waits; and a decision on which member a
 cycle through a variable and a type is named by when the chain closes it.
 
-### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
+### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
 the review saw the same on native and the VM).  §6.7 `const.overflow` says assigning a constant to a type that
@@ -3474,7 +3474,12 @@ defined in full on demand (genericFuncNamed, lookupDeclOnDemand), its signature 
 being resolved; a batch's has the instance's result resolved alone (definingInstanceResult).  Fix: the `.bni`
 counterpart; a unit test against the `.bn` twin.
 
-### Does a generic function's instance called at a `len` head need the type arguments its result does not read? — 🔴 NEEDS DECISION (found 2026-12-07, temp-5, a review of the len head chain change)
+### Does a generic function's instance called at a `len` head need the type arguments its result does not read? — 🔴 OPEN, DECIDED 2026-12-08 (user: "Not needed", option (a) below); was 🔴 NEEDS DECISION (found 2026-12-07, temp-5, a review of the len head chain change)
+
+Decided 2026-12-08: (a), a type argument the result does not read is not needed.  Fix: say so in
+decl.var.type-acyclic, and have the head's walk and the constant's dependencies (lenHeadConstDeps) read only the
+type arguments the result reads; tests: `len(P2[[K]int8, [3]int8]())` is 3, and the in-place forms below are 19 as
+the alias forms are (all four still as below on binate main `f2053194c`).
 
 `func P2[U any, T any]() T { var r T; return r }` with `const K = len(P2[[K]int8, [3]int8]())` is "constant
 definition cycle involving `K`", before the len head chain change and after.  Spec decl.var.type-acyclic gives "a
@@ -3591,7 +3596,7 @@ mistake).  An index or a slice of such an alias's value adds nothing since binat
 type over the error type still cascades".  Test: both programs as error tests, each reporting only the undefined
 name.
 
-### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
+### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 OPEN, DECIDED 2026-12-08 (user: "Inner len's needs count", option (a) below: a spec sentence, no code change); was 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
 With `type T [K]int` and `var V T`, `const K = len(h(func() int { return len(V) }).arr)` is "cyclic type definition
 involving `T`", while `var b = V; return 0` in the same body gives 3; with a local, `var a T; return len(a)` is the T
