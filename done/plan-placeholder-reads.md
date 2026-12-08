@@ -10,8 +10,8 @@ and 3.2 at a package's top level, outside builds and function literals -- landed
 completing step 1 and entry 1.  Step 2's first stage -- 3.1's constant case, the walk's narrowing (3.3) for
 functions, and S2's rule (docs `c9f8e33`) -- landed 2026-11-28 (binate `bffe20de4`, `5568bf8c2`, `2a8626bea`).
 Step 2 is done (section 5), step 3 landed 2026-12-03 (binate `9250bf678`, docs `5dab6cb`), step 4 on
-2026-12-04 (binate `7155cbe31`) and step 5 on 2026-12-07 (binate `a9ae8d2c6`): every step has landed.  Left: entry
-3's `.bni` named head type, in claude-todo.md.
+2026-12-04 (binate `7155cbe31`) and step 5 on 2026-12-07 (binate `a9ae8d2c6`): every step has landed.  Entry 3's
+`.bni` named head type landed 2026-12-08 (binate `010b4a203`): every entry is done, and the plan is complete.
 Covers six `claude-todo.md` entries:
 
 1. "An array length checked while its variable's type is found takes that variable's placeholder for an error: its
