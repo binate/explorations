@@ -209,6 +209,20 @@ an alias reading the constant in the element of a head's array resolve since bin
 along its chain alone; this one, through an instance's type argument behind a pointer, was not traced.  Test: the
 program as a run test.
 
+### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — 🔴 OPEN (a program the spec rejects is accepted, unlike its other spellings; the direction to confirm with the user; found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing)
+
+With `type G[E any] [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(G[T2]{})`, bnc accepts the
+program and K is 24 (`sizeof(@E)` the same); spelled `const K = 16 + sizeof(*T2)`, or `len(GB[*T2]{})` with `type
+GB[E any] [sizeof(E)]uint8`, it is "invalid recursive type alias T2".  An alias is its target
+(type.alias.transparency), so `*T2` is `*[K]uint8`, a type with the array length K written within it, and K's value
+depends on itself (decl.const.acyclic; decl.var.type-acyclic: "a type depends on each ... constant whose value the
+value of an array length written within it needs"; builtin.sizeof makes no exception for a pointer's target).  The
+same with a variable: `type T2 = [len(V)]uint8` and `var V = [1][len(G[T2]{})]int8{}[0]` is accepted, V an [8]int8.
+A distinct type (`type T2 [K]uint8`) writes no array within `*T2`, and `len(GB[*T2]{})` with it is 24, correctly.
+Where the instance loses the dependency is not traced.  Fix: reject, as the other spellings are -- or, if the user
+prefers a carve-out for a pointer's target, accept the other spellings instead (a spec change).  Test: none yet; it
+pins the direction.
+
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch, resumed: user 2026-12-08, "fix the panic and resume the len-variable chain as a self-drive batch"; the attempt is on `archive/20261207-len-var-chain-backburnered`); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
