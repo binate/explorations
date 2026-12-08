@@ -3384,7 +3384,7 @@ not grouped, but it is written inside a grouped block's member.  Decide: undefin
 iota, wherever it is written), or the enclosing member's (as now); say so in decl.const.iota, with a conformance
 test either way.
 
-### A grouped const member named `iota`, or a package-level `iota` read by a member, is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
+### A grouped const member named `iota`, or a package-level `iota` read by a member, is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
 
 `const ( A = iota; iota; C )` is "constant definition cycle involving `A`" (A is 0, iota 1, C 2; the same group in a
 function body compiles), and `const iota = A + 5` with `const ( A = iota; B )` is "constant definition cycle involving
