@@ -2811,6 +2811,15 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
+### interp: `Value.AsInt` / `AsInt64` read a whole word from a narrow Value -- past its `Bytes` and with no extension: an int8 result reads as junk — 🔴 OPEN (major: a silent wrong value and a read past a heap buffer; found 2026-12-08, work-6, review of the batch's narrow-argument change; pre-existing)
+
+A scalar Value's `Bytes` hold its type's size (unmarshalResults, interp/runfunc_typed.bn: 1 byte for an int8 result),
+but `AsInt` (interp/value.bn) reads a host word through `*int` from `&v.Bytes[0]`, and `AsInt64` eight bytes: for
+`func m() int8 { return -3 }`, `RunFuncTyped` then `r[0].AsInt()` reads the byte 0xfd and seven bytes past the buffer,
+never -3.  interp.bni documents both as reading "a scalar Value's payload".  Fix: read min(len(v.Bytes), word) bytes
+(eight for AsInt64) and extend them by v.Typ as marshalArgs extends an argument (sign for a signed integer type under
+its wrappers, zero otherwise); a unit test of an int8, an int16, a uint8 and a named int8 result read by both.
+
 ### The VM's function-value dispatch: a slot count past 16 bits wraps, bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🟡 IN PROGRESS on (1) (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
 
 (1) A bytecode call of a function value or an interface method packs its user arguments' slot count into the
