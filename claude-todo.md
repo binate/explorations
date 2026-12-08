@@ -3450,6 +3450,17 @@ n^2.3 with that change (0.79 s at 400 links, 2.35 s at 700) and overflow the sta
 they were exponential: 2.2 s at 18 links); likely each link's signature derivation follows the rest of the chain in
 place, the chains it computes there not kept (headChainsKept), not traced.  Test: both shapes at byNameLevels.
 
+### A variable's or a type's length read through generic functions' results that each read two instances of the next takes time exponential in the chain — 🔴 OPEN (found 2026-12-07, temp-5, testing the len head chain change's review fixes; pre-existing, the same with a bnc built before that change)
+
+`var V [len(G0[int8]())]int` or `type A [len(G0[int8]())]int`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
+len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in 2.1 s at 20 generics and
+over 100 s at 30 (`const K = len(G0[int8]())` in 0.16 s at 30).  Each length's `len` head resolves the instance's
+result along its chain while the instance is not defined yet (initHeadType, calleeResult, definingInstanceResult,
+undefinedInstanceChain in check_len_chain.bn), which evaluates the result's length, and so both instances of the next
+generic, each again: nothing keeps a generic's result resolved with its type parameters bound to themselves, as
+resultKept keeps a plain function's (check_by_name_results.bn).  Fix: keep that result per generic declaration once
+its resolution completes; test: the chain of 30 for a variable and for a type, as for the constant.
+
 ### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
