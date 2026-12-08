@@ -1361,6 +1361,15 @@ both reject, mostly clang's messages; these message differences are left (no enc
   register (fpinst2) in register list"); a lone `$` in an expression ("invalid token in expression"); a VMOV lane
   written as a label difference; `#1.0+0` (the lexer's message).
 
+### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
+
+On arm32 ELF, `x: nop` / `y: nop` / `A = x` / `.short A` / `A = y` / `.short A` keeps both relocations against A's
+definitions; clang lists the earlier one under the alias's own name (two symbols `A`), where bnas lists the hidden
+alias of the earlier definition (hideAliasUses, asm/parse/parse_alias.bn) as a generated label, `.Ltmp<n>`, numbered
+past the numeric labels' instances.  Fix: list a hidden alias under the name of the alias it hides, probed against
+clang on arm32 and aarch64 ELF (the relocations name the symbols by index, so two of one name are fine).  Probes
+(session scratch, not durable): the review's rev_b13/c*.txt `hidden`, `hidden2`.
+
 ### asm ELF: a listed generated label is named `.Ltmp<n>` counting only the labels bnas lists, where clang counts every temporary — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-29, work-2, the review of the arm32 `.` symbol order)
 
 `1: nop` / `.short (1f - 1b), 2f` / `1: nop` / `2: nop` on arm32 ELF (R_ARM_ABS16 keeps the label): clang's symbol
