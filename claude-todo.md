@@ -90,6 +90,18 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### `bnc -g` succeeds when clang rejects its debug info: clang drops the module's debug info with a warning, and no test sees it — 🔴 OPEN MAJOR (found 2026-12-07, work-7, review of the batch's inlined-location change; pre-existing)
+
+When the LLVM backend's `.ll` holds debug info the IR verifier rejects, clang prints the verifier's text and
+"warning: ignoring invalid debug info", strips the module's debug info, and exits 0, so bnc exits 0 and the program
+has none (`breakpoint set -f main.bn -l 12`: "no locations").  The review showed it end to end with a `clang` first in
+PATH that deleted every `inlinedAt` ("!dbg attachment points at wrong subprogram for function").  The conformance
+runners keep a compile's output only when no binary comes out (conformance/runners/builder-comp.sh), so a
+`BINATE_FLAGS="-g -O1"` conformance run passes with every module's debug info rejected: a wrong DILocation or
+DILocalVariable from codegen goes unseen by every test but an lldb e2e.  Fix to be worked out: make the rejection
+fail the compile (bnc reading clang's diagnostics, or a clang option that makes that warning an error -- check
+which clang versions CI has), with an e2e that feeds bnc's `-g` path invalid debug info and expects the failure.
+
 ### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
 
 With `.type f, %gnu_indirect_function`, `f: nop`, `g: nop` and `.uint32 f - .` in f's section, bnas and clang write the
