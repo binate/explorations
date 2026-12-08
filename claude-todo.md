@@ -1622,7 +1622,7 @@ TestMethodCopyDemandWaitingInstance failed too.  A shape still to try: hold the 
 and drop it when the instance's last build reports a cycle -- the held report keeping the read's holding context
 (heldReports) and instance naming, as errCyclicType at the read uses them.
 
-### At the REPL, a statement whose build reads a declaration or a method copy still being resolved does not wait for it — 🔴 OPEN (minor: a valid statement at the prompt rejected; found 2026-10-29, work-7, review of the method-copy wait; from reading the code, not reproduced; pre-existing)
+### At the REPL, a statement whose build reads a declaration or a method copy still being resolved does not wait for it — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid statement at the prompt rejected; found 2026-10-29, work-7, review of the method-copy wait; from reading the code, not reproduced; pre-existing)
 
 The waits for a declaration, or a copy of a generic's methods onto an instance, still being resolved
 (check/check_layout_wait_decl.bn: DeclBatch.DeclStarts, declReadWaits, methodCopyReadWaits) are kept on the package's
