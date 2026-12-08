@@ -3285,7 +3285,7 @@ GOTOFF64, GOT64, PLTOFF64, GOTPLT64 or GOTPC64.  Fix: the operators and the diff
 as writes them, and the relocations in bnld as lld computes them, a static link of each tested.
 Probes: Apple clang 21 (x86_64-linux-gnu), GNU as 2.46.
 
-### bnas and bnld arm32: the PIC operators `(GOT)`, `(GOTOFF)`, `(GOT_PREL)` are rejected, and bnld has no arm32 GOT — 🔴 OPEN (found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
+### bnas and bnld arm32: the PIC operators `(GOT)`, `(GOTOFF)`, `(GOT_PREL)` are rejected, and bnld has no arm32 GOT — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's self-drive batch, with the TLS series' stage 4 (plan-tls.md); was 🔴 OPEN, found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
 
 clang takes `.word x(GOT)`, `.word x(GOTOFF)` and `.word x(GOT_PREL)` (R_ARM_GOT32, the slot's offset
 from the GOT; R_ARM_GOTOFF32, S + A - GOT; R_ARM_GOT_PREL, the slot relative to the field), the
