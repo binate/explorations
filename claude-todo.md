@@ -3681,7 +3681,7 @@ comment> */ {` prints 133 wide (before binate `b8a91ad06` the comment went above
 `type <an 80-character name> /* <…> */ struct {` 142 wide (bnfmt `bnc-0.0.17-pre3` moves the comment, 99 wide).  A
 line break there would end the declaration, so such a line fits only if the comment moves.
 
-### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
+### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch of the LOW bnfmt entries); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
 
 printSigTypeParams (binate `cdc8b93df`) fills a list by what follows each entry up to the next break, but: it counts
 no comment -- before an entry (`…, /* c */ TT7 any](` 106 wide), between a name and its constraint (106), before
