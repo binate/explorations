@@ -3523,6 +3523,19 @@ constant declared later has no placeholder yet.  Fix: register every name first 
 or let the by-name walk resolve a constant's type dependencies, as the `.bni` walk does (bniConstTypeRef).  Tests: a
 single constant and a group member, each naming a later constant in its declared type.
 
+### Spec: decl.const.acyclic does not count a typed constant's declared type among its dependencies — 🔴 OPEN (minor: spec wording; found 2026-12-08, work-7, a review of the fix for the entry above)
+
+`decl.const.acyclic` (docs/spec/09-declarations-and-scope.md) gives a constant's dependencies through its
+initializer and its `len` operands only.  With the fix for the entry above, the checker also counts what a typed
+constant's declared type's array lengths read: `var v [A]int; const A R = 3; type R = W[[M]int8]; type W[T any]
+int8; const M = len(v)` is "variable type cycle involving `v`", and `func f() [A]int; const A W[[N]int8] = 2; const
+N = len(f())` is "constant definition cycle involving `A`" (before the fix, "undefined: M" / "undefined: N");
+check's TestConstTypeReadingItselfIsOneError pins `const A W[[A]int8] = 3` as one cycle.  Each is a real cycle --
+A's type needs A's value, through M or N -- but the rule's text does not say so.  Fix: say in decl.const.acyclic
+that a typed constant also depends on what its declared type needs, as a variable does on its type
+(decl.var.type-acyclic), regenerate spec/rule-ids.txt, and name the rule in the test's comment.  A change to a
+language rule's text: confirm the wording with the user first.
+
 ### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `type T struct { a [len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, is "cyclic type definition
