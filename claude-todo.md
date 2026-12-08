@@ -162,6 +162,13 @@ batchConstOnDemand) also run from another package's code: main's `var panic = le
 reading the predeclared `panic`, is a false "the type of `panic` is needed while the package's types are collected".
 Fix, as well: enterPackageDecl makes the package of the scope it enters current, leavePackageDecl restores it, and
 those fallbacks run only for the batch's own code.
+It lets a package call another package's private method too: an invalid program is accepted (MAJOR; found
+2026-12-07, work-6, self-drive batch).  With q's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }`
+and q's `.bn` alone `func (b Box[U]) h(x int) [3]int`, main's `var bw q.Box[X]`, `var bi q.Box[int]`, `type X
+struct { b [K]uint8 }` and `const K = 16 + len(bi.h(0))`, in that order, compile and print 19 (with `bi` declared
+before `bw`, it is "undefined: h"): K is checked inside Box[X]'s build with q current, so methodHiddenHere takes h
+for q's own.  With the fix, `bw.h(0)` there (the instance being built) is "undefined: h" too (instanceGetsMember,
+check_member_read.bn): add that case to TestMemberReadInstanceLacksMember, and the program above as an error test.
 
 ### At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on valid input; found 2026-12-07, temp-5, review of the fix of "A `len` head inside an imported generic is typed by the importing package's function"; reproduced with a bni whose checker has that fix and with one whose checker does not; pre-existing)
 
@@ -810,6 +817,9 @@ collected it does so only when the interface's declaration has the method (iface
 an instance -- only when its generic's declaration has a field of that name (fieldPath) or a method that may be
 selected here (genericMethodNamed, privateGenericMethodPkg); otherwise the selector's own error.  Tests: the forms
 above, for main's generic and an imported one.
+The private method's form (`bw.h(0)` from main) stays a cycle until main's constant, resolved on demand inside
+q.Box[X]'s build, is checked with main current: the `curPkgPath` part of "A `len` head inside an imported generic
+is typed by the importing package's function of the same name" (claimed by temp-5).
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
@@ -3422,7 +3432,7 @@ n^2.3 with that change (0.79 s at 400 links, 2.35 s at 700) and overflow the sta
 they were exponential: 2.2 s at 18 links); likely each link's signature derivation follows the rest of the chain in
 place, the chains it computes there not kept (headChainsKept), not traced.  Test: both shapes at byNameLevels.
 
-### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
 [len(G[int]())]T { var r [1]T; return r }` is "undefined: G" and "int is a type, not a value" (`G[int]` read as an
@@ -3436,6 +3446,16 @@ cycle involving it; a unit test for the plain and the generic form.
 So is a method named in its own result type through a variable: `func (r R) M() [len(V.M())]int8` with `var V R` is
 "undefined: M", in a `.bn` and in a `.bni` alike (found 2026-12-07, temp-5, a review of the `.bni` method-head walk;
 the same on main).
+
+Back-burnered 2026-12-07 (work-6, self-drive batch): the functions a fix changes (definingFuncResult,
+definingInstanceResult and instanceMethodResult in check_var_head.bn, the callers of enterResultAlone) are being
+reworked by temp-5's in-progress len head chain work, which also adds a `.bni` path (bniChainResult) that gives
+such a call no head the same way; fix it once that lands, on both paths.  The approach drafted: where
+enterResultAlone reports the result already being resolved, report "result type cycle involving `F`" at the
+declaration (addKeptError, counting a standing error) and give the head the error type, so its `len` reports
+nothing more; a call of F in the body of a function literal passed at the head stays valid.  The spec has no rule
+for it: decl.const.acyclic and decl.var.type-acyclic cover constants and variables; a new func.result.acyclic in
+§10.1, after func.sig.identity, would say a function's or method's result type may not depend on itself.
 
 ### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
 
