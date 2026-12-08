@@ -3648,7 +3648,7 @@ says the needs of each `len` inside a headless operand are the operand's too (th
 change); (b) such an inner `len` needs nothing for the outer value, and the checker reads only what the outer
 `len` needs (a change: the body's own `len`s would be checked later, as a head's arguments are).  Recommended: (a).
 
-### A large expression is checked in time quadratic in its size — 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
+### A large expression is checked in time quadratic in its size — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
 
 A composite literal of n integer constants checks in 0.52 s at n = 20,000 and 2.04 s at 40,000, in a function body
 as well as in an initializer; where is not pinned down yet.  In a package variable's initializer the initialization
