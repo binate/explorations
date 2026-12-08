@@ -732,7 +732,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stage 4 landed 2026-12-08; stages 5–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -749,8 +749,9 @@ binate `ed7d60e28` (2026-11-09); 3b, CALL / JMP through memory, `@tlscall` and t
 (2026-11-09; an alias-addend fix it surfaced, `007aabfb8`); 3c, Mach-O `@TLVP` — `858380bd5` (2026-11-10, after the
 SSE encoders moved to `asm/x64/sse`, `f01e251f3`); 3d1, a symbol as an immediate (`offset x`, `offset x@TPOFF`) and
 `movabs` — `1685462f9` (2026-11-10); 3d2, a symbol in a memory operand, the displacement before the brackets and
-`rip` anywhere — `ab5e933e5` (2026-11-11).  Stage 3 is complete.  Next (user, 2026-10-18): the x86-64 parser
-coverage entry (bnas section), then stage 4, the arm32 operators.
+`rip` anywhere — `ab5e933e5` (2026-11-11).  Stage 3 is complete.  Stage 4, the arm32 operators (`(TPOFF)` ..
+`(TLSDESC)`, `(TLSCALL)`, `.tlsdescseq`) — landed binate `09981b734` (2026-12-08).  Next: stage 5, bnld's TLS
+segment and local-exec.
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
@@ -950,7 +951,7 @@ before `var V [3]int`, is "array length must be a constant integer" at q.bni, th
 compiles (a `.bn` constant or variable is resolved on demand): buildScopeFromFile's pass 2 resolves T, and so
 evaluates its length, before it reaches N.
 
-### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; x64's `$` operands and a rejected line's bytes in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "Next, after this lands", then "yes"; landing family by family)
+### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; a rejected line's bytes in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "Next, after this lands", then "yes"; landing family by family)
 
 Loud rejections, not mis-assembly, but the assembler is meant to be comprehensive: exclusive / acquire-
 release loads and stores (LDXR/STXR/LDAXR/STLXR/LDXP/STXP/LDAR/STLR/LDAPR/LDLAR/LDAPUR/STLUR), LSE
@@ -1015,17 +1016,16 @@ line can still emit: a data directive with trailing text or a later bad value (`
 2`, `.int8 1, 300`, `.zero 4 x`, `.fill 2, 1, 7 x`, `.balign 8 x` padding in text) writes its bytes before
 the error, and a label prefix on a rejected line (`L1: ldr x0, [x1] x2`) is still defined.  Harmless (an
 error aborts the file) but the same "a rejected line emits nothing" rule; `lineRejected` in `parse_test.bn`
-checks bytes but not fixups.  And x64's Intel-syntax parser reads a '$'-leading
-operand (`call $foo`, `mov rax, $5`) as a symbol reference, where clang rejects it (the shared lexer takes
-'$' in names for AArch64 / arm32, where clang does; an undefined, undeclared symbol still fails at the end).  And
-aarch64 `bl sym@PLT` / `b sym@PLT` — and x86-64 `call sym@PLT` / `jmp sym@PLT` / `jcc sym@PLT`, since
-`331b13ee4` — is accepted and the `@PLT` dropped (a plain branch fixup) on both formats:
+checks bytes but not fixups.  (x64's Intel-syntax parser reads a '$'-leading operand -- `call $foo`,
+`mov rax, $5` -- as a symbol `$foo` / `$5`, which clang rejects; GNU as 2.46 reads it alike, R_X86_64_PLT32
+`$foo` and R_X86_64_32S `$5`, so bnas keeps GNU as's reading: checked 2026-12-08, no change.)  And
+aarch64 `bl sym@PLT` / `b sym@PLT` is accepted and the `@PLT` dropped (a plain branch fixup) on both formats:
 clang rejects `@PLT` on Mach-O ("invalid specifier"), and on ELF keeps a temporary target's own symbol for it
 (`R_AARCH64_CALL26 .Lg`, where we relocate against the section — the same linked result).  Fix: carry the
 specifier into the fixup (a PLT branch kind), which the Mach-O writer rejects and the ELF writer keeps against
-the label (found 2026-09-30 by the review of the local-labels commit).  `xbegin sym@PLT` (binate `387ee9af8`) is
-the same on Mach-O, a BRANCH there; on ELF it keeps the PLT (x64.FIX_REL32, where a plain `xbegin` is
-FIX_REL32_PC), but FIX_REL32 is also a plain call's kind, so it needs the same PLT branch kind.
+the label (found 2026-09-30 by the review of the local-labels commit).  x86-64's branches carry it already
+(binate `9d1234e36`: `call` / `jmp` / `jcc` / `xbegin sym@PLT` are FIX_PLT32, R_X86_64_PLT32 on ELF, and an
+error on Mach-O).
 
 ### Loud miscompiles / wrong rejections found by the forwarder audit (not forwarder-specific) — 🟡 IN PROGRESS (claimed 2026-09-26, work-1 — user: "take on the bugs that you filed"; found 2026-09-26, work-1; agents' repros, not yet independently re-verified)
 
@@ -3043,51 +3043,16 @@ X86_64_RELOC_UNSIGNED against it; clang lists no `ltmp0` and makes a section rel
 agree.  Fix: to trace -- where the label made for `.` becomes a listed symbol on x86-64 Mach-O -- with a symtabCase
 of both forms.
 
-### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"), user: "take on the new major next"); was 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
-
-GNU as and clang read a reference to `_GLOBAL_OFFSET_TABLE_` as the GOT's address relative to the
-field (the i386 PIC idiom): RIP-relative (`lea rbx, [rip + _GLOBAL_OFFSET_TABLE_]`, `+ 8`, `cmp
-dword ptr [rip + _GLOBAL_OFFSET_TABLE_], 5`) it is R_X86_64_GOTPC32 with the addend bnas gives its
-PC32 (the same value once linked); as an immediate it is GOTPC32 with the field's offset in the
-instruction added (`mov eax, offset _GLOBAL_OFFSET_TABLE_`: +1), and `movabs r11, offset
-_GLOBAL_OFFSET_TABLE_` -- the large code model's PIC prologue -- R_X86_64_GOTPC64 (+2): the GOT
-relative to the instruction.  bnas reads the name as any symbol's, so those immediates are
-R_X86_64_32 / R_X86_64_64, the GOT's absolute address: the same source assembles to a different
-value, with no error.  The two tools differ on an absolute memory operand (`mov rax,
-[_GLOBAL_OFFSET_TABLE_]`: clang GOTPC32 +4, GNU as +0) and a call (`call _GLOBAL_OFFSET_TABLE_`:
-clang GOTPC32, GNU as PLT32), which needs deciding.  Fix: write these relocations as both tools do
-(the ELF writer knows the symbol's name), a test per form against their objects; bnld then needs
-R_X86_64_GOTPC64 (GOT + A - P), beside the GOTPC32 the x86-64 GOT change reads (not yet landed).
-Probes: Apple clang 21 (x86_64-linux-gnu) and GNU as 2.46, Intel syntax.
-
-### bnas and bnld x64: the large code model's relocation operators -- `@GOTOFF`, `@GOT`, `@PLTOFF`, `@GOTPLT` on a 64-bit immediate -- and a symbol minus a label as an immediate are rejected — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
-
-clang and GNU as (Intel syntax) take `movabs rax, offset x@GOTOFF` (R_X86_64_GOTOFF64), `@GOT` (GOT64)
-and `@PLTOFF` (PLTOFF64), the large code model's (`-mcmodel=large -fPIC`) data and call references; GNU
-as also takes `@GOTPLT` (GOTPLT64), which clang rejects ("invalid variant").  bnas rejects each ("an
-immediate takes the thread-local offsets @TPOFF and @DTPOFF").  GNU as also takes a symbol minus a
-label as an immediate -- `movabs r11, offset x - l` (R_X86_64_PC64 x plus the field's distance from l),
-`mov eax, offset x - l` (PC32), and the large model's PIC prologue `movabs r11, offset
-_GLOBAL_OFFSET_TABLE_ - l` (GOTPC64) -- as clang's AT&T parser does, with the same relocations;
-clang's Intel parser rejects them ("cannot use more than one symbol in memory operand"), and so does
-bnas ("a difference of locations in different sections or atoms is not a number").  bnld has none of
-GOTOFF64, GOT64, PLTOFF64, GOTPLT64 or GOTPC64.  Fix: the operators and the differences in bnas, as GNU
-as writes them, and the relocations in bnld as lld computes them, a static link of each tested.
-Probes: Apple clang 21 (x86_64-linux-gnu), GNU as 2.46.
-
-### bnas and bnld arm32: the PIC operators `(GOT)`, `(GOTOFF)`, `(GOT_PREL)` are rejected, and bnld has no arm32 GOT — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's self-drive batch, with the TLS series' stage 4 (plan-tls.md); was 🔴 OPEN, found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
-
-clang takes `.word x(GOT)`, `.word x(GOTOFF)` and `.word x(GOT_PREL)` (R_ARM_GOT32, the slot's offset
-from the GOT; R_ARM_GOTOFF32, S + A - GOT; R_ARM_GOT_PREL, the slot relative to the field), the
-operands of arm32's PIC code (GCC's `-fPIC`); bnas rejects each ("unexpected token after the
-directive's operands").  bnld has no arm32 GOT slots and links none of these relocations (only
-R_ARM_BASE_PREL, the GOT's start relative to the field, from the `_GLOBAL_OFFSET_TABLE_` work).  The
-operators share the `(...)` syntax of the TLS series' stage 4 (plan-tls.md: `(TPOFF)`, `(GOTTPOFF)`,
-...), and the slots its stage 6 (initial-exec's arm32 GOT slots).  Fix: the operators in bnas, as
-clang writes them (GNU as's where clang has none), and bnld's arm32 GOT, a static link of each
-tested.  Probes: Apple clang 21 (armv7-linux-gnueabihf).
-
 ## bnld (self-hosted linker)
+
+### bnld arm32: R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported — 🔴 NEEDS DECISION (found 2026-12-07, work-2, linking arm32's PIC operators; asked 2026-12-07, no answer yet)
+
+bnas writes `.word x(TARGET2)` (R_ARM_TARGET2) and `.word x(SBREL)` (R_ARM_SBREL32), as clang does;
+bnld rejects both ("unsupported relocation").  TARGET2's meaning is the platform's: lld treats it as
+R_ARM_GOT_PREL on Linux (the C++ exception tables' typeinfo references), as R_ARM_ABS32 or REL32 elsewhere
+(`--target2=`); SBREL32 is S + A - B(S), B the static base (the SB register's segment), which bnld has no
+notion of.  Decision: whether bnld links them, and with what TARGET2 means for each target (Linux:
+GOT_PREL, bare metal: ABS32 or REL32?) and what SBREL32's base is.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 

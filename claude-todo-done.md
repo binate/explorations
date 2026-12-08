@@ -1,3 +1,79 @@
+### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — DONE (binate `9d1234e36`, bnld's GOTPC64 `8fb494a1b`, 2026-12-08, work-2; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"), user: "take on the new major next"); was 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
+
+Resolution: on ELF the parser retags an x86-64 instruction's fixups against the name (or an alias of it)
+as clang reads it: a RIP-relative operand's or a branch's GOTPC32 with the PC-relative addend; an
+immediate's or another memory operand's GOTPC32 / GOTPC64 with the field's distance from the
+instruction's start added; an arm32 PC-relative word naming the GOT R_ARM_BASE_PREL (bnld links both, and
+GOTPC64).  Elsewhere the name stays the symbol's, as in clang (x86-64 data, an arm32 absolute word,
+AArch64, a 1- or 2-byte field, Mach-O).  Decided by the rule (clang, then GNU as where clang mis-encodes or
+lacks a form): an absolute or base-register memory operand takes clang's +field offset (GNU as +0), a
+32-bit MOV load's too, where clang alone writes R_X86_64_32S (an opcode's quirk); a branch is GOTPC32
+(clang's kind; GNU as's PLT32 links alike); an operator keeps its own relocation (GNU as's; clang drops it),
+so every x86-64 `@PLT` branch is now FIX_PLT32.
+
+
+GNU as and clang read a reference to `_GLOBAL_OFFSET_TABLE_` as the GOT's address relative to the
+field (the i386 PIC idiom): RIP-relative (`lea rbx, [rip + _GLOBAL_OFFSET_TABLE_]`, `+ 8`, `cmp
+dword ptr [rip + _GLOBAL_OFFSET_TABLE_], 5`) it is R_X86_64_GOTPC32 with the addend bnas gives its
+PC32 (the same value once linked); as an immediate it is GOTPC32 with the field's offset in the
+instruction added (`mov eax, offset _GLOBAL_OFFSET_TABLE_`: +1), and `movabs r11, offset
+_GLOBAL_OFFSET_TABLE_` -- the large code model's PIC prologue -- R_X86_64_GOTPC64 (+2): the GOT
+relative to the instruction.  bnas reads the name as any symbol's, so those immediates are
+R_X86_64_32 / R_X86_64_64, the GOT's absolute address: the same source assembles to a different
+value, with no error.  The two tools differ on an absolute memory operand (`mov rax,
+[_GLOBAL_OFFSET_TABLE_]`: clang GOTPC32 +4, GNU as +0) and a call (`call _GLOBAL_OFFSET_TABLE_`:
+clang GOTPC32, GNU as PLT32), which needs deciding.  Fix: write these relocations as both tools do
+(the ELF writer knows the symbol's name), a test per form against their objects; bnld then needs
+R_X86_64_GOTPC64 (GOT + A - P), beside the GOTPC32 the x86-64 GOT change reads (not yet landed).
+Probes: Apple clang 21 (x86_64-linux-gnu) and GNU as 2.46, Intel syntax.
+
+### bnas and bnld x64: the large code model's relocation operators -- `@GOTOFF`, `@GOT`, `@PLTOFF`, `@GOTPLT` on a 64-bit immediate -- and a symbol minus a label as an immediate are rejected — DONE (binate `bcee844f7`, bnld `8fb494a1b`, 2026-12-08, work-2; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
+
+Resolution: bnas takes the operators on an imm64 (`movabs` and `mov r64, offset x@GOTOFF`), a moffs and a
+datum (`.uint64` GOTOFF / GOT / PLTOFF / GOTPCREL / GOTPLT, `.uint32` GOT / GOTPCREL / PLT; on Mach-O `.long`
+/ `.quad _x@GOTPCREL`, clang's X86_64_RELOC_GOT), `@GOT` / `@PLT` in an imm32 (clang's; batch 1 had
+rejected them "as GNU as has them"), and `offset S - N` as GNU as writes it (PC8 .. PC64, GOTPC64 for the
+GOT).  bnld links GOTPC64, GOTOFF64, PLTOFF64, GOT64, GOTPLT64 and GOTPCREL64 as lld computes them; in a
+dynamic link a PLTOFF64 reaches an import's PLT stub (as a call does) and a GOTOFF64 to an import is
+rejected with the other direct references.  The dynamic e2e runs a large-model program reaching libc
+through GOT64 and PLTOFF64.  Kept difference: `.uint32 x@PLT - .` stays an error (GNU as's; clang
+drops the subtraction).
+
+
+clang and GNU as (Intel syntax) take `movabs rax, offset x@GOTOFF` (R_X86_64_GOTOFF64), `@GOT` (GOT64)
+and `@PLTOFF` (PLTOFF64), the large code model's (`-mcmodel=large -fPIC`) data and call references; GNU
+as also takes `@GOTPLT` (GOTPLT64), which clang rejects ("invalid variant").  bnas rejects each ("an
+immediate takes the thread-local offsets @TPOFF and @DTPOFF").  GNU as also takes a symbol minus a
+label as an immediate -- `movabs r11, offset x - l` (R_X86_64_PC64 x plus the field's distance from l),
+`mov eax, offset x - l` (PC32), and the large model's PIC prologue `movabs r11, offset
+_GLOBAL_OFFSET_TABLE_ - l` (GOTPC64) -- as clang's AT&T parser does, with the same relocations;
+clang's Intel parser rejects them ("cannot use more than one symbol in memory operand"), and so does
+bnas ("a difference of locations in different sections or atoms is not a number").  bnld has none of
+GOTOFF64, GOT64, PLTOFF64, GOTPLT64 or GOTPC64.  Fix: the operators and the differences in bnas, as GNU
+as writes them, and the relocations in bnld as lld computes them, a static link of each tested.
+Probes: Apple clang 21 (x86_64-linux-gnu), GNU as 2.46.
+
+### bnas and bnld arm32: the PIC operators `(GOT)`, `(GOTOFF)`, `(GOT_PREL)` are rejected, and bnld has no arm32 GOT — DONE (binate `09981b734`, bnld `3e658db85`, 2026-12-08, work-2; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-2's self-drive batch, with the TLS series' stage 4 (plan-tls.md); was 🔴 OPEN, found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
+
+Resolution: bnas takes every arm32 relocation operator clang or GNU as has -- `(GOT)` (R_ARM_GOT_BREL),
+`(GOTOFF)`, `(GOT_PREL)`, `(TARGET1)`, `(TARGET2)`, `(SBREL)`, `(PREL31)` beside the TLS series' stage 4
+-- in data and literal pools; bnld's linker-made GOT takes arm32's 4-byte slots (GOT_BREL, GOT_PREL)
+and GOTOFF32.  Kept differences: a negative PREL31 addend keeps bit 31 clear (clang sets it, and a linker
+keeps it); a location subtracted after TLSGD / TLSLDM / TLSDESC (clang: an error) reads as after
+GOTTPOFF, where GNU as writes 8 more than its own reading of the equal `+ (. - N - 8)`.  bnld still
+rejects R_ARM_TARGET2 and R_ARM_SBREL32 (the NEEDS DECISION entry in the bnld section).
+
+
+clang takes `.word x(GOT)`, `.word x(GOTOFF)` and `.word x(GOT_PREL)` (R_ARM_GOT32, the slot's offset
+from the GOT; R_ARM_GOTOFF32, S + A - GOT; R_ARM_GOT_PREL, the slot relative to the field), the
+operands of arm32's PIC code (GCC's `-fPIC`); bnas rejects each ("unexpected token after the
+directive's operands").  bnld has no arm32 GOT slots and links none of these relocations (only
+R_ARM_BASE_PREL, the GOT's start relative to the field, from the `_GLOBAL_OFFSET_TABLE_` work).  The
+operators share the `(...)` syntax of the TLS series' stage 4 (plan-tls.md: `(TPOFF)`, `(GOTTPOFF)`,
+...), and the slots its stage 6 (initial-exec's arm32 GOT slots).  Fix: the operators in bnas, as
+clang writes them (GNU as's where clang has none), and bnld's arm32 GOT, a static link of each
+tested.  Probes: Apple clang 21 (armv7-linux-gnueabihf).
+
 ### Does `iota` in a non-grouped local constant inside a group member's function literal take the member's iota? — DONE (binate `c7eb93ecd`, `97f3eb503`, docs `394259f`, 2026-12-08, work-1; landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-07, work-1; decided 2026-12-07: the member's iota, as now -- iota is usable directly anywhere in the literal, so a local constant reading it is no different; spec wording and a conformance test; and, decided 2026-12-07 after the spec review, a declaration named iota written inside such a literal hides the spec's iota, as any inner declaration hides a name (spec 9.5) -- today the compiler matches the name iota before any scope lookup, so the member's index wins (check_expr.bn checkIdent, check_const_expr.bn, constval/eval.bn, irgen gen_const_fold.bn and the by-name scans); binate.ebnf lists iota as a predeclared name, which section 3 says it is not) (found 2026-12-07, work-1, review of the bare-member function-literal iota fix; the same before it)
 
 In `const ( A = len(func() [2]int { var r [2]int; const Z = len([1 - iota]int{}); _ = Z; return r }()); B; C )`,
