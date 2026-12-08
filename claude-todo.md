@@ -721,6 +721,16 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
+### A member read of an imported generic's instance in progress is a cycle, where a local generic's waits — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, review of the batch's "a member an instance in progress will not get is undefined" change; pre-existing)
+
+With lib's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) h(x int) [3]int`, a
+main of `var bw lib.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.h(0))` is "cyclic type
+definition involving `Box`" at the `len`; with Box and h declared in main itself the read waits for Box[X]'s build and
+the program prints 19.  h is public, so it is not the private-method case of the curPkgPath entries above (a method
+private to another package's `.bn`); whether the cause is theirs (the foreign build's `curPkgPath`) is not traced.
+Fix: to trace -- where the read of an imported instance's method gives up rather than waiting -- with a conformance
+test of both forms.
+
 ### Inside an imported generic's build, a method of the package's own type not defined yet is "undefined": `len(mv.h(0))` read there fails — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the fix of "A `len` head inside an imported generic is typed by the importing package's function"); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-11-29, temp-5, review of the fix for a constant's method head inside an instance's build; reproduced on binate main `51ec64e9f`, with that fix and without it; pre-existing)
 
 With a package `pkg/gq` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int)
@@ -1535,6 +1545,11 @@ the program is valid.  The composite `[2]U{}` in A's length collects U on demand
 (ALIAS_RESOLVING), and U's field type `*A` names A, which resolvePendingAliasNamed reports as recursive.  Fix: needs
 design -- an alias being resolved, reached through a distinct type behind a pointer, is not a cycle.  Test: conformance
 regressions/alias-through-distinct-type-in-length, xfailed (binate `a384b3777`).
+
+The same through an interface alias (found 2026-12-07, work-6, a review's probe): `interface I[T any] { M() [3]int; N(p
+*([sizeof(T)]uint8)) }`, `interface IA = I[X]`, `var iv *IA`, `type X struct { b [K]uint8 }` and `const K = 16 +
+len(iv.M())` is "invalid recursive type alias IA", then "cannot access field on this type" at the `iv.M()`: IA's
+target reads X, whose length reads iv's type, IA, while IA is resolved.
 
 ### A generic method copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle in a `.bn` in some declaration orders — 🔴 OPEN (minor: valid programs rejected; found 2026-11-01, work-7, review of the `.bni` generic-instance method fix; on main at binate `e8fd48049`; pre-existing)
 
@@ -3485,6 +3500,25 @@ the same.  E's mistake is reported already; these checks test the underlying typ
 for the named type.  Fix: treat a named type whose underlying type is (through named types) the error type as
 the error type in those checks -- an isErrType that peels named types, or the resolver giving a use of such a
 name the error type -- with a unit test of each form.
+
+### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
+
+With `type E Nope` and `a E`, `arr[a]`, `s[a:2]` and `unsafe_index(s, a)` report "undefined: Nope" and then that the
+index must be an integer: check/check_expr_index.bn's index-operand guards (`!idxType.IsInteger() &&
+!isErrType(idxType)`, and the slice bounds' `lt` / `ht`) test the error type's kind alone.  The change named above adds
+overErrType (check_cascade.bn: the error type through named types, aliases and `readonly`) and asks it at every other
+use of such a value; it left this file to the claimed entry "An alias of the error type is not taken as the error
+type", which changes the collection's side of the index and slice checks (`a[0]`, `a[1:2]`).  Fix, once both have
+landed: overErrType at the index-operand guards and at `unsafe_index`'s collection guard (`isErrType(collType)`),
+with cases in check_cascade_test.bn's TestCheckTypeOverMistakeOneError.
+
+### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
+
+`func G[T Nope](x T) { x.M(); var f = x.M; _ = f }` reports "undefined: Nope" at the constraint and then "undefined: M"
+at each selection: the constraint resolves to the error type, and the member lookup through the type parameter's
+constraint finds no M.  Fix: a type parameter whose constraint is the error type (or a type over it, overErrType) has
+every member -- a selection on its value is the error type, reporting nothing more -- with a unit test of a call and a
+method value.
 
 ### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the `.bni` index-cycle diagnostic below: the index and slice checks report nothing of a type whose wrappers stripped are the error type, as `len` does); was 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
