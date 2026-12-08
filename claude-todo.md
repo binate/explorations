@@ -1372,7 +1372,7 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
-### bnas accepts some AArch64 operands clang rejects: a label difference as an immediate, `:lo12:` and `@PLT` on Mach-O — 🔴 OPEN (minor: invalid input accepted; found 2026-12-07, temp-4, a review of the memory-offset change; pre-existing)
+### bnas accepts some AArch64 operands clang rejects: a label difference as an immediate, `:lo12:` and `@PLT` on Mach-O — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor: invalid input accepted; found 2026-12-07, temp-4, a review of the memory-offset change; pre-existing)
 
 Beside memory offsets (now as clang's): `prfm #(l2 - l1), [x0]` and a shift amount `lsl #((l2 - l1) - 1)` take a label
 difference, where clang wants a constant ("immediate value expected", "expected constant '#imm'"); on Mach-O, `ldr x1,
