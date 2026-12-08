@@ -944,7 +944,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -1162,7 +1162,7 @@ before `var V [3]int`, is "array length must be a constant integer" at q.bni, th
 compiles (a `.bn` constant or variable is resolved on demand): buildScopeFromFile's pass 2 resolves T, and so
 evaluates its length, before it reaches N.
 
-### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; user: "Next, after this lands", then "yes"; landing family by family)
+### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; x64's `$` operands and a rejected line's bytes in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "Next, after this lands", then "yes"; landing family by family)
 
 Loud rejections, not mis-assembly, but the assembler is meant to be comprehensive: exclusive / acquire-
 release loads and stores (LDXR/STXR/LDAXR/STLXR/LDXP/STXP/LDAR/STLR/LDAPR/LDLAR/LDAPUR/STLUR), LSE
@@ -1366,7 +1366,7 @@ past the numeric labels' instances.  Fix: list a hidden alias under the name of 
 clang on arm32 and aarch64 ELF (the relocations name the symbols by index, so two of one name are fine).  Probes
 (session scratch, not durable): the review's rev_b13/c*.txt `hidden`, `hidden2`.
 
-### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — 🔴 OPEN on (b) (unclaimed; (a) DONE, binate `7635c907e`), DECIDED 2026-11-02: match clang on both (found 2026-10-28, work-2, the arm32 2a review's probe lists)
+### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — 🟡 IN PROGRESS on (b) (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); was 🔴 OPEN, unclaimed; (a) DONE, binate `7635c907e`), DECIDED 2026-11-02: match clang on both (found 2026-10-28, work-2, the arm32 2a review's probe lists)
 
 (b) A constant used before its definition (`add r0, r1, #K` and then `K = 4`) is an error in bnas ("'K' is
 not a constant defined before this line"); clang takes it (E2810004).  It is rejected on all three architectures
@@ -3245,7 +3245,7 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
-### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
+### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"), user: "take on the new major next"); was 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
 
 GNU as and clang read a reference to `_GLOBAL_OFFSET_TABLE_` as the GOT's address relative to the
 field (the i386 PIC idiom): RIP-relative (`lea rbx, [rip + _GLOBAL_OFFSET_TABLE_]`, `+ 8`, `cmp
@@ -3261,6 +3261,21 @@ clang GOTPC32, GNU as PLT32), which needs deciding.  Fix: write these relocation
 (the ELF writer knows the symbol's name), a test per form against their objects; bnld then needs
 R_X86_64_GOTPC64 (GOT + A - P), beside the GOTPC32 the x86-64 GOT change reads (not yet landed).
 Probes: Apple clang 21 (x86_64-linux-gnu) and GNU as 2.46, Intel syntax.
+
+### bnas and bnld x64: the large code model's relocation operators -- `@GOTOFF`, `@GOT`, `@PLTOFF`, `@GOTPLT` on a 64-bit immediate -- and a symbol minus a label as an immediate are rejected — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); found 2026-12-07, work-2, probing the `_GLOBAL_OFFSET_TABLE_` MAJOR)
+
+clang and GNU as (Intel syntax) take `movabs rax, offset x@GOTOFF` (R_X86_64_GOTOFF64), `@GOT` (GOT64)
+and `@PLTOFF` (PLTOFF64), the large code model's (`-mcmodel=large -fPIC`) data and call references; GNU
+as also takes `@GOTPLT` (GOTPLT64), which clang rejects ("invalid variant").  bnas rejects each ("an
+immediate takes the thread-local offsets @TPOFF and @DTPOFF").  GNU as also takes a symbol minus a
+label as an immediate -- `movabs r11, offset x - l` (R_X86_64_PC64 x plus the field's distance from l),
+`mov eax, offset x - l` (PC32), and the large model's PIC prologue `movabs r11, offset
+_GLOBAL_OFFSET_TABLE_ - l` (GOTPC64) -- as clang's AT&T parser does, with the same relocations;
+clang's Intel parser rejects them ("cannot use more than one symbol in memory operand"), and so does
+bnas ("a difference of locations in different sections or atoms is not a number").  bnld has none of
+GOTOFF64, GOT64, PLTOFF64, GOTPLT64 or GOTPC64.  Fix: the operators and the differences in bnas, as GNU
+as writes them, and the relocations in bnld as lld computes them, a static link of each tested.
+Probes: Apple clang 21 (x86_64-linux-gnu), GNU as 2.46.
 
 ## bnld (self-hosted linker)
 
