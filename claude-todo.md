@@ -3657,6 +3657,16 @@ constraint finds no M.  Fix: a type parameter whose constraint is the error type
 every member -- a selection on its value is the error type, reporting nothing more -- with a unit test of a call and a
 method value.
 
+### A type argument that does not satisfy its constraint cascades into the instance's body: "cannot access field on this type (in G[int], ...)" — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the type-parameter-over-a-mistaken-constraint change; pre-existing)
+
+`interface Getter { Get() int }`, `func G[U Getter](u U) int { return u.Get() }` and `_ = G[int](1)` report "type
+argument int does not satisfy constraint Getter" at the call, then "cannot access field on this type (in G[int],
+instantiated at ...)" at `u.Get()`: the instance's body is checked (checkFuncInstance, check_instance_body.bn) with U
+as int, which lacks the Get the constraint promised.  An instance whose type argument missed its constraint stands for
+that mistake.  Fix: such an instance has its signature alone judged again (rejudgeInstanceSignature), as an instance
+of a generic whose body check failed does -- a generic type's method instances too -- with a unit test of a function
+and of a generic type's method.
+
 ### An alias of the error type is not taken as the error type: "cannot index this type" after the alias's own error — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch, with the `.bni` index-cycle diagnostic below: the index and slice checks report nothing of a type whose wrappers stripped are the error type, as `len` does); was 🔴 OPEN (minor: an extra diagnostic in a program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing for an alias of an undefined type)
 
 `type A = [3]Undef`, `var V A` and `V[0] = 1` report "undefined: Undef" and then "cannot index this type" at the
@@ -3665,6 +3675,10 @@ index.  An array of an undefined element resolves to the error type, so A is an 
 the error type, and it is no array.  With the len head chain change a recursive alias (`type A = [3]A`) resolves to
 the error type too (it was void), and gets the same extra error.  Fix: an alias whose target is the error type is the
 error type -- bound to it (collectTypeDecl), or seen through by isErrType; a unit test with both programs.
+
+The same in a constraint (found 2026-12-07, work-6, a review's probe): `type A = Nope` and `func G[T A]` add
+"constraint must be `any` or an interface name" after "undefined: Nope" -- resolveTypeParamConstraint takes only the
+error type itself as a mistake already reported (isErrType), not an alias of it.
 
 ### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
