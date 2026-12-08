@@ -265,6 +265,11 @@ resolved for a head that way is not kept); have the by-name walk read ahead only
 reads the constant); and have drainLenChecks compare such a head's chain with the operand's type, not the whole
 type.  A cycle through the chain (`type S = [K]int`) is then the constant's, as with a named type.
 
+Also (found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the
+len head chain change): the alias reached through a generic type's instance's type argument, behind a pointer,
+panics the same way -- `type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8`, `const K = 16 + len(GB[*T2]{})` (K
+is 24 on a 64-bit target).
+
 ### A `len` operand's head of a named type resolves the named type in full: false cycles where the length reads only its array — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, probing beside the alias entry above)
 
 Spec decl.var.type-acyclic: "`len(e)` needs only the array its length is read from — through a named type's
@@ -3488,6 +3493,28 @@ generic, each again: nothing keeps a generic's result resolved with its type par
 resultKept keeps a plain function's (check_by_name_results.bn).  Fix: keep that result per generic declaration once
 its resolution completes; test: the chain of 30 for a variable and for a type, as for the constant.
 
+### A constant read through generic types whose lengths each read two instances of the next takes time exponential in the chain — 🔴 OPEN (found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
+
+`const K = len(GB0[int8]{})` with, for each i, `type GBi[E any] [sizeof(E) + len(GB(i+1)[int8]{}) +
+len(GB(i+1)[int16]{})]uint8` and the last generic `[sizeof(E)]uint8` compiles in 0.5 s of user time at 14 generics,
+1.5 s at 16 and 5.1 s at 18 (a bnc built before the len head chain change; the review's runs with one built from it
+agree).  Each length takes its type parameter's layout, so each head's instance is resolved in full; a generic's
+instances are cached by their type arguments, so the time likely goes to work done per head and not kept -- not
+traced.  The generic functions' form is the entry above.  Fix: trace where the time goes (`sample` at 20 generics);
+test: the chain at 30 in check's tests.
+
+### A chain of types or variables whose lengths read a generic type's instance before the next link overflows the stack: `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
+
+With `type GB[E any] [sizeof(E)]uint8` and, for each i, `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8`, bnc
+crashes with no message (SIGSEGV) at 6,000 links; with the operands the other way round (`len(A(i+1){}) +
+len(GB[int8]{})`) it compiles.  The same holds for variables (`var Vi [len(GB[int8]{}) + len(V(i+1))]uint8`),
+aliases, a generic the head chain follows (`type GA[E any] [3]E`) and `sizeof(GB[int8])`; a chain of constants
+(`const Ki = len(GB[int8]{}) + K(i+1)`) compiles.  Likely cause (not traced): the by-name walks drop a declaration's
+reads after the first stop (`if next == byNameReadStop { k.i = k.reads.count() }`, check_by_name_walk.bn and the
+alias, variable and batch walks), and the instance's reads end with one, so the next link is not read ahead and is
+resolved by recursion.  Fix: needs investigation; test: the type and variable chains at byNameLevels (check's deep
+tests).
+
 ### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
@@ -3561,6 +3588,18 @@ lenChainGeneric (check_len_chain_named.bn) gives up when the generic's chain rea
 the instance is resolved in full.  Fix: at a type parameter, go on along the matching type argument's chain, in the
 instance's scope; test in a `.bn` and a `.bni`.  (The call form, `len(G[[3][K]int8]())` with `func G[T any]()
 GI[T]`, rests on the decision above.)
+
+### A `len` head's instance of a generic type whose length takes one type parameter's layout needs its other type arguments: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
+
+`type GA[E any, F any] [sizeof(F)]E` with `const K = 16 + len(GA[[K]uint8, int32]{})` is "constant definition cycle
+involving `K`"; spec decl.var.type-acyclic makes K 20: `len(e)` needs only the array its length is read from, not
+the types that array holds, and its length takes only F's layout.  The same with a blank first type parameter (`type
+GB[_ any, E any] [sizeof(E)]uint8`, `len(GB[[K]uint8, int32]{})`).  The head chain follows a generic only when its
+length's value depends on none of its type parameters (lenChainGeneric, ArrayLenDependent); otherwise the instance
+is resolved in full, every type argument with it, and the by-name walk reads every type argument ahead.  Fix: for a
+length that takes some type parameters' layouts, have the head need only those type arguments (resolve the chain
+with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
+above in check's tests (K = 20).
 
 ### A `.bni` constant indexing a literal of a named type that reads it reports "cannot index this type", not the cycle — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
 
