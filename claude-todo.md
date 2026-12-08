@@ -2697,7 +2697,7 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### The VM's function-value dispatch: a slot count past 16 bits wraps, and bytecode calls a destructor handle through call_packed — 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
+### The VM's function-value dispatch: a slot count past 16 bits wraps, bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
 
 (1) A bytecode call of a function value or an interface method packs its user arguments' slot count into the
 low 16 bits of the instruction's Imm, under the argument-interface-layout index at bits 16-25 (packFuncValueImm,
@@ -2712,6 +2712,13 @@ is never dispatched via call_packed"), so such a call would hand `(data, args, n
 taking `(data, object)`.  Only the runtime's RefDec calls `_call_dtor`; whether it ever runs as bytecode, which
 would make this reachable, is not checked.  Fix: give the destructor triple a packed twin, or show that no
 bytecode calls one and say so where the triple is emitted.
+(3) Bytecode's release of an object whose count reaches zero (execRefDecZeroDtor, pkg/binate/vm/vm_exec_refdec.bn)
+runs a destructor handle whose data word's record has the VM closure kind tag as a call in this VM, by the
+record's function index, without checking that the record's VM word names this VM (`rec[1] == vm`), as the
+function-value fast path (vm_funcvalue_fastpath.bn) and call_iface_host.bn do: another VM's destructor handle
+would run the wrong function.  Whether one can reach it (e.g. an interface value whose vtable another VM built,
+released by bytecode here) is not checked.  Fix: check the VM word, and call another VM's handle through its
+`vtable.call`.
 
 ### Compiled code can call a bytecode function value of at most seven argument words — 🟡 IN PROGRESS (claimed 2026-12-07, work-3; DECIDED 2026-12-07 (user: "(d) seems fine"), after (a) turned out wrong on macOS arm64: (d)); was NEEDS DECISION (raised 2026-12-07, work-3, self-drive batch 2: the trampoline arity fix makes the limit loud; how to lift it is a design choice)
 
