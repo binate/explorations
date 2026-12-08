@@ -169,6 +169,14 @@ struct { b [K]uint8 }` and `const K = 16 + len(bi.h(0))`, in that order, compile
 before `bw`, it is "undefined: h"): K is checked inside Box[X]'s build with q current, so methodHiddenHere takes h
 for q's own.  With the fix, `bw.h(0)` there (the instance being built) is "undefined: h" too (instanceGetsMember,
 check_member_read.bn): add that case to TestMemberReadInstanceLacksMember, and the program above as an error test.
+Two more symptoms, valid programs rejected (found 2026-12-07, work-6, a review of the instance-member change): with
+p's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func F() int`, p's `.bn` `func (b Box[U])
+zz(x int) [3]int`, `var bw Box[X]`, `type X struct { w q.W[Y] }` (q's `type W[U any] struct { a [sizeof(U)]uint8
+}`), `type Y struct { b [K]uint8 }` and `const K = 16 + len(bw.zz(0))` is "undefined: zz" -- inside q.W[Y]'s build
+instanceGetsMember compares zz's package, p, with q (with that change; a cycle before it) -- where the same with a
+generic of p's own in place of q.W compiles and prints 19; and with `var w q.W[X]` declared before `var bw Box[X]`
+(X holding `[K]uint8`, F returning `K + len(w.a)`), the error is "Box is not a generic type" (on main too).  Add
+both as error-free tests.
 
 ### At the REPL, a `len` head in a generic an earlier input declared is typed by a later input's function of the same name: a compiler panic — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on valid input; found 2026-12-07, temp-5, review of the fix of "A `len` head inside an imported generic is typed by the importing package's function"; reproduced with a bni whose checker has that fix and with one whose checker does not; pre-existing)
 
@@ -820,6 +828,16 @@ above, for main's generic and an imported one.
 The private method's form (`bw.h(0)` from main) stays a cycle until main's constant, resolved on demand inside
 q.Box[X]'s build, is checked with main current: the `curPkgPath` part of "A `len` head inside an imported generic
 is typed by the importing package's function of the same name" (claimed by temp-5).
+
+### A method missing from a generic interface's instance that extends another, read inside its build, is a cycle, not "undefined" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, work-6, the review of the instance-member change)
+
+With `interface J { P() [3]int }`, `interface I[T any] : J { N(p *([sizeof(T)]uint8)) }`, `var iv *I[X]`, `type X
+struct { b [K]uint8 }` and `const K = 16 + len(iv.Z())`, where neither I nor J declares Z, the error is "cyclic
+type definition involving `I`" at Z; with I extending nothing it is "undefined: Z".  instanceGetsMember
+(check_member_read.bn) takes a generic interface that extends another to get any name, not following its parents
+(its declaration's Interfaces).  Fix: follow them -- a parent named in the batch or a `.bni`, through an
+instantiation, an imported one by its interface -- and take one it cannot read to have the name.  Test:
+TestMemberReadIfaceInstanceMember, with the case above.
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
