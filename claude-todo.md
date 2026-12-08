@@ -3201,7 +3201,7 @@ and 1.  Section 9.1 says a bare member repeats the previous spec's type and expr
 repeat.  Decide: specify it as implemented (`iota`), or reject it like a non-grouped const with no expression; then
 say so in decl.const.iota, with a conformance test.
 
-### An import named `iota` wins over a grouped spec's `iota` in a selector: `iota.K` in a member compiles — 🔴 OPEN (minor: a program the rules reject is accepted; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
+### An import named `iota` wins over a grouped spec's `iota` in a selector: `iota.K` in a member compiles — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, a batch with the iota tests follow-up; user: "take on the open filed things (as a batch)"); was 🔴 OPEN (minor: a program the rules reject is accepted; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
 
 With `import iota "pkg/qq"` (qq declaring `const K = 7` and `var Arr [5]int8`), `const ( A = iota.K; B = len(iota.Arr)
 )` compiles and prints 7 5.  Within a grouped spec `iota` is the spec's index, and a file's import does not hide it
