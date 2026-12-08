@@ -3343,6 +3343,13 @@ left grows with a package's number of declarations, or a function's size, elsewh
     package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
   - the shapes that grow with a function's size (N loops, N locals) continue in "Compile time is superlinear in
     function size" (in the MAJOR section), which work-1 holds too;
+- the checker's generic-type lookups (found 2026-12-07, temp-5, a review of the len head generic-result change;
+  pre-existing): findGenericDeclKeyed (check_generic_lookup.bn) scans every stashed generic type with CharEq, and
+  lookupGenericDeclScope and genericTypeDeclPkg scan as well, so N unrelated `type Ui[E any] [1]E` and N heads
+  `const Kj = len(GA[[j%7+1]uint8]{})` through a chain GA -> GB -> GC -> GD take 1.6 s at 2,500 and 6.7 s at 5,000.
+  The len head generic-result change (not yet landed) follows each generic of such a chain once more, about 1.5
+  times the time.  Fix: key the stash by (package, name) and keep a table from a declaration to its scope and
+  package;
 Fix: index what these scan by name, and build the lists with vec.
 
 ### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report -- 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
@@ -3508,6 +3515,21 @@ before the len head chain change): a generic function's instance called before t
 -- `func H[T any]() [1]T` with `var Vi [len(H[int8]()) + len(V(i+1))]int`, at 6,000 links -- and so does such a call
 inside a generic function's result length that the walk reads ahead: collectLenHeadReads appends a stop after the
 head of a generic function's instance.
+
+### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
+
+`func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()
+[1]T`, and no constant, variable or type reading G0: bnc exits 139 (SIGSEGV) at 1,000 links, at 500 when each length
+also adds 20 constants; 250 compile, and the same chain declared last to first compiles at 3,000.  Each function's
+signature is derived in its batch turn (stepBatchFunc -> collectFuncDecl -> resolveFuncDeclType), and evaluating its
+result length checks the call `G1[int8]()`, which derives G1's signature in place (evalArrayLen -> constval Eval ->
+checkerEnv.Len -> lenOperandType -> checkDimOperand -> checkCallExpr), and so on down the chain: a level per link,
+as the heads' chains nested before the by-name walk read them ahead.
+
+Fix: read ahead what a generic function's signature needs before deriving it -- the instance calls in its result
+lengths -- as the by-name walk reads a head's chain ahead, so a forward chain's signatures are derived last link
+first, with no nesting.  Related: "A long chain of constants read through generic functions' instances overflows the
+stack" (the heads' side).
 
 ### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
