@@ -1308,17 +1308,44 @@ both reject, mostly clang's messages; these message differences are left (no enc
   register (fpinst2) in register list"); a lone `$` in an expression ("invalid token in expression"); a VMOV lane
   written as a label difference; `#1.0+0` (the lexer's message).
 
-### bnas and clang differ on `.comm` of a `.Ltmp` name, `.zero` / `.fill` of a label difference, and an ELF `call` to a local label `@PLT` — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
+### bnas takes a value not fixed where it is read in an operand clang reads as an absolute expression: a `.fill` value or size, an alignment or its fill, a common's size or alignment — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); split out of the `.comm` / `.zero` / `@PLT` entry below (minor: invalid input accepted; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
 
-Probed with clang (the review's rev_b15/e1, e2 and e4 cases, session scratch):
-- `.comm .Ltmp0, 4, 4` is rejected ("a temporary label cannot be global or weak"); clang makes the common, on arm32,
-  aarch64 and x86-64 ELF.
-- `.zero .Ltmp0 - .Ltmp0` before `.Ltmp0:` is rejected ("a count, size or alignment cannot depend on a label after
-  it"), where clang takes the difference of a label with itself as 0; `.fill 1, 2, .Ltmp0 - .Ltmp0` there assembles,
-  where clang rejects it ("expected absolute expression").
-- x86-64 ELF `call .Ltmp1@PLT` to a later local label is resolved in place, where clang keeps an R_X86_64_PLT32
-  against it.
-Fix: match clang in each, probed on the three architectures.
+clang reads these operands with parseAbsoluteExpression, which folds a label difference only when both labels
+are defined already and no alignment, relaxable jump or other variable-size fragment lies between them; GNU as
+alike ("bad or irreducible absolute expression").  bnas takes a label after the operand (a second pass reads
+its first-pass location) in a `.fill` value or a `.balign` fill, and on ELF any two labels of one section in
+all of them: `.fill 1, 2, X - X` before `X:` (clang rejects; GNU as takes it as 0), `.balign 4, X - X`, and
+after `L1: .byte 7` / `.p2align 1` / `L2:` each of `.fill 1, 2, L2 - L1`, `.fill 1, L2 - L1, 0`, `.balign 8, L2 -
+L1`, `.balign L2 - L1 + 2`, `.p2align L2 - L1` and `.comm c, L2 - L1, 4` (x86-64 ELF, probed 2026-12-07 with
+clang and GNU as 2.42).  Fix: evaluate those operands as an absolute expression -- both locations of a
+difference reached in this pass, with no fragment boundary between them (LabelFrags) -- with tests of each
+operand.  (A `.zero` count and a `.fill` repeat count are sized at layout in clang: the entry below.)
+
+### bnas and clang (or GNU as) differ on `.comm` of a `.Ltmp` name and on an x86-64 ELF `@PLT` branch to a local symbol — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; re-probed 2026-12-07, work-7: the two reference assemblers disagree in each; pre-existing)
+
+- `.comm .Ltmp0, 4, 4`: bnas rejects it ("a temporary label cannot be global or weak").  clang accepts it but
+  makes no common -- the name is left out of the symbol table on arm32, aarch64 and x86-64 ELF, and a reference
+  to it fails ("Undefined temporary symbol .Ltmp0") -- while GNU as (x86-64) makes a common named `.Ltmp0`.
+  Options: keep rejecting (recommended: clang's directive makes nothing a program can use), make the common as
+  GNU as does, or drop it as clang does.
+- x86-64 ELF `call .Ltmp1@PLT`, `jmp g@PLT`, `jne .Ltmp1@PLT` and `lea rax, [rip + .Ltmp1@PLT]` to a symbol in
+  the same section, local or temporary: clang keeps an R_X86_64_PLT32 against the symbol (a `.Ltmp1` then
+  stays in the symbol table); GNU as 2.42 resolves each in place (and shortens the jumps), and so does bnas --
+  x64_tls.bn says the rip form follows GNU as.  aarch64 (`bl .Ltmp1@PLT`, resolved in place) and arm32 (`bl g`,
+  R_ARM_CALL) agree with clang already.  Options: keep following GNU as (both outputs run the same), or keep
+  the relocation as clang does, in the branches and the rip form together.
+
+### bnas rejects a `.zero` count or a `.fill` repeat count read from labels after it, which clang and GNU as size once laid out — 🔴 OPEN, back-burnered 2026-12-07 (work-7 self-drive batch 2: needs new layout machinery) (minor: valid input rejected; found 2026-12-07, temp-4, a review's probes of the `.Ltmp` naming; pre-existing)
+
+`.zero X - X` before `X:` (0 bytes), `.zero L2 - L1` before `L1: .byte 1` / `L2:` (1 byte), `.zero X - X + 2`
+and `.fill X - X, 1, 0` assemble with clang and GNU as 2.42 (x86-64 ELF); bnas rejects each ("a count, size or
+alignment cannot depend on a label after it"), because it fixes a directive's size where it reads it: a
+second pass knows the later labels' first-pass locations, but with alignments between them a count can change
+the distance it reads (`.byte 0` / `.zero L2 - L1` / `L1: .byte 1` / `.p2align 2` / `L2:` reads 3 with the
+count at 0 and 4 with it at 3).  A count that depends on its own size (`L1: .byte 1` / `.zero L2 -
+L1` / `L2:`) is GNU as's fatal "Infinite loop encountered" and 3 bytes from clang; bnas's rejection of it is
+right.  Fix: size such a directive after the labels it reads, iterating to a fixed point and rejecting one
+that does not settle, with tests of each form.
 
 ### bnas lists a redefined alias's earlier definition as `.Ltmp<n>` on ELF, where clang lists it under the alias's name — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (minor: a symbol name differing from clang's; found 2026-12-07, temp-4, a review of the `.Ltmp` numbering change; pre-existing)
 
