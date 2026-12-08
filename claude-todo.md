@@ -1451,7 +1451,7 @@ instruction is aligned to at least 4 -- as a deliberate difference from clang, w
 place code at an address that is not a multiple of 4.  **Fix:** make the assemble tests' cases full-layout goldens
 of bnas's layout, each noting the difference from clang.
 
-### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🔴 OPEN (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
+### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
 
 `nop; nop` assembles to two `nop`s with clang -target aarch64-linux-gnu and to one with arm64-apple-macos (the rest of
 the line a comment); bnas rejects the line on both ("unexpected character ';'").  The `;` separator change (binate
