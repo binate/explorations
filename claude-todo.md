@@ -709,6 +709,24 @@ type definition involving `I`" at Z; with I extending nothing it is "undefined: 
 instantiation, an imported one by its interface -- and take one it cannot read to have the name.  Test:
 TestMemberReadIfaceInstanceMember, with the case above.
 
+### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🔴 OPEN (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
+
+With `type GB[E any] [sizeof(E)]uint8`, `type T1 = [len(V1)]uint8` and `var V1 = [1][len(GB[T1]{})]int8{}[0]`, V1's
+type depends on itself (decl.var.type-acyclic: GB[T1]'s length is T1's size, and T1's length needs V1's type), but
+nothing is reported and IR-gen panics ("IR-gen has no type for the checker's <error>").  While types are collected,
+T1's length reads V1 on demand; V1's initializer resolves GB[T1] in full while T1 is mid-resolution, an error, so
+the check is deferred (endVarOnDemand) and its errors dropped.  T1's `len(V1)` then reads V1's deferred stand-in,
+of the error type, and T1 is left in error with nothing reported; when V1 is checked again (recheckDeferredVars),
+GB[T1] reaches the error type and its error is taken as reported.  With the alias behind a pointer (`GB[*T2]`,
+`GB[@T2]`, an alias of that instance) the instance is well formed at the re-check (a pointer's size needs no
+target), so V2 checks cleanly and gets "the type of `V2` is needed while the package's types are collected" instead
+of its type cycle.  A `len(T1{})` head is fine: its chain, resolved along T1's declaration, reads V1's placeholder
+while V1 is checked on demand, and V1's type cycle is reported then.  With V1's type declared (`var V1 [8]int8 =
+...`) there is no cycle, and the program is accepted and runs.  Fix direction: a type whose array length reads a
+deferred variable's stand-in must not keep the error type silently -- resolve it again once the variable is checked
+again, or have the read wait for the variable as a placeholder read does.  Test: conformance spec/09
+229_err_len_head_instance_arg_reads_var (xfail.all).
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
