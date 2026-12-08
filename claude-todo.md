@@ -2799,7 +2799,7 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### The VM's function-value dispatch: a slot count past 16 bits wraps, bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
+### The VM's function-value dispatch: a slot count past 16 bits wraps, bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🟡 IN PROGRESS on (1) (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
 
 (1) A bytecode call of a function value or an interface method packs its user arguments' slot count into the
 low 16 bits of the instruction's Imm, under the argument-interface-layout index at bits 16-25 (packFuncValueImm,
