@@ -4553,7 +4553,7 @@ ship one that runs).
 
 ## REPL
 
-### REPL: a constraint use of a pointer type argument does not wait for its impl, and impl keys ignore the receiver's shape — 🔴 OPEN (minor: a forward reference rejected at the prompt; found 2026-11-04, temp-5, review of the Self-is-the-receiver change; by reading, not probed in a REPL; pre-existing)
+### REPL: a constraint use of a pointer type argument does not wait for its impl, and impl keys ignore the receiver's shape — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a forward reference rejected at the prompt; found 2026-11-04, temp-5, review of the Self-is-the-receiver change; by reading, not probed in a REPL; pre-existing)
 
 A type argument satisfies a constraint only through an impl whose receiver it is (gen.satisfy), so `impl *Box : Sizer`
 serves `sz[*Box]` and not `sz[Box]`.  But reportConstraintMiss (pkg/binate/check/check_generic.bn) parks a use on an
