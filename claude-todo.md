@@ -3382,6 +3382,13 @@ before the len head chain change): a generic function's instance called before t
 inside a generic function's result length that the walk reads ahead: collectLenHeadReads appends a stop after the
 head of a generic function's instance.
 
+Also (found 2026-12-08, work-7, testing self-drive batch 2's forward-reference fix; the same with a bnc built from
+main before it): a chain of constants whose declared type is such an instance, its type argument's length the size
+of a type as long as the next constant -- `type W[T any] int8`, `const Ci W[[sizeof(Ti)]int8] = 1` and `type Ti
+[C(i+1)]uint8` -- overflows the stack at 6,000 links.  Likely cause (not traced): collectTypeExprReads stops at
+an instance before its type arguments, whose lengths are evaluated before the instance is built, so Ti's layout
+is not read ahead.
+
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
 `func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()
