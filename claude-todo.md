@@ -1790,6 +1790,12 @@ quote numbers from this file (they go stale):**
   block, and the live check is dropped.  Today the default threshold (15) keeps every multi-block helper out.
   Fix: follow the split (scan into the continuation block the inliner made), or pair checks with calls by
   instruction rather than by name, with a test inlining a multi-block copy between a check and its call.
+  Notes (2026-12-07, work-3, considered for a self-drive batch, not started): "follow the split" cannot be a linear
+  scan -- the split block jumps into the inlined body, which reaches the continuation only through its returns;
+  pairing at inline time (the nearest same-callee check before the call) misses a check an earlier split already
+  separated from its call, and the checks inside bodies cloned in by transitive inlining.  A pairing recorded once
+  per function before inlining, carried through clones and splits (call -> its check), would cover both; moving
+  the check past the copy instead would change what its fault pad releases.
 - The inliner ignores `Func.RunsAsCleanup` (`ir.bni`), so a generated copy or dtor inlined into an ordinary
   function no longer runs at the VM's cleanup depth (`stackLimit(vm, depth)` gives cleanup code its reserve).
   Nested helper calls still push their own cleanup frames, so only the inlined body's own ops lose the reserve.
