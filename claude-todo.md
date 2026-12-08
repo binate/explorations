@@ -90,6 +90,29 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A generic built while a grouped const spec is checked reads the spec's `iota`: a declared `iota` in the generic is silently the member's index — 🔴 OPEN (MAJOR: silent wrong code; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing, a bnc from an earlier main alike)
+
+`const iota = 3`, `type G[T any] struct { a [iota]T; tail T }`, `func (g *G[T]) Fill(v T) { for i := 0; i < iota; i++
+{ g.a[i] = v } }` and `const ( A = sizeof(G[int8]) )`: G[int8] is built during A's check with the checker's iota still
+0, so its `a` is `[0]int8`, and main's `var g G[int8]; g.Fill(1)` fails with "index out of bounds: 0 (len 0)" (with `A
+= 1` it prints 3 7 1).  The same for a generic alias (`type GA[T any] = [iota]T`), a generic type's method's result
+and a generic function's result read in a member (`B = len(h[int16]())`): the instance is cached, and the whole
+program uses it.  The paths that build a generic's declaration or instance set c.Scope to `NewScope(<the generic's
+home>)` without enterPackageDecl, so c.Iota is never cleared: check_generic_populate.bn, check_func_instance.bn
+(resolveInstanceSignature), check_generic_alias.bn, check_impl_instance.bn, check_instances.bn,
+check_generic_backfill.bn, check_decl_func_generic.bn, check_deferred_constraints.bn, check_instance_rejudge.bn,
+check_opaque_inst.bn.  Without a declared `iota` the generic's own check reports `undefined: iota`, so the miscompile
+needs one.
+
+With the iota-hiding change (not yet landed) the result depends on the generic's file: declared in another file than
+the group, the scope walk passes the package scope and finds the declaration (right, by accident); in the group's file
+it meets the group's file scope first and reads the index.
+
+Fix options: (a) clear the iota state at each such entry, through one helper as enterPackageDecl does; (b) bind iota
+with a scope of its own -- push a marker scope around each spec's expression, and take the index only where the scope
+walk meets it, which a generic's scope chain never does.  Tests: the program above as a run test; the alias, method
+and function forms, in one file and in two.
+
 ### asm: a `.arch` that switches instruction set mid-file assembles both into one object of the last one — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-07: (b) (major: a silent wrong object; found 2026-12-07, work-3's review of the late-format change; pre-existing)
 
 bnas reads every `.arch` naming an instruction set as a switch to it (parse_arch.bn's parseArchDirective; `SetArch`
@@ -3331,6 +3354,29 @@ anywhere else (including a single non-grouped `const X = iota`) is an `undefined
 not grouped, but it is written inside a grouped block's member.  Decide: undefined (a non-grouped constant has no
 iota, wherever it is written), or the enclosing member's (as now); say so in decl.const.iota, with a conformance
 test either way.
+
+### A grouped const member named `iota`, or a package-level `iota` read by a member, is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
+
+`const ( A = iota; iota; C )` is "constant definition cycle involving `A`" (A is 0, iota 1, C 2; the same group in a
+function body compiles), and `const iota = A + 5` with `const ( A = iota; B )` is "constant definition cycle involving
+`iota`"; a `.bni` group like the first fails alike.  Within a grouped spec's expression `iota` is the spec's index,
+never a package-level declaration (spec decl.const.iota), but the by-name dependency scan adds every identifier,
+`iota` among them (constDepsAt in check_const_deps.bn, through stepConstByName, bni_by_name_walk.bn and stepConstHeads
+in check_by_name_results.bn).  Fix: drop `iota` from the names collected for a grouped spec (an explicit member, or a
+bare member's repeated initializer); funcLitConstDeps already drops the names a literal binds itself.  Tests: both
+programs as run tests, and a `.bni` variant.
+
+### What `iota` means in a grouped const spec's declared type — 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
+
+With `type W[T any] int8`, a package-level `const ( A W[[iota + 1]int8] = 3; B )` is `undefined: iota` (from
+placeholder registration), while the same group in a function body compiles with A a `W[[1]int8]` and B a
+`W[[2]int8]`; at package level with a `const iota = 3` declared, the placeholder resolves `W[[4]int8]` while the
+member's check reads the index.  decl.const.iota speaks of a spec's expression; the grammar comment says a bare member
+"repeats the previous spec's type+expr, iota incremented".  Decide: the spec's index in its type too (the
+package-level placeholder path then follows), or `iota` unbound in the type (a spec's TypeRef resolved without it:
+checkConstDeclAtIota, checkBareGroupMember, defineBniGroupMember); say so in decl.const.iota, with tests.  Related,
+also unspecified: a group's first spec with no expression (`const ( A; B )`) is `iota` itself in the checker
+(checkConstDeclAtIota), and section 9.1 does not say so.
 
 ### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
