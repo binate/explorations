@@ -1419,6 +1419,14 @@ instruction is aligned to at least 4 -- as a deliberate difference from clang, w
 place code at an address that is not a multiple of 4.  **Fix:** make the assemble tests' cases full-layout goldens
 of bnas's layout, each noting the difference from clang.
 
+### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🔴 OPEN (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
+
+`nop; nop` assembles to two `nop`s with clang -target aarch64-linux-gnu and to one with arm64-apple-macos (the rest of
+the line a comment); bnas rejects the line on both ("unexpected character ';'").  The `;` separator change (binate
+`fb4b124f3`, in the done log) made `;` separate statements on arm32 and x86-64 and left AArch64 rejecting it.  Fix: on
+AArch64, `;` separates statements in an ELF object and starts a comment in a Mach-O one, probed against clang (with the
+object format unknown -- a library caller's -- as the format decides it), with parse unit tests of both.
+
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
 (a) bnas's lexer decodes and checks the escapes of every string token, so a line with an escape it refuses fails
