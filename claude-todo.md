@@ -1385,6 +1385,17 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
+### bnas accepts some AArch64 operands clang rejects: a label difference as an immediate, `:lo12:` and `@PLT` on Mach-O — 🔴 OPEN (minor: invalid input accepted; found 2026-12-07, temp-4, a review of the memory-offset change; pre-existing)
+
+Beside memory offsets (now as clang's): `prfm #(l2 - l1), [x0]` and a shift amount `lsl #((l2 - l1) - 1)` take a label
+difference, where clang wants a constant ("immediate value expected", "expected constant '#imm'"); on Mach-O, `ldr x1,
+[x0, :lo12:_f]` assembles, where clang errors "unknown AArch64 fixup kind!", and `bl foo@PLT` / `b foo@PLT` too, where
+clang says "invalid specifier '@PLT'".  With the object format unknown (a library caller's, not bnas's), the Mach-O
+`@` specifiers are still taken and the ELF writer maps them to ELF relocations.  Fix: reject each as clang does -- an
+immediate a difference made (ExprResult.FromDiff) where a number is read, `:lo12:` and the ELF `:` specifiers on
+Mach-O, `@PLT` on Mach-O -- probed against clang on both formats.  Probes (session scratch, not durable): the review's
+rev_b12/c*.txt.
+
 ### asm aarch64: a memory offset of a `.` or label difference differs from clang — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-30, temp-5, review of the `.@PAGEOFF` memory-offset change; pre-existing for the `#` spellings)
 
 bnas folds a `.`-difference at parse time, so `ldp x1, x2, [x0, #. - .]`, `ldr x1, [x0, #. - .]!` and `ldar x1,
