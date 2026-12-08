@@ -1361,7 +1361,7 @@ both reject, mostly clang's messages; these message differences are left (no enc
   register (fpinst2) in register list"); a lone `$` in an expression ("invalid token in expression"); a VMOV lane
   written as a label difference; `#1.0+0` (the lexer's message).
 
-### asm ELF: a listed generated label is named `.Ltmp<n>` counting only the labels bnas lists, where clang counts every temporary — 🔴 OPEN, unclaimed (found 2026-10-29, work-2, the review of the arm32 `.` symbol order)
+### asm ELF: a listed generated label is named `.Ltmp<n>` counting only the labels bnas lists, where clang counts every temporary — 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch); was 🔴 OPEN, unclaimed (found 2026-10-29, work-2, the review of the arm32 `.` symbol order)
 
 `1: nop` / `.short (1f - 1b), 2f` / `1: nop` / `2: nop` on arm32 ELF (R_ARM_ABS16 keeps the label): clang's symbol
 and relocation are `.Ltmp2`, bnas's `.Ltmp0`.  bnas numbers only the generated labels it lists
