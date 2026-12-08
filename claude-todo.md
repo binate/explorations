@@ -809,7 +809,7 @@ then check what the constant's own check does with the call on the placeholder (
 and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
 test (the main package's generic and an imported one).
 
-### A bare constant-group member repeating a `len` head on a generic instance's method, first read inside that instance's build, panics IR-gen — 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing: every bnc built in temp-5 since 2026-12-06 (bnc-0.0.18-pre1) panics, while bnc-0.0.17 compiles it)
+### A bare constant-group member repeating a `len` head on a generic instance's method, first read inside that instance's build, panics IR-gen — 🟡 IN PROGRESS (claimed 2026-12-07, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic on a valid program; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing: every bnc built in temp-5 since 2026-12-06 (bnc-0.0.18-pre1) panics, while bnc-0.0.17 compiles it)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` declared in main, `var
 bw Box[X]`, `type X struct { b [K2]uint8 }` and `const ( K = 16 + len(bw.H(0)); K2 )`, with `func main() {
