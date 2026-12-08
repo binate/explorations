@@ -1486,7 +1486,7 @@ annotations: `#[build]`, `#[c_export]`); whether it constrains the function's ow
 inlining of it, or both; what the VM does (its frames are never removed); and whether `debug.Callers`
 should then promise those frames.
 
-### A cycle through a generic's layout is reported once at each place that reads it — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session, self-drive batch 2); was 🔴 OPEN (minor: one cycle reported twice; found 2026-10-28, work-7, review of the constant form of the abstract-declaration wait; reproduced on main for a type being collected; pre-existing)
+### A cycle through a generic's layout is reported once at each place that reads it — 🔴 OPEN, back-burnered 2026-12-07 (work-7 self-drive batch 2: the narrow fix moves other cycles' reports, see the last paragraph) (minor: one cycle reported twice; found 2026-10-28, work-7, review of the constant form of the abstract-declaration wait; reproduced on main for a type being collected; pre-existing)
 
 `type Cyc[T any] struct { v T; a [sizeof(Cyc[T])]uint8 }` with `type N struct { v int64; a [sizeof(Cyc[int8])]uint8
 }` reports "cyclic type definition involving `Cyc`" twice: in Cyc's declaration and at N's `sizeof`.  With the
@@ -1506,6 +1506,19 @@ on main at binate `b770fccd4`).
 Fix: report a cycle once, e.g. a read
 that cannot wait builds the waiting instance for the last time first, so the cycle is reported where it closes and
 the read finds a built layout; unit tests for each form.
+The copied-method forms report once on main (binate `dd1eaac17`); the `Cyc` and the constant forms remain.
+Tried (2026-12-07, work-7, not landed): from layoutNotBuilt, a read that cannot wait builds the waiting instance
+for the last time first (taken out of LayoutWaiting, or a blocked entry of LayoutRound).  It reports both forms
+once, but where the instance waits for a declaration being resolved around the read, the early last build reads
+that declaration mid-resolution, and 7 check tests failed: a function's signature read (TestLayoutWaitFuncCycle)
+reported `undefined: g (in Bx[int64], …)` in place of the cycle, a copied method's cycle
+(TestLayoutWaitMethodCopySiblings) added `undefined: m`, a `.bni` constant
+(TestBniDeclsConstTypeCycleReportedOnce) reported `array length must be a constant integer`, and a constant or a
+variable read (TestLayoutWaitConstCycle, TestLayoutWaitVarCycle) moved its report to the constant or the variable
+(`constant definition cycle involving S`, `variable type cycle involving Q`); TestLayoutWaitMethodCopyCycle and
+TestMethodCopyDemandWaitingInstance failed too.  A shape still to try: hold the read's report until the flush,
+and drop it when the instance's last build reports a cycle -- the held report keeping the read's holding context
+(heldReports) and instance naming, as errCyclicType at the read uses them.
 
 ### At the REPL, a statement whose build reads a declaration or a method copy still being resolved does not wait for it — 🔴 OPEN (minor: a valid statement at the prompt rejected; found 2026-10-29, work-7, review of the method-copy wait; from reading the code, not reproduced; pre-existing)
 
