@@ -198,6 +198,31 @@ rbx`: clang drops it), and a size with a bare number (`qword ptr 8`: clang an im
 A1 with R_X86_64_64), and CALL / JMP through `[rip + x@GOTPCREL]` (GCC's `-fno-plt` call; clang GOTPCRELX /
 X86_64_RELOC_GOT; the library takes no GOT operand there).
 
+## Stage 4 design: the arm32 operators (surveyed 2026-12-07, Apple clang 21 armv7-linux-gnueabihf, GNU as
+2.46 arm-linux-gnueabihf)
+
+A suffix `(OP)` directly after a symbol's name, any case, a space allowed before it (`.word x (TPOFF)`),
+read where `(PLT)` is read today (expr.bn's terminal, ExprResult), with the claude-todo.md entry "arm32:
+the PIC operators" folded in (the same suffix):
+- data words (`.uint32`): `(TPOFF)` R_ARM_TLS_LE32, `(GOTTPOFF)` TLS_IE32, `(TLSGD)` TLS_GD32, `(TLSLDM)`
+  TLS_LDM32, `(TLSLDO)` TLS_LDO32, `(TLSDESC)` TLS_GOTDESC, `(GOT)` GOT32 (GOT_BREL), `(GOTOFF)` GOTOFF32,
+  `(GOT_PREL)` GOT_PREL, `(TARGET1)`, `(TARGET2)`, `(SBREL)` SBREL32 -- both tools -- and clang's `(PREL31)`
+  (GNU as: "unrecognized relocation suffix").  REL: the addend is the word in the field.
+- A number after the operator is its addend (`x(TPOFF) + 4`), and so is a fixed difference, the PIC
+  idiom's `x(GOTTPOFF) + (. - .L1 - 8)` (both tools write fffffffc at offset 4).  A subtracted location
+  not fixed (`x(GOTTPOFF) - (.L1 + 8)`, `x(GOT_PREL) - .`) is read, after a PC-relative operator (IE32,
+  GD32, LDM32, GOTDESC, GOT_PREL, PREL31), as `+ (. - N)`: clang's -4 for IE32 and GOT_PREL; clang
+  rejects it for GD32 / LDM32 / GOTDESC ("invalid fixup for 4-byte pc-relative data relocation") and
+  GNU as writes +4 there and for IE32 -- 8 off its own `+ (. - .L1 - 8)` -- so clang's reading is taken
+  for all of them.  After any other operator a subtracted location is an error (clang's, for TLSLDO).
+- branches: `bl x(TLSCALL)` / `blx x(TLSCALL)` R_ARM_TLS_CALL, the field 0 (eb000000 / fa000000, no -8
+  baked), both tools; `bl x(PLT)` as today.
+- `.tlsdescseq x`: R_ARM_TLS_DESCSEQ against x at the current location (GNU as; clang writes it against
+  no symbol).
+- a literal pool's `ldr r0, =x(TPOFF)`: clang's (TLS_LE32 on the entry; GNU as rejects it).
+A thread-local operator's symbol is STT_TLS (elf_tls.bn, as on the other arches).  Kinds: arm32's
+fixup kind for an operator is 400 + its relocation type.
+
 ## Scope decision
 
 All three arches (user, 2026-10-17: "All three arches (Recommended)"): stages 3 and 4 (the x86-64 and arm32
