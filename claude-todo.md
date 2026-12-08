@@ -1541,7 +1541,9 @@ against its `.bn` twin.
 Also (found 2026-11-29, temp-5, review of the fix for a `.bni` constant undone with a build that waits; on binate
 main `e2f9c012c`), each against its `.bn` twin, which reports the cycle alone, once:
 - `func G() [K]int` with `const K = 16 + len(G())` is "undefined: G" besides the K cycle: the function
-  counterpart of the first group.
+  counterpart of the first group.  Its generic form too (found 2026-12-08, work-7, a review of self-drive
+  batch 2): `const iota = A`, `func G[T any]() [iota]T` and `const ( A = len(G[int8]()); B )` is "undefined:
+  G" besides the cycle involving `iota`, and so are two single constants in its place.
 - With `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a [sizeof(T)]uint8 }`, `type T2 struct {
   d [J]uint8 }` and `type X struct { b [K]uint8 }`, `const J = 16 + K` and `const K = J` report the cycle at both
   J and K (and a length error at T2 and at X), where the `.bn` reports it at K; without T2, or without N and Box,
@@ -3233,6 +3235,20 @@ lookupQualifier (check_pending_uses.bn) and the many sites that call `c.Scope.Lo
 check_decl_func.bn, check_pending_impl.bn, ...), and the constant evaluator's selectors.  Fix: one helper for a
 qualifier's lookup that takes `iota` as no package where iotaIsIndex holds, used at every site (grep `SYM_PKG`); a
 conformance error test (a value, a type and a generic head qualified by such an import).
+
+### A bare const-group member repeating a declared type that holds a function literal takes the explicit member's `iota` in it — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, a review of self-drive batch 2's rebase; pre-existing on binate main `97f3eb503`)
+
+With `type W[T any] int8` and `const ( A W[[len(func() [iota + 2]int8 { var r [iota + 2]int8; return r }())]int8] =
+1; B )`, `var b W[[3]int8] = B` is "cannot assign W[[2]int8] to W[[3]int8]", at package level and in a function body
+alike, and a variable declared before the group (`var early = B`) takes W[[2]int8].  B repeats A's type and
+initializer at its own index, in a function literal there too (spec decl.const.iota), so B is a W[[3]int8].
+checkConstGroupMember checks a bare member through a declaration sharing the explicit member's type expression
+(`rep.TypeRef = ex.TypeRef`), and checkBareGroupMember clones only the initializer where `iota` shapes a type in it
+(iotaShapesType); the type expression is resolved as it is, the literal's signature recorded at A's index.  The
+same literal in the initializer alone (`C = len(func() [iota + 2]int8 { ... }()); D`) repeats right, and so does a
+plain `W[[iota + 1]int8]` (conformance spec/09 227).  Fix: resolve a repeated type expression where `iota` shapes a
+type in it from a clone at the bare member's index, as the initializer is; a unit test, and a conformance test of a
+group at package level and in a function body.
 
 ### A constant's declared type naming a constant declared after it is `undefined` at package level — 🟡 IN PROGRESS (claimed 2026-12-07, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
 
