@@ -4552,6 +4552,24 @@ is reported rather than parked.  Fix: peel one raw or managed pointer level in r
 noteMissingImpl does for conversions, and key a constraint use on its receiver shape (`*Box:Sizer`), so only an impl
 with that receiver wakes it or counts as binding it; REPL tests for each.
 
+### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — 🔴 NEEDS DECISION (found 2026-12-07, work-7, review of the REPL constraint-shape change; pre-existing)
+
+At the prompt a declaration replaces an older parked one sharing a direct key (dropSupersededPending,
+check/check_pending.bn), and an impl's direct keys include `T:I` (T its receiver's base type), so a parked `impl Box :
+Sizer` is dropped when `impl *Box : Sizer` is typed, though a package may declare both.  The constraint-shape change
+first made only the `impl R : I` keys direct (both stay parked) and took that back out on its review:
+- Replace (as now): with `impl Box : Sizer` and then `impl *Box : Sizer` typed before `func (b Box) Size() int`,
+  only `impl *Box` resolves, and `sz[Box](bb)` is then "does not satisfy" (the review's run of a bni without the
+  change).
+- Keep both: an impl that can never check stays parked for the rest of the session (the REPL has no way to drop a
+  parked declaration), and in a cycle it holds the others: with `impl Box : Sizer`, `impl *Box : Sizer` and `func (b
+  *Box) Size() int { var s *Sizer = b; _ = s; return b.n }` -- the conversion waits on `Box:Sizer`, which both
+  impls provide -- the three form one retry group, `impl Box` fails its coverage check, and all three stay parked,
+  as does a later `var s2 *Sizer = &bb` (the review's run of a bni with the change).
+Options: (a) replace, as now; (b) keep both, with a way out: a declaration waiting on a key two parked declarations
+provide is grouped with whichever resolves, and/or a prompt command that drops a parked declaration; (c) keep both
+and accept a session that sticks.
+
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
 Inside `func f[T lang.Orderable](t T)`, `g[readonly T](r)` (for `func g[U lang.Orderable]`) is rejected ("type
