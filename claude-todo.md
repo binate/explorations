@@ -2873,6 +2873,18 @@ compiled one (the slot every interpreted call of a compiled function value alrea
 stack decoding; a compiled call of a compiled function value that wide stores the words and the packed shim loads
 them back.
 
+Follow-ups, claimed with it (user, 2026-12-08: "take on 1-3 in a batch"; its item 1, the narrow-argument MAJOR, is
+work-6's):
+- Tests written for the native call site's stack arguments of a wide function-value or interface call now take
+  the call_packed path and no longer reach that code: 1178, 895, 901, 931, 1652, 1259, 894, 718,
+  regressions/iface-method-many-args.  The code stays live for calls of up to seven words that spill (x86-64
+  words 6-7, arm32 words 4-7, aarch64 the last word of a call with a result buffer).  Add seven-word versions
+  that spill there; the wide ones stay, as coverage of the packed path.
+- Docs: ABI doc 03 §3.1 (a caller of more than seven words uses call_packed), §3.4 (the vtable is {dtor, call,
+  call_packed}), §3.5 (TrampolinePacked, call_packed both ways, no seven-slot cap; the `_call_shim_*` bank
+  description is stale); spec §19.5's tracked defect "a cap on the argument count of a cross-mode
+  function-value call".
+
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
 Only a raw slice of raw interface values passed directly as an argument (a `...*any` / `...*I` pack or spread) has its
