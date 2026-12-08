@@ -90,6 +90,24 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### bnas resolves a branch to a local indirect function (STT_GNU_IFUNC) in place, or relocates a reference to one against its section: the linked program runs the resolver as the function — 🔴 OPEN (MAJOR: wrong code after linking; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
+
+With `.type f, %gnu_indirect_function` and `f:` in the same section, clang keeps every reference to f a relocation
+against f, which the linker sends through an IPLT entry (a call or branch) or an IRELATIVE (an address), reaching the
+function the resolver returns; so does GNU as 2.42 on AArch64 and arm32 (x86-64 GNU as not probed).  bnas, with and
+without the batch's alias changes:
+- x86-64 ELF: `call f`, `jmp f` and `lea rax, [rip + f]` are resolved in place (clang: R_X86_64_PLT32, PLT32 and
+  PC32 against f), and `.uint64 f` is R_X86_64_64 against `.text`; a GOTPCREL reference keeps f.
+- AArch64 ELF: `bl f` and `b f` are resolved in place (clang: CALL26, JUMP26 against f); `adrp` / `add :lo12:` and
+  `.uint64 f` are against `.text`.
+- arm32 ELF: `bl f` keeps R_ARM_CALL against f; `b f` is resolved in place (clang: R_ARM_JUMP24) and `.uint32 f`
+  is R_ARM_ABS32 against `.text`.
+Through an alias of f the same (the review's probes).  Each such use calls the resolver, or takes its address, in
+place of the function's.  The x86-64 `@PLT` NEEDS DECISION entry (bnas section) is about ordinary local symbols;
+an indirect function's references are wrong code either way.  Fix: a reference to an indirect function keeps a
+relocation against the symbol, on every arch -- never resolved in place nor made section-relative -- with a test
+of each form above against clang's relocations.
+
 ### Compiled code calling a bytecode function value passes a narrow integer argument with the caller's high bits, and the VM compares them — 🟡 IN PROGRESS (claimed 2026-12-07, work-6, self-drive batch); was 🔴 OPEN (major: silent wrong results; found 2026-12-07, work-3, probing narrow arguments while lifting the seven-word limit; pre-existing)
 
 ABI doc 03 §3.3 says a narrow scalar rides its dispatch slot with only its low bits guaranteed, and a consumer
@@ -3252,6 +3270,14 @@ and a CHECK_TOOLS bundle whose injected `os` ships it (bump `CHECK_TOOLS_VERSION
 after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
+
+### bnas lists an `ltmp0` symbol for `.` in x86-64 Mach-O data and relocates `.uint32 .` against it, where clang relocates against the section — 🔴 OPEN (minor: a symbol table differing from clang's; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
+
+On x86-64 Mach-O, `nop` / `.uint32 .` lists a local `ltmp0` at the section's start and an extern
+X86_64_RELOC_UNSIGNED against it; clang lists no `ltmp0` and makes a section relocation against `__text`.  `nop` /
+`A = .` / `.uint32 A` lists `ltmp0` beside A (clang: A alone, the relocation against A in both).  The linked words
+agree.  Fix: to trace -- where the label made for `.` becomes a listed symbol on x86-64 Mach-O -- with a symtabCase
+of both forms.
 
 ### bnas x64: `_GLOBAL_OFFSET_TABLE_` is a plain symbol, where GNU as and clang read it GOT-relative -- an immediate's value differs silently — 🟡 IN PROGRESS (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"), user: "take on the new major next"); was 🔴 OPEN MAJOR (found 2026-12-07, work-2, adding bnld's GOTPC32)
 
