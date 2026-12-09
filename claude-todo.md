@@ -3186,6 +3186,20 @@ PLT and GOT, R_ARM_JUMP_SLOT / GLOB_DAT, and TLS_TPOFF32 for stage 6); (c) leave
 ld.  Decided: (a) now, so the TLS stages' e2e runs on arm32 too (claimed); (b) as its own work, open
 once (a) lands.
 
+### bnld arm32: an attribute tag AAELF32 does not define is taken, as lld takes it; GNU ld rejects one below 64 — 🔴 NEEDS DECISION (found 2026-12-09, work-2, review of the arm32 e_flags change)
+
+bnld's build-attribute reader (pkg/binate/link/parse_elf_armattr.bn) skips an attribute whose tag
+AAELF32 does not define, reading its value by the tag's parity (an odd tag past 32 a string, any other a
+number), as lld does without a word.  AAELF32 says tags 0-63 (and any tag that is one of those mod 128)
+carry what a consumer must understand, and that a tool meeting an unknown one should stop.  Probed
+2026-12-09: lld 21 links an object with tag 40, 41, 71 or 126 silently; GNU ld 2.46 fails the link on 40,
+41, 53 and 63 ("unknown mandatory EABI object attribute N") and warns of 71 and 126 ("unknown EABI
+object attribute N").  (bnld rejects tags below 4 already, as malformed; a tag past 127 was not
+probed.)  Options: (a) keep lld's reading; (b) GNU ld's: an undefined tag in 0-63 (mod 128) makes its
+object one that cannot be linked, from a list of AAELF32's tags in the reader; (c) (b), and refuse
+64-127 too, where GNU ld only warns.  Recommendation: (b) -- lld lacks the check the ABI asks for, and
+GNU ld's is that check.
+
 ### bnld arm32: R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported — 🟡 IN PROGRESS (claimed 2026-12-08, work-2's self-drive batch; decided 2026-12-08, user: "go with your recs, I guess"); was 🔴 NEEDS DECISION (found 2026-12-07, work-2, linking arm32's PIC operators)
 
 bnas writes `.word x(TARGET2)` (R_ARM_TARGET2) and `.word x(SBREL)` (R_ARM_SBREL32), as clang does;
