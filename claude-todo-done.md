@@ -702,7 +702,8 @@ AArch64, a 1- or 2-byte field, Mach-O).  Decided by the rule (clang, then GNU as
 lacks a form): an absolute or base-register memory operand takes clang's +field offset (GNU as +0), a
 32-bit MOV load's too, where clang alone writes R_X86_64_32S (an opcode's quirk); a branch is GOTPC32
 (clang's kind; GNU as's PLT32 links alike); an operator keeps its own relocation (GNU as's; clang drops it),
-so every x86-64 `@PLT` branch is now FIX_PLT32.
+so every x86-64 `@PLT` branch is now FIX_PLT32.  The 32-bit MOV load's difference from clang stays
+(decided 2026-12-08, user: "go with your recs, I guess").
 
 
 GNU as and clang read a reference to `_GLOBAL_OFFSET_TABLE_` as the GOT's address relative to the
@@ -754,7 +755,8 @@ Resolution: bnas takes every arm32 relocation operator clang or GNU as has -- `(
 and GOTOFF32.  Kept differences: a negative PREL31 addend keeps bit 31 clear (clang sets it, and a linker
 keeps it); a location subtracted after TLSGD / TLSLDM / TLSDESC (clang: an error) reads as after
 GOTTPOFF, where GNU as writes 8 more than its own reading of the equal `+ (. - N - 8)`.  bnld still
-rejects R_ARM_TARGET2 and R_ARM_SBREL32 (the NEEDS DECISION entry in the bnld section).
+rejects R_ARM_TARGET2 and R_ARM_SBREL32 (the NEEDS DECISION entry in the bnld section).  Both kept
+differences stay (decided 2026-12-08, user: "go with your recs, I guess").
 
 
 clang takes `.word x(GOT)`, `.word x(GOTOFF)` and `.word x(GOT_PREL)` (R_ARM_GOT32, the slot's offset

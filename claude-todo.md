@@ -3055,7 +3055,7 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnld (self-hosted linker)
 
-### bnld: no arm32 Linux target on the command line, and no dynamic arm32 link — 🔴 NEEDS DECISION (found 2026-12-08, work-2, TLS stage 5)
+### bnld: no arm32 Linux target on the command line, and no dynamic arm32 link — 🟡 IN PROGRESS ((a) claimed 2026-12-08, work-2's self-drive batch; decided 2026-12-08, user: "go with your recs, I guess"); was 🔴 NEEDS DECISION (found 2026-12-08, work-2, TLS stage 5)
 
 `bnld -target` takes linux-x64, linux-aarch64 and macos-arm64.  An arm32 image is linked only through the
 scripted drivers (baremetal-arm, firmware-arm, script-arm), though the library's `Link` lays out a static
@@ -3064,16 +3064,21 @@ program to run (a C `__thread` one, say): the TLS series' arm32 local-exec is co
 unit tests alone, and e2e/bnld-tls-linux.sh runs x86-64 and aarch64.  Options: (a) a `linux-arm32` target
 for static links (`Link` with EM_ARM); (b) that, and dynamic arm32 links (an ELF32 dynamic writer, arm32's
 PLT and GOT, R_ARM_JUMP_SLOT / GLOB_DAT, and TLS_TPOFF32 for stage 6); (c) leave arm32 Linux to clang / GNU
-ld.  Recommendation: (a) now, so the TLS stages run on arm32 too; (b) as its own work.
+ld.  Decided: (a) now, so the TLS stages' e2e runs on arm32 too (claimed); (b) as its own work, open
+once (a) lands.
 
-### bnld arm32: R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported — 🔴 NEEDS DECISION (found 2026-12-07, work-2, linking arm32's PIC operators; asked 2026-12-07, no answer yet)
+### bnld arm32: R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported — 🟡 IN PROGRESS (claimed 2026-12-08, work-2's self-drive batch; decided 2026-12-08, user: "go with your recs, I guess"); was 🔴 NEEDS DECISION (found 2026-12-07, work-2, linking arm32's PIC operators)
 
 bnas writes `.word x(TARGET2)` (R_ARM_TARGET2) and `.word x(SBREL)` (R_ARM_SBREL32), as clang does;
 bnld rejects both ("unsupported relocation").  TARGET2's meaning is the platform's: lld treats it as
 R_ARM_GOT_PREL on Linux (the C++ exception tables' typeinfo references), as R_ARM_ABS32 or REL32 elsewhere
 (`--target2=`); SBREL32 is S + A - B(S), B the static base (the SB register's segment), which bnld has no
-notion of.  Decision: whether bnld links them, and with what TARGET2 means for each target (Linux:
-GOT_PREL, bare metal: ABS32 or REL32?) and what SBREL32's base is.
+notion of.  Probed 2026-12-08: lld 21 reads TARGET2 as got-rel (the slot - P) whatever the target unless
+`--target2=` says otherwise; GNU ld's default is the target's -- got-rel for Linux (2.42), rel (S + A - P)
+for arm-none-eabi (2.45.50) -- and both linkers take `--target2=rel|abs|got-rel`.  lld 21 links SBREL32 as
+S + A minus the address of the first section in S's PT_LOAD; GNU ld (2.42 Linux, 2.45.50 arm-none-eabi)
+rejects it ("dangerous relocation: unsupported relocation").  Decided: TARGET2 by target, as GNU ld --
+got-rel on Linux, rel on bare metal -- with a `-target2` flag, as both linkers have; SBREL32 as lld.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 
