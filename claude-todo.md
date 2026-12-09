@@ -735,6 +735,20 @@ then check what the constant's own check does with the call on the placeholder (
 and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
 test (the main package's generic and an imported one).
 
+### A method `len` head on a variable whose declared type is a generic alias's or a generic interface's instance still takes the call's arguments as dependencies — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike)
+
+With that fix's Box (`type Box[U any] struct { a [sizeof(U)]uint8 }`, `func (b Box[U]) H(x int) [3]int`), `type A[T
+any] = Box[T]`, `var bw A[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))` is still "constant
+definition cycle involving `K`", while `len(bw.H(0))` gives 19; A[X] is Box[X] (type.alias.transparency), so K is
+19.  The same with a generic interface: `interface Ifc[U any] { H(x int) [3]int; G(u [sizeof(U)]uint8) int }` and
+`var bw *Ifc[X]`.  The fix's resolvingVarMethod (check/check_var_resolving_head.bn) finds the generic through
+headGenericTypeDecl, which gives nil for an alias and for an interface, so these forms keep the old path.  Fix:
+follow a generic alias's target to the instance it names (through further aliases), and for a generic interface
+find the method among its declared members and its parents' (as ifaceHeadSource does for a defined variable); unit
+tests of both forms.  (A non-generic alias, `type BA = Box[X]` with `var bw BA`, also reports "invalid recursive
+type alias BA" beside the cycle, likewise pre-existing.)  Probes (session scratch, not durable): m32/review9, q2l
+the interface form.
+
 ### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
 
 With `type Box[U any, V any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U, V]) H(x int) [sizeof(V) - 100]int`
