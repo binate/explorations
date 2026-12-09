@@ -3225,6 +3225,8 @@ before the len head chain change): a generic function's instance called before t
 inside a generic function's result length that the walk reads ahead: collectLenHeadReads appends a stop after the
 head of a generic function's instance.
 
+🟡 IN PROGRESS (this paragraph only; claimed 2026-12-08, temp-5, self-drive batch: the `sizeof(*E)` fix resolves
+type arguments that are instances, and its walk needs collectTypeExprReads to read their arguments ahead).
 Also (found 2026-12-08, work-7, testing self-drive batch 2's forward-reference fix; the same with a bnc built from
 main before it): a chain of constants whose declared type is such an instance, its type argument's length the size
 of a type as long as the next constant -- `type W[T any] int8`, `const Ci W[[sizeof(Ti)]int8] = 1` and `type Ti
