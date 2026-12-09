@@ -1219,19 +1219,37 @@ Each needs a test (xfail'd) + triage; grouped here so none is lost.
   read as a value is an error`, not yet landed when written), `pkg.T.M` is rejected earlier with "T is a
   type, not a value" (checkSelectorExpr checks `pkg.T` as an expression before the method lookup) — the
   error text above changes; the fix still needs the qualified-type branch before checkExpr(c, e.X).
-- 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced on binate main `186a44e56`: "cannot define methods
-  or impls on types from other packages", where `impl *home.S : Peeker` compiles) **`impl *home.Box[T] : Peeker[T]` in
-  a third package is rejected** ("cannot define methods or impls
-  on types from other packages"), though `iface.crosspkg.no-orphan` allows impls in any package and
-  the non-generic `impl *home.S : Summer` is accepted.
+- ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: a multi-part change, below; reproduced on binate main
+  `186a44e56`: "cannot define methods or impls on types from other packages", where `impl *home.S : Peeker`
+  compiles) **`impl *home.Box[T] : Peeker[T]` in a third package is rejected**, though `iface.crosspkg.no-orphan`
+  allows impls in any package and the non-generic `impl *home.S : Summer` is accepted.
+  What a fix takes: resolveGenericReceiverDecl (check_decl_func_generic.bn) finds the generic only among the
+  package's own declarations (lookupGenericTypeDeclPkg(c, "", name)) and needs another package's, with a stand-in
+  for its placeholder (an imported generic's symbol has no type); the impl's abstract checks; and IR-gen, which keys
+  an impl on GenericMemberType identity, must emit each instance's satisfaction entries and vtables at the packages
+  that use the instance through the impl -- which may import only the type's package -- with the impl visible there
+  (iface.crosspkg.no-orphan, spec ch. 7b's per-impl-site satisfaction entries).
 - 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced with cmd/bnc as on binate main `463a14a3d`:
   an invalid `-fnative-place-probe-phase` fails every module's emission; `--pkg` then prints an empty object path
   and exits 0, `--library` hands `ar` empty names, and a whole-program build goes on to the next package)
   **After the native backend fails to emit a package's object, bnc still links** and reports an
   unrelated undefined symbol instead of the emission failure.
-- **Spec mismatch:** `pkg.expose.dep` says a pure forwarder emits no code/storage, but its object
-  defines `__Package`, `__pkg_info`, `__pkg_funcs`, `__pkg_satfrag` and `__ifaceid` copies.
+- **Spec mismatch:** moved to its own entry, "Spec vs code: a pure forwarder's object defines its package accessor".
 - **Unverified:** the REPL (`repl/ir_imports.bn`) has no equivalent of `registerGenericBodyExternDeps`.
+
+### Spec vs code: a pure forwarder's object defines its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` says it emits nothing — 🔴 NEEDS DECISION (found 2026-09-26, work-1, the forwarder audit; re-checked 2026-12-09 with a bnc built from the self-drive batch)
+
+`package "pkg/fwd"` with only `expose "pkg/home"`, compiled with `--pkg`, defines `bn_..._fwd..__Package` with its
+handle, shims, vtable and function info, `__pkg_info`, `__pkg_funcs`, satisfaction fragments (`__pkg_satfrag`) for
+itself and for pkg/home, the runtime and lang, and `__ifaceid` copies.  The spec pulls two ways: `pkg.expose.dep` says
+"a pure forwarder emits no code, no storage, and no initializer", and `pkg.package-accessor` gives every package a
+`__Package()` accessor returning its reflection descriptor.
+
+Options: (1) amend `pkg.expose.dep`: a forwarder emits no code or storage of its own beyond what every package has --
+its accessor and descriptor -- and check whether the other packages' satisfaction fragments and interface ids it
+copies are needed there (drop them if not); (2) keep the rule: a forwarder emits nothing, and `fwd.__Package()` is
+then either rejected or the home's -- a change to `pkg.package-accessor`.  Recommendation: (1), as the accessor is the
+one thing every package is promised.
 
 ### Compile time is superlinear in function size — iropt mem2reg, the native allocator/liveness passes, and the compiler-wide copy-per-append `slices.Append` — 🟡 IN PROGRESS (claimed 2026-12-03, work-1: binate `531605e4f`, `1a812c190` and `e58e57404`, landed from the declaration-count entry, already fix parts of it) (found 2026-09-27); its native-analysis part and the residual terms work-3 took on are DONE (plan-native-analysis-scaling.md stages 1–4; binate `e3babf99e`, `ba076e293`, `8b7cac1e2` for ir.AddBlock / AddFaultPad's block lists, the assembler's symbol hash, spansClobber and buildSuccs, 2026-10-24); iropt mem2reg and the general slices.Append sweep stay OPEN (unclaimed)
 
@@ -3350,6 +3368,26 @@ member's declared type is the one it repeats), and the checker reports "constant
 `A`" at A, which only reads B; `const ( B W[[A]int8] = 1; A )` names B.  Two separate declarations (`const A
 W[[B]int8] = 1`, `const B W[[B]int8] = 1`) name B, at B.
 
+### At the prompt a bare const member's repeat reports "the initializer of constant `Q` is not a constant expression", where a batch reports nothing — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-09, work-1, testing the self-drive batch's prompt claim; pre-existing)
+
+With `func two() (int8, int8)` defined, `const ( P int8 = iota + two(); Q; R )` typed at the prompt reports, beside
+P's two errors, "the initializer of constant `Q` is not a constant expression" and the same for R; a batch reports P's
+two alone.  defineCheckedConst checks that the initializer is constant only when decl == d (a bare member's is its
+explicit member's, checked there), and the prompt checks a bare member through a synthesized repeat as a declaration
+of its own (checkGroupDeclTentative), so decl is the repeat.  Before the batch these errors were reported at P's text
+(the repeat's copy keeps its positions).  Fix: the prompt's repeat skips that check as a batch's bare member does --
+the AST has no mark for a repeat, so a record of the repeats checkGroupDeclTentative makes, kept while they are
+parked; a test at the prompt.
+
+### At the prompt, a parked bare const member checked again by the retry sweep reports its iota-only errors at the explicit member's text — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-09, work-1, a review of the self-drive batch's prompt claim; by reading, not run)
+
+`const ( A W[[1 - iota]int8] = 1 + k; B; C )` typed before `const k = 0` parks on k.  When the retry sweep checks the
+group again (retryGroup -> checkDeclsTentative), C's negative length would be reported at A's type, as before the
+batch: its change claims such an error for the member on the first check only (claimRepeatErrors, called from
+checkGroupDeclTentative), and the parked repeat is checked again as a declaration of its own.  Fix: claim in
+retryGroup too, which needs the repeat recognized (see the entry on the prompt's "not a constant expression" for a
+repeat); a test at the prompt with a retry.
+
 ### Spec: decl.const.acyclic does not count a typed constant's declared type among its dependencies — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3); was 🔴 OPEN (minor: spec wording; found 2026-12-08, work-7, a review of the fix for "A constant's declared type naming a constant declared after it is `undefined`", binate `79c6c306e`)
 
 `decl.const.acyclic` (docs/spec/09-declarations-and-scope.md) gives a constant's dependencies through its
@@ -3532,6 +3570,19 @@ is not read ahead.
 the `sizeof(*E)` fix, this chain still overflows at 3,000 links; the constants' dependencies, typeConstDeps,
 already go into type arguments.  Cause not traced.)
 
+### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-09, work-1, self-drive batch); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
+
+The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
+walk, and a `.bni`'s since the batch), but read ahead only what the initializer reads (collectExprReads(c, k.init,
+...) in check_by_name_walk.bn; collectBniConstTypeNames(c, k.init, ...) in stepBniConst): not the types a `sizeof` in
+the declared type lays out, nor the results of the functions its `len` heads call.  `type W[T any] int8`, `const A0
+W[[sizeof(S0)]int8] = 1`, `type S0 struct { a [A1]int8 }`, ... crashes bnc at 1,500 links (checked 2026-12-09 with a
+bnc built from the batch), where the same chain through the initializer (`const A0 = sizeof(S0)`) compiles; the review
+found the same of `W[[len(F0())]int8]` with `func F0() [A1]int` and of `W[[len(S0{}.a)]int8]`, in a `.bn` and a
+`.bni`.  This is the cause of the `const Ci W[[sizeof(Ti)]int8] = 1` chain in the entry above.  Fix: read ahead what
+the declared type's lengths read too (collectTypeExprReads on constWalkTypeRef(k)), in both walks; deep unit tests of
+each form.
+
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
@@ -3706,6 +3757,26 @@ variable.  The key's type cannot tell them apart: `func f(k Nope)` makes `k` a v
 type, and `{k: 5}` should still say so (TestCheckKeyOverMistakeNotConstant pins it).  Fix: record POISONED for an
 expression whose own error was reported, as a constant whose own declaration erred gets.  Test: the three keys as
 bodies of TestCheckOneMistakeOneError (check_cascade_test.bn), each one error.
+
+### An array literal's key that is a qualified name's own mistake still adds "array literal index must be a constant": `os.Nope`, `os.File`, `nosuch.X`, `uu.x` — 🟡 IN PROGRESS (claimed 2026-12-09, work-1, self-drive batch); was 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; not a regression)
+
+The batch's change marks an identifier whose own text is the mistake (ownMistake in check_expr.bn's checkIdent:
+undefined, `_`, a name that is no value), so such a key reports that one error.  A selector's own mistakes are not
+marked -- a member another package does not have (`os.Nope`), another package's type read as a value (`os.File`), an
+undefined qualifier (`nosuch.X`), a member of an undefined name (`uu.x`) -- so each still adds "array literal index
+must be a constant".  Fix: mark a selector where its check reports its own mistake, and one whose base has no value
+(POISONED); cases in check_cascade_test.bn's TestCheckMistakenKeyOneError.  Also (the review's probe): in a generic
+body, a key mixing a POISONED and a DEPENDENT operand depends on their order (`sizeof(T) + u` two errors, `u +
+sizeof(T)` one: constval.Step takes the first that is not OK), mostly hidden behind "Language feature: array-literal
+keys that depend on a type parameter".
+
+### The constant walk does not read the keys of a literal of an alias of a generic type's instance: a chain through `type B = G[int]` still overflows the stack — 🔴 OPEN 🟢 LOW (a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk)
+
+arrayLitType (check_const_deps.bn) reads a literal's keys when its type is surely an array; an instance of a generic
+type (`type G[T any] [9]T`, `type B = G[int]`, `B{K1: 1}`) is not followed, so in the review's probe a chain of
+constants each named only as such a key crashed bnc at 1,500 links (5 compile).  Fix: follow an instance to its
+generic's declaration when that declaration's type is an array (not `type G[T any] T`, which can be anything); a deep
+unit test beside TestConstChainNamedArrayKeyForms.
 
 ### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
 
