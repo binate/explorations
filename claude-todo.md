@@ -3765,11 +3765,18 @@ signatures at 10,707 struct widths):
   struct { a <67 A's>; b int } {` puts the struct over lines, where the parent printed `func f(nnnnnnnnnn
   Box[Aaaa, Box[Cccc,` / `\t\tDddd]]) struct { a <67 A's>; b int } {` (99 bytes);
 - to discuss with the user (2026-12-09: "we'll discuss this afterwards"): 359 function literals in a call's
-  arguments, which the call's fill (fitsPlacedOrMoved) now moves to lines of their own with their results over
-  lines, where the parent kept them after `call(xx, ` with their type arguments broken (its moved layout 2 bytes
-  past the cap); and 96 with a struct, or a function type with a struct result, as the last parameter, whose struct
-  now goes over lines so that the results follow `})` on one line, where the parent kept it on one line and broke
-  the results onto a continuation line.
+  arguments, at the struct widths where the parent wrapped the literal's type arguments and its struct line ended
+  at 99-100 bytes (`call(xx, func(nnnnnnnnnn Box[Aaaa,` / `\t\t\tBbbb]) struct { a <67 A's>; b int } {`): the
+  literal keeps its parameter on one line and puts the struct over lines, after `call(xx, ` as a later argument,
+  moved to a line of its own as the call's only or first one (`callxxxx(` / `\t\t\tfunc(nnnnnnnnnn Box[Aaaa,
+  Bbbb]) struct {`); as an assignment's right side it is unchanged.  The move is the call's fill
+  (fitsPlacedOrMoved), which moves an element whose moved rendering gets more on its first line: moved, the
+  literal's type arguments would wrap two tabs further in and end the struct line 1-2 bytes past the cap, so the
+  measure puts the struct over lines there.  Why a later argument, kept after `call(xx, `, puts it over lines is not
+  looked at yet.  And 96 with a struct, or a function type with a struct result, as the last parameter, whose
+  struct now goes over lines so that the results follow `})` on one line (`func f0(nnnnnnnnnn struct {` / `\ta int`
+  / `\tb int` / `}) (Box[<77 A's>, Bbbb], int) {`), where the parent kept it on one line and broke the results
+  onto a continuation line (`func f0(nnnnnnnnnn struct { a int; b int }) (` / `\t\tBox[<77 A's>, Bbbb], int) {`).
 Pre-existing, the parent the same: sigTailLen's fallback (print_sig.bn), for results that cannot follow the `)` on
 its line, measures none as the comments before the `{` and leaves out what follows them (`after`), since
 printSigResults writes no tail for none (latent: only a line already past the cap reaches it).
