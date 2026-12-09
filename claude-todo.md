@@ -1464,6 +1464,17 @@ below.  Also check whether gen_iface.bn's "boxing a managed pointer to an anonym
 is not yet supported" panic is still reachable (a direct `var a @any = p` of a `@struct { q @Inner }` compiles
 and runs).
 
+### `cast` rejects a raw interface value of a named type to `*any`, which assignment accepts — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
+
+With `type NA *A` (A an interface) and `na NA`, `var x *any = na` compiles -- the value borrow boxes `&na`, its
+dynamic type NA (§8.1 case 7: any value satisfies `any`) -- but `cast(*any, na)` is rejected, though a cast
+accepts everything assignable (§8.5 (1)); by a review's reading, so is `cast(*A, na)` where an impl gives NA
+itself A.  castSafeSetAllows' rule (1) (AssignableTo) does not take the value borrow assignment uses
+(canBorrowValueIntoRawIface, check/check_addr.bn, by the same reading).  The rejection gets cast's
+named-interface message, whose advice (convert through the underlying type) would box the value na holds, not
+na.  Fix: cast's set takes every conversion assignment makes, the value borrow into a raw interface value
+included.  Test: conformance spec/08-conversions/034 (xfail.all).
+
 ### `cast` widening an interface value to or from a named type says "recover a narrower interface" — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-3, scoping the `unsafe_cast` raw-to-managed entry)
 
 With `interface B : A`, `type NB *B`, `type NA *A` and `type MA @A`: `cast(*A, nb)`, `cast(NA, rb)` and `cast(MA,
