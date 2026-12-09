@@ -3081,7 +3081,7 @@ in check_by_name_results.bn).  Fix: drop `iota` from the names collected for a g
 bare member's repeated initializer); funcLitConstDeps already drops the names a literal binds itself.  Tests: both
 programs as run tests, and a `.bni` variant.
 
-### A const group's first spec with no expression (`const ( A; B )`) is unspecified — 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; split from the declared-type entry when it landed)
+### A const group's first spec with no expression (`const ( A; B )`) is unspecified — 🟡 IN PROGRESS (claimed 2026-12-08, work-1), DECIDED 2026-12-08 (user chose "Reject it (Recommended)": a const group's first spec with no expression is an error, as a non-grouped const with no expression is); was 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; split from the declared-type entry when it landed)
 
 The checker takes it as `iota` itself (checkConstDeclAtIota; defineBniConst for a `.bni`): `const ( A; B )` prints 0
 and 1.  Section 9.1 says a bare member repeats the previous spec's type and expression, and a first spec has none to
