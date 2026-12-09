@@ -90,6 +90,22 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A slice literal's keys are ignored, and not even checked: `@[]int{2: 5}` is a one-element slice holding 5 — 🔴 OPEN MAJOR, NEEDS DECISION (silent wrong code; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk; pre-existing, the same with a bnc built from binate main `186a44e56`)
+
+checkSliceLit (check/check_expr_composite.bn) never looks at an element's key, and IR-gen lays a slice literal's
+values out in order, so a key is dropped: `s := @[]int{2: 5}` gives `len(s) == 1, s[0] == 5`; `@[]int{u: 6,
+undefinedName: 7}` compiles, no "undefined" reported, with length 2; `*[]readonly int{3: 5, nosuch: 6}` is `5 6`; a
+named slice type's literal (`type SL @[]int`, `SL{K1: 7}`) is the same.  The spec gives index keys to array literals
+only (expr.composite.array.indexed); expr.composite.slice says nothing of keys, while the grammar's ElementList allows
+one in a slice literal.
+
+Decision needed: reject a key in a slice literal, or define keyed slice literals (their length, the positions not
+named) and implement them.  Either way a name in a key that is undefined must be reported.  Tests, once decided:
+conformance tests of `@[]T`, `*[]readonly T` and a named slice type's literal.
+
+Also: the "Open / known defects (composite literals)" note in docs spec/13-expressions.md says indexed array literals
+are silently miscompiled; `[5]int{1: 10, 3: 30}` gives `0 10 0 30 0` (main `186a44e56`), so that bullet is stale.
+
 ### CI red on main: the arm32 Linux unit lane cannot compile pkg/binate/link's tests — `0xfffffff0` does not fit a 32-bit `int` — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3) (major: a red CI lane; found 2026-12-08, work-3, reading CI; caused by binate `490956899`, work-3's batch 2)
 
 The unit run's builder-comp_arm32_linux job (runs at binate `f2053194c` and `3e658db85`) fails pkg/binate/link with
