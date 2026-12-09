@@ -3394,7 +3394,7 @@ needs each instantiation traced to the parameters it is formed from; (c) the par
 constraint, so its "does not satisfy" errors stay at the declaration (one per use there), and only selections and
 instance bodies are quiet.
 
-### A type argument that does not satisfy its constraint cascades into the instance's body: "cannot access field on this type (in G[int], ...)" — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the type-parameter-over-a-mistaken-constraint change; pre-existing)
+### A type argument that does not satisfy its constraint cascades into the instance's body: "cannot access field on this type (in G[int], ...)" — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the type-parameter-over-a-mistaken-constraint change; pre-existing)
 
 `interface Getter { Get() int }`, `func G[U Getter](u U) int { return u.Get() }` and `_ = G[int](1)` report "type
 argument int does not satisfy constraint Getter" at the call, then "cannot access field on this type (in G[int],
