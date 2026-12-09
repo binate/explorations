@@ -3770,7 +3770,7 @@ body, a key mixing a POISONED and a DEPENDENT operand depends on their order (`s
 sizeof(T)` one: constval.Step takes the first that is not OK), mostly hidden behind "Language feature: array-literal
 keys that depend on a type parameter".
 
-### The constant walk does not read the keys of a literal of an alias of a generic type's instance: a chain through `type B = G[int]` still overflows the stack — 🔴 OPEN 🟢 LOW (a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk)
+### The constant walk does not read the keys of a literal of an alias of a generic type's instance: a chain through `type B = G[int]` still overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN 🟢 LOW (a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk)
 
 arrayLitType (check_const_deps.bn) reads a literal's keys when its type is surely an array; an instance of a generic
 type (`type G[T any] [9]T`, `type B = G[int]`, `B{K1: 1}`) is not followed, so in the review's probe a chain of
