@@ -977,64 +977,6 @@ needlessly expensive when the call doesn't touch the earlier value.  The spec ma
 a possible bnlint rule — e.g. flag an expression/statement that reads a managed GLOBAL (or a field/element of
 one) as an operand before a later operand that contains a call (any call can reassign a global).
 
-### The LLVM backend lowers aggregate loads, copies and zero-fills one scalar leaf at a time — IR (and clang memory) grows with array length — 🟡 IN PROGRESS (found 2026-09-28, work-1, while fixing conformance 1301's whole-array load; pre-existing; claimed 2026-09-29, work-1; zero-fill + memory-to-memory copy DONE `a39d67d9f`; memory-backed values step 1 (bulk load stored as a whole) DONE `575fb43ee`; by-value arguments DONE `c97493379`; returns + sret call results DONE `352691b60` — the 100 KB pass/return program is 475 lines of IR, 0.2 s; extracts DONE `18ffbb48c`)
-
-Every aggregate memory operation in the LLVM backend decomposes per scalar leaf: a zero-fill is one GEP +
-`store 0` per leaf (codegen emit_copy.bn `emitFieldwiseZero` / `emitZeroRec`), a copy one GEP + load +
-store per leaf (`emitCopyRec`), an aggregate load one load + `insertvalue` per leaf
-(emit_copy_ssa_load.bn).  So the emitted IR is O(number of array elements):
-- `var buf [1000000]uint8` in a function: 1,000,000 `store i8 0` (2M lines of IR);
-- `var d [100000]uint8 = src` (a global): 800k lines (per-byte zero-fill, then per-byte load +
-  insertvalue);
-- conformance 1301's `var local [2]Big` (`Big` holds `[70001]uint8`): 140,002 byte stores, most of its
-  remaining 13 MB of IR.
-A local array of a few MB drives clang into multi-GB RSS, which is the same failure 1301 had.  Native aa64
-compiles the 1 MB case in 0.07 s, so this is LLVM-specific.
-Why it is per-leaf: emitFieldwiseZero's doc says an aggregate `store zeroinitializer` may lower to
-`memset` / `__aeabi_memclr`, which bare metal does not carry.  But `runtime/baremetal_arm32/semihost.s`
-already provides byte-loop `memset` / `memcpy` / `memmove` / `memcmp` for exactly the calls clang emits
-implicitly (not `__aeabi_memclr`), so that rationale needs re-checking per target.
-Fix direction (needs a decision): emit a loop over the elements for an array past a small size (it would
-need `"no-builtins"` so LLVM does not turn it back into memset, if memset is to be avoided), or allow the
-memset/memcpy intrinsics and provide every symbol they can lower to on each target.
-No test pins it yet: unit-test xfails are per package and mode (scripts/unittest/), so one codegen test
-can't be marked expected-fail, and a conformance test big enough to show it would exhaust memory until
-the fix lands.
-Recon (2026-09-29, work-1): the per-leaf lowering is deliberate — done/plan-codegen-c-free-copies.md (shipped
-2026-06-01) made bnc-emitted code free of memcpy / memset / memmove / `__aeabi_*` so bare metal (no libc, and
-semihost.s has no `__aeabi_*`) links; that plan already named the follow-up for big aggregates: "a
-Binate-level byte-loop helper (`rt.CopyBytes(dst, src, n)`) ... add later if measured" — now measured.  Also
-found: on HOSTED targets at `-O2` LLVM's loop idioms already turn a plain Binate copy loop into a libc
-`memcpy` call (`nm -u` shows `_memcpy`) — only bare metal passes `-ffreestanding` (cmd/bnc/target.bn), which
-stops that; so the C-free property holds for bnc-emitted aggregate ops but not for optimized user loops on
-hosted targets (a separate question).  Options: (A) above a size / leaf-count threshold, emit a call to a
-C-free runtime helper (rt.ZeroBytes / rt.CopyBytes — Binate, later per-arch asm) for zero-fill and
-memory-to-memory copy — O(1) IR on every target, keeps the C-free rule; (B) emit an IR loop over the
-elements — O(1) IR, stays a loop on bare metal, but becomes libc memset/memcpy at hosted -O2; (C) allow the
-llvm.memset/memcpy intrinsics — contradicts the C-free plan, needs `__aeabi_*` on bare metal.  Hard part in
-any option: an aggregate LOAD is an SSA value (per-leaf load + insertvalue); a big one has to stay in memory
-(temp + copy helper, the value represented by its address, as native does) — every SSA-aggregate consumer
-(store, byval call arg, return, extract, phi) must accept that form.
-Decided (user, 2026-09-29): "(A) is already our standard, and we already have rt.MemZero/rt.MemCopy (or
-however they're spelled) ... and they mostly have per-arch assembly.  When running on Linux or Mac OS, we
-can live with a call to memcpy; that's ok, given that stdlib isn't C free at all." — so big aggregates call
-the existing runtime helpers; the hosted -O2 memcpy is accepted.
-Stage 1 landed (binate `a39d67d9f`): above 16 scalar leaves emitFieldwiseZero / emitFieldwiseCopy call
-rt.MemZero / rt.MemCopy — 1301 is 37 KB of IR (was 13 MB), a 1 MB local zero-fill 412 lines.  REMAINING:
-large aggregate SSA values.  Measured with stage 1: a 100 KB array passed by value and returned by value
-is 900k lines of IR, 382 s and 3.8 GB to compile.  Decided (user, 2026-09-29: "Doesn't (a) still leave the
-'uncommon' case still rather disastrous?"): the full fix — every large-aggregate VALUE is memory-backed in
-the LLVM backend (as native does): a load MemCopies into a function-scoped temp and the value is its
-address; stores MemCopy from it, extracts GEP into it, by-value args / returns / call results / phis use
-the address — every codegen producer and consumer of aggregate values handles that form.
-
-Also (found 2026-10-18, work-1, review of int64 layout stage 3): a multi-return tuple with a bulk member is still
-built as an SSA value, leaf by leaf — `func two(p *Big) (Big, int) { return *p, 3 }` emits 8202 per-leaf lines
-for a 4 KB `Big`; for a `Big` past 2^31 bytes (a 64-bit target) int64 layout stage 3 (`651ea270e`) made it the
-internal error "an aggregate too large for i32 offsets is emitted leaf by leaf" (before: a hang / out of memory).  The
-tuple build needs the memory-backed form too.  So does `box(*p)` (OP_BOX stores an SSA value): a 4 KB struct boxes
-in 12.6k lines of IR (4097 insertvalues), and a 3 GB one gets the same internal error.
-
 ### Per-instantiation checking (design B) follow-ups — 🔴 NEEDS DECISION (raised 2026-09-30 – 2026-10-02, work-4; design B itself is done, commits 1–7 landed)
 - bnlint (CheckPackageDecls) skips the instance checks of a dependency's generics, whose bodies it does not
   check (bnc and bni check them: an interface-only package's `.bni` is its merged file).
@@ -1182,7 +1124,10 @@ Each needs a test (xfail'd) + triage; grouped here so none is lost.
   for its placeholder (an imported generic's symbol has no type); the impl's abstract checks; and IR-gen, which keys
   an impl on GenericMemberType identity, must emit each instance's satisfaction entries and vtables at the packages
   that use the instance through the impl -- which may import only the type's package -- with the impl visible there
-  (iface.crosspkg.no-orphan, spec ch. 7b's per-impl-site satisfaction entries).
+  (iface.crosspkg.no-orphan, spec ch. 7b's per-impl-site satisfaction entries).  IR-gen's mintPrivateImplRows also
+  passes gc.PkgPath as the type's defining package to typeInstanceCopy, which names the copy's instance for the
+  type's own package: it must pass that package (found reviewing binate `3de6e7375`; no program reaches it while the
+  checker rejects such an impl, checked 2026-12-09).
 - **Spec mismatch:** moved to its own entry, "Spec vs code: a pure forwarder's object defines its package accessor".
 
 ### Spec vs code: a pure forwarder's object defines its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` says it emits nothing — 🔴 NEEDS DECISION (found 2026-09-26, work-1, the forwarder audit; re-checked 2026-12-09 with a bnc built from the self-drive batch)
@@ -1251,8 +1196,8 @@ loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, e
   or call, since a pad's live set covers every binding's slot (kept so the output stayed byte-identical);
   keying it on the releasing bindings alone would share those pads (fewer pads and instruction ids, VM-only
   output changes) -- a choice for later, not a quadratic;
-- the general `slices.Append` sweep (one more site, 2026-12-07: check's `byNameReads.addOf` appends to five lists
-  per read, so the by-name walk's scan of a declaration that reads N names is O(N²)).
+- the general `slices.Append` sweep (check's `byNameReads`, named here on 2026-12-07, keeps its reads in vecs
+  since binate `6a84729e5`).
 
 ### asm arm32: clang's messages bnas does not give yet -- 🔴 OPEN, unclaimed (LOW; recorded 2026-11-09, work-2, through the arm32 ISA plan, done/plan-asm-arm32-isa.md)
 
@@ -3196,10 +3141,6 @@ left grows with a package's number of declarations, or a function's size, elsewh
   - IR-gen's ensureVariantRows (gen_iface_variants.bn) still scans m.Impls once per generic-instance reference;
     its appendVariantRows calls follow Impls order, so an index lookup per interface would reorder the variant
     rows (and the output): it needs a lookup returning a row's place (sort the matched places);
-  - a probe (found reviewing binate `3de6e7375`, pre-existing): for a parameterized impl on another package's
-    generic type (spec iface.crosspkg.no-orphan allows it), IR-gen's mintPrivateImplRows passes gc.PkgPath as
-    that type's defining package to typeInstanceCopy, where the copy's instance is named for the type's own
-    package -- a possible mis-qualification (the lookup would miss and panic); check whether a program reaches it;
   - the shapes that grow with a function's size (N loops, N locals) continue in "Compile time is superlinear in
     function size" (in the MAJOR section), which work-1 holds too;
 - the checker's generic-type lookups (found 2026-12-07, temp-5, a review of the len head generic-result change;
@@ -3684,7 +3625,7 @@ it is read (batchConstOnDemand).  No wrong output seen; a 20,000-link chain alte
 Ai = [Ci]int8` / `const Ci = sizeof(Ai+1)`) compiles in 2.2 s.  Fix: pass the batch's lists (b.ConstNames /
 b.ConstDecls) as the other batch walks do, or say why the alias walk must not resolve constants ahead.
 
-### clang crashes compiling the -g debug info of a 20,000-struct ring — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-15, work-1, deep-nesting codegen stage)
+### clang crashes compiling the -g debug info of a 20,000-struct ring — 🔴 NEEDS DECISION (2026-12-09, work-1: clang crashes on the same ring written in C; was 🟡 IN PROGRESS, claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-15, work-1, deep-nesting codegen stage)
 
 With -g, bnc emits the debug info of a ring of structs each holding a pointer to the next (binate `7f47f5003` interns
 it from a stack), but clang (Apple clang 21, arm64) crashes compiling it ("Illegal instruction: 4") at 20,000 structs;
@@ -3692,6 +3633,12 @@ it from a stack), but clang (Apple clang 21, arm64) crashes compiling it ("Illeg
 LLVM follows the ring through its own type graph, presumably recursively.  The native back ends emit no DWARF.
 Options: describe a struct reached through a pointer by a declaration (DIFlagFwdDecl with an identifier) so the
 graph has no long path, or accept it as LLVM's limit.
+Probed 2026-12-09 (work-1, bnc built from binate main `00c602ea6`): clang crashes the same way on the ring written
+in C (20,000 `struct Si { long v; struct Si1 *n; }`, `clang -g -c`, also with `-fno-standalone-debug`; only
+`-gline-tables-only` compiles), and on bnc's `.ll` already in reading it (`clang -S -emit-llvm` crashes, `-g0` too),
+also with every DICompositeType made `distinct` as clang emits it.  So it is LLVM's own limit for any front end;
+working around it means describing pointees by declaration, which lldb then resolves by name, in every program.
+Recommendation: accept it as LLVM's limit.
 
 ### A chain of aliases over containers of the next (`type S0 = @[]S1`) is checked in time quadratic in its length — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Yes, add it to the list") 🟢 LOW (compile time; found 2026-11-23, work-1, review of the unsafe_cast retype change; pre-existing)
 

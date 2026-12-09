@@ -1,3 +1,67 @@
+### The LLVM backend lowers aggregate loads, copies and zero-fills one scalar leaf at a time — IR (and clang memory) grows with array length — DONE (closed 2026-12-09, work-1, on re-measuring binate main `00c602ea6`: the last part was already fixed by `4bdc46904` and `488cf4448`); was 🟡 IN PROGRESS (found 2026-09-28, work-1, while fixing conformance 1301's whole-array load; pre-existing; claimed 2026-09-29, work-1; zero-fill + memory-to-memory copy DONE `a39d67d9f`; memory-backed values step 1 (bulk load stored as a whole) DONE `575fb43ee`; by-value arguments DONE `c97493379`; returns + sret call results DONE `352691b60` — the 100 KB pass/return program is 475 lines of IR, 0.2 s; extracts DONE `18ffbb48c`)
+
+Resolution: the part left -- a multi-return tuple with a bulk member and `box(*p)` built leaf by leaf -- is
+fixed on main.  Re-measured with a bnc built from `00c602ea6`: `func two(p *Big) (Big, int) { return *p, 3 }`
+with a 4 KB `Big` copies `*p` into the caller's result buffer with one llvm.memcpy (`4bdc46904` writes several
+returned values at their offsets), and `box(*p)` hands rt.Box the source pointer (`488cf4448`); with a 3 GB
+`Big` both compile (`--emit-llvm`) with no internal error, and the program is 508 lines of IR either way.
+
+Every aggregate memory operation in the LLVM backend decomposes per scalar leaf: a zero-fill is one GEP +
+`store 0` per leaf (codegen emit_copy.bn `emitFieldwiseZero` / `emitZeroRec`), a copy one GEP + load +
+store per leaf (`emitCopyRec`), an aggregate load one load + `insertvalue` per leaf
+(emit_copy_ssa_load.bn).  So the emitted IR is O(number of array elements):
+- `var buf [1000000]uint8` in a function: 1,000,000 `store i8 0` (2M lines of IR);
+- `var d [100000]uint8 = src` (a global): 800k lines (per-byte zero-fill, then per-byte load +
+  insertvalue);
+- conformance 1301's `var local [2]Big` (`Big` holds `[70001]uint8`): 140,002 byte stores, most of its
+  remaining 13 MB of IR.
+A local array of a few MB drives clang into multi-GB RSS, which is the same failure 1301 had.  Native aa64
+compiles the 1 MB case in 0.07 s, so this is LLVM-specific.
+Why it is per-leaf: emitFieldwiseZero's doc says an aggregate `store zeroinitializer` may lower to
+`memset` / `__aeabi_memclr`, which bare metal does not carry.  But `runtime/baremetal_arm32/semihost.s`
+already provides byte-loop `memset` / `memcpy` / `memmove` / `memcmp` for exactly the calls clang emits
+implicitly (not `__aeabi_memclr`), so that rationale needs re-checking per target.
+Fix direction (needs a decision): emit a loop over the elements for an array past a small size (it would
+need `"no-builtins"` so LLVM does not turn it back into memset, if memset is to be avoided), or allow the
+memset/memcpy intrinsics and provide every symbol they can lower to on each target.
+No test pins it yet: unit-test xfails are per package and mode (scripts/unittest/), so one codegen test
+can't be marked expected-fail, and a conformance test big enough to show it would exhaust memory until
+the fix lands.
+Recon (2026-09-29, work-1): the per-leaf lowering is deliberate — done/plan-codegen-c-free-copies.md (shipped
+2026-06-01) made bnc-emitted code free of memcpy / memset / memmove / `__aeabi_*` so bare metal (no libc, and
+semihost.s has no `__aeabi_*`) links; that plan already named the follow-up for big aggregates: "a
+Binate-level byte-loop helper (`rt.CopyBytes(dst, src, n)`) ... add later if measured" — now measured.  Also
+found: on HOSTED targets at `-O2` LLVM's loop idioms already turn a plain Binate copy loop into a libc
+`memcpy` call (`nm -u` shows `_memcpy`) — only bare metal passes `-ffreestanding` (cmd/bnc/target.bn), which
+stops that; so the C-free property holds for bnc-emitted aggregate ops but not for optimized user loops on
+hosted targets (a separate question).  Options: (A) above a size / leaf-count threshold, emit a call to a
+C-free runtime helper (rt.ZeroBytes / rt.CopyBytes — Binate, later per-arch asm) for zero-fill and
+memory-to-memory copy — O(1) IR on every target, keeps the C-free rule; (B) emit an IR loop over the
+elements — O(1) IR, stays a loop on bare metal, but becomes libc memset/memcpy at hosted -O2; (C) allow the
+llvm.memset/memcpy intrinsics — contradicts the C-free plan, needs `__aeabi_*` on bare metal.  Hard part in
+any option: an aggregate LOAD is an SSA value (per-leaf load + insertvalue); a big one has to stay in memory
+(temp + copy helper, the value represented by its address, as native does) — every SSA-aggregate consumer
+(store, byval call arg, return, extract, phi) must accept that form.
+Decided (user, 2026-09-29): "(A) is already our standard, and we already have rt.MemZero/rt.MemCopy (or
+however they're spelled) ... and they mostly have per-arch assembly.  When running on Linux or Mac OS, we
+can live with a call to memcpy; that's ok, given that stdlib isn't C free at all." — so big aggregates call
+the existing runtime helpers; the hosted -O2 memcpy is accepted.
+Stage 1 landed (binate `a39d67d9f`): above 16 scalar leaves emitFieldwiseZero / emitFieldwiseCopy call
+rt.MemZero / rt.MemCopy — 1301 is 37 KB of IR (was 13 MB), a 1 MB local zero-fill 412 lines.  REMAINING:
+large aggregate SSA values.  Measured with stage 1: a 100 KB array passed by value and returned by value
+is 900k lines of IR, 382 s and 3.8 GB to compile.  Decided (user, 2026-09-29: "Doesn't (a) still leave the
+'uncommon' case still rather disastrous?"): the full fix — every large-aggregate VALUE is memory-backed in
+the LLVM backend (as native does): a load MemCopies into a function-scoped temp and the value is its
+address; stores MemCopy from it, extracts GEP into it, by-value args / returns / call results / phis use
+the address — every codegen producer and consumer of aggregate values handles that form.
+
+Also (found 2026-10-18, work-1, review of int64 layout stage 3): a multi-return tuple with a bulk member is still
+built as an SSA value, leaf by leaf — `func two(p *Big) (Big, int) { return *p, 3 }` emits 8202 per-leaf lines
+for a 4 KB `Big`; for a `Big` past 2^31 bytes (a 64-bit target) int64 layout stage 3 (`651ea270e`) made it the
+internal error "an aggregate too large for i32 offsets is emitted leaf by leaf" (before: a hang / out of memory).  The
+tuple build needs the memory-backed form too.  So does `box(*p)` (OP_BOX stores an SSA value): a 4 KB struct boxes
+in 12.6k lines of IR (4097 insertvalues), and a 3 GB one gets the same internal error.
+
 ### interp: `Value.AsInt` / `AsInt64` read a whole word from a narrow Value -- past its `Bytes` and with no extension: an int8 result reads as junk — DONE (binate `8a07c76d3`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (major: a silent wrong value and a read past a heap buffer; found 2026-12-08, work-6, review of the batch's narrow-argument change; pre-existing)
 
 Resolution: AsInt and AsInt64 read the Value through scalarBits, as marshalArgs reads a scalar argument: its low
