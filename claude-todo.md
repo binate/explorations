@@ -3301,7 +3301,7 @@ length that takes some type parameters' layouts, have the head need only those t
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
 
-### `==` between a value over a mistake and a slice is quiet, though a slice compares with no type — 🔴 OPEN (minor: a missing diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's alias-of-a-mistake change; pre-existing)
+### `==` between a value over a mistake and a slice is quiet, though a slice compares with no type — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a missing diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's alias-of-a-mistake change; pre-existing)
 
 With `type E Nope` and `type A = Nope`, `func f(e E, a A, sl *[]int) bool { return e == sl || a == sl }` reports
 only the two "undefined: Nope", while `p == q` of two slices reports "slices cannot be compared with == or !=" and
