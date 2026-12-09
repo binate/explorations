@@ -3206,7 +3206,7 @@ constant's value stop where its evaluation would (a call outside a `len` operand
 poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
 decl.var.type-acyclic and type.named).  Test: the program above as an error test.
 
-### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
+### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
 
 `const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] { M(x int) [3]T; N() Box[T] }`, `type Box[T any]
 struct { a [K]T }` is "constant definition cycle involving `K`" (checked 2026-12-07 with a bnc built from the batch
