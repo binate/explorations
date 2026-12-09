@@ -3350,7 +3350,7 @@ length that takes some type parameters' layouts, have the head need only those t
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
 
-### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
+### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
 
 With `type E Nope` and `a E`, `arr[a]`, `s[a:2]` and `unsafe_index(s, a)` report "undefined: Nope" and then that the
 index must be an integer: check/check_expr_index.bn's index-operand guards (`!idxType.IsInteger() &&
