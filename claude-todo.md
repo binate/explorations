@@ -3449,7 +3449,7 @@ Decision: (a) accept a read-only-wrapped collection, its element read-only as `c
 (recommended: §15.6's "exactly `c[i]`"), or (b) keep rejecting it and say so in §15.6.  Either way: an error test
 or a conformance test of the three forms.
 
-### An array literal's key that is itself a mistake also reports "array literal index must be a constant" — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's over-a-mistake key change; pre-existing, on main)
+### An array literal's key that is itself a mistake also reports "array literal index must be a constant" — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's over-a-mistake key change; pre-existing, on main)
 
 `[3]int{u: 5}` with `u` undefined reports "undefined: u" and then "array literal index must be a constant" at the
 key; `[3]int{two(): 5}` (a two-result call as a value) and `[3]int{u + 1: 5}` do the same.  checkArrayLit
