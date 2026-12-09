@@ -615,6 +615,9 @@ with both changes): every lane inside its cap -- conformance int-int's slowest o
 estimate was ~47), unit int-int's slowest of 12 52.4 of 60 (40-44 in the five runs before), builder-comp-comp-int's
 slowest 24.9 of 30.  Both int-int lanes keep ~8 min of room.  Open: the fork-server plan's decision, which would
 remove the outer bni's load from each test; then close this entry.
+2026-12-09 (work-3): one single-VM shard per lane is cut at 30 min again, by two format tests added on 12-08
+that format ~8x slower since binate 1b6d3ed64 -- the bnfmt entry "bnfmt formats a statement of nested builtins ~8x
+slower".
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
@@ -3744,6 +3747,22 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
   written eight a line: 0.02 s).  Found 2026-12-07 timing conformance/spec/07-types/305_type_depth_nested_syntax.bn.
 The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an element holding a function literal
 keeps the read-back check, as a block's layout follows its source.  Real code does not nest this deep.
+
+### bnfmt formats a statement of nested builtins ~8x slower since binate `1b6d3ed64`, and two format tests now cut the single-VM unit shards at 30 min — 🔴 OPEN (major: a red CI lane; found 2026-12-09, work-3, reading CI; unclaimed: bnfmt is temp-4's area)
+
+Since binate f2053194c (2026-12-08) the format part of one builder-comp-int and one builder-comp-comp-int unit
+shard takes 728-1048 s, where every part took 5-30 s through a54a0d888 (unit runs 48116560100 to 48221260079);
+in two of those four runs a shard was cut at its 30-min cap.  On the single VM here TestStableReadBackTwice takes 211
+s and
+TestDeepBuiltinsGrowSlowly 29.6 s (both added that day, 314d16118 and acb242aca; neither on the single-VM skip
+lists); natively the first takes 9 s.  Its input, one statement nesting make_slice / box / len / __c_call /
+bit_cast / unsafe_index / cast / unsafe_cast about 15 deep, formats in 1.8 s with the tree's bnfmt and 0.27 s with
+the pinned CHECK_TOOLS bnfmt (bnc-0.0.17).  A bisect over pkg/binate/format and cmd/bnfmt from bnc-0.0.17 (each
+step's bnfmt built by one gen2, best of 3 runs) puts it at binate `1b6d3ed64` ("bnfmt: a builtin's type and value
+operands lay out as a call's arguments", 2026-12-04): 0.26 s at its parent, 2.24 s there.  Plain nested `cast` /
+`make_slice(T, len(...))` stays fast (depth 12: 0.09 s), so it takes the mix.  Fix: find what the builtin's list
+layout re-tries in that statement (its time, not its output); until then the two tests could join the single-VM
+lanes' skip lists, as the 14 deep-nest tests did (binate `d1b066aa5`) -- a CI call for the user.
 
 ### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
 
