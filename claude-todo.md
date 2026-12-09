@@ -3193,17 +3193,14 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnld (self-hosted linker)
 
-### bnld: no arm32 Linux target on the command line, and no dynamic arm32 link — 🟡 IN PROGRESS ((a) claimed 2026-12-08, work-2's self-drive batch; decided 2026-12-08, user: "go with your recs, I guess"); was 🔴 NEEDS DECISION (found 2026-12-08, work-2, TLS stage 5)
+### bnld: no dynamic arm32 link — 🔴 OPEN (split 2026-12-09 from "no arm32 Linux target on the command line, and no dynamic arm32 link", whose (a), a static linux-arm32 target, landed as binate `cf64daca5`; decided 2026-12-08, user: "go with your recs, I guess": (b) as its own work, open once (a) lands) (found 2026-12-08, work-2, TLS stage 5)
 
-`bnld -target` takes linux-x64, linux-aarch64 and macos-arm64.  An arm32 image is linked only through the
-scripted drivers (baremetal-arm, firmware-arm, script-arm), though the library's `Link` lays out a static
-ELF32 for EM_ARM, and `LinkDynElf` links aarch64 and x86-64 only.  So bnld cannot link an arm32 Linux
-program to run (a C `__thread` one, say): the TLS series' arm32 local-exec is covered by the link package's
-unit tests alone, and e2e/bnld-tls-linux.sh runs x86-64 and aarch64.  Options: (a) a `linux-arm32` target
-for static links (`Link` with EM_ARM); (b) that, and dynamic arm32 links (an ELF32 dynamic writer, arm32's
-PLT and GOT, R_ARM_JUMP_SLOT / GLOB_DAT, and TLS_TPOFF32 for stage 6); (c) leave arm32 Linux to clang / GNU
-ld.  Decided: (a) now, so the TLS stages' e2e runs on arm32 too (claimed); (b) as its own work, open
-once (a) lands.
+`bnld -target linux-arm32` links statically only (`-dynamic` with it is an error), as `LinkDynElf` links
+aarch64 and x86-64 only.  A dynamic arm32 link needs an ELF32 dynamic writer (emit_dynelf.bn writes
+ELFCLASS64 only), arm32's PLT and GOT, R_ARM_JUMP_SLOT / R_ARM_GLOB_DAT, TLS_TPOFF32 for the TLS series'
+stage 6, and a library search that finds arm32's libraries: `DefaultLibDirs` (libsearch.bn) names the
+x86_64-linux-gnu multiarch directories for every machine but aarch64 (arm32's are arm-linux-gnueabihf),
+and `elfMachineOf` reads only ELF64 files, so the search skips every arm32 library.
 
 ### bnld arm32: an attribute tag AAELF32 does not define is taken, as lld takes it; GNU ld rejects one below 64 — 🔴 NEEDS DECISION (found 2026-12-09, work-2, review of the arm32 e_flags change)
 

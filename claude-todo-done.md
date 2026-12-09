@@ -1,3 +1,31 @@
+### bnld: no arm32 Linux target on the command line — DONE (binate `cf64daca5`, 2026-12-09, work-2; landed on "wait 3 minutes, then land"); (a) of "no arm32 Linux target on the command line, and no dynamic arm32 link" (found 2026-12-08, work-2, TLS stage 5; decided 2026-12-08, user: "go with your recs, I guess")
+
+`bnld -target` took linux-x64, linux-aarch64 and macos-arm64; an arm32 image was linked only through the
+scripted drivers, though `Link` lays out a static ELF32 for EM_ARM, so bnld could not link an arm32
+Linux program to run, and the TLS series' arm32 code was covered by the link package's unit tests alone.
+Landed: `-target linux-arm32` links an arm32 Linux program statically, its image loading at 0x10000
+(lld's and GNU ld's arm32 base; its sections start at 0x11000, as bnld's ELF writer maps the headers in
+the page below a link's first section); `-dynamic` with it is an error.  e2e/bnld-tls-linux.sh links
+its TLS programs for arm32 too (clang's local-exec code, and its initial-exec code through GOT slots),
+runs them under Docker's linux/arm/v7, and checks that their first PT_LOAD is at 0x10000 and their
+e_flags say EABI 5, hard-float.  The base check found the image a page low (0xF000) before landing.
+(b), dynamic arm32 links, stays open in the todo ("no dynamic arm32 link"); the hosted ELF image base
+and the arm32 / aarch64 segment alignment, found validating this, are their own entries.
+
+### bnld: an arm32 executable's e_flags were 0 — DONE (binate `3335c104e`, 2026-12-09, work-2; landed on "wait 3 minutes, then land") (found 2026-12-08, work-2's self-drive batch, linking the linux-arm32 target)
+
+bnld wrote 0 in every arm32 executable's e_flags, and a Linux kernel on AArch64 runs no arm32 program
+without an EABI version.  Landed: EABI version 5 and the float ABI the inputs' Tag_ABI_VFP_args names,
+as lld 21 writes them (hard-float for VFP registers, soft-float for the base AAPCS or when none names
+one, no float flag for a toolchain's own); objects whose float ABIs differ are an error, as lld makes
+it (GNU ld 2.46 links the mix, its flag by input order), and an undefined Tag_ABI_VFP_args value
+rejects its object.  The review's fixes went into the same commit: the build-attribute reader reads a
+number in any number of bytes and any 64-bit value (it gave up past five bytes); a malformed
+`.ARM.attributes` rejects its object, naming why (lld warns and ignores it, GNU ld reads what it can);
+only the file's scope counts, as in GNU ld; and readUleb, shared with the `.eh_frame` CIE reader,
+fails on 2^31 or more on every host (a five-byte number wrapped on a 32-bit one).  Whether to reject
+an attribute tag AAELF32 does not define, as GNU ld does below 64, is its own entry.
+
 ### Forwarder-audit items fixed: a cross-package method expression, a native emission failure that went on to link, the REPL's generic-body registration — DONE (binate `d695332ee`, `eaebecf5e`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"; and binate `830383e27`, 2026-10-06, work-7; split from "Loud miscompiles / wrong rejections found by the forwarder audit")
 
 Resolution: binate `d695332ee` ("check, irgen: a method expression on another package's type"): the checker takes
