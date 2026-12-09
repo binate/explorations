@@ -641,7 +641,7 @@ in q's `.bni`, and reads as an error of pkg/q's generic.  The head resolves the 
 instance, as copyGenericMethod does (pushInstanceNaming, check_instance_naming.bn).  Fix: name the instance there
 too.  Tests: the forms above, the error naming `Box[X, int64].H`.
 
-### A method missing from a generic interface's instance that extends another, read inside its build, is a cycle, not "undefined" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, work-6, the review of the instance-member change)
+### A method missing from a generic interface's instance that extends another, read inside its build, is a cycle, not "undefined" — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, work-6, the review of the instance-member change)
 
 With `interface J { P() [3]int }`, `interface I[T any] : J { N(p *([sizeof(T)]uint8)) }`, `var iv *I[X]`, `type X
 struct { b [K]uint8 }` and `const K = 16 + len(iv.Z())`, where neither I nor J declares Z, the error is "cyclic
