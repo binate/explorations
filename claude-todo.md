@@ -614,7 +614,7 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A member read of an imported generic's instance in progress is a cycle, where a local generic's waits — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, review of the batch's "a member an instance in progress will not get is undefined" change; pre-existing)
+### A member read of an imported generic's instance in progress is a cycle, where a local generic's waits — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, review of the batch's "a member an instance in progress will not get is undefined" change; pre-existing)
 
 With lib's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) h(x int) [3]int`, a
 main of `var bw lib.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.h(0))` is "cyclic type
