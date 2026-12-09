@@ -140,7 +140,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — 🔴 OPEN (a program the spec rejects is accepted, unlike its other spellings; the direction to confirm with the user; found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing)
+### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — 🔴 OPEN, DECIDED 2026-12-08 (user: "Reject (Recommended)": the `G[T2]` form is rejected as the other spellings are, the spec unchanged; a pointer's target is not exempt); was 🔴 OPEN (a program the spec rejects is accepted, unlike its other spellings; the direction to confirm with the user; found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing)
 
 With `type G[E any] [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(G[T2]{})`, bnc accepts the
 program and K is 24 (`sizeof(@E)` the same); spelled `const K = 16 + sizeof(*T2)`, or `len(GB[*T2]{})` with `type
