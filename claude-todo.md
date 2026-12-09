@@ -2451,17 +2451,6 @@ Smaller follow-ups remain:
 
 See explorations/done/plan-funcvalue-byaddr-abi.md.
 
-### Spec: method values of interface values and of type parameters, and a constraint call through a pointer to a type parameter, are not in docs — 🟡 IN PROGRESS (claimed 2026-12-08, work-6; the wording awaits the user's approval); the code landed 2026-12-08 (binate `2f9750109`, `708bf028b`, `1072068b1`)
-
-The three changes' entries asked for spec wording.  It was drafted during the batch, but neither reviewed against
-the landed code nor put to the user, so none is in docs.  Needed: func.method-value (§10.11,
-docs/spec/10b-function-values.md) -- an interface value's methods, and a type parameter's constraint methods, have
-method values; func.method-value.receiver -- none for a method that uses `Self`, through an interface value
-(iface.self.object-safety); func.method-value.capture -- how an interface value is captured (a raw `*I` borrowed,
-a managed `@I` by the record's own reference) and that the call dispatches through it; gen.mono.constraint-call
-(§12.3) -- `t` may be a raw or managed pointer to T, read as `(*t).M(…)` (func.method.auto-deref).  Each docs
-edit regenerates spec/rule-ids.txt; check binate's vendored copy against it.
-
 ### REPL: a capturing `*func` a prompt statement stores in a session variable dangles once the statement ends, and calling it panics the VM — 🔴 NEEDS DECISION (a VM panic at the prompt; found 2026-12-07, work-6, review of the interface method-value change; pre-existing, also for named types' method values)
 
 - Symptom: at the prompt, `var pm @M = box(M{v: 3})`, `var f *func() int = pm.Get`, then `f = pm.Get` and
@@ -2477,7 +2466,7 @@ edit regenerates spec/rule-ids.txt; check binate's vendored copy against it.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### interp: `Value.AsInt` / `AsInt64` read a whole word from a narrow Value -- past its `Bytes` and with no extension: an int8 result reads as junk — 🔴 OPEN (major: a silent wrong value and a read past a heap buffer; found 2026-12-08, work-6, review of the batch's narrow-argument change; pre-existing)
+### interp: `Value.AsInt` / `AsInt64` read a whole word from a narrow Value -- past its `Bytes` and with no extension: an int8 result reads as junk — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (major: a silent wrong value and a read past a heap buffer; found 2026-12-08, work-6, review of the batch's narrow-argument change; pre-existing)
 
 A scalar Value's `Bytes` hold its type's size (unmarshalResults, interp/runfunc_typed.bn: 1 byte for an int8 result),
 but `AsInt` (interp/value.bn) reads a host word through `*int` from `&v.Bytes[0]`, and `AsInt64` eight bytes: for

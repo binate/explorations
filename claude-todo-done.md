@@ -1,3 +1,20 @@
+### Spec: method values of interface values and of type parameters, and a constraint call through a pointer to a type parameter, are not in docs — DONE (docs `60fa706`, `17dfcc4`, 2026-12-08, work-6; pushed on "yes, go ahead and push the docs update"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-6; the wording awaits the user's approval); the code landed 2026-12-08 (binate `2f9750109`, `708bf028b`, `1072068b1`)
+
+Resolution: docs `60fa706` (§10.11 func.method-value, func.method-value.receiver, func.method-value.capture) and
+`17dfcc4` (§12.3 gen.mono.constraint-call, with the exception the landed code keeps: a named pointer type over T has
+only its own methods, type.named.methods-not-inherited).  The capture rule's nil case (the call aborts, not the
+selector) was probed with a compiler built from the landed tree: LLVM and native aa64 fault at the call, the VM
+reports "call of nil interface value".  No rule-ID was added, and binate's vendored rule-ids.txt matches docs'.
+
+The three changes' entries asked for spec wording.  It was drafted during the batch, but neither reviewed against
+the landed code nor put to the user, so none is in docs.  Needed: func.method-value (§10.11,
+docs/spec/10b-function-values.md) -- an interface value's methods, and a type parameter's constraint methods, have
+method values; func.method-value.receiver -- none for a method that uses `Self`, through an interface value
+(iface.self.object-safety); func.method-value.capture -- how an interface value is captured (a raw `*I` borrowed,
+a managed `@I` by the record's own reference) and that the call dispatches through it; gen.mono.constraint-call
+(§12.3) -- `t` may be a raw or managed pointer to T, read as `(*t).M(…)` (func.method.auto-deref).  Each docs
+edit regenerates spec/rule-ids.txt; check binate's vendored copy against it.
+
 ### A `len` head through a generic type's instance whose type argument points to an alias reading the constant panics — DONE (binate `50e43076d`, 2026-12-08, temp-5, self-drive batch; landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN MAJOR (an internal compiler panic, filed as on a valid program -- it is not, see below; found 2026-12-07, temp-5, a review of the len head generic-result change; the same with a bnc built before the len head chain change; still on binate main `f2053194c`; split from "The checker panics on a `len` operand whose head type holds an alias reading the constant being resolved", now done)
 
 `type GB[E any] [sizeof(E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(GB[*T2]{})` panicked bnc with
