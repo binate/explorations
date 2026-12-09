@@ -3106,7 +3106,7 @@ decl.const.acyclic).  A non-generic interface's head method is found by its decl
 instance has all its methods resolved when it is formed, so N's result reads Box[int], whose length reads K.  Fix:
 resolve the head method's result alone for an instance too; a unit test of the form, in both declaration orders.
 
-### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
+### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
 
 `const ( A W[[2 - iota]int8] = 1; B; C; D )` reports "array length must be non-negative" at A's type (its `2 - iota`),
 though A is fine and D's repeat is the one in error; with a function literal in the type (`A W[[len(func() [2 -
