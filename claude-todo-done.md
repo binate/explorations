@@ -1,3 +1,18 @@
+### bnld arm32: R_ARM_TARGET2 is unsupported — DONE (binate `66f5169fa`, 2026-12-09, work-2's self-drive batch; landed on "wait 4 minutes, then go ahead and land"); TARGET2 of "R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported" (found 2026-12-07, work-2, linking arm32's PIC operators; decided 2026-12-08, user: "go with your recs, I guess")
+
+bnas writes `.word x(TARGET2)` (R_ARM_TARGET2), as clang does, and C++ exception tables reach their
+typeinfo objects through it; bnld rejected it ("unsupported relocation").  AAELF32 leaves its meaning to
+the platform: lld 21 reads it as got-rel (the slot - P) on every target, GNU ld by target -- got-rel for
+Linux (2.42), rel (S + A - P) for arm-none-eabi (2.45.50) -- and both take `--target2=rel|abs|got-rel`.
+Landed, as GNU ld: Link, and so bnld's linux-arm32, reads it as R_ARM_GOT_PREL, and a LayoutBuilder (the
+scripted bare-metal images) as R_ARM_REL32.  LinkOptions.ArmTarget2, the builder's SetArmTarget2 (before
+SetInputs, which counts the GOT's slots by the reading) and LayoutScript.ArmTarget2 pick another, and bnld
+takes `-target2 rel|abs|got-rel` for linux-arm32.  bnld refuses -target2 for another target, as GNU ld
+for aarch64 does (lld ignores it there), and with -driver, whose driver sets its own reading, as it
+refuses -dynamic there.  e2e/bnld-arm32-target2.sh links a bnas-written TARGET2 word through bnld with
+each reading and with the bare-metal driver.  SBREL32 stays open in the todo ("R_ARM_SBREL32 is
+unsupported").
+
 ### A local grouped `const` block's `iota` is read as the package's `iota`: a false constant or initialization cycle — DONE (binate `74fa2af44`, 2026-12-09, work-7, self-drive batch 3; found 2026-12-08, the review of the groupIota change)
 
 A grouped `const` block written in a function literal binds `iota` as each spec's index (decl.const.iota), but the
