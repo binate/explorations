@@ -756,7 +756,7 @@ type definition involving `I`" at Z; with I extending nothing it is "undefined: 
 instantiation, an imported one by its interface -- and take one it cannot read to have the name.  Test:
 TestMemberReadIfaceInstanceMember, with the case above.
 
-### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3); was 🔴 OPEN (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
+### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — ⏸ BACK-BURNERED (2026-12-08, work-7 self-drive batch 3: the fix needs a design choice, below); was 🔴 OPEN (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
 
 With `type GB[E any] [sizeof(E)]uint8`, `type T1 = [len(V1)]uint8` and `var V1 = [1][len(GB[T1]{})]int8{}[0]`, V1's
 type depends on itself (decl.var.type-acyclic: GB[T1]'s length is T1's size, and T1's length needs V1's type), but
@@ -773,6 +773,24 @@ while V1 is checked on demand, and V1's type cycle is reported then.  With V1's 
 deferred variable's stand-in must not keep the error type silently -- resolve it again once the variable is checked
 again, or have the read wait for the variable as a placeholder read does.  Test: conformance spec/09
 229_err_len_head_instance_arg_reads_var (xfail.all).
+
+Notes (2026-12-08, work-7, back-burnered from self-drive batch 3, no code written).  The alias is not what matters:
+a named type (`type T1 [len(V1)]uint8`) crashes IR-gen the same way.  The index is: without it (`var V1 =
+[len(GB[T1]{})]int8{}`) V1's initializer spells its type at its head, the head typing meets T1 mid-resolution and
+reports that ("cyclic type definition involving `GB`" for the named type, "invalid recursive type alias T1" for the
+alias -- reported, though not as V1's type cycle).  With `[...]{}[0]` there is no head type, so V1 is checked in
+full; that check's error is dropped with the deferral, and T1's length gets V1's stand-in (the error type) and is
+left in error with nothing reported.  At the re-check V1's initializer reads T1 in error, which counts as a silent
+poison (notePoisonedLen: another declaration's error left the length without a value), so recheckDeferredVars
+reports nothing either -- but no declaration reported that error.  The re-check's placeholder for V1 would find the
+cycle (placeholderPoisoned) if T1's length were evaluated again then; it was evaluated, and cached, during
+collection.  Two ways to fix it, a choice for the user: (1) narrow -- record a length that reads a deferred
+variable's stand-in (noteDeferredRead sees the read) and, when that variable's re-check reports nothing, report its
+type cycle if the re-check read the type so poisoned, or else that its type was needed too early; (2) full -- undo
+the types whose lengths read a deferred variable's stand-in, so its re-check resolves them again against its
+placeholder, which reports the cycle where it is.  (1) needs a way to tell that the re-check read the poisoned type;
+(2) undoes collected types, which instances (GB[T1]) and other declarations may hold.  Probes (session scratch, not
+durable): m32/probes t229, t229a..h.
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
