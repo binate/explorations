@@ -3734,8 +3734,7 @@ Repro: not kept; build one from the shape above.
 Of 17,216 generated files, binate `de0af0686` formats 9 differently a second time that its parent did not, and
 leaves 7 a line past the cap that its parent kept in; not yet reduced but by shape:
 - 3 signatures whose struct result the source wrote on one line (`func f(nnnnnnnnnn Box[Aaaa, Bbbb]) struct { a <70
-  A's>; b int } {`), as in "bnfmt formats a signature whose one-line struct result expands after the `)`
-  differently a second time";
+  A's>; b int } {`): fixed by binate `28f4341b1`;
 - 3 in the reviews' sets with comments inside types: a struct with a field comment in a signature's results beside a
   function literal in an array length; a call with a comment in an array length (`aaaaaaa [len(/* cc */x)]Box[A,
   *func(int) A]`) beside function types with comments; and a struct after a function type's `...` with comments
@@ -3753,19 +3752,27 @@ binate `f1194e7e2` (the break after an array's `[`) adds one more of the third k
 literal and a line comment in an array length after a function type's `...`, deep in a call's function literal,
 whose array lengths break at other places the second time.
 
-### bnfmt formats a signature whose one-line struct result expands after the `)` differently a second time — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, a sweep of signatures with long results, working on the parameter-list width entry; pre-existing, main the same)
-
-`func f(nnnnnnnnnn Box[Aaaa, Bbbb]) struct { a <70 A's>; b int } {` / `return nil` / `}`: the parameter list leaves
-room for the results' one-line form (sigTailLen, print_sig.bn), which can follow the `)` where it lands at the least
-(closeLeast), so the parameter's type wraps; the struct then does not fit after the `)` and expands over lines.  A
-second format reads the struct over lines, which it keeps (a struct's layout follows its source), and a signature's
-own results measure it by its first line, ` struct {` (TestStructTypeMeasuredByItsFirstLine), so the parameter goes
-back on its line.  Of 1,260 generated signatures and function types with struct results, main formats 189
-differently a second time and binate `de0af0686` 12, all signatures (9 of them as main does): since that change a
-function type's results are measured with the structs in them on one line (structsOneLine).  Measuring a signature's
-own results so too fixes all 12 but reverses TestStructTypeMeasuredByItsFirstLine's rule (a signature whose struct
-result the source wrote over lines would leave room for its one-line form, and its parameters could wrap for
-it); the user kept the rule (2026-11-24, "Function types only (Recommended)").
+binate `28f4341b1` (the room a struct result gets after the `)`, measured where the list puts the last parameter)
+left these on more lines than its parent's stable layout, each stable and within the cap (of 1,785 generated
+signatures at 10,707 struct widths):
+- 102 with a block comment before the `)`: the measure leaves out the comment, and the list's putting the `)` on a
+  line of its own after it, so `func f(nnnnnnnnnn Box[Aaaa, Bbbb] /* c */) struct { a <70 A's>; b int } {` puts the
+  struct over lines, where the parent printed `func f(nnnnnnnnnn Box[Aaaa, Bbbb], /* c */` / `) struct { a <70
+  A's>; b int } {`;
+- 78 with nested type arguments or a nested function type in the last parameter: its rendering laid out by width
+  alone (layOutByWidth) moves the inner list whole to a continuation line where the list breaks inside it, so the
+  measure lands the `)` further right than the list prints it; `func f(nnnnnnnnnn Box[Aaaa, Box[Cccc, Dddd]])
+  struct { a <67 A's>; b int } {` puts the struct over lines, where the parent printed `func f(nnnnnnnnnn
+  Box[Aaaa, Box[Cccc,` / `\t\tDddd]]) struct { a <67 A's>; b int } {` (99 bytes);
+- to discuss with the user (2026-12-09: "we'll discuss this afterwards"): 359 function literals in a call's
+  arguments, which the call's fill (fitsPlacedOrMoved) now moves to lines of their own with their results over
+  lines, where the parent kept them after `call(xx, ` with their type arguments broken (its moved layout 2 bytes
+  past the cap); and 96 with a struct, or a function type with a struct result, as the last parameter, whose struct
+  now goes over lines so that the results follow `})` on one line, where the parent kept it on one line and broke
+  the results onto a continuation line.
+Pre-existing, the parent the same: sigTailLen's fallback (print_sig.bn), for results that cannot follow the `)` on
+its line, measures none as the comments before the `{` and leaves out what follows them (`after`), since
+printSigResults writes no tail for none (latent: only a line already past the cap reaches it).
 
 ### bnfmt formats some deep nests of slices differently a second time, around a high bound's break after its `:` — 🔴 OPEN 🟢 LOW (found 2026-11-23, temp-4, the review of the slice low-bound break; pre-existing, main before binate `303dc49d1` the same)
 

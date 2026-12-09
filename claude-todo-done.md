@@ -1,3 +1,28 @@
+### bnfmt formats a signature whose one-line struct result expands after the `)` differently a second time — DONE (binate `28f4341b1`, 2026-12-09, temp-4; landed on "wait 12 minutes, then go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, a sweep of signatures with long results, working on the parameter-list width entry; pre-existing, main the same)
+
+Resolution: the parameter list measures the room a struct result gets after its `)` where the list puts the last
+parameter and breaks it (paramsCloseLeast, brokenParamEnd and lastParamPlace in print_decl.bn): after the parameters
+before it and the comments the list prints before it, with the tail it gets (sigResultsLine, print_sig.bn); a struct
+that cannot follow the `)` gets room for its first line only and goes over lines, as a second format keeps it.  Of
+1,785 generated signatures at 10,707 struct widths none formats differently a second time (the parent: 1,275), goes
+past the cap or loses a comment.  Tests: TestStructResultWrapsNoParameterForALineItCannotTake,
+TestStructResultMeasuredWhereTheListPutsTheLastParameter, TestStructResultMeasuredWhereTheListFillsTheParameters,
+TestStructResultMeasuredAfterTheCommentsBeforeTheLastParameter (print_sigresult_test.bn).  What it left on more
+lines than needed is filed under "bnfmt formats some parameter-list types differently a second time, or past the
+cap".
+
+`func f(nnnnnnnnnn Box[Aaaa, Bbbb]) struct { a <70 A's>; b int } {` / `return nil` / `}`: the parameter list leaves
+room for the results' one-line form (sigTailLen, print_sig.bn), which can follow the `)` where it lands at the least
+(closeLeast), so the parameter's type wraps; the struct then does not fit after the `)` and expands over lines.  A
+second format reads the struct over lines, which it keeps (a struct's layout follows its source), and a signature's
+own results measure it by its first line, ` struct {` (TestStructTypeMeasuredByItsFirstLine), so the parameter goes
+back on its line.  Of 1,260 generated signatures and function types with struct results, main formats 189
+differently a second time and binate `de0af0686` 12, all signatures (9 of them as main does): since that change a
+function type's results are measured with the structs in them on one line (structsOneLine).  Measuring a signature's
+own results so too fixes all 12 but reverses TestStructTypeMeasuredByItsFirstLine's rule (a signature whose struct
+result the source wrote over lines would leave room for its one-line form, and its parameters could wrap for
+it); the user kept the rule (2026-11-24, "Function types only (Recommended)").
+
 ### CI red on main: E2E jobs past their 30-min cap — (a) bnld-real-program builds gen2 three times — DONE (binate `ec4efec6d`, 2026-12-09, work-3; landed on "wait 8 minutes, then go ahead and land"); was 🟡 IN PROGRESS on (a) (claimed 2026-12-09, work-3, self-drive batch 4) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 Resolution: scripts/build-{bnas,bnld,bni,bnlint,bnfmt}.sh take `--bnc <path>`, a gen2 bnc already built (an
