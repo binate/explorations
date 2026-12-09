@@ -1113,7 +1113,10 @@ Each needs a test (xfail'd) + triage; grouped here so none is lost.
   a third package is rejected** ("cannot define methods or impls
   on types from other packages"), though `iface.crosspkg.no-orphan` allows impls in any package and
   the non-generic `impl *home.S : Summer` is accepted.
-- **After the native backend fails to emit a package's object, bnc still links** and reports an
+- 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced with cmd/bnc as on binate main `463a14a3d`:
+  an invalid `-fnative-place-probe-phase` fails every module's emission; `--pkg` then prints an empty object path
+  and exits 0, `--library` hands `ar` empty names, and a whole-program build goes on to the next package)
+  **After the native backend fails to emit a package's object, bnc still links** and reports an
   unrelated undefined symbol instead of the emission failure.
 - **Spec mismatch:** `pkg.expose.dep` says a pure forwarder emits no code/storage, but its object
   defines `__Package`, `__pkg_info`, `__pkg_funcs`, `__pkg_satfrag` and `__ifaceid` copies.
