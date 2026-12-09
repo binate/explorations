@@ -2444,7 +2444,7 @@ never -3.  interp.bni documents both as reading "a scalar Value's payload".  Fix
 (eight for AsInt64) and extend them by v.Typ as marshalArgs extends an argument (sign for a signed integer type under
 its wrappers, zero otherwise); a unit test of an int8, an int16, a uint8 and a named int8 result read by both.
 
-### The VM's function-value dispatch: bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
+### The VM's function-value dispatch: bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
 
 (1) Bytecode `_call_dtor` / `_call_free_fn` lower to OP_CALL_HANDLE, run as BC_CALL_FUNC_VALUE
 (pkg/binate/vm/lower_call.bn), which calls the handle's slot 2, call_packed.  The LLVM backend's
