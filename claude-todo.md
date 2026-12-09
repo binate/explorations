@@ -985,36 +985,23 @@ the label (found 2026-09-30 by the review of the local-labels commit).  x86-64's
 (binate `9d1234e36`: `call` / `jmp` / `jcc` / `xbegin sym@PLT` are FIX_PLT32, R_X86_64_PLT32 on ELF, and an
 error on Mach-O).
 
-### Loud miscompiles / wrong rejections found by the forwarder audit (not forwarder-specific) — 🟡 IN PROGRESS (claimed 2026-09-26, work-1 — user: "take on the bugs that you filed"; found 2026-09-26, work-1; agents' repros, not yet independently re-verified)
+### Loud miscompiles / wrong rejections found by the forwarder audit (not forwarder-specific) — 🟡 IN PROGRESS (claimed 2026-09-26, work-1 — user: "take on the bugs that you filed"; found 2026-09-26, work-1; agents' repros; re-verified 2026-12-08 on binate main `186a44e56`, six items moved to done)
 
 Each needs a test (xfail'd) + triage; grouped here so none is lost.
-- **Generic body referencing a const/var of a package the consumer doesn't import directly** builds,
-  then panics at run time "internal error: unresolved selector in IR-gen" in every mode:
-  `RegisterFuncExterns` (`irgen/gen_register_import.bn:221-292`) registers only funcs; nothing
-  registers a non-direct package's consts/vars.
-- **Method value bound to a pointer-receiver method of a generic struct local** (`var mg = b.Get`,
-  `func (b *Box[T]) Get()`) → SIGSEGV in LLVM, native and VM (non-generic works).
-- ✅ FIXED (binate `b576ece21`, 2026-10-12, work-4 — the call form is now generated as `defer { <call> }`, so its
-  callee resolves as an ordinary call's; conformance `spec/14-statements/191_defer_method_generic_imported`)
-  **ICE `defer of an unresolved method call`** (`gen_defer_build.bn:168`) for `defer x.M()` with x a
-  generic instance (local or cross-package), and for `var p = &home.S; defer p.Inc()`.
-- **Cross-package non-generic method expression drops the receiver in the checker:**
+- 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced on binate main `186a44e56`: `home.S.Sum(s, 3)` is "S
+  is a type, not a value", where the local `S.Sum(s, 3)` works) **Cross-package non-generic method expression drops
+  the receiver in the checker:**
   `home.S.Sum(s)` → "wrong number of arguments"; `*func(home.S) int = home.S.Sum` → "cannot assign
   *func()int to *func(S)int" (local `S.Add(s, x)` works).
   Note (2026-10-01, work-3): since the type-name-as-value check (binate, `check: a type or interface name
   read as a value is an error`, not yet landed when written), `pkg.T.M` is rejected earlier with "T is a
   type, not a value" (checkSelectorExpr checks `pkg.T` as an expression before the method lookup) — the
   error text above changes; the fix still needs the qualified-type branch before checkExpr(c, e.X).
-- **The `.bn` checker rejects a forward-referenced interface parent** (`interface LSub : LBase` before
-  `LBase` → "undefined: LBase"), violating `decl.order.forward` (the `.bni` scope builder accepts it).
-- **`impl *home.Box[T] : Peeker[T]` in a third package is rejected** ("cannot define methods or impls
+- 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced on binate main `186a44e56`: "cannot define methods
+  or impls on types from other packages", where `impl *home.S : Peeker` compiles) **`impl *home.Box[T] : Peeker[T]` in
+  a third package is rejected** ("cannot define methods or impls
   on types from other packages"), though `iface.crosspkg.no-orphan` allows impls in any package and
   the non-generic `impl *home.S : Summer` is accepted.
-- **Explicit type argument `*Iface` rejected:** `glib.Id[*Loc](s)` → "cannot assign *Loc to *Loc"
-  (`@Loc` works); likely `check/check_generic.bn:212-214` building `MakePointerType(TYP_INTERFACE)`
-  instead of an interface-value type.
-- **A `.bni` `var V int` with no `.bn` definition** builds; a write or `&` panics at run time
-  ("unresolved selector") even with a direct import.  Spec position unchecked.
 - **After the native backend fails to emit a package's object, bnc still links** and reports an
   unrelated undefined symbol instead of the emission failure.
 - **Spec mismatch:** `pkg.expose.dep` says a pure forwarder emits no code/storage, but its object

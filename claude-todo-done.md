@@ -1,3 +1,29 @@
+### Forwarder-audit items that no longer reproduce — DONE (re-verified 2026-12-08, work-1, on binate main `186a44e56`; split from "Loud miscompiles / wrong rejections found by the forwarder audit")
+
+Probed on binate main `186a44e56`: the generic body reading `home.K + home.V` through `glib` prints 12; the method
+value `var mg = b.Get` on a `Box[int]` local prints 42; `interface LSub : LBase` before `LBase` in a `.bn` compiles
+and runs; `glib.Id[*Loc](l)` compiles and runs; a `.bni` `var V int` with no `.bn` definition is "var V is declared in
+the .bni but not defined in the package's .bn files".  None reproduces now; the deferred-method item was already
+marked fixed.
+
+- **Generic body referencing a const/var of a package the consumer doesn't import directly** builds,
+  then panics at run time "internal error: unresolved selector in IR-gen" in every mode:
+  `RegisterFuncExterns` (`irgen/gen_register_import.bn:221-292`) registers only funcs; nothing
+  registers a non-direct package's consts/vars.
+- **Method value bound to a pointer-receiver method of a generic struct local** (`var mg = b.Get`,
+  `func (b *Box[T]) Get()`) → SIGSEGV in LLVM, native and VM (non-generic works).
+- ✅ FIXED (binate `b576ece21`, 2026-10-12, work-4 — the call form is now generated as `defer { <call> }`, so its
+  callee resolves as an ordinary call's; conformance `spec/14-statements/191_defer_method_generic_imported`)
+  **ICE `defer of an unresolved method call`** (`gen_defer_build.bn:168`) for `defer x.M()` with x a
+  generic instance (local or cross-package), and for `var p = &home.S; defer p.Inc()`.
+- **The `.bn` checker rejects a forward-referenced interface parent** (`interface LSub : LBase` before
+  `LBase` → "undefined: LBase"), violating `decl.order.forward` (the `.bni` scope builder accepts it).
+- **Explicit type argument `*Iface` rejected:** `glib.Id[*Loc](s)` → "cannot assign *Loc to *Loc"
+  (`@Loc` works); likely `check/check_generic.bn:212-214` building `MakePointerType(TYP_INTERFACE)`
+  instead of an interface-value type.
+- **A `.bni` `var V int` with no `.bn` definition** builds; a write or `&` panics at run time
+  ("unresolved selector") even with a direct import.  Spec position unchecked.
+
 ### TestShapeFieldsPinned fails on main: `ast.Expr` gained `ImplicitDeref` — DONE (binate `5abe3d545`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-4)
 
 Resolution: the test's field list names ImplicitDeref (binate `5abe3d545`).  The checker sets the field and bnfmt
