@@ -184,9 +184,19 @@ spec/09-declarations-and-scope/245_len_head_generic_alias_length_free_of_param a
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
 T9".  T9 is the instance GB[int], a defined type, which writes no array within `*T9`: `sizeof(*GB[int])` in its
 place compiles (K is 16 plus a pointer's size), as do `type N [K]int8` with `sizeof(*N)` and with `type T8 = N`,
-`sizeof(*T8)`.  The cause is not traced.  Fix: resolve the alias without laying out the instance it names, as a
-pointer to the instance written in place does.  Test: conformance
+`sizeof(*T8)`.  A `len` head reaches it as well: with `type G[E any] [sizeof(*E)]uint8`, `const K = 16 +
+len(G[T9]{})` is the same false cycle once the `sizeof(*E)` rejection resolves G's formed type argument in full
+(accepted before it; `len(G[GB[int]]{})` is accepted).  The cause is not traced.  Fix: resolve the alias without
+laying out the instance it names, as a pointer to the instance written in place does.  Test: conformance
 spec/09-declarations-and-scope/244_sizeof_ptr_to_alias_of_instance, expected to fail.
+
+### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+
+`type S0 struct { a [len(S1{}.a)]uint8 }`, `type S1 struct { a [len(S2{}.a)]uint8 }`, ..., `type S3000 struct { a
+[3]uint8 }` crashes bnc (SIGSEGV, a stack overflow) on main before that change and after it; three links compile.
+The same through a generic's instance, `type Si struct { a GA[[len(S(i+1){}.a)]uint8] }`.  Not traced; a `len`
+operand that selects a field of a literal is likely not read ahead by the by-name walk, so each link nests.  Fix:
+read such an operand's chain ahead (the literal's type, then the field's), with a deep unit test.
 
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Keep current naming (Recommended)": a cycle through a variable's chain is named as the base names it, the pinned tests unchanged; the next attempt tries the candidate design at the end of the second attempt's note); was ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
@@ -1517,6 +1527,14 @@ involving `K`", where the `.bn` reports the cycle alone (before that change both
 So does a function's result (found 2026-12-07, temp-5, a review of the len head chain change's head forms): in a
 `.bni`, `func F() [C]int8` with `const C = len(F())` is "array length must be a constant integer" at F's result and
 "constant definition cycle involving `C`", where the `.bn` reports the cycle alone.
+
+Through a `len` head's type argument (found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection): in a
+`.bni`, `type G[E any] [sizeof(*E)]uint8` with `const K = 16 + len(G[[K]uint8]{})` is "constant definition cycle
+involving `K`" and then "array length must be a constant integer" at the inner `[K]`, where the `.bn` reports the
+cycle alone; `type N [len(G[[len(N{})]uint8]{})]int8` and `G[*([len(N{})]uint8)]` add the same after N's cycle.
+The inner array's length is evaluated again in the `.bni` path (resolveTypeExpr, evalArrayLen); `const K = 16 +
+sizeof(*([K]uint8))` in a `.bni` gives the same two errors, before the `sizeof(*E)` change too, which made the
+`len` forms reach it (they were accepted before).
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
