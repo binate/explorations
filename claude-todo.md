@@ -3369,7 +3369,7 @@ Also (pre-existing, bnc-0.0.17 the same): when a function literal's chain length
 signature is resolved (funcLitResult), which can add "invalid recursive type alias T" for a cycle running T -> K ->
 T: `type T = [K]int` with `const K = len(func() [Undef]T { ... }())` reports it beside "undefined: Undef".
 
-### A `.bni` generic whose parameter's type reads the constant, called at a `len` head, is "undefined" — 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
+### A `.bni` generic whose parameter's type reads the constant, called at a `len` head, is "undefined" — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
 
 In a `.bni`, `var Z [3]int`, `func G[T any](x [K]int) T` and `const K = len(G[[3]int8](Z))` (G declared before K or
 after it) is "undefined: G" and "type not valid in expression position"; the `.bn` twin gives 3 (the head is G's one
