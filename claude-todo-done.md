@@ -1,3 +1,174 @@
+### A local grouped `const` block's `iota` is read as the package's `iota`: a false constant or initialization cycle — DONE (binate `74fa2af44`, 2026-12-09, work-7, self-drive batch 3; found 2026-12-08, the review of the groupIota change)
+
+A grouped `const` block written in a function literal binds `iota` as each spec's index (decl.const.iota), but the
+two collectors of what a function literal's body reads take its `iota` as a read of the package's: declConstDeps
+(check_const_deps.bn), for a constant's dependencies, and collectVarDepsDecl (check_var_resolve_iife.bn), for a
+package variable's initialization order.  So `const iota = K` with `const K = len(h(func() int { const ( X = iota );
+return X }).arr)` (h returning a struct with a `[3]int` field) is "constant definition cycle involving `iota`" (K
+is 3), the same through a generic's result length (`func G[_ any]() [len(h(func() int { ... }).arr)]int`, `const A
+= len(G[int8]())`), and `var iota int = V + 1` with `var V int = func() int { const ( X = iota + 7 ); return X }()`
+is "variable initialization cycle involving `iota`" (V is 7).  Since groupIota keeps an `iota` a generic's result
+length reads, the generic's form also rejects a grouped spec (`const ( A = len(G[int8]()); B )`), which compiled
+before.  Fix: bind `iota` in the dependency scope while each member of a local const group is collected.  Tests:
+unit tests of both collectors, and a conformance test of the three forms.
+
+**Resolved (binate `74fa2af44`):** both collectors bind `iota` while each spec of a local const group is collected
+(varDepScope.bindIota) and unbind it after the spec.  Tests: unit tests of both collectors, each with a read of
+the package's `iota` after the block that is still a cycle, and conformance spec/09
+248_const_iota_local_group_in_func_lit (the constant, the generic's result length, the grouped spec) and
+249_var_iota_local_group_in_iife.
+
+### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — DONE (binate `81d7d7dc5`, 2026-12-09, work-7, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
+
+With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` -- declared in main,
+before or after the rest, or imported as `q.Box` --, `var bw Box[X]`, `type X struct { b [K]uint8 }` and `const K =
+16 + len(bw.H(K))` is "constant definition cycle involving `K`".  `len(bw.H(0))` compiles (K is 19), and so does
+`H(K)` when the instance is first built for a pointer field declared before bw (`type N struct { v int64; p
+*q.Box[X] }`), and in a `.bni` (`var BW q.Box[X]`, `const K = 16 + len(BW.H(K))`).  K is first resolved inside
+bw's own type resolution -- the instance's field `sizeof(X)` needs X, whose length is K -- while bw's symbol still
+holds its placeholder.  The by-name walk decides the head from the receiver's type (constMethodHead ->
+methodHeadDecl, check_by_name_results.bn), finds no method on the placeholder, and so takes the constants the call's
+arguments name as K's dependencies: K reads itself.  With `H(0)` that first resolution's length is left without a
+value and redone once bw is typed.  A head needs only the method's result type, which the variable's declared type
+gives without its layout.  Fix: decide the head of a method call on a variable being resolved from its declared type
+expression -- a generic's method entries (genericMethodNamed), a named type's declaration -- not its placeholder;
+then check what the constant's own check does with the call on the placeholder (calleeResult returns no head there,
+and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
+test (the main package's generic and an imported one).
+
+**Resolved (binate `81d7d7dc5`):** the by-name walk asks first whether the call is one of a method of the batch's
+variable whose declared type is being resolved, not defined yet or only by its placeholder (resolvingVarMethod,
+check/check_var_resolving_head.bn): its declared type an instance of a generic, or a pointer or managed-pointer
+to one, whose method of that name -- the main package's generic, declared before the variable or after it, or
+the one recorded for an imported generic -- has one result and no type parameters, and no field of that name.
+The call then has a head, and its arguments are passed over; its result is found where the length is
+evaluated, whose read of the variable waits for its definition (declReadWaits).  Tests: check's
+TestResolvingVarMethodHead and TestResolvingVarMethodHeadCycle, and conformance spec/09
+250_const_len_head_method_of_var_being_typed.  A
+declared type that is a generic alias's or a generic interface's instance is still a false cycle: the entry "A
+method `len` head on a variable whose declared type is a generic alias's or a generic interface's instance
+still takes the call's arguments as dependencies".
+
+### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — DONE (binate `e1ee0eb05`, 2026-12-09, work-7, self-drive batch 3; DECIDED 2026-12-08, user: "4. (a).", match clang by object format); was 🔴 OPEN, NEEDS DECISION (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
+
+`nop; nop` assembles to two `nop`s with clang -target aarch64-linux-gnu and to one with arm64-apple-macos (the rest of
+the line a comment); bnas rejects the line on both ("unexpected character ';'").  The `;` separator change (binate
+`fb4b124f3`, in the done log) made `;` separate statements on arm32 and x86-64 and left AArch64 rejecting it.  Fix: on
+AArch64, `;` separates statements in an ELF object and starts a comment in a Mach-O one, probed against clang (with the
+object format unknown -- a library caller's -- as the format decides it), with parse unit tests of both.
+
+**Decision needed (work-7, 2026-12-07).**  The rejection is deliberate: the AArch64 text assembler's first version
+(binate `0df814a41`) listed `;` among the lines clang accepts that bnas rejects, "a comment on Mach-O but a statement
+separator on ELF (so the same line would mean different things per target)" (TestGoldenDeliberateRejects' doc, in
+asm/parse/aarch64_golden_test.bn).  What clang does, probed with `clang -x assembler` (no preprocessor): on ELF `;`
+separates statements (`nop;;nop`, `; nop`, `l: ; nop` as written), and inside a string, a character literal or a
+`/* */` it is text; on Mach-O it starts a plain line comment, with no `/*` or quote inside it counting (`nop ; /* x`
+then `nop` is two nops), as bnas reads x86-64's `#` and arm32's `@`.  (`clang foo.s` for an Apple target runs the C
+preprocessor first, `-x assembler-with-cpp`, so there a `/*` inside the comment does open a block comment; it does
+not for a Linux target.)  clang's own `-S` output for arm64 Darwin writes `;` comments on most lines (`_f: ; @f`,
+`mov w8, #59 ; =0x3b`), which bnas cannot assemble today.  Options: (a) match clang by object format -- a separator
+in ELF, a comment in Mach-O, an error naming the missing format when it is not known (a library caller that set
+none); about 40 lines in asm/parse/parse_comment.bn and parse.bn (ParseLine already re-reads a line whose `.arch`
+changes its comment rules) plus tests.  (b) Keep rejecting it, as the deliberate reject says, and close this entry.
+Recommendation: (a), for clang's own Darwin output.
+
+**Decided 2026-12-08 (user: "4. (a)."):** option (a).
+
+**Resolved (binate `e1ee0eb05`):** bnas reads an AArch64 `;` as clang does for the object format
+(semicolonSeparates, semicolonComments): a statement separator in ELF, a line comment in Mach-O.  With the
+format not known (a parser given no target OS) a `;` before or after a statement is an error, raised before
+anything of the line is assembled (semicolonNeedsFormat).  An `.arch` that changes the line's architecture
+has the line read again by the new one's comment rules.  A line that closes a block comment and holds only a
+line comment after the `*/` is one statement on arm32 and x86-64 as well.  Tests: asm/parse's
+TestAarch64SemicolonByObjectFormat, TestSemicolonBeforeArchitecture and TestCommentCloseThenLineComment.
+
+### Spec: decl.const.acyclic does not count a typed constant's declared type among its dependencies — DONE (docs `fb7aa83`, binate `007888bb9`, 2026-12-09, work-7, self-drive batch 3); was 🔴 OPEN (minor: spec wording; found 2026-12-08, work-7, a review of the fix for "A constant's declared type naming a constant declared after it is `undefined`", binate `79c6c306e`)
+
+`decl.const.acyclic` (docs/spec/09-declarations-and-scope.md) gives a constant's dependencies through its
+initializer and its `len` operands only.  With that fix (binate `79c6c306e`), the checker also counts what a typed
+constant's declared type's array lengths read: `var v [A]int; const A R = 3; type R = W[[M]int8]; type W[T any]
+int8; const M = len(v)` is "variable type cycle involving `v`", and `func f() [A]int; const A W[[N]int8] = 2; const
+N = len(f())` is "constant definition cycle involving `A`" (before the fix, "undefined: M" / "undefined: N");
+check's TestConstTypeReadingItselfIsOneError pins `const A W[[A]int8] = 3` as one cycle.  Each is a real cycle --
+A's type needs A's value, through M or N -- but the rule's text does not say so.  Fix: say in decl.const.acyclic
+that a typed constant also depends on what its declared type needs, as a variable does on its type
+(decl.var.type-acyclic), regenerate spec/rule-ids.txt, and name the rule in the test's comment.  A change to a
+language rule's text: confirm the wording with the user first.  Decided 2026-12-08 (user: "6. yes, I think so
+(get a focused review of any spec update)"): make the change, and have the wording reviewed.
+
+**Resolved (docs `fb7aa83`, binate `007888bb9`):** decl.const.acyclic says a constant's value depends on what its
+declared type depends on (spec/rule-ids.txt unchanged: no rule-ID or bucket moved).  Conformance spec/09
+246_err_const_declared_type_cycle (the rule's example) and 247_err_const_declared_type_cycle_through_len, and
+check's TestConstTypeReadingItselfIsOneError names the rule.
+
+### In an array length already in error, a `sizeof` / `alignof` of the type in a `len` operand the evaluation does not reach is a false cycle — DONE (binate `452e26d75`, 2026-12-09, work-7, self-drive batch 3; user: "7. yes."); was 🔴 OPEN 🟢 LOW (a spurious second error; found 2026-12-07, work-7, fixing the false cycle of a `sizeof` in a `len` head call's arguments; pre-existing on binate main `dd1eaac17`)
+
+`var x int` and `type T struct { a [x + len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, report
+"array length must be a constant integer" and also "cyclic type definition involving `T`".  The length's evaluation
+stops at `x`, so it never reaches the `len` operand to queue it for its full check (check/check_len_head.bn), and
+the length's validation (check/eval_const_int.bn) checks the operand at once, laying T out while T is collected.  An
+operand the evaluation reaches is queued and checked once T is laid out, which reports nothing more.  Fix (needs
+design): queue an operand the evaluation does not reach for the batch's check too -- with no head to compare its type
+with, and not checked twice when a later evaluation of a length that is not known yet reaches it.  Test: the program
+above, expecting the one error (a check unit test beside the `len` head tests).
+
+**Resolved (binate `452e26d75`):** an operand the evaluation does not reach is queued too, to be validated only
+(queueLenValidation, check/check_len_drain.bn), once, in the declaration context it was in, by the batch's
+drain (drainLenChecks).  A layout frame that is undone drops its validations with its checks
+(dropFrameLenChecks).  Test: check's TestUnreachedLenOperandValidatedWithBatch (the program above, one
+error; a two-byte character literal in the operand, whose error is still reported).  No test observes the
+queued validation itself, nor a frame's drop of it: a declaration's types are resolved again once laid out
+(checkMain's checkValueEmbedding, and alike for an imported package's `.bn` and `.bni`), which reports the
+same errors; the user chose to keep the queue (2026-12-09).
+
+### A `.bni`'s kept `len` operand is validated under the package path current at the build's end, not the one it was read under — DONE (binate `3fb2ad572`, 2026-12-09, work-7, self-drive batch 3; user: "1. I guess we can harden it.") (latent: no input found that reaches it; found 2026-12-07, work-7, a review of the self-drive batch's `len` operand change)
+
+A `len` operand of a `.bni`'s array length that has a head is kept to be validated at the end of the `.bni`'s
+build (keepBniHeadLen, check/eval_const_int.bn; binate `2d8a87f59`) with the scope it is read in (bniHeadLen.s),
+and validateBniHeadLens sets that scope back while validating it -- but not the package path (c.curPkgPath),
+which stays whatever it is at the build's end.  Anything the validation reads through the path would be another
+package's if an operand were kept under a path other than the build's last; no input was found that does so.
+Fix: keep the path with the scope and restore both while validating, with a unit test if a reaching input turns
+up.
+
+**Resolved (binate `3fb2ad572`):** the kept operand records the package path with its scope, and
+validateBniHeadLens sets both back while validating it.  No input was found that keeps an operand under
+another path, so there is no test.
+
+### groupIota drops every `iota` a grouped spec's walk collects, one a generic's result length reads at package level too — DONE (binate `3354330a4`, 2026-12-09, work-7, self-drive batch 3; user: "2. yes.") (latent: no wrong result found; found 2026-12-08, work-7, the self-drive batch's review of the grouped-`iota` change)
+
+groupIota (check/check_const_deps.bn) drops the name `iota` from the dependencies the by-name walk collects for a
+grouped spec (stepConstByName, stepBniConst), since `iota` in the spec is its index (spec decl.const.iota).  The
+walk also adds names read outside the spec: headGenericLenDeps (check_len_head_generic.bn) adds what a generic's
+result length reads, for a `len` head in the spec calling it, and there `iota` is the package's `const iota` when
+one is declared -- a real dependency.  Dropping it leaves that constant to on-demand resolution, which gave the
+right value in every case tried.  Fix: drop only an `iota` read in the spec's own text (its initializer, a head
+call's arguments, its declared type), and keep one collected from elsewhere; a unit test with a package-level
+`const iota` read through a generic's result length at a head in a group.
+
+**Resolved (binate `3354330a4`):** the collection of what a generic's result length reads notes an `iota` it
+collects (genericState.HeadIotaRead); each walk keeps the note with its call (byNameCall.iotaRead), and
+groupIota keeps `iota` when it is set.  An `iota` in the spec's own text is still its index.  No program's
+outcome changes.  Tests: check's TestConstWalkDepsNoteHeadIota and TestConstDepsGroupIotaThroughGeneric (a
+group reading the package's `iota` through a generic, in a `.bn` and in a `.bni`).
+
+### A `.bni` generic whose parameter's type reads the constant, called at a `len` head, is "undefined" — DONE (binate `bbfc1e2a0`, 2026-12-09, work-7, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected with a wrong diagnostic; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
+
+In a `.bni`, `var Z [3]int`, `func G[T any](x [K]int) T` and `const K = len(G[[3]int8](Z))` (G declared before K or
+after it) is "undefined: G" and "type not valid in expression position"; the `.bn` twin gives 3 (the head is G's one
+result, the type argument `[3]int8`; the parameter's `[K]int` is not needed).  A `.bni` generic named at a head is
+defined in full on demand (genericFuncNamed, lookupDeclOnDemand), its signature with it, which reads K while K is
+being resolved; a batch's has the instance's result resolved alone (definingInstanceResult).  Fix: the `.bni`
+counterpart; a unit test against the `.bn` twin.
+
+**Resolved (binate `bbfc1e2a0`):** calleeResult gives a `.bni` generic's instance at a head its result type alone
+(bniInstanceResult): resolved in G's declaration's context, along its chain, with G's type parameters
+standing for themselves, and bound to the instance's type arguments when the result needs one in full --
+unless it is being resolved already or inside a build that waits.  The errors in the result name the
+instance (resolveResultBound, resolveResultNamed), as the `.bn` twin's do.  Tests: check's
+TestBniLenChainGenericInstance, each form against its `.bn` twin, and a result whose length is K, a cycle in
+both; TestBniLenChainInstanceErrorNamesInstance.
+
 ### The LLVM backend lowers aggregate loads, copies and zero-fills one scalar leaf at a time — IR (and clang memory) grows with array length — DONE (closed 2026-12-09, work-1, on re-measuring binate main `00c602ea6`: the last part was already fixed by `4bdc46904` and `488cf4448`); was 🟡 IN PROGRESS (found 2026-09-28, work-1, while fixing conformance 1301's whole-array load; pre-existing; claimed 2026-09-29, work-1; zero-fill + memory-to-memory copy DONE `a39d67d9f`; memory-backed values step 1 (bulk load stored as a whole) DONE `575fb43ee`; by-value arguments DONE `c97493379`; returns + sret call results DONE `352691b60` — the 100 KB pass/return program is 475 lines of IR, 0.2 s; extracts DONE `18ffbb48c`)
 
 Resolution: the part left -- a multi-return tuple with a bulk member and `box(*p)` built leaf by leaf -- is
