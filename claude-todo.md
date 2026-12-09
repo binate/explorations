@@ -1187,7 +1187,7 @@ generic directives in any case (`.GLOBAL`, `.ASCII`, `.FPU`, `.EABI_ATTRIBUTE`) 
 (`.TEXT`: "unknown directive"); bnas matches every directive name as written.  **Fix:** decide each with the user;
 for (a), string tokens carrying their escape errors to the directives that decode them.
 
-### bnas rejects a literal-pool operand computed from a label difference, and a constant holding one not fixed at its definition, where clang evaluates them at the pool — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (minor: valid input rejected; found 2026-12-07, temp-4, a review of the literal-pool label-difference change; pre-existing)
+### bnas rejects a literal-pool operand computed from a label difference, and a constant holding one not fixed at its definition, where clang evaluates them at the pool — ⏸ BACK-BURNERED (2026-12-08, work-3, self-drive batch 3: larger than a batch item, see the notes); was 🔴 OPEN (minor: valid input rejected; found 2026-12-07, temp-4, a review of the literal-pool label-difference change; pre-existing)
 
 clang evaluates a literal-pool operand where the pool is emitted, whatever its form: forward across Mach-O atoms, `ldr
 x1, =((_end - _start) >> 2)`, `=((_e - _f) * 2)` and `=((_e - _f) - (_e - _f))` fold to 4, 16 and 0; a constant `x =
@@ -1198,6 +1198,17 @@ its definition, and arm32's difference.  (In data clang rejects `.quad (_e - _f)
 pool's.)  Fix: keep the operand itself in the entry and evaluate it where the pool is emitted, its `.` the load's
 location, and a constant's likewise.  Probes (session scratch, not durable): the review's rev_b9/n6, n7, n9, cdef,
 cshare and a32x.
+
+Notes (2026-12-08, work-3, back-burnered from self-drive batch 3, no code written): three pieces.  (1) An entry
+keeps its operand's text and a label at its load (the `.`), and flushPool (aarch64_pool.bn) re-lexes and evaluates
+it there -- parseLevel with p.InPoolOperand, `.` the load's label, errors at the load's line (PoolLines) --
+where today an entry holds only sym, neg and val, so only a location minus another plus a number survives to the
+pool (emitPoolDifference).  (2) arm32's pool (arm32_pool.bn) takes a difference at all: `ldr r0, =(ext - .)` an
+R_ARM_REL32.  (3) A constant holding a difference not fixed at its definition (`x = _e - _f` before `_e`) is
+evaluated where it is used, as clang's symbol assignment is; bnas evaluates a constant at its definition (the
+ConstPending / ConstFromDiff machinery), and poolConstKey shares an entry by the definition, so this changes how
+constants are held.  (1) alone covers the computed forms behind both labels; (3) is what makes the constant forms
+work.
 
 ### bnas keeps a label difference across Mach-O atoms a SUBTRACTOR pair under `.subsections_via_symbols`, where clang folds it — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, working on the literal-pool forward-difference entry; pre-existing)
 
