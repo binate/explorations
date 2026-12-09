@@ -2952,6 +2952,12 @@ section-relative reloc in a KEPT section.
 
 ## bnfmt (self-hosted formatter)
 
+### TestShapeFieldsPinned fails on main: `ast.Expr` gained `ImplicitDeref` — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4)
+
+pkg/binate/format's TestShapeFieldsPinned pins every field of ast.Expr, and it fails since binate
+`1072068b1` added the checker's `ImplicitDeref` field (the format unit-test lanes are red).  bnfmt never runs
+the checker, so the field needs no place in the reread shape: add it to the test's field list.
+
 ### Checking is quadratic in a package's number of declarations — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-05, work-1, deep-nesting memoization stage)
 
 The front end's per-declaration lists and scans are linear since binate `84fcd9281` / `3f5ed5e34`; a package's
