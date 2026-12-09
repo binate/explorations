@@ -3404,7 +3404,7 @@ that mistake.  Fix: such an instance has its signature alone judged again (rejud
 of a generic whose body check failed does -- a generic type's method instances too -- with a unit test of a function
 and of a generic type's method.
 
-### An alias of an undefined type still cascades in a constraint and in assignments — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, reviews' probes; still on binate main `f2053194c`; split from "An alias of the error type is not taken as the error type", now done)
+### An alias of an undefined type still cascades in a constraint and in assignments — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, reviews' probes; still on binate main `f2053194c`; split from "An alias of the error type is not taken as the error type", now done)
 
 With `type A = Nope`, `func G[T A]()` adds "constraint must be `any` or an interface name" after "undefined: Nope",
 and with `type Q int` and `var a A`, `var q Q = a`, `var n int = a` and `var b A = n` each add "cannot assign" -- A
