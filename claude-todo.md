@@ -1168,6 +1168,26 @@ Recommendation: (a), for clang's own Darwin output.
 
 **Decided 2026-12-08 (user: "4. (a)."):** option (a).
 
+### bnas: a `#` that starts a statement is a line comment to clang on AArch64 and arm32, and bnas rejects it — 🔴 OPEN (found 2026-12-08, work-7, the review of the AArch64 `;` change)
+
+clang reads a `#` that starts a statement as a line comment on AArch64 (ELF and Mach-O) and on arm32: `# c`, `  # c`,
+`lbl: # c` and, in ELF, `nop; # c` all assemble (clang -x assembler; aarch64-linux-gnu, arm64-apple-darwin,
+armv7a-linux-gnueabihf).  bnas rejects each with "unexpected token".  (x86-64, where `#` is bnas's line comment,
+is not affected.)  A `#` later in a statement is no comment to clang, which reads it as an immediate's prefix:
+`nop # c` is "invalid operand for instruction" on AArch64 and "too many operands for instruction" on arm32.  Fix:
+where prepareLine decides the line-comment characters (`lineCommentChar`), read a `#` on AArch64 and arm32 as a line
+comment when only blanks, labels (`name:`, `N:`) or a statement separator precede it in its statement, with tests of
+each form beside TestCommentCloseThenLineComment.
+
+### bnas AArch64 Mach-O: no statement separator, where clang's is `%%` — 🔴 OPEN (found 2026-12-08, work-7, the review of the AArch64 `;` change)
+
+On AArch64 in a Mach-O object a `;` starts a comment, and clang separates statements with `%%`: `nop %% nop`
+assembles to two nops (arm64-apple-darwin, -x assembler), while in ELF clang rejects it ("unknown token in
+expression").  bnas rejects it in Mach-O ("expected an operand"), so a Mach-O AArch64 source cannot put two
+statements on one line.  Fix: in statementEnd, split at a `%%` outside strings, character literals and comments on
+AArch64 in Mach-O, failing loud with the format not yet known as a `;` does (semicolonNeedsFormat), with tests
+beside TestAarch64SemicolonByObjectFormat.
+
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
 (a) bnas's lexer decodes and checks the escapes of every string token, so a line with an escape it refuses fails
