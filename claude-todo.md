@@ -3056,6 +3056,33 @@ that a typed constant also depends on what its declared type needs, as a variabl
 language rule's text: confirm the wording with the user first.  Decided 2026-12-08 (user: "6. yes, I think so
 (get a focused review of any spec update)"): make the change, and have the wording reviewed.
 
+### A constant declared with a distinct named type whose declaration reads the constant gets "cannot assign" and "requires a scalar type", not a cycle — 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
+
+`type W[T any] int8`, `type R W[[A]int8]` and `const A R = 3` is "cannot assign untyped int to R" and "const `A`
+requires a scalar type, got `R`"; R is a scalar type (over int8), so both are false.  The same with `var v [A]int`,
+`const A R = 3`, `type R W[[M]int8]` and `const M = len(v)`, and with `type V[T any] T`, `const K V[R] = 1` and
+`type R W[[K]int8]`.  Without the cycle (`type R W[[M]int8]`, `const M = 2`) A is 3.  A's declared type R is
+resolved while A is, and R's declaration reads A, so R is left in error: a cycle, as decl.var.type-acyclic counts
+one through a named type's declaration (`type S [len(V)]int` with `var V S`) and decl.const.acyclic one through a
+constant's declared type, which should be reported as one ("constant definition cycle involving `A`") with
+nothing cascading.  A named type ARGUMENT differs between a variable and a constant: `var v W[T]` with `type T
+[len(v)]uint8` is rejected ("array length must be a constant integer", itself a poor message for the cycle), while
+`const K W[T] = 1` with `type T [K]uint8` compiles.  Fix: report the cycle once; make a named type argument's
+declaration count alike for both (the rule's text, through decl.var.type-acyclic, counts it -- check that
+reading before changing either side); unit tests of each form.  Probes (session scratch, not durable): the review's
+m32/probes p05, p06, p24, p26, p28, p29.
+
+### A `.bni` chain of constants each typed by the next crashes the checker (stack overflow) at 1,500 links — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
+
+A `.bni` with `type W[T any] int8` and `const A0 W[[A1]int8] = 1`, `const A1 W[[A2]int8] = 1`, ... `const A1500 =
+1`, imported and read (`q.A0`), segfaults bnc; 500 links compile, as do a `.bni` chain of 6,000 through
+initializers and a `.bn` chain of 6,000 through declared types (TestDeepConstTypeChain: binate `79c6c306e`'s
+constWalkTypeRef has the batch's by-name walk resolve what a declared type names ahead of the constant).  A
+`.bni`'s walk (stepBniConst, check/bni_by_name_walk.bn) collects the declared type's type names
+(collectTypeExprNames(bniConstTypeRef(...))) but not the constants its array lengths name, so each link resolves
+the next on demand inside its own check.  Fix: the `.bni` counterpart of constWalkTypeRef, and a deep-chain unit
+test of a `.bni`.
+
 ### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "7. yes."); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
 The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
