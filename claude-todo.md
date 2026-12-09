@@ -618,6 +618,10 @@ remove the outer bni's load from each test; then close this entry.
 2026-12-09 (work-3): one single-VM shard per lane is cut at 30 min again, by two format tests added on 12-08
 that format ~8x slower since binate 1b6d3ed64 -- the bnfmt entry "bnfmt formats a statement of nested builtins ~8x
 slower".
+The perf workflow has not completed green on main in its last 200 runs (188 cancelled by newer pushes, 10 failed):
+its builder-comp-int-int job is cut at its 30-min cap in every completed run since 2026-11-29 (with no output past
+"mkdir -p perf-out"), and on 2026-12-08 builder-comp_native_aa64-comp_native_aa64 (macOS) ran 1 h 41 min and was
+cancelled.  Shards or a cap there are a CI decision.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
