@@ -1,3 +1,187 @@
+### A declared `iota` read by a non-grouped constant computed through a float is replaced by 0 in IR-gen -- silent wrong value on native, a clang error on LLVM — DONE (binate `c44435e69`, 2026-12-08, work-7, self-drive batch 2) MAJOR (silent wrong code; found 2026-12-07, work-7, a review of the grouped `iota` false-cycle fix; pre-existing)
+
+`const iota = 2.5` and `const G = 2.0 * iota`, then `testing.Println(G)`: the native backend prints 0.000000, where
+5 is right, and on LLVM clang rejects the IR (`'%v4' defined with type 'i64' but expected 'double'`); the same
+with the name `jota` prints 5.  Reproduced with a bnc of binate main `dd1eaac17`.  IR-gen stashes a constant
+computed through a float to re-lower at each read (constFromInitializer -> stashConstExpr, irgen
+gen_const_fold.bn), and stashConstExpr runs substituteIota, which replaces every identifier named `iota` by the
+literal iota value -- 0 for a constant outside a group, whose `iota` is never the index (spec decl.const.iota; the
+checker looks it up, and constval reads it as the index only in a group).  The grouped-`iota` false-cycle fix
+makes more programs reach it: `const ( F = 1.5 * cast(float64, iota); iota; H )` with `const G = 2.0 * iota`
+now checks, and G is 0 where 3 is right.  Fix: substitute only for a group member (constFromInitializer's
+inGroup); a conformance test of both programs.  work-1's in-progress iota-hiding change names gen_const_fold.bn's
+match of the name too (for a declaration inside a member's function literal), so the two meet there.
+
+**Resolved (binate `c44435e69`):** IR-gen's stash of a constant computed through a float (stashConstExpr) puts the
+literal iota value in only for a group member (constFromInitializer's inGroup); elsewhere the read lowers
+`iota` as the name it is.  Tests: conformance spec/09 233-236 (a declared `iota` as an operand and negated, a
+group member named `iota`, across an import, a local constant and a local group's member), and
+TestStashConstExprSubstitutesIotaOnlyInGroup.
+
+### At the REPL, a statement whose build reads a declaration or a method copy still being resolved does not wait for it — DONE (binate `bc1e70f1d`, 2026-12-08, work-7, self-drive batch 2) (minor: a valid statement at the prompt rejected; found 2026-10-29, work-7, review of the method-copy wait; from reading the code, not reproduced; pre-existing)
+
+The waits for a declaration, or a copy of a generic's methods onto an instance, still being resolved
+(check/check_layout_wait_decl.bn: DeclBatch.DeclStarts, declReadWaits, methodCopyReadWaits) are kept on the package's
+declaration batch, and the REPL drops the batch once a prompt's declarations are checked
+(check/check_pending_tentative.bn, check/checker_persistent.bn: `c.Batch = nil`), so a statement or an expression at
+the prompt is checked with none.  A prompt statement `var hb H[int16]`, with `type Bx[T any] struct { a
+[len(hh[T]().m())]uint8; t T }`, `func hh[T any]() *H[T] { return nil }`, `type H[T any] struct { z T }`, `func (h
+*H[T]) m() [sizeof(W[T])]uint8 { … }`, `type W[T any] struct { v T; p *Bx[T] }` declared before, should then be
+"undefined: m", while the same statement in a function body compiles.  The flush's suppression of its last round
+(batchDeclCollecting) reads the batch too, so letting the copy wait without one would report a false cycle from a
+flush inside the copy.  Fix: reproduce it in the REPL's tests first; then give a prompt's statements the state the
+batch carries for these waits (the starts and DeclReadWaited), with a REPL unit test.
+
+**Resolved (binate `bc1e70f1d`):** a copy of a generic's methods started outside a batch and a `.bni`'s build records
+its start on the instance state (InstanceState.CopyStarts, enterUnbatchedCopy), so a read of a method not
+copied yet waits for it as in a function body.  It needs no flush or last-round suppression of its own: what
+waits is built by a flush that follows the copy (enterUnbatchedCopy's doc gives the reason for each path that
+copies).  A declaration needs no start at the prompt: a prompt's declarations are resolved in their batch
+before its statements are checked.  Tests: check's TestLayoutWaitMethodCopyAtPrompt and repl's
+TestReplPromptWaitsForMethodCopy (a block statement -- a `var` at the prompt is a declaration -- and an
+expression).
+
+### Spec: a function value's vtable has a third slot, `call_packed`, which the spec and the ABI document never mention — DONE (binate `e9ce7ba29`, 2026-12-08, work-7, self-drive batch 2) (minor: a cross-mode ABI fact missing from the spec; found 2026-12-06, work-7, review of the function-value data-word spec change; on main at binate `18558461e`)
+
+The function-value vtable is `{dtor, call, call_packed}` (types/layout_offsets.bn FuncValueVtableCallPackedIndex is 2).
+The bytecode VM calls a compiled function value through slot 2 (`call_packed`, the packed-argument entry), which every
+compiled backend fills (codegen emit_funcvals.bn's `@__shimP.<m>`, native/aarch64/aarch64_funcvalue_packed.bn and
+its siblings), and a VM-made value's slot 2 is the VM's TrampolinePacked (vm/vm_funcvalue_handle.bn ensureHandle).
+Spec §7.13.9 `type.layout.func-value` and §10.8 `func.value.repr` give the vtable as `{dtor, call}`, and
+docs/abi/03-dispatch-convention.md never names slot 2.  Each mode reads slot 2 of the other's values, so it is part
+of the cross-mode contract.  Fix: the spec and the ABI document state the third slot and what it receives.
+
+**Resolved (docs `c55af42`, binate `e9ce7ba29`):** spec §7.13.9 `type.layout.func-value` and §10.8
+`func.value.repr` give the vtable as `{dtor, call, call_packed}`, slot 2 the same call taking its argument
+slots from an array, the entry for a call of more than seven slots and for the bytecode interpreter's calls of
+compiled code; the ABI document's §3.1 and §3.5 describe it (docs `a2f31f3`, with binate `02831cba9`'s packed
+wide calls).  The VM's dispatch comments name `call_packed`, not `vtable.call`.
+
+### A grouped const member named `iota`, or a package-level `iota` read by a member, is a false constant cycle — DONE (binate `8e3f08492`, 2026-12-08, work-7, self-drive batch 2) (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota-hiding change; pre-existing)
+
+`const ( A = iota; iota; C )` is "constant definition cycle involving `A`" (A is 0, iota 1, C 2; the same group in a
+function body compiles), and `const iota = A + 5` with `const ( A = iota; B )` is "constant definition cycle involving
+`iota`"; a `.bni` group like the first fails alike.  Within a grouped spec's expression `iota` is the spec's index,
+never a package-level declaration (spec decl.const.iota), but the by-name dependency scan adds every identifier,
+`iota` among them (constDepsAt in check_const_deps.bn, through stepConstByName, bni_by_name_walk.bn and stepConstHeads
+in check_by_name_results.bn).  Fix: drop `iota` from the names collected for a grouped spec (an explicit member, or a
+bare member's repeated initializer); funcLitConstDeps already drops the names a literal binds itself.  Tests: both
+programs as run tests, and a `.bni` variant.
+
+**Resolved (binate `8e3f08492`):** the batch's by-name walk (stepConstByName) and a `.bni`'s (stepBniConst) pass over
+`iota` among a grouped spec's dependencies (groupIota), in the initializer or a head call's arguments, and so
+does a group typed at the prompt, whose members are checked one by one, each at its own iota (replMemberIota).
+Tests: a unit test in a `.bn` and a `.bni`, TestConstDepsGroupIotaAtThePrompt, conformance spec/09 231 and 232.
+
+### A constant's declared type naming a constant declared after it is `undefined` at package level — DONE (binate `79c6c306e`, 2026-12-08, work-7, self-drive batch 2) (minor: a valid program rejected; found 2026-12-07, work-1, review of the iota marker-scope change; pre-existing)
+
+`const A W[[N]int8] = 3`, `type W[T any] int8`, `const N = 2` is "undefined: N" at A's type, and a group member's
+declared type alike; spec decl.order.forward allows the forward reference.  registerConstPlaceholders
+(check_const_resolve.bn) resolves each constant's TypeRef in declaration order while it registers the names, so a
+constant declared later has no placeholder yet.  Fix: register every name first and resolve the declared types after,
+or let the by-name walk resolve a constant's type dependencies, as the `.bni` walk does (bniConstTypeRef).  Tests: a
+single constant and a group member, each naming a later constant in its declared type.
+
+**Resolved (binate `79c6c306e`):** in a declaration batch a constant's placeholder no longer resolves its declared
+type when it is registered (defineConstPlaceholderOf, registerGroupConstPlaceholder); the type is resolved
+with the constant (checkConstDecl), when it is read or its turn comes.  The by-name walk resolves what the
+type names ahead of the constant, as it does what the initializer names (constWalkTypeRef): a chain of
+constants each typed by the next would otherwise resolve each link inside the check of the one before and
+run out of stack.  An `iota` in a grouped spec's type is no dependency (groupIota).  Tests:
+TestConstTypeNamesLaterConst, TestConstTypeReadingItselfIsOneError, TestDeepConstTypeChain (6,000 links),
+TestConstTypeSizeofLaterType, TestConstGroupTypeIotaIsNoDependency, conformance spec/09
+230_const_type_names_later_const.  A chain whose types read the next type's `sizeof` still runs out of stack,
+as it does on main before this: the entry "A chain of types or variables whose lengths read a generic type's
+instance before the next link overflows the stack".  The spec's decl.const.acyclic does not yet name a
+declared type among a constant's dependencies: the entry "Spec: decl.const.acyclic does not count a typed
+constant's declared type among its dependencies".
+
+### In a type's array length, a `sizeof` or `alignof` of the type in the arguments of a `len` operand's head call is a false cycle — DONE (binate `2d8a87f59`, 2026-12-08, work-7, self-drive batch 2) (minor: a valid program rejected; found 2026-12-07, work-1, writing a test of the interface-method `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+`type T struct { a [len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, is "cyclic type definition
+involving `T`" at sizeof's operand, and so is `alignof(T)`, or an interface value's method (`iv.M(...)`) in f's
+place.  The length needs only f's result (spec decl.var.type-acyclic): `len(f(len(T{}.a)))` or `len(f(cast(int,
+sizeof(@T))))` there compiles, its length 3.  Likely (read, not traced): validateDimExpr (check/eval_const_int.bn),
+which checks an array length's `sizeof` / `alignof` operands for opaque types, descends into a `len` operand's call's
+arguments, and lays T out there while T is collected.  Fix: validateDimExpr leaves a `len` operand that has a head
+to the operand's queued check (check/check_len_head.bn), which checks its `sizeof` in full.  The entry "An array
+length's `sizeof` / `alignof` never applies the pointer-to-embedding rule" (claimed by work-7) changes the same
+function: take this after it lands.  Test: the program above, with `sizeof` and `alignof`, as a conformance run test.
+
+**Resolved (binate `2d8a87f59`):** validateDimExpr leaves an array length's `len` operands to the check each is
+given elsewhere (queued, a head-typed operand of an instance resolved for identity, a `.bni`'s kept for its
+build's end), and validateDimLenOperands validates the rest once the length is evaluated.  Tests: conformance
+spec/09 242 and 243, check's TestLenHeadSizeofOfOwnType* and TestLenHead*Operand* tests.  Two places stay a
+false cycle: the entry "Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a
+false cycle".
+
+### A large expression is checked in time quadratic in its size — DONE (binate `64c81203b`, 2026-12-08, work-7, self-drive batch 2) 🟢 LOW (compile time; found 2026-11-23, work-1, review of the init-order walk; pre-existing)
+
+A composite literal of n integer constants checks in 0.52 s at n = 20,000 and 2.04 s at 40,000, in a function body
+as well as in an initializer; where is not pinned down yet.  In a package variable's initializer the initialization
+order adds more: collectVarDepsIn (check/check_var_resolve.bn, and check_var_resolve_iife.bn's walks of a literal's
+body) returns an initializer's reads as a slice copied on each append, so `var a [40000]int = [40000]int{w0, ...}`
+with 40,000 variables wi took 4.97 s against 2.59 s for the same literal in a function (`sample`: 620 of 803 check
+samples in collectVarDepsIn).  Fix: find the literal's quadratic step (a profile of the 40,000 case); collect the
+reads into a vec (the deps threaded through ~35 collectVarDepsIn sites, and check_var_free_reads.bn's caller).
+
+**Resolved (binate `64c81203b`):** the initialization order's walk (collectVarDepsIn) pushes an initializer's reads
+onto one vec; bnc's own instructions retired for the 40,000-variable initializer fell 75% (58.8% at 20,000).
+The literal's own quadratic does not reproduce: with that change, bnc emits LLVM for a literal of 20,000,
+40,000 and 80,000 constants in 0.27, 0.39 and 0.61 s user in a function body and 0.28, 0.41 and 0.65 s at
+package level.
+
+### debug info: an inlined callee's lines are written in the caller's subprogram, with no inlinedAt — DONE (binate `f813fdcdf`, 2026-12-08, work-7, self-drive batch 2) (minor: -g -O1 line tables; found 2026-12-07, work-3's review of the statement-line change; pre-existing)
+
+The inliner keeps an inlined instruction's own line and gives the call's line only to one with none
+(iropt/inline_calls.bn's clone: `if c.Line <= 0 { c.Line = callLine }`), and the LLVM backend writes every
+instruction's `!DILocation` in its function's own scope with no `inlinedAt` (pkg/binate/codegen writes none).  So
+at -O1 a step, a breakpoint or a backtrace in inlined code shows the callee's line numbers as lines of the caller.
+Since a statement's branches and jumps carry its line, an inlined callee's control flow does too (it took the call's
+line before).  Fix: write an inlined instruction's location in the callee's DISubprogram with `inlinedAt` the
+call's location (the inliner records which call each cloned instruction came from), with an e2e lldb test of a
+breakpoint and a backtrace in an inlined function.
+
+**Resolved (binate `f813fdcdf`):** each inlined call records an inline site (ir.InlineSite) and each cloned
+instruction its site; codegen writes an inlined instruction's location in the callee's DISubprogram with
+`inlinedAt`, an inlined local's variable in the callee's subprogram and an inlined parameter's as the callee's
+argument (ir.Instr.DbgArg).  e2e/debug-info-lldb.sh stops in an `[inlined]` frame at -O1 and fails on clang's
+"invalid debug info" warning.  That clang drops rejected debug info silently is the MAJOR entry "`bnc -g`
+succeeds when clang rejects its debug info".
+
+### REPL: a constraint use of a pointer type argument does not wait for its impl, and impl keys ignore the receiver's shape — DONE (binate `68f6a664a`, 2026-12-08, work-7, self-drive batch 2) (minor: a forward reference rejected at the prompt; found 2026-11-04, temp-5, review of the Self-is-the-receiver change; by reading, not probed in a REPL; pre-existing)
+
+A type argument satisfies a constraint only through an impl whose receiver it is (gen.satisfy), so `impl *Box : Sizer`
+serves `sz[*Box]` and not `sz[Box]`.  But reportConstraintMiss (pkg/binate/check/check_generic.bn) parks a use on an
+impl not yet declared only when the type argument, alias and `readonly` peeled, is a named type: `sz[Box]` waits on
+`Box:Sizer` (TestPendingCastAndConstraintWaitOnImpl), while `sz[*Box]` typed before `impl *Box : Sizer` is an error
+at once.  And the keys name only the receiver's base type (implRecvKeyName, implBound): a parked `sz[Box]` is woken
+by `impl *Box : Sizer` and then fails, and an `impl Box : Sizer` already made counts as binding a `*Box` use, so it
+is reported rather than parked.  Fix: peel one raw or managed pointer level in reportConstraintMiss, as
+noteMissingImpl does for conversions, and key a constraint use on its receiver shape (`*Box:Sizer`), so only an impl
+with that receiver wakes it or counts as binding it; REPL tests for each.
+
+**Resolved (binate `68f6a664a`):** a constraint use waits on `impl R : I`, R the type argument's receiver shape
+(typeShape), and only an impl of that shape provides the key or binds it (implShapeBound, implRecvShape);
+conversions keep `T:I`.  Tests: check_pending_impl_shape_test.bn and the constraint uses of three existing
+tests.
+
+### A bytecode call's argument slot count past its Imm's field wraps -- the wrong arguments, silently — DONE (binate `5d987de0f`, 2026-12-08, work-7, self-drive batch 2) 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
+
+A bytecode call of a function value or an interface method packs its user arguments' slot count into the
+low 16 bits of the instruction's Imm, under the argument-interface-layout index at bits 16-25 (packFuncValueImm,
+packIfaceMethodImm in pkg/binate/vm/vm_crossmode_ret64.bn), and nothing checks that the count fits: a call
+whose arguments take 65,536 slots or more (one or two each, argSlots) reads back the count mod 65,536 and a
+layout index with the count's high bits in it -- the wrong arguments, silently.  Fix: lowering stops loudly on
+a count that does not fit.
+
+**Resolved (binate `5d987de0f`):** lowering records an error for a call through a function value, of an interface
+method or a direct call (BC_CALL, whose count has 20 bits below its scalar64 flag) whose slots do not fit
+(callSlotsFit, CALL_IMM_SLOTS_MAX, BC_CALL_SLOTS_MAX), naming the function.  Tests:
+TestCallSlotsPastImmAreLoweringError and TestDeepDirectCallSlotsPastImmAreLoweringError.  The rest of the
+entry this came from stays open: "The VM's function-value dispatch: bytecode calls a destructor handle
+through call_packed, and a release runs another VM's destructor here".
+
 ### A member read of an imported generic's instance in progress is a cycle, where a local generic's waits — DONE (fixed by binate `dea234ee0`, temp-5; found no longer reproducing 2026-12-08, work-6, self-drive batch 2); was 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, review of the batch's "a member an instance in progress will not get is undefined" change; pre-existing)
 
 Resolution: with a bnc built from binate main `50e43076d`, both forms below (Box and h in lib's `.bni`, and in main)
