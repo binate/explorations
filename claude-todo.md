@@ -2626,7 +2626,7 @@ element carries a VM index, so a native callee that writes an element of such a 
 (`func.variadic.spread` forwards the slice, no copy) -- in all three dispatchers (the extern, func-value and native
 interface-method ones).
 
-### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
+### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🟡 IN PROGRESS (claimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
 
 The VM binds a native package's interface identity markers (`__ifaceid.<J>`) to their native addresses only through
 the descriptors of the packages a host injects (RegisterPackageSatEntries: the IfaceIds and SatEntries tables).  A
