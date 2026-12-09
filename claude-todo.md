@@ -215,7 +215,7 @@ chain only when none of the chain's own reads is being resolved (a constant reso
 followed or collected, a variable being typed), and otherwise take the ordinary read, whose placeholder names the
 cycle as the base does.
 
-### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
+### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
 the review saw the same on native and the VM).  §6.7 `const.overflow` says assigning a constant to a type that
@@ -225,6 +225,18 @@ Question: is a float constant whose value rounds past the type's largest finite 
 would be the one way to write an infinity, which §6.5 rules out), and is one that rounds to zero (`1e-400`) allowed?
 Fix if so: a range check where an untyped float constant takes a float type (assignment, default type, constant
 conversion), with conformance error tests for float32 and float64 and the spec sentence.
+
+Back-burnered 2026-12-08 (work-6, self-drive batch 2), not started.  The decision settles a literal's value
+(`1e400`, `-1e400`, `cast(float32, 1e39)`, an untyped constant naming one), but a float constant EXPRESSION has no
+compile-time value: the checker and constval fold integers and booleans only, and IR-gen lowers `const C = 1e200 *
+1e200` and `var f float32 = 1e30 * 1e10` at each read as run-time float64 operations (`fmul double`, then `fptrunc`
+to float for a float32 target; bnc 2026-12-08), which the spec does not describe.  Checking an expression's overflow
+means giving it a value.  Question: (a) check literals only now (the check rides on the untyped float type, as an
+integer literal's value rides HasLitVal), expressions after a separate decision; or (b) define float constant
+arithmetic -- recommended: each operation rounded to float64, as compiled today, a float32 target rounding the result
+-- fold it in constval, and check every float constant, the spec saying both (§6.5, and §6.1 `const.untyped`'s "no
+magnitude or precision fit-check", which the decision reverses).  Either way: ParseFloat(text, 32) rounds a literal
+straight to float32, while codegen narrows a float64 (common_float.bn), so the two can differ near float32's limit.
 
 ### Run-time stack exhaustion is unspecified: not a defined panic, not undefined behaviour, not an implementation limit -- and the modes fail differently — 🔴 NEEDS DECISION (found 2026-11-03, work-1, review of the spec §18 deep-free note)
 
