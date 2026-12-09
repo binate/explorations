@@ -3007,8 +3007,6 @@ nothing renders wrong today; tracked only so they aren't forgotten:
 Still deferred (small verb/flag gaps — all render as visible error verbs /
 documented divergences, never silently):
 
-- **`+` on `%v` of a number** signs nothing (under `%v` it labels a struct's fields);
-  Go's `%+v` of 7 is `+7`.  Documented in fmt.bni.
 - **A flag or a width on an aggregate's elements** is not applied: Go's `% v` of a struct
   holding `[]int{1, -2}` and 3 is `{[ 1 -2]  3}`, here `{[1 -2] 3}`, and a width pads the
   whole aggregate, where Go pads each element.  Documented in fmt.bni.

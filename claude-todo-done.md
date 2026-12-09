@@ -106,6 +106,9 @@ number still signs nothing (it labels a struct's fields), a difference from Go t
 flag or a width on an aggregate's elements; both stay in the open entry.  Tests: TestSprintfFloatHash and
 TestSprintfVSpace.
 
+Decided 2026-12-09 (user: "I think %+v being what it's now is probably fine."): `+` under `%v` keeps
+labelling a struct's fields and signs no number, so that difference from Go left the open entry.
+
 The entry's two items were:
 - **`+`/space sign flags on `%v` of a number** — `% v` of 7 is `7`, Go ` 7`; apply
   the sign in `emitDefault` (needs to detect a numeric arg + its sign).
