@@ -3301,6 +3301,29 @@ length that takes some type parameters' layouts, have the head need only those t
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
 
+### `==` between a value over a mistake and a slice is quiet, though a slice compares with no type — 🔴 OPEN (minor: a missing diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's alias-of-a-mistake change; pre-existing)
+
+With `type E Nope` and `type A = Nope`, `func f(e E, a A, sl *[]int) bool { return e == sl || a == sl }` reports
+only the two "undefined: Nope", while `p == q` of two slices reports "slices cannot be compared with == or !=" and
+even `sl == nil` is "mismatched types": no type the mistake could stand for makes either comparison valid.
+undecidedBeside (check_cascade.bn) takes `==` / `!=` beside a mistake as undecided whatever the other operand is.
+Fix: when the other operand's type is one `==` never accepts (a slice, and whatever else the comparison rule
+rejects on its own), report that rule as for two such operands.  Test: the program as an error test reporting
+the undefined name and the slice rule, with no more.
+
+### `unsafe_index` rejects a read-only array or slice that `c[i]` takes; the spec names only a named-distinct collection as not peeled — 🔴 NEEDS DECISION (found 2026-12-08, work-6, review of batch 2's over-a-mistake index change; pre-existing)
+
+`func g(x readonly [3]int) int { return unsafe_index(x, 1) }`, a value of `type RA = readonly [3]int`, and a
+`readonly *[]int` each report "unsafe_index collection must be slice, array, or pointer", where `x[1]` is accepted
+(a `*[]readonly int` is accepted by both).  checkUncheckedIndex (check_expr_index.bn) peels only an alias, on
+purpose: its doc says "never a named-distinct or read-only-wrapped one, which `c[i]` would accept".  The spec's
+builtin.unsafe-index (§15.6) says it "is exactly `c[i]` without the bounds check" and "does not peel a
+named-distinct collection type -- only an alias", and says nothing of `readonly`; type.readonly.surface makes
+`readonly` a type modifier, and type.array.index-slice gives a read-only array's `arr[i]` the type `readonly T`.
+Decision: (a) accept a read-only-wrapped collection, its element read-only as `c[i]`'s is, and say so in §15.6
+(recommended: §15.6's "exactly `c[i]`"), or (b) keep rejecting it and say so in §15.6.  Either way: an error test
+or a conformance test of the three forms.
+
 ### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
 
 With `type E Nope` and `a E`, `arr[a]`, `s[a:2]` and `unsafe_index(s, a)` report "undefined: Nope" and then that the
