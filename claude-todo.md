@@ -3234,6 +3234,36 @@ object one that cannot be linked, from a list of AAELF32's tags in the reader; (
 64-127 too, where GNU ld only warns.  Recommendation: (b) -- lld lacks the check the ABI asks for, and
 GNU ld's is that check.
 
+### bnld: an x86-64 or aarch64 ELF image loads at 0x3FF000, a page below its base; lld's loads at 0x200000, GNU ld's at 0x400000 — 🔴 NEEDS DECISION (found 2026-12-09, work-2, validating the linux-arm32 target)
+
+bnld's ELF writers (link's emit_elf.bn writeElfFromSegments, emit_dynelf.bn) map the ELF headers in the
+page below a link's first section, and the drivers hand x86-64 and aarch64 links 0x400000 as that
+section's address: cmd/bnld's defaultBase ("the default load base", static and dynamic) and bnc's
+in-process dynamic link (cmd/bnc/bnld_link.bn).  So the image -- its first PT_LOAD, holding the
+headers -- loads at 0x3FF000 (measured 2026-12-09 for an arm32 link given 0x400000; the x86-64 and
+aarch64 links go through the same writers).  Probed 2026-12-09: lld 21's static image loads at
+0x200000 on both, its first section after the headers in that page (x86-64's .text at 0x20115c,
+aarch64's at 0x21015c); GNU ld 2.46's aarch64 image loads at 0x400000 (.text at 0x4000b0); GNU ld's
+x86-64 was not probed (binate-ci-26 has no x86-64 GNU ld).  bnld's linux-arm32 target (not yet
+landed) gives its sections 0x11000, so its image loads at 0x10000, both linkers' arm32 base, as the
+Mach-O target's base (0x100004000) leaves room for its header segment.  Options: (a) lld's base:
+images at 0x200000, sections from 0x201000; (b) GNU ld's: images at 0x400000, sections from
+0x401000; (c) keep 0x3FF000.  (a) and (b) move every hosted ELF link's addresses
+(e2e/bnld-staticelf.sh's entry check pins 0x400000).  Recommendation: (a) -- bnld follows lld where
+lld has the form.
+
+### bnld: arm32 and aarch64 ELF segments are aligned to 4 KiB; lld and GNU ld align them to 64 KiB — 🔴 OPEN (found 2026-12-09, work-2, validating the linux-arm32 target)
+
+bnld lays out and maps every ELF target's segments by linkPageSize (link's layout.bn, 0x1000): the
+writable group starts on a 4 KiB boundary, and each PT_LOAD's p_offset is congruent to its p_vaddr
+modulo 4 KiB only.  Probed 2026-12-09: lld 21 and GNU ld 2.46 align arm32's and aarch64's segments to
+0x10000 (p_align 0x10000, each segment's p_offset congruent to its p_vaddr modulo 64 KiB; lld's x86-64
+ones to 0x1000), so their images map under a kernel with 16 KiB or 64 KiB pages, which aarch64 Linux
+may run with; a kernel maps a segment only when its p_offset and p_vaddr agree modulo its page size,
+so bnld's arm32 and aarch64 images may not.  Fix: lay out and write arm32's and aarch64's segments on
+64 KiB, the two linkers' maximum page size there, as LayoutPaged already takes 16 KiB for the Mach-O
+target.
+
 ### bnld arm32: R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported — 🟡 IN PROGRESS (claimed 2026-12-08, work-2's self-drive batch; decided 2026-12-08, user: "go with your recs, I guess"); was 🔴 NEEDS DECISION (found 2026-12-07, work-2, linking arm32's PIC operators)
 
 bnas writes `.word x(TARGET2)` (R_ARM_TARGET2) and `.word x(SBREL)` (R_ARM_SBREL32), as clang does;
