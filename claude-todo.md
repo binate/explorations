@@ -1387,6 +1387,16 @@ below.  Also check whether gen_iface.bn's "boxing a managed pointer to an anonym
 is not yet supported" panic is still reachable (a direct `var a @any = p` of a `@struct { q @Inner }` compiles
 and runs).
 
+### `cast` widening an interface value to or from a named type says "recover a narrower interface" — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-3, scoping the `unsafe_cast` raw-to-managed entry)
+
+With `interface B : A`, `type NB *B`, `type NA *A` and `type MA @A`: `cast(*A, nb)`, `cast(NA, rb)` and `cast(MA,
+mb)` are rejected -- an interface value of a named type is no unnamed composite, so it crosses only to and from its
+underlying (spec `type.named.assignability`), and `cast(*A, cast(*B, nb))` is the way -- but the message is "cast
+cannot recover a narrower interface from an interface value; use a type assertion `x.(J)`", the wrong direction and
+the wrong remedy (check/check_cast_safe.bn, the interface-value operand branch).  Fix: where the wrappers' underlying
+types convert, say that cast widens no interface value to or from a named type and to convert through the underlying
+type; a conformance error test of both directions.
+
 ### Should `unsafe_cast` convert a RAW interface value to a MANAGED one (`*I -> @I`, `*I -> @J`)? — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN, DECIDED 2026-10-03, BACK-BURNERED (raised 2026-10-03, work-3, review of the unsafe_cast interface-widening change)
 
 §8.7 lists `*T -> @T` (raw pointer -> managed pointer, asserting a management header at the pointee's
