@@ -3570,7 +3570,7 @@ is not read ahead.
 the `sizeof(*E)` fix, this chain still overflows at 3,000 links; the constants' dependencies, typeConstDeps,
 already go into type arguments.  Cause not traced.)
 
-### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-09, work-1, self-drive batch); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
+### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
 The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
 walk, and a `.bni`'s since the batch), but read ahead only what the initializer reads (collectExprReads(c, k.init,
@@ -3582,6 +3582,14 @@ found the same of `W[[len(F0())]int8]` with `func F0() [A1]int` and of `W[[len(S
 `.bni`.  This is the cause of the `const Ci W[[sizeof(Ti)]int8] = 1` chain in the entry above.  Fix: read ahead what
 the declared type's lengths read too (collectTypeExprReads on constWalkTypeRef(k)), in both walks; deep unit tests of
 each form.
+
+Back-burnered 2026-12-09 (work-1 self-drive batch): collecting the declared type's reads in the constant's walk is not
+enough.  A constant's type is scalar, so an array length in it is inside a generic's type argument
+(`W[[sizeof(S0)]int8]`), and collectTypeExprReads (check_by_name_reads.bn), shared by every declaration's walk,
+appends a stop at an instance before its type arguments -- an instance is built where it is resolved.  The fix reads
+an instance's type arguments ahead (they are resolved before it is built), either in that shared walk -- reaching
+every type, signature and alias walk, where temp-5's `len` head work is in flight -- or in a constant-only variant;
+and the `.bni` walk's counterpart (collectTypeExprNames / collectBniConstTypeNames on the declared type).
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
