@@ -2970,12 +2970,6 @@ section-relative reloc in a KEPT section.
 
 ## bnfmt (self-hosted formatter)
 
-### TestShapeFieldsPinned fails on main: `ast.Expr` gained `ImplicitDeref` — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4)
-
-pkg/binate/format's TestShapeFieldsPinned pins every field of ast.Expr, and it fails since binate
-`1072068b1` added the checker's `ImplicitDeref` field (the format unit-test lanes are red).  bnfmt never runs
-the checker, so the field needs no place in the reread shape: add it to the test's field list.
-
 ### Checking is quadratic in a package's number of declarations — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-05, work-1, deep-nesting memoization stage)
 
 The front end's per-declaration lists and scans are linear since binate `84fcd9281` / `3f5ed5e34`; a package's
@@ -3608,13 +3602,6 @@ Where the time goes (a profile, 2026-12-08, temp-4, which unclaimed the entry): 
 arguments at the call's column, and each chain inside renders its operands again at other columns, so the
 render cache, keyed by column, misses, and each level renders its subtree again: about d^2 times the nest's
 size.  A fix reworks how renderings are keyed (what a rendering at one column can tell about another).
-
-### bnfmt moves a comment after a spanning comment after a block's `{` to a line of its own — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, working on the spanning trailing-comment entry; main the same)
-
-`func f() { /* a` / `   a2 */ // c` / `\tx := 1` prints `// c` on a line of its own after `a2 */` (the same a second
-time): the comments after a block's `{` (emitBraceComments) go a comment a line after one that spans lines, since the
-lexer marks `// c` as on a line of its own (no code precedes it there).  The trailing comment writers take such a
-comment where it fits (binate `d1406e89c`: followsOnLine, trailingEndLine); emitBraceComments needs the same.
 
 ### bnfmt formats some lists differently a second time: a nested list's closing comment, and results with a line comment after a wrapped parameter list — 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, a review's fuzzing of the type-parameter fill; main the same)
 

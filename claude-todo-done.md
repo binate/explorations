@@ -1,3 +1,25 @@
+### TestShapeFieldsPinned fails on main: `ast.Expr` gained `ImplicitDeref` — DONE (binate `5abe3d545`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-4)
+
+Resolution: the test's field list names ImplicitDeref (binate `5abe3d545`).  The checker sets the field and bnfmt
+never runs the checker, so it needs no place in the reread shape.
+
+pkg/binate/format's TestShapeFieldsPinned pins every field of ast.Expr, and it fails since binate
+`1072068b1` added the checker's `ImplicitDeref` field (the format unit-test lanes are red).  bnfmt never runs
+the checker, so the field needs no place in the reread shape: add it to the test's field list.
+
+### bnfmt moves a comment after a spanning comment after a block's `{` to a line of its own — DONE (binate `eab8a328a`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-4, self-drive batch; user: "yes, and take care of them in self-drive mode") 🟢 LOW (found 2026-12-08, temp-4, working on the spanning trailing-comment entry; main the same)
+
+Resolution: emitBraceComments (after a block's, a switch's and a struct's `{`) takes a comment that starts on the
+line where a spanning comment there ends, where it fits within the cap (followsOnLine), else it goes on to a line of
+its own as before; a blank line after them goes, as one after the `{` line's comments does.  Tests:
+TestCommentAfterASpanningBraceCommentStays, TestCommentAfterASpanningBraceCommentGoesOnWhereItDoesNotFit
+(print_header_test.bn).
+
+`func f() { /* a` / `   a2 */ // c` / `\tx := 1` prints `// c` on a line of its own after `a2 */` (the same a second
+time): the comments after a block's `{` (emitBraceComments) go a comment a line after one that spans lines, since the
+lexer marks `// c` as on a line of its own (no code precedes it there).  The trailing comment writers take such a
+comment where it fits (binate `d1406e89c`: followsOnLine, trailingEndLine); emitBraceComments needs the same.
+
 ### A const group's first spec with no expression (`const ( A; B )`) is unspecified — DONE (binate `186a44e56`, docs `3956d5e`, 2026-12-08, work-1; landed on "yes, go ahead; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1), DECIDED 2026-12-08 (user chose "Reject it (Recommended)": a const group's first spec with no expression is an error, as a non-grouped const with no expression is); was 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; split from the declared-type entry when it landed)
 
 The checker takes it as `iota` itself (checkConstDeclAtIota; defineBniConst for a `.bni`): `const ( A; B )` prints 0
