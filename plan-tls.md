@@ -44,7 +44,8 @@ after `offset` is that immediate, as clang takes a constant's name there); 3d2 �
 (2026-11-11; also: several bracket groups, `rip` anywhere, CALL / JMP through `x[rbx]`).  Stage 3 is complete.
 Stage 4 — landed binate `09981b734` (2026-12-08; the design below, with arm32's PIC operators; a location
 subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after GOTTPOFF).  Stage 5 — landed
-binate `4a0c7ff01` (2026-12-08; the design below).  Next: stage 6.
+binate `4a0c7ff01` (2026-12-08; the design below).  Stage 6a — landed binate `463a14a3d` (2026-12-08; the design
+below).  Next: 6b.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -254,6 +255,33 @@ fixup kind for an operator is 400 + its relocation type.
   target, so arm32's local-exec is covered by unit tests; the e2e (e2e/bnld-tls-linux.sh) runs x86-64
   and aarch64, static (a freestanding runtime that sets the thread pointer up from PT_TLS through
   AT_PHDR) and dynamic (glibc's ld.so).
+
+## Stage 6 design: initial-exec (surveyed 2026-12-08, lld 21, GNU ld 2.46 x86-64 / aarch64, 2.42 arm32)
+
+- 6a, a symbol the program defines (static links, and a dynamic link's own thread-local storage): the
+  load of the GOT slot is rewritten into local-exec where lld or GNU ld rewrites it; otherwise the
+  reference reaches a linker-made slot holding the offset from the thread pointer (GotSlot.Tls, after
+  the address slots, filled by fillGotSlots).
+  - x86-64, GNU ld 2.46's bytes (lld 21's where it has the form): GOTTPOFF MOV becomes MOV imm32 (C7
+    /0), ADD a LEA, or ADD imm32 (81 /0) for RSP and R12; CODE_4 (REX2) MOV / ADD become MOV / ADD
+    imm32, R3 / R4 moved to B3 / B4; CODE_5 (MOVRS, REX) becomes `2e 2e REX C7`; CODE_6 (EVEX map 4)
+    ADD into a register (03, or 01 with ND) becomes ADD imm32 (81 /0), R moved to B, and EVEX MOVRS
+    `2e 2e d5 REX2 C7`.  lld 21 lacks CODE_5, the plain `{evex}` ADD and EVEX MOVRS, and its CODE_6 ADD
+    rewrite loses R3 when R4 is set: `addq x@gottpoff(%rip), %r28, %r9` becomes an ADD of R20.  Errors,
+    as both linkers make them: another instruction (an XOR, a CMP, a 32-bit MOV -- bnas, like clang,
+    takes @GOTTPOFF on any); an EVEX ADD into memory (01 without ND: GNU ld rewrites it into an ADD into
+    the register, lld rejects it); an addend other than the field's -4 (lld writes the offset + A + 4,
+    GNU ld the offset).  Checked by a review against GNU ld 2.46 on 944 GNU-as-assembled instances
+    (every register, NDD pairs in both orders, NF).
+  - AArch64: ADRP / LDR become MOVZ (bits 31:16, LSL 16) / MOVK (bits 15:0), each to its own register
+    (both linkers), the offset in [0, 2^32) (lld's check).  LD_GOTTPREL_PREL19 and MOVW_GOTTPREL_G1 /
+    G0_NC -- lld 21 "unknown relocation", GNU ld through a slot -- reach a slot; the move-wide gets the
+    slot's offset from the GOT's start, MOVZ / MOVN by sign, where GNU ld keeps the object's MOVN
+    (clang and bnas write MOVN for `movz x, :gottprel_g1:`) and so computes a wrong value.  clang's
+    tiny code model writes the literal load (the e2e's tiny builds).
+  - arm32 TLS_IE32: a slot (neither linker rewrites it), the word slot + A - P.
+- 6b, a shared library's symbol: the slot is filled by a dynamic relocation (R_X86_64_TPOFF64 /
+  R_AARCH64_TLS_TPREL64) against an STT_TLS import, and the instruction keeps its load of the slot.
 
 ## Scope decision
 

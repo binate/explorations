@@ -742,7 +742,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 landed 2026-12-08; stages 6–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08; stages 6b–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -762,9 +762,10 @@ SSE encoders moved to `asm/x64/sse`, `f01e251f3`); 3d1, a symbol as an immediate
 `rip` anywhere — `ab5e933e5` (2026-11-11).  Stage 3 is complete.  Stage 4, the arm32 operators (`(TPOFF)` ..
 `(TLSDESC)`, `(TLSCALL)`, `.tlsdescseq`) — landed binate `09981b734` (2026-12-08).  Stage 5, bnld's template
 (PT_TLS) and local-exec, all three arches, static and dynamic links — landed binate `4a0c7ff01` (2026-12-08; the
-design and what lld and GNU ld do are in plan-tls.md).  Next: stage 6, initial-exec, which clang writes for
-every `extern __thread` access even without -fpic, so a C program whose thread-local variables span files
-links only with it (or with -ftls-model=local-exec).
+design and what lld and GNU ld do are in plan-tls.md).  Stage 6a, initial-exec for the program's own
+thread-local storage (which clang writes for every `extern __thread` access, even without -fpic) — landed binate
+`463a14a3d` (2026-12-08).  Next: 6b, initial-exec for a shared library's thread-local storage (a GOT slot the
+loader fills by R_X86_64_TPOFF64 / R_AARCH64_TLS_TPREL64).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
