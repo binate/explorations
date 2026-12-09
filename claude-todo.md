@@ -3251,7 +3251,7 @@ constWalkTypeRef has the batch's by-name walk resolve what a declared type names
 the next on demand inside its own check.  Fix: the `.bni` counterpart of constWalkTypeRef, and a deep-chain unit
 test of a `.bni`.
 
-### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "7. yes."); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
+### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — ⏸ BACK-BURNERED (2026-12-08, work-7 self-drive batch 3: two new queues in subtle code, below; user: "7. yes." to fixing it); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
 The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
 and a `.bni`, an instance's structure in a `.bn`, and a generic's declaration.  Two places still check the operand at
@@ -3268,6 +3268,18 @@ once, so its `sizeof` lays out a type being resolved:
   type being collected is a false cycle" is a different shape: the `sizeof` is the alias target's length itself.)
 Fix: check such an operand once the declarations it reads are resolved -- in a `.bni`, at the build's end
 (endBniBuild); for a generic alias's target, through the batch's queue -- with unit tests of both shapes.
+
+Notes (2026-12-08, work-7, back-burnered from self-drive batch 3, no code written; both shapes still reproduce with
+the batch's fixes in).  Each half is its own piece of work.  (1) The `.bni` half: bniHeadTyped
+(check/bni_scope_demand.bn) deliberately checks an instance structure's operand at once, since nothing checks an
+instance's lengths again, so `.bni`'s keepBniHeadLen (which only validates) is not enough: the build needs a queue
+of full checks, each with what drainLenChecks restores (decl context, frozen scopes, captures, the instance's build
+state), drained at endBniBuild with the head comparison.  (2) The alias half: lenQueueRoot's doc excludes a generic
+alias's target on purpose ("resolved in a scope over its own package's"); making its scope a lenRootBuild
+(enterLenScope around resolveAliasTarget) would queue the operand, but it also flips bniHeadTyped for an alias
+target in a `.bni` (checked at once instead of typed by its head), and the drained check would not restore the
+target's attribution (AliasScope / AliasUse), so its errors would lose "in A[int], instantiated at ...".  Probes
+(session scratch, not durable): m32/probes i3a (the `.bni` shape), i3b (the alias shape).
 
 ### In an array length already in error, a `sizeof` / `alignof` of the type in a `len` operand the evaluation does not reach is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "7. yes."); was 🔴 OPEN 🟢 LOW (a spurious second error; found 2026-12-07, work-7, fixing the false cycle of a `sizeof` in a `len` head call's arguments; pre-existing on binate main `dd1eaac17`)
 
