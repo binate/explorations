@@ -3206,7 +3206,7 @@ constant's value stop where its evaluation would (a call outside a `len` operand
 poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
 decl.var.type-acyclic and type.named).  Test: the program above as an error test.
 
-### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
+### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — ⏸ BACK-BURNERED (2026-12-08, work-1 self-drive batch: forming the instance is the cycle, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
 
 `const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] { M(x int) [3]T; N() Box[T] }`, `type Box[T any]
 struct { a [K]T }` is "constant definition cycle involving `K`" (checked 2026-12-07 with a bnc built from the batch
@@ -3215,6 +3215,18 @@ decl.const.acyclic).  A non-generic interface's head method is found by its decl
 (binate `b25509fe7`: ifaceHeadSource, ifaceMethodSource, check/check_len_head_iface.bn), but a generic interface's
 instance has all its methods resolved when it is formed, so N's result reads Box[int], whose length reads K.  Fix:
 resolve the head method's result alone for an instance too; a unit test of the form, in both declaration orders.
+
+Back-burnered 2026-12-08 (work-1 self-drive batch): the cycle is not in the head walk but in forming `gv`'s
+type.  calleeResult (check_var_head.bn) defines `gv` on demand (lookupDeclOnDemand) before ifaceHeadResult can
+find M, and forming `*G[int]` builds the instance, whose population (populateInstantiatedInterface) resolves
+every method's signature -- an interface's methods are part of its type -- so N's `Box[int]` reads K.  A
+generic struct's instance does not (its methods' results resolve alone, instanceMethodResult), and only
+abstract struct instances are postponed (check_generic_postpone.bn).  A fix resolves the head before the
+variable is defined, as funcNotDefined does for a function: the variable's declared type, read syntactically
+as (a pointer to) an instance of the batch's generic interface, gives the method's declaration (its own or an
+ancestor's, generic parents included) and its result is resolved alone with the type parameters bound to the
+written arguments -- with aliases of the instance and `.bni` variables to cover.  The code it changes
+(calleeResult, ifaceHeadSource) is where several sessions' `len` head work is in flight (3419, 3482, 3491).
 
 ### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
 
@@ -3261,7 +3273,7 @@ declaration count alike for both (the rule's text, through decl.var.type-acyclic
 reading before changing either side); unit tests of each form.  Probes (session scratch, not durable): the review's
 m32/probes p05, p06, p24, p26, p28, p29.
 
-### A `.bni` chain of constants each typed by the next crashes the checker (stack overflow) at 1,500 links — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
+### A `.bni` chain of constants each typed by the next crashes the checker (stack overflow) at 1,500 links — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
 
 A `.bni` with `type W[T any] int8` and `const A0 W[[A1]int8] = 1`, `const A1 W[[A2]int8] = 1`, ... `const A1500 =
 1`, imported and read (`q.A0`), segfaults bnc; 500 links compile, as do a `.bni` chain of 6,000 through
