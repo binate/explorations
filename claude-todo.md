@@ -4300,7 +4300,7 @@ one, so decide whether monotonic gets its own type or `Now()` is wall-only.
 standard-library example series in binate/examples — the planned `time` example
 can only do arithmetic over constructed Points and file mtimes.
 
-### `os` errors carry only the op, not the failing path (P3)
+### `os` errors carry only the op, not the failing path (P3) — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3)
 `pkg/std/os` `failErrno(op)` renders e.g. `"open: not found"`, but
 plan-std-error-hierarchy.md §7 specifies context `(path, op)` —
 `"open /etc/foo: not found"`. The path is available in `OpenFile`'s `name`
