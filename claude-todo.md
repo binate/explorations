@@ -1440,7 +1440,7 @@ Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference ac
 drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
 lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
 
-### `cast` rejects a raw interface value of a named type to `*any`, which assignment accepts — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
+### `cast` rejects a raw interface value of a named type to `*any`, which assignment accepts — 🟡 IN PROGRESS (claimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
 
 With `type NA *A` (A an interface) and `na NA`, `var x *any = na` compiles -- the value borrow boxes `&na`, its
 dynamic type NA (§8.1 case 7: any value satisfies `any`) -- but `cast(*any, na)` is rejected, though a cast
