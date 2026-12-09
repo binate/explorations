@@ -198,6 +198,16 @@ The same through a generic's instance, `type Si struct { a GA[[len(S(i+1){}.a)]u
 operand that selects a field of a literal is likely not read ahead by the by-name walk, so each link nests.  Fix:
 read such an operand's chain ahead (the literal's type, then the field's), with a deep unit test.
 
+### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
+
+With `func F[E any]() [sizeof(*E)]uint8`, `const C = 16 + len(F[Foo[[C]int]]())` (Foo undefined) is "constant definition
+cycle involving `C`" and "undefined: Foo", on main before that change too; only the second is right, as Foo's type
+arguments are never resolved (resolveTypeInstantiation reports Foo first).  The constant's dependencies take each
+type argument written in a generic function's instance in full (lenHeadConstDeps: constDepsAt of `e.X.Args`), and
+through `Foo[[C]int]` read C.  A type's instance naming no generic no longer does (typeConstDeps checks
+instanceArgsResolved, part of the `sizeof(*E)` change).  Fix: take an expression type argument's dependencies only
+where resolving it resolves them, as instanceArgsResolved does for a type -- with care, as `a[C]` may be an index.
+
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Keep current naming (Recommended)": a cycle through a variable's chain is named as the base names it, the pinned tests unchanged; the next attempt tries the candidate design at the end of the second attempt's note); was ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
