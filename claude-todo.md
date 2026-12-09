@@ -304,6 +304,20 @@ chain only when none of the chain's own reads is being resolved (a constant reso
 followed or collected, a variable being typed), and otherwise take the ordinary read, whose placeholder names the
 cycle as the base does.
 
+### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🔴 OPEN (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
+
+Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
+`var V A`, `type A [3]T2` and `type T2 = [K]uint8` is "cyclic type definition involving `A`" when V is declared
+before A (K first or after V); K is 19.  Reproduced with binate main 463a14a3d plus the unlanded len head forms
+change, which does not touch this path; with T2, A, V, K in that order the len-variable chain fix (not yet landed)
+makes it compile.  V, with a declared type, is typed during collection before A is collected, so it is bound to A;
+A's collection then resolves T2, then K, and `len(V)` reads V's type A while A is being collected
+(valueTypeNotBuilt), not along A's chain.  Fix: `len` of a value whose type is a named type being collected reads
+the length along that type's chain (lenChainNamed) when it reaches an array, a cycle still reported where the chain
+reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type definition involving `S`",
+TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
+spec/09-declarations-and-scope/254_len_var_typed_before_its_type_collected, expected to fail.
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
