@@ -43,7 +43,8 @@ alias-addend MAJOR the 3b review found — fixed, binate `007aabfb8`; 3c — lan
 after `offset` is that immediate, as clang takes a constant's name there); 3d2 — landed binate `ab5e933e5`
 (2026-11-11; also: several bracket groups, `rip` anywhere, CALL / JMP through `x[rbx]`).  Stage 3 is complete.
 Stage 4 — landed binate `09981b734` (2026-12-08; the design below, with arm32's PIC operators; a location
-subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after GOTTPOFF).  Next: stage 5.
+subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after GOTTPOFF).  Stage 5 — landed
+binate `4a0c7ff01` (2026-12-08; the design below).  Next: stage 6.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -66,7 +67,7 @@ subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after G
 6. **bnld: initial-exec** — a GOT slot per TLS symbol holding its TP offset (a constant for a definition
    in the executable; R_AARCH64_TLS_TPREL64 / R_X86_64_TPOFF64 / R_ARM_TLS_TPOFF32 for an import from a
    shared library, e.g. glibc's), and the IE relocations; relaxed to LE where lld relaxes.  On x86-64 these
-   include the forms bnas writes for APX and MOVRS instructions: R_X86_64_CODE_4_GOTTPOFF (43, a REX2
+   include the forms bnas writes for APX and MOVRS instructions: R_X86_64_CODE_4_GOTTPOFF (44, a REX2
    instruction's), CODE_5_GOTTPOFF (47, a legacy MOVRS's) and CODE_6_GOTTPOFF (50, a map-4 EVEX form's),
    relaxed to LE where GNU ld relaxes them, by rewriting the instruction's own opcode (its prefix left in
    place).  (User 2026-12-07: folded here from the x86-64 parser coverage entry's bnld findings.)
@@ -223,6 +224,36 @@ the PIC operators" folded in (the same suffix):
 - a literal pool's `ldr r0, =x(TPOFF)`: clang's (TLS_LE32 on the entry; GNU as rejects it).
 A thread-local operator's symbol is STT_TLS (elf_tls.bn, as on the other arches).  Kinds: arm32's
 fixup kind for an operator is 400 + its relocation type.
+
+## Stage 5 design: the template and local-exec (surveyed 2026-12-08, lld 21, GNU ld 2.42 / 2.46, clang 21)
+
+- Layout: `.tdata` then `.tbss` open the writable group (GNU ld's order), the template's start aligned
+  to the larger of their alignments; `.tbss` takes no room in the image (what follows starts at
+  `.tdata`'s end) and no load segment holds it (lld's PT_LOAD covers `.tdata` only).  PT_TLS: R,
+  p_vaddr the template's start, p_filesz `.tdata`'s, p_memsz not rounded up (lld 21), p_align the
+  larger alignment; after the load segments (static) or PT_DYNAMIC (dynamic).
+- Offsets from the thread pointer, lld's getTlsTpOffset (glibc's and musl's placement): x86-64
+  (variant II) S - p_memsz - ((-p_vaddr - p_memsz) mod align); AArch64 / arm32 (variant I) S + tcb +
+  ((p_vaddr - tcb) mod align), tcb 16 / 8; S the offset in the template.  Checked against lld 21 on
+  clang's output for five `__thread` variables (x86-64 -0x60 .. -0x20; AArch64 and arm32 0x20 .. 0x60).
+- Local-exec: x86-64 TPOFF32 (signed 32-bit, lld) and TPOFF64; arm32 TLS_LE32 (unchecked, lld);
+  AArch64 move-wides as lld (signed, MOVZ / MOVN by sign -- GNU ld keeps a MOVZ), ADD hi12 (24 bits,
+  both), lo12_nc and LDST*_NC (lld, the load / store's alignment checked), and the checked lo12 forms
+  GNU ld's way ([0, 4096), aligned) -- lld 21 reports them as "unknown relocation" -- with
+  LDST128_TPREL_LO12, which GNU ld 2.46 does not link either, by the same rule.
+- A thread-local relocation of a symbol that is not thread-local, the reverse, or one of a weak
+  reference nothing defines, is an error: GNU ld rejects the mix when it binds the reference ("TLS
+  reference in a.o mismatches non-TLS definition"); lld 21 links all of them, writing an address as an
+  offset or the reverse.  Every definition in a TLS section is thread-local, whatever its type; STT_TLS
+  defined outside one is rejected, and so is a TLS common (`.tls_common`, which neither clang nor GCC
+  13 writes).
+- Dynamic links: a thread-local reference to a library's symbol is an error (local-exec never reaches
+  it; initial-exec is stage 6); an exported thread-local definition is STT_TLS, its value its offset in
+  the template.
+- Scripted layouts reject thread-local inputs until stage 8.  bnld's command line has no arm32 Linux
+  target, so arm32's local-exec is covered by unit tests; the e2e (e2e/bnld-tls-linux.sh) runs x86-64
+  and aarch64, static (a freestanding runtime that sets the thread pointer up from PT_TLS through
+  AT_PHDR) and dynamic (glibc's ld.so).
 
 ## Scope decision
 

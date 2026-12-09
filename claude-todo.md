@@ -680,7 +680,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stage 4 landed 2026-12-08; stages 5–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 landed 2026-12-08; stages 6–7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -698,8 +698,11 @@ binate `ed7d60e28` (2026-11-09); 3b, CALL / JMP through memory, `@tlscall` and t
 SSE encoders moved to `asm/x64/sse`, `f01e251f3`); 3d1, a symbol as an immediate (`offset x`, `offset x@TPOFF`) and
 `movabs` — `1685462f9` (2026-11-10); 3d2, a symbol in a memory operand, the displacement before the brackets and
 `rip` anywhere — `ab5e933e5` (2026-11-11).  Stage 3 is complete.  Stage 4, the arm32 operators (`(TPOFF)` ..
-`(TLSDESC)`, `(TLSCALL)`, `.tlsdescseq`) — landed binate `09981b734` (2026-12-08).  Next: stage 5, bnld's TLS
-segment and local-exec.
+`(TLSDESC)`, `(TLSCALL)`, `.tlsdescseq`) — landed binate `09981b734` (2026-12-08).  Stage 5, bnld's template
+(PT_TLS) and local-exec, all three arches, static and dynamic links — landed binate `4a0c7ff01` (2026-12-08; the
+design and what lld and GNU ld do are in plan-tls.md).  Next: stage 6, initial-exec, which clang writes for
+every `extern __thread` access even without -fpic, so a C program whose thread-local variables span files
+links only with it (or with -ftls-model=local-exec).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
@@ -2924,6 +2927,17 @@ anchorLeadingAltEntries).  The linked words agree.  Decision: keep bnas's anchor
 moves to done as decided), or match clang's section relocations on x86-64 and its leading alt entry.
 
 ## bnld (self-hosted linker)
+
+### bnld: no arm32 Linux target on the command line, and no dynamic arm32 link — 🔴 NEEDS DECISION (found 2026-12-08, work-2, TLS stage 5)
+
+`bnld -target` takes linux-x64, linux-aarch64 and macos-arm64.  An arm32 image is linked only through the
+scripted drivers (baremetal-arm, firmware-arm, script-arm), though the library's `Link` lays out a static
+ELF32 for EM_ARM, and `LinkDynElf` links aarch64 and x86-64 only.  So bnld cannot link an arm32 Linux
+program to run (a C `__thread` one, say): the TLS series' arm32 local-exec is covered by the link package's
+unit tests alone, and e2e/bnld-tls-linux.sh runs x86-64 and aarch64.  Options: (a) a `linux-arm32` target
+for static links (`Link` with EM_ARM); (b) that, and dynamic arm32 links (an ELF32 dynamic writer, arm32's
+PLT and GOT, R_ARM_JUMP_SLOT / GLOB_DAT, and TLS_TPOFF32 for stage 6); (c) leave arm32 Linux to clang / GNU
+ld.  Recommendation: (a) now, so the TLS stages run on arm32 too; (b) as its own work.
 
 ### bnld arm32: R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported — 🔴 NEEDS DECISION (found 2026-12-07, work-2, linking arm32's PIC operators; asked 2026-12-07, no answer yet)
 
