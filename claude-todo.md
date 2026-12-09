@@ -90,20 +90,28 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`), its follow-up for e2e/bnld-arm32-target2.sh 🟡 IN PROGRESS (claimed 2026-12-09, work-3) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
+### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
 30-min cap.  (a), bnld-real-program building gen2 three times, is done (binate `ec4efec6d`: the tool build scripts
-take `--bnc <gen2>`, and the e2e scripts and make-bundle.sh that build several tools build gen2 once).  Left of it:
-e2e/bnld-arm32-target2.sh (binate `66f5169fa`, landed the same day) builds bnas and bnld without `--bnc`, so gen2
-twice; it is to build gen2 once, as the other bnld-*.sh do (work-3 on it).  The other scripts calling a tool build
-script without `--bnc` build one tool each.
+take `--bnc <gen2>`, and the e2e scripts and make-bundle.sh that build several tools build gen2 once; `836ab2408`
+did the same for bnld-arm32-target2.sh, which landed beside it).
 (b) arm32-ffi-export: its `apt-get install` of the arm32
 toolchains (qemu-user, gcc-arm-linux-gnueabihf, qemu-system-arm, lld, gcc-arm-none-eabi) took 21 and 24 min in the
 two runs, where the whole job took 12 min on 2026-12-07; then build-bnc.sh passes the cap.  Not a tree change;
 whether to install from a cache or the binate-ci image, or raise the cap, is a CI decision.  (c) In 48221259943
 macOS multi-file-main ran 3 h 23 min (05:52-09:15) and was cancelled; its log is gone (BlobNotFound), and it took
 2.5 min in the run before.
+
+### Stale xfails: the conformance and unit xfail markers re-run in the modes that run here — 🟡 IN PROGRESS (claimed 2026-12-09, work-3, self-drive batch 4; user: "yes go ahead with the sweep") (found 2026-12-09, work-3)
+
+Both xpass sweeps (.github/workflows/conformance-xpass.yml, unit-tests-xpass.yml) are workflow_dispatch only;
+the conformance one last ran 2026-06-15 and the unit one never.  A push run skips an xfailed test, so a marker
+whose test has started passing stays.  The tree has 232 conformance markers (146 at the top level, 86 under
+spec/, regressions/ and stdlib/) over 14 modes, and 18 unit package markers, all on builder-comp_arm32_baremetal.
+Sweep: --check-xpass over each mode's xfailed tests, on macOS for the host modes and in the binate-ci image for the
+Linux ones; a test that passes loses its marker (its todo entry checked), and a test that fails otherwise than its
+marker says is filed.
 
 ### A slice literal's keys are ignored, and not even checked: `@[]int{2: 5}` is a one-element slice holding 5 — 🔴 OPEN MAJOR, NEEDS DECISION (silent wrong code; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk; pre-existing, the same with a bnc built from binate main `186a44e56`)
 

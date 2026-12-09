@@ -29,8 +29,9 @@ Resolution: scripts/build-{bnas,bnld,bni,bnlint,bnfmt}.sh take `--bnc <path>`, a
 absolute path, checked to be an executable file before anything is built), and build with it instead of building
 their own gen2.  The 14 e2e/bnld-*.sh, bnld-real-program.sh, env-paths.sh and bnc-bnld-linux.sh build gen2 once
 and pass it to each tool; make-bundle.sh passes its bundle's bnc (a host bundle) or a gen2 it builds (a cross
-bundle) to all five.  bnld-real-program builds gen2 once instead of three times.  (b) and (c), and the new
-bnld-arm32-target2.sh's two gen2s, stay in claude-todo.md.
+bundle) to all five.  bnld-real-program builds gen2 once instead of three times.  bnld-arm32-target2.sh, which
+landed beside it building gen2 twice, does the same since binate `836ab2408` (landed on "go ahead and land, and
+yes go ahead with the sweep").  (b) and (c) stay in claude-todo.md.
 
 (a) bnld-real-program: the last green run (47716702629, 2026-12-07) took 28.5 min; since then it is cut
 while building its tools or just after.  It builds bnc, bnas and bnld with scripts/build-{bnc,bnas,bnld}.sh, and
