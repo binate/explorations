@@ -1366,7 +1366,7 @@ below.  Also check whether gen_iface.bn's "boxing a managed pointer to an anonym
 is not yet supported" panic is still reachable (a direct `var a @any = p` of a `@struct { q @Inner }` compiles
 and runs).
 
-### Should `unsafe_cast` convert a RAW interface value to a MANAGED one (`*I -> @I`, `*I -> @J`)? — 🔴 OPEN, DECIDED 2026-10-03, BACK-BURNERED (raised 2026-10-03, work-3, review of the unsafe_cast interface-widening change)
+### Should `unsafe_cast` convert a RAW interface value to a MANAGED one (`*I -> @I`, `*I -> @J`)? — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN, DECIDED 2026-10-03, BACK-BURNERED (raised 2026-10-03, work-3, review of the unsafe_cast interface-widening change)
 
 §8.7 lists `*T -> @T` (raw pointer -> managed pointer, asserting a management header at the pointee's
 `-2W`) among unsafe_cast's additions, but says nothing about interface values.  The checker today:
