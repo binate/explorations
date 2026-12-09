@@ -1,3 +1,165 @@
+### interp: `Value.AsInt` / `AsInt64` read a whole word from a narrow Value -- past its `Bytes` and with no extension: an int8 result reads as junk — DONE (binate `8a07c76d3`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (major: a silent wrong value and a read past a heap buffer; found 2026-12-08, work-6, review of the batch's narrow-argument change; pre-existing)
+
+Resolution: AsInt and AsInt64 read the Value through scalarBits, as marshalArgs reads a scalar argument: its low
+bytes, as many as its type's size and at most a word (eight for AsInt64), sign-extended for a signed integer type
+under its wrappers, zero-extended otherwise.  Tests: TestAsIntExtendsNarrowValues and TestRunFuncTypedNarrowResults;
+also run built for arm32-linux under qemu, a 32-bit host.
+
+A scalar Value's `Bytes` hold its type's size (unmarshalResults, interp/runfunc_typed.bn: 1 byte for an int8 result),
+but `AsInt` (interp/value.bn) reads a host word through `*int` from `&v.Bytes[0]`, and `AsInt64` eight bytes: for
+`func m() int8 { return -3 }`, `RunFuncTyped` then `r[0].AsInt()` reads the byte 0xfd and seven bytes past the buffer,
+never -3.  interp.bni documents both as reading "a scalar Value's payload".  Fix: read min(len(v.Bytes), word) bytes
+(eight for AsInt64) and extend them by v.Typ as marshalArgs extends an argument (sign for a signed integer type under
+its wrappers, zero otherwise); a unit test of an int8, an int16, a uint8 and a named int8 result read by both.
+
+### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — DONE (binate `a3928c258`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
+
+Resolution: the index, slice-bound and `unsafe_index` index guards ask overErrType, and `unsafe_index` resolves an
+alias collection before its error-type test (one of a named or read-only type over a mistake is still rejected, as
+the rule rejects every such collection).  An array literal's key guard got the same change in binate `5b681404b`, so
+this commit's copy of it was dropped at the landing rebase.  Tests: TestCheckUnsafeIndexOverMistake,
+TestCheckKeyOverMistakeNotConstant and cases in TestCheckTypeOverMistakeOneError.
+
+With `type E Nope` and `a E`, `arr[a]`, `s[a:2]` and `unsafe_index(s, a)` report "undefined: Nope" and then that the
+index must be an integer: check/check_expr_index.bn's index-operand guards (`!idxType.IsInteger() &&
+!isErrType(idxType)`, and the slice bounds' `lt` / `ht`) test the error type's kind alone.  The change named above adds
+overErrType (check_cascade.bn: the error type through named types, aliases and `readonly`) and asks it at every other
+use of such a value; it left this file to the claimed entry "An alias of the error type is not taken as the error
+type", which changes the collection's side of the index and slice checks (`a[0]`, `a[1:2]`).  Fix, once both have
+landed: overErrType at the index-operand guards and at `unsafe_index`'s collection guard (`isErrType(collType)`),
+with cases in check_cascade_test.bn's TestCheckTypeOverMistakeOneError.
+
+### An alias of an undefined type still cascades in a constraint and in assignments — DONE (binate `c6b086dd6`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, reviews' probes; still on binate main `f2053194c`; split from "An alias of the error type is not taken as the error type", now done)
+
+Resolution: errAlias reports the error type or an alias of it; undecidedBeside takes one as undecided beside every
+type, binopUndecided beside an operand the operator takes with some type, and resolveTypeParamConstraint as the
+mistake reported already.  Tests: TestCheckAliasOfMistakeUndecided, TestCheckAliasOfMistakeOperands and a case in
+TestCheckTypeOverMistakeOneError.
+
+With `type A = Nope`, `func G[T A]()` adds "constraint must be `any` or an interface name" after "undefined: Nope",
+and with `type Q int` and `var a A`, `var q Q = a`, `var n int = a` and `var b A = n` each add "cannot assign" -- A
+could be Q or int itself (the batch's undecidedBeside, check_cascade.bn, decides it as it does a named type over a
+mistake).  An index or a slice of such an alias's value adds nothing since binate `7ebe6fea7`.  Related: "A named
+type over the error type still cascades".  Test: both programs as error tests, each reporting only the undefined
+name.
+
+### A method missing from a generic interface's instance that extends another, read inside its build, is a cycle, not "undefined" — DONE (binate `35241c160`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, work-6, the review of the instance-member change)
+
+Resolution: instanceGetsMember asks ifaceParentsHave (check_member_read_iface.bn), which follows the declaration's
+extension clauses -- a generic parent's declaration, the batch's or a `.bni`'s, found by name; a built interface
+through LookupInterfaceMethod; a generic alias to its target -- and takes a parent it cannot read to have the name.
+Tests: TestMemberReadIfaceParent{Member, Alias, Diamonds, MemberBni} and TestMemberReadIfaceGenericParentMemberBni.
+A `.bni` parent declared after the constant, with the argument's size read, is the open entry "A generic interface's
+instance whose argument's size reads a constant lacks a parent's method declared after that constant".
+
+With `interface J { P() [3]int }`, `interface I[T any] : J { N(p *([sizeof(T)]uint8)) }`, `var iv *I[X]`, `type X
+struct { b [K]uint8 }` and `const K = 16 + len(iv.Z())`, where neither I nor J declares Z, the error is "cyclic
+type definition involving `I`" at Z; with I extending nothing it is "undefined: Z".  instanceGetsMember
+(check_member_read.bn) takes a generic interface that extends another to get any name, not following its parents
+(its declaration's Interfaces).  Fix: follow them -- a parent named in the batch or a `.bni`, through an
+instantiation, an imported one by its interface -- and take one it cannot read to have the name.  Test:
+TestMemberReadIfaceInstanceMember, with the case above.
+
+### `bnc -g` succeeds when clang rejects its debug info: clang drops the module's debug info with a warning, and no test sees it — DONE (binate `6ac880173`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN MAJOR (found 2026-12-07, work-7, review of the batch's inlined-location change; pre-existing)
+
+Resolution: with `-g`, bnc passes clang `-mllvm -disable-auto-upgrade-debug-info` and `-fverify-intermediate-code`,
+so debug info the verifier rejects fails the compile instead of being dropped (clang 21 rejects the input itself;
+clang 18 passes it to the verifier, and its rejection shows as a frontend crash, exit status 70).  Test:
+e2e/debug-info-invalid.sh, through a `clang` wrapper first in PATH that breaks the debug info.  No CI lane builds
+with `-g`.
+
+When the LLVM backend's `.ll` holds debug info the IR verifier rejects, clang prints the verifier's text and
+"warning: ignoring invalid debug info", strips the module's debug info, and exits 0, so bnc exits 0 and the program
+has none (`breakpoint set -f main.bn -l 12`: "no locations").  The review showed it end to end with a `clang` first in
+PATH that deleted every `inlinedAt` ("!dbg attachment points at wrong subprogram for function").  The conformance
+runners keep a compile's output only when no binary comes out (conformance/runners/builder-comp.sh), so a
+`BINATE_FLAGS="-g -O1"` conformance run passes with every module's debug info rejected: a wrong DILocation or
+DILocalVariable from codegen goes unseen by every test but an lldb e2e.  Fix to be worked out: make the rejection
+fail the compile (bnc reading clang's diagnostics, or a clang option that makes that warning an error -- check
+which clang versions CI has), with an e2e that feeds bnc's `-g` path invalid debug info and expects the failure.
+
+### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — DONE (binate `918c30463`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
+
+Resolution: a head's read of a generic method's result (instanceMethodResult, instanceEntryResult) or a generic
+function's (definingInstanceResult) goes through resolveResultNamed, which pushes the instance's naming; every
+InstWork records the generic it is an instance of (Generic), and instanceNamingFor reuses the work being named when
+it is the same generic's with the same arguments, so a head inside the instance's own build names it once.  Tests:
+TestMethodResultHeadErrorNamesInstance, TestFuncResultHeadErrorNamesInstance, TestHeadInOwnInstanceNamesItOnce and
+TestFieldHeadChainNamesInstanceOnce.  The generic form read from a type's own field is an addendum to the
+func.result.acyclic entry; a long chain's stack overflow is its own open entry.
+
+With `type Box[U any, V any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U, V]) H(x int) [sizeof(V) - 100]int`
+declared in main, `var bw Box[X, int64]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))`, the
+first error is "array length is too large" at H's result length, with no "(in Box[X, int64].H, instantiated at
+…)"; the second, at the array in H's body, has it.  With Box imported as `q.Box` (and that fix) the first report is
+in q's `.bni`, and reads as an error of pkg/q's generic.  The head resolves the method's result for the instance
+(instanceMethodResult, check_var_head.bn, and the imported generic's counterpart from that fix) without naming the
+instance, as copyGenericMethod does (pushInstanceNaming, check_instance_naming.bn).  Fix: name the instance there
+too.  Tests: the forms above, the error naming `Box[X, int64].H`.
+
+### fmt Printf: the space flag on `%v` of a number, and `#` on a float — DONE (binate `2a9fc06cc`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); split from "fmt Printf — residual verb/flag gaps + two inert latent edges", which stays open
+
+Resolution: under `%v` the space flag gives a number a leading space where it has no sign.  `#` on a finite float
+under `%e`, `%f` or `%g` always writes a decimal point, and `%#g` the trailing zeros of its precision
+(floatAltForm); `%#v` of a float is its `%v`.  The float verbs moved to fmt_printf_float.bn.  `+` on `%v` of a
+number still signs nothing (it labels a struct's fields), a difference from Go that fmt.bni documents, as it does a
+flag or a width on an aggregate's elements; both stay in the open entry.  Tests: TestSprintfFloatHash and
+TestSprintfVSpace.
+
+The entry's two items were:
+- **`+`/space sign flags on `%v` of a number** — `% v` of 7 is `7`, Go ` 7`; apply
+  the sign in `emitDefault` (needs to detect a numeric arg + its sign).
+- **`#` on a FLOAT** — `%#g` keeps trailing zeros (`3.00000`), `%#.0f`/`%#.0e`
+  keep the decimal point (`3.`); currently `#` is ignored for floats.
+
+### bnlint: flag a capturing `*func` closure made in a loop and stored where it outlives the iteration — DONE (binate `559ec6bc4`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (proposed 2026-09-30 by the spec review of the *func closure frame lifetime; decided: add later)
+
+Resolution: the rule loop-closure-store reports a capturing `*func` function literal or method value whose value, in
+a loop, is stored where it outlives the iteration -- a variable declared outside the loop's body, a field or element
+of one, or through a pointer or a slice -- directly, in a composite literal, or under a conversion or `box`, and
+points at `@func`.  Best-effort, as func-value-escape is, and a literal that rule reports is left to it.  Tests:
+loop_closure_store_test.bn.  Put to the user 2026-12-08: the spec sentence naming the lint
+(func.closure.escape-lint), and that the "declared outside the loop" branch also fires on one slot reused each
+iteration (a loop-invariant capture, an unchanging receiver).
+
+A capturing `*func` closure site has one record per frame (`func.closure.allocation`):
+each evaluation re-captures into it, so every value the site produced sees the latest
+captures.  `for i := 0; i < 3; i++ { fs[i] = func() int { return i } }` gives three
+closures that all return 2.  Flag a capturing `*func` literal or method value inside a
+loop whose value is stored into a variable, element or field declared outside the loop
+body (or otherwise outlives the iteration), pointing at `@func` for independent
+closures.
+
+### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — DONE (binate `494463d8c`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
+
+Resolution: bniLaterMethodEntry (bni_len_chain.bn) finds such a method's entry while the `.bni` is resolved, and the
+head resolves its result alone (instanceEntryResult); the instance still gets the method later.  Not while the
+instance's methods are being copied: a read then copies it on demand, once -- a guard pinned only by time (a `.bni`
+chain of 1,000 such methods checks in 6.7 s without it, 0.35 s with it).  Test: two cases in
+TestBniLenChainResultReadsConst.
+
+In a `.bni`, `type T2 = [K]uint8`, `type Box[X any] struct { x X }`, `func (b Box[X]) M() [3]T2`, `var RV Box[int]`
+and `const K = 16 + len(RV.M())` is "invalid recursive type alias T2 (in Box[int], instantiated at ...)"; the `.bn`
+twin gives K = 19 (spec decl.var.type-acyclic: the head is M's one result, `[3]T2`, whose length needs no T2).  The
+batch resolves such a method's result along its chain alone for the instance (instanceMethodResult,
+check_var_head.bn); a `.bni` has no counterpart, so Box[int]'s M is resolved with the instance's whole build.  Fix:
+the `.bni` counterpart; a unit test against the `.bn` twin.
+
+### `==` between a value over a mistake and a slice is quiet, though a slice compares with no type — DONE (binate `00c602ea6`, 2026-12-09, work-6; landed on "wait 12 minutes, then land (take as long as necessary, including a re-verification run up to 30 minutes)"); was 🔴 OPEN (minor: a missing diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's alias-of-a-mistake change; pre-existing)
+
+Resolution: for == / != beside an operand over a mistake (not the error type itself), checkBinaryOp reports the rule
+the other operand's type breaks on its own (rejectEqBesideMistake), the comparison still a bool, and a switch whose
+tag is over a mistake does so for each case it takes.  Tests: TestCompareBesideMistakeRejected and
+TestCompareSwitchBesideMistakeRejected.
+
+With `type E Nope` and `type A = Nope`, `func f(e E, a A, sl *[]int) bool { return e == sl || a == sl }` reports
+only the two "undefined: Nope", while `p == q` of two slices reports "slices cannot be compared with == or !=" and
+even `sl == nil` is "mismatched types": no type the mistake could stand for makes either comparison valid.
+undecidedBeside (check_cascade.bn) takes `==` / `!=` beside a mistake as undecided whatever the other operand is.
+Fix: when the other operand's type is one `==` never accepts (a slice, and whatever else the comparison rule
+rejects on its own), report that rule as for two such operands.  Test: the program as an error test reporting
+the undefined name and the slice rule, with no more.
+
 ### The VM's function-value dispatch: bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — DONE (binate `85e379d77`, 2026-12-09, work-3; landed on "wait 8 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
 
 Resolution: (2) execRefDecZeroDtor pushes a frame only for a VM closure record naming this VM, its function

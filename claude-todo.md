@@ -121,18 +121,6 @@ conformance tests of `@[]T`, `*[]readonly T` and a named slice type's literal.
 Also: the "Open / known defects (composite literals)" note in docs spec/13-expressions.md says indexed array literals
 are silently miscompiled; `[5]int{1: 10, 3: 30}` gives `0 10 0 30 0` (main `186a44e56`), so that bullet is stale.
 
-### `bnc -g` succeeds when clang rejects its debug info: clang drops the module's debug info with a warning, and no test sees it — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN MAJOR (found 2026-12-07, work-7, review of the batch's inlined-location change; pre-existing)
-
-When the LLVM backend's `.ll` holds debug info the IR verifier rejects, clang prints the verifier's text and
-"warning: ignoring invalid debug info", strips the module's debug info, and exits 0, so bnc exits 0 and the program
-has none (`breakpoint set -f main.bn -l 12`: "no locations").  The review showed it end to end with a `clang` first in
-PATH that deleted every `inlinedAt` ("!dbg attachment points at wrong subprogram for function").  The conformance
-runners keep a compile's output only when no binary comes out (conformance/runners/builder-comp.sh), so a
-`BINATE_FLAGS="-g -O1"` conformance run passes with every module's debug info rejected: a wrong DILocation or
-DILocalVariable from codegen goes unseen by every test but an lldb e2e.  Fix to be worked out: make the rejection
-fail the compile (bnc reading clang's diagnostics, or a clang option that makes that warning an error -- check
-which clang versions CI has), with an e2e that feeds bnc's `-g` path invalid debug info and expects the failure.
-
 ### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
 
 With `.type f, %gnu_indirect_function`, `f: nop`, `g: nop` and `.uint32 f - .` in f's section, bnas and clang write the
@@ -818,17 +806,6 @@ tests of both forms.  (A non-generic alias, `type BA = Box[X]` with `var bw BA`,
 type alias BA" beside the cycle, likewise pre-existing.)  Probes (session scratch, not durable): m32/review9, q2l
 the interface form.
 
-### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
-
-With `type Box[U any, V any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U, V]) H(x int) [sizeof(V) - 100]int`
-declared in main, `var bw Box[X, int64]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))`, the
-first error is "array length is too large" at H's result length, with no "(in Box[X, int64].H, instantiated at
-…)"; the second, at the array in H's body, has it.  With Box imported as `q.Box` (and that fix) the first report is
-in q's `.bni`, and reads as an error of pkg/q's generic.  The head resolves the method's result for the instance
-(instanceMethodResult, check_var_head.bn, and the imported generic's counterpart from that fix) without naming the
-instance, as copyGenericMethod does (pushInstanceNaming, check_instance_naming.bn).  Fix: name the instance there
-too.  Tests: the forms above, the error naming `Box[X, int64].H`.
-
 ### A generic interface's instance whose argument's size reads a constant lacks a parent's method declared after that constant — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-6, a revert check of batch 2's parent-method change; pre-existing, the same on main at 50e43076d)
 
 With `interface I[T any] : J { N(p *T) }`, `var IV *I[X]`, `type X struct { b [K]uint8 }`, `const K = 16 +
@@ -839,16 +816,6 @@ With N's parameter `*([sizeof(T)]uint8)` the program is a cycle, reported as one
 check only that it is not "undefined".  Root cause unknown -- needs investigation (where I[X] gets its method set
 while K is resolved, and why J's methods are not in it when J comes later).  Test: the program above in a `.bn` and
 a `.bni`, K = 19.
-
-### A method missing from a generic interface's instance that extends another, read inside its build, is a cycle, not "undefined" — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, work-6, the review of the instance-member change)
-
-With `interface J { P() [3]int }`, `interface I[T any] : J { N(p *([sizeof(T)]uint8)) }`, `var iv *I[X]`, `type X
-struct { b [K]uint8 }` and `const K = 16 + len(iv.Z())`, where neither I nor J declares Z, the error is "cyclic
-type definition involving `I`" at Z; with I extending nothing it is "undefined: Z".  instanceGetsMember
-(check_member_read.bn) takes a generic interface that extends another to get any name, not following its parents
-(its declaration's Interfaces).  Fix: follow them -- a parent named in the batch or a `.bni`, through an
-instantiation, an imported one by its interface -- and take one it cannot read to have the name.  Test:
-TestMemberReadIfaceInstanceMember, with the case above.
 
 ### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — ⏸ BACK-BURNERED (2026-12-08, work-7 self-drive batch 3: the fix needs a design choice, below); was 🔴 OPEN (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
 
@@ -2631,15 +2598,6 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### interp: `Value.AsInt` / `AsInt64` read a whole word from a narrow Value -- past its `Bytes` and with no extension: an int8 result reads as junk — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (major: a silent wrong value and a read past a heap buffer; found 2026-12-08, work-6, review of the batch's narrow-argument change; pre-existing)
-
-A scalar Value's `Bytes` hold its type's size (unmarshalResults, interp/runfunc_typed.bn: 1 byte for an int8 result),
-but `AsInt` (interp/value.bn) reads a host word through `*int` from `&v.Bytes[0]`, and `AsInt64` eight bytes: for
-`func m() int8 { return -3 }`, `RunFuncTyped` then `r[0].AsInt()` reads the byte 0xfd and seven bytes past the buffer,
-never -3.  interp.bni documents both as reading "a scalar Value's payload".  Fix: read min(len(v.Bytes), word) bytes
-(eight for AsInt64) and extend them by v.Typ as marshalArgs extends an argument (sign for a signed integer type under
-its wrappers, zero otherwise); a unit test of an int8, an int16, a uint8 and a named int8 result read by both.
-
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
 Only a raw slice of raw interface values passed directly as an argument (a `...*any` / `...*I` pack or spread) has its
@@ -2993,7 +2951,7 @@ full design in [`plan-build-constraints.md`](plan-build-constraints.md), archive
 
 ## Standard library — pkg/stdx/fmt
 
-### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2: the `+` / space flags on `%v` of a number and `#` on a float); was 🟡 OPEN
+### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 OPEN
 
 Printf/Sprintf/Fprintf are complete for the common path — the verb-directed core,
 width/precision/flags, `#`/string-hex/`*`/`%q`, and custom `lang.Stringer`
@@ -3016,10 +2974,11 @@ nothing renders wrong today; tracked only so they aren't forgotten:
 Still deferred (small verb/flag gaps — all render as visible error verbs /
 documented divergences, never silently):
 
-- **`+`/space sign flags on `%v` of a number** — `% v` of 7 is `7`, Go ` 7`; apply
-  the sign in `emitDefault` (needs to detect a numeric arg + its sign).
-- **`#` on a FLOAT** — `%#g` keeps trailing zeros (`3.00000`), `%#.0f`/`%#.0e`
-  keep the decimal point (`3.`); currently `#` is ignored for floats.
+- **`+` on `%v` of a number** signs nothing (under `%v` it labels a struct's fields);
+  Go's `%+v` of 7 is `+7`.  Documented in fmt.bni.
+- **A flag or a width on an aggregate's elements** is not applied: Go's `% v` of a struct
+  holding `[]int{1, -2}` and 3 is `{[ 1 -2]  3}`, here `{[1 -2] 3}`, and a width pads the
+  whole aggregate, where Go pads each element.  Documented in fmt.bni.
 - **`%#q`** → Go uses raw-string backquotes (`` `hi` ``); Binate stays `"hi"`.
 - Some **malformed formats** differ from Go — a bare `%.` (precision, no verb)
   renders `%!(NOVERB)` where Go treats the `.` as a bad verb (`%!.(...)`).
@@ -3524,15 +3483,6 @@ nothing more; a call of F in the body of a function literal passed at the head s
 for it: decl.const.acyclic and decl.var.type-acyclic cover constants and variables; a new func.result.acyclic in
 §10.1, after func.sig.identity, would say a function's or method's result type may not depend on itself.
 
-### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
-
-In a `.bni`, `type T2 = [K]uint8`, `type Box[X any] struct { x X }`, `func (b Box[X]) M() [3]T2`, `var RV Box[int]`
-and `const K = 16 + len(RV.M())` is "invalid recursive type alias T2 (in Box[int], instantiated at ...)"; the `.bn`
-twin gives K = 19 (spec decl.var.type-acyclic: the head is M's one result, `[3]T2`, whose length needs no T2).  The
-batch resolves such a method's result along its chain alone for the instance (instanceMethodResult,
-check_var_head.bn); a `.bni` has no counterpart, so Box[int]'s M is resolved with the instance's whole build.  Fix:
-the `.bni` counterpart; a unit test against the `.bn` twin.
-
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
 `const K = len(f())` with `func f() A`, `type A N` and `type N struct { x [K]int }` is "cyclic type definition
@@ -3608,16 +3558,6 @@ length that takes some type parameters' layouts, have the head need only those t
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
 
-### `==` between a value over a mistake and a slice is quiet, though a slice compares with no type — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a missing diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's alias-of-a-mistake change; pre-existing)
-
-With `type E Nope` and `type A = Nope`, `func f(e E, a A, sl *[]int) bool { return e == sl || a == sl }` reports
-only the two "undefined: Nope", while `p == q` of two slices reports "slices cannot be compared with == or !=" and
-even `sl == nil` is "mismatched types": no type the mistake could stand for makes either comparison valid.
-undecidedBeside (check_cascade.bn) takes `==` / `!=` beside a mistake as undecided whatever the other operand is.
-Fix: when the other operand's type is one `==` never accepts (a slice, and whatever else the comparison rule
-rejects on its own), report that rule as for two such operands.  Test: the program as an error test reporting
-the undefined name and the slice rule, with no more.
-
 ### `unsafe_index` rejects a read-only array or slice that `c[i]` takes; the spec names only a named-distinct collection as not peeled — 🔴 NEEDS DECISION (found 2026-12-08, work-6, review of batch 2's over-a-mistake index change; pre-existing)
 
 `func g(x readonly [3]int) int { return unsafe_index(x, 1) }`, a value of `type RA = readonly [3]int`, and a
@@ -3640,17 +3580,6 @@ POISONED one beside one that is no constant gives NOT_CONST; a DEPENDENT operand
 it, and checkArrayLit reports a DEPENDENT key as no constant (see "Language feature: array-literal keys that depend on
 a type parameter").  Fix: in Step, a POISONED operand beside a DEPENDENT one gives POISONED in either order (the key
 has no value in any instance); a case of each order in TestStep and in check_cascade_test.bn.
-
-### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
-
-With `type E Nope` and `a E`, `arr[a]`, `s[a:2]` and `unsafe_index(s, a)` report "undefined: Nope" and then that the
-index must be an integer: check/check_expr_index.bn's index-operand guards (`!idxType.IsInteger() &&
-!isErrType(idxType)`, and the slice bounds' `lt` / `ht`) test the error type's kind alone.  The change named above adds
-overErrType (check_cascade.bn: the error type through named types, aliases and `readonly`) and asks it at every other
-use of such a value; it left this file to the claimed entry "An alias of the error type is not taken as the error
-type", which changes the collection's side of the index and slice checks (`a[0]`, `a[1:2]`).  Fix, once both have
-landed: overErrType at the index-operand guards and at `unsafe_index`'s collection guard (`isErrType(collType)`),
-with cases in check_cascade_test.bn's TestCheckTypeOverMistakeOneError.
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
@@ -3702,15 +3631,6 @@ Mechanism to work out: whether an instance's argument missed depends on the view
 in, and on misses deferred past collection (constraintMissDeferred), so the body check (checkFuncInstance,
 checkInstanceMethod) needs the miss as judged for its class -- a DeclMisses-like record per instance and view, or the
 constraint judged again there (checkInstantiationConstraints's resolution of a constraint copy under the arguments).
-
-### An alias of an undefined type still cascades in a constraint and in assignments — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, reviews' probes; still on binate main `f2053194c`; split from "An alias of the error type is not taken as the error type", now done)
-
-With `type A = Nope`, `func G[T A]()` adds "constraint must be `any` or an interface name" after "undefined: Nope",
-and with `type Q int` and `var a A`, `var q Q = a`, `var n int = a` and `var b A = n` each add "cannot assign" -- A
-could be Q or int itself (the batch's undecidedBeside, check_cascade.bn, decides it as it does a named type over a
-mistake).  An index or a slice of such an alias's value adds nothing since binate `7ebe6fea7`.  Related: "A named
-type over the error type still cascades".  Test: both programs as error tests, each reporting only the undefined
-name.
 
 ### A `len` nested in a headless operand reads its variable's named array type's length, while naming the variable reads none: the spec does not tell the two apart — 🔴 OPEN, DECIDED 2026-12-08 (user: "Inner len's needs count", option (a) below: a spec sentence, no code change); was 🔴 NEEDS DECISION (found 2026-12-03, temp-5, review of docs `6ba9919`; binate main `6580e372e`)
 
@@ -4009,16 +3929,6 @@ goes that renders it at no other column -- a property of the operand (a function
 rendering, or one the render cache already holds.
 
 ## bnlint rules, unused-entity checks & lint skips
-
-### bnlint: flag a capturing `*func` closure made in a loop and stored where it outlives the iteration — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (proposed 2026-09-30 by the spec review of the *func closure frame lifetime; decided: add later)
-
-A capturing `*func` closure site has one record per frame (`func.closure.allocation`):
-each evaluation re-captures into it, so every value the site produced sees the latest
-captures.  `for i := 0; i < 3; i++ { fs[i] = func() int { return i } }` gives three
-closures that all return 2.  Flag a capturing `*func` literal or method value inside a
-loop whose value is stored into a variable, element or field declared outside the loop
-body (or otherwise outlives the iteration), pointing at `@func` for independent
-closures.
 
 ### Raw-slice escape: decide whether a BROADER best-effort escape lint is wanted — 🟡 NEEDS DECISION
 The original framing ("demote the raw-slice escape TYPE ERROR to a linter rule")
