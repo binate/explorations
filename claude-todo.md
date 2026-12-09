@@ -106,13 +106,6 @@ conformance tests of `@[]T`, `*[]readonly T` and a named slice type's literal.
 Also: the "Open / known defects (composite literals)" note in docs spec/13-expressions.md says indexed array literals
 are silently miscompiled; `[5]int{1: 10, 3: 30}` gives `0 10 0 30 0` (main `186a44e56`), so that bullet is stale.
 
-### CI red on main: the arm32 Linux unit lane cannot compile pkg/binate/link's tests — `0xfffffff0` does not fit a 32-bit `int` — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3) (major: a red CI lane; found 2026-12-08, work-3, reading CI; caused by binate `490956899`, work-3's batch 2)
-
-The unit run's builder-comp_arm32_linux job (runs at binate `f2053194c` and `3e658db85`) fails pkg/binate/link with
-`libsearch_test.bn:284:35: cannot assign untyped int to int`: TestReadDynSymbolNamesSkipsNameOffPastFile writes
-st_name `0xfffffff0` with `writeLE(so, off, 0xfffffff0, 4)`, whose value parameter is an `int`, 32 bits on arm32.
-(The runs' other "failures" are cancellations.)  Fix: write -16, the same four bytes little-endian.
-
 ### `bnc -g` succeeds when clang rejects its debug info: clang drops the module's debug info with a warning, and no test sees it — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN MAJOR (found 2026-12-07, work-7, review of the batch's inlined-location change; pre-existing)
 
 When the LLVM backend's `.ll` holds debug info the IR verifier rejects, clang prints the verifier's text and
@@ -620,13 +613,6 @@ estimate was ~47), unit int-int's slowest of 12 52.4 of 60 (40-44 in the five ru
 slowest 24.9 of 30.  Both int-int lanes keep ~8 min of room.  Open: the fork-server plan's decision, which would
 remove the outer bni's load from each test; then close this entry.
 
-### check's TestDiagNameNestedLabelInRootScope assumes 8-byte pointers: the arm32 unit lanes are red — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (CI red on main; found 2026-12-08, work-3, reading CI's unit run at binate `a5ebaf9f7`)
-
-The test (pkg/binate/check/check_diag_name_test.bn, binate `f48df0cf2`) instantiates `inner[*T]`, whose `var b
-[4]uint8 = a` with `a` a `[sizeof(U)]uint8` is a mismatch only where a pointer is 8 bytes; on arm32 (4-byte pointers)
-the program is valid, and the test fails "expected an error, got none" in the builder-comp_arm32_linux and
-builder-comp_arm32_baremetal unit lanes.  Fix: a length no pointer size gives (3).
-
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
 - **pkg/binate/format's tests: confirm the lanes no longer time out on the package** -- 🟡 IN PROGRESS (claimed
@@ -986,18 +972,6 @@ failure is stdlib/debug/001_callers (see "stdlib/debug/001_callers prints "short
 decision before a lane can go green (xfail markers are per mode, not per -O level).  Adding the lane is the user's
 call (CI wiring).
 
-### The conformance runner has no compile-size / compile-memory guard — one pathological test can exhaust the machine — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (split out of the 1301 whole-array-load entry, 2026-09-28, work-1; user: "yes, keep the 1301 suggestion as its own todo")
-
-Conformance 1301 used to make clang -cc1 pass 4.5 GB RSS, and an unwatched `builder-comp-comp` run on
-2026-09-28 drove the machine into memory-pressure jetsam, while the test itself "passed" — nothing flagged
-the blow-up.  1301 is fixed (binate `e0287aa7b`), but any future test (or compiler regression) with the
-same shape would do it again: the per-leaf aggregate lowering entry below is one live source.  Proposal:
-make the runner fail a test whose compile (bnc and its clang/linker children) exceeds a memory or time
-budget, instead of letting it take the machine down.  macOS has no working `ulimit -v`, so this needs a
-watcher on the process tree's RSS (the ad hoc local one sampled `ps` every 2 s and killed any descendant
-over 4 GB) or a per-test timeout plus a post-hoc peak-RSS check (`/usr/bin/time -l` reports the max over
-waited-for children).  Wiring it into CI is a separate decision.
-
 ### A managed operand borrowed during evaluation can be freed by a later operand's side effect — spec it as undefined behavior; consider a bnlint check — 🔴 OPEN (found 2026-09-29, work-1, review of the evaluation-order change; pre-existing)
 
 IR-gen reads a managed value from a variable as a BORROW (no RefInc) while it evaluates later operands; if a
@@ -1354,23 +1328,6 @@ address, after layout for those that do (`l2 - l1`).
 - clang takes `bl foo@GOT` (ELF and Mach-O) as a plain call to foo, dropping the specifier; bnas rejects it
   ("unsupported symbol specifier").  Recommended: keep rejecting.
 
-### asm ELF: an instruction in a data section aligns the section to 4, where clang leaves it 1 — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN, DECIDED 2026-11-02: keep bnas's alignment, unclaimed (found 2026-10-26, work-2, comparing arm32 objects with clang's for the `.ARM.attributes` work; its part (b), arm32 `bl` to a local label, DONE binate `e7ea2d33a`, see the done log)
-
-An instruction in a data section (`.section data` / `.uint8 1` / `bx lr`; on AArch64 `ret`) gives the section
-alignment 4 in bnas, 1 in clang (arm32 and AArch64; x86-64 matches).  The assemble tests compare those objects by
-their symbols only.
-
-Probed 2026-11-02 (temp-5): every arm32 and AArch64 instruction raises its section's alignment to 4 (MinAlign in
-each emit32), as GNU as does (binate-ci's arm-linux-gnueabihf-as and aarch64-linux-gnu-as give the data section 4);
-clang leaves it 1, and on arm32 also leaves an executable section other than `.text` (`.section mycode,"ax"`
-holding `bx lr`) at 1, where AArch64 clang gives that one 4.  Neither clang nor GNU as pads (after `.uint8 1` the
-instruction is at offset 1), and MinAlign adds no padding either.
-
-**Decided 2026-11-02** (user: "(a)"): keep bnas's rule, GNU as's -- a section holding an arm32 or AArch64
-instruction is aligned to at least 4 -- as a deliberate difference from clang, whose alignment 1 lets the linker
-place code at an address that is not a multiple of 4.  **Fix:** make the assemble tests' cases full-layout goldens
-of bnas's layout, each noting the difference from clang.
-
 ### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; DECIDED 2026-12-08, user: "4. (a).", match clang by object format); was 🔴 OPEN, NEEDS DECISION (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
 
 `nop; nop` assembles to two `nop`s with clang -target aarch64-linux-gnu and to one with arm64-apple-macos (the rest of
@@ -1468,21 +1425,6 @@ Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference ac
 drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
 lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
 
-### A raw interface box of a name-less pointee carries no owning slot-0 dtor — blocks `unsafe_cast` `*I -> @I` — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (filed 2026-10-17, work-3, split out of the entry below)
-
-A box's `(T, any)` / `(T, I)` vtable row has slot 0 = the owning dtor, which a MANAGED interface value calls
-when it drops its data.  For a RAW box of a name-less pointee (isBoxableNamelessType: a pointer to a slice,
-array, function value, pointer or interface value) irgen/gen_iface.bn leaves slot 0 null — "a RAW iface
-BORROWS, so its any-block slot-0 dtor is never called".  That is correct today, but it is what makes the
-decided `unsafe_cast` raw -> managed interface conversion (entry below) unsound: asserting such a raw value
-managed yields a managed value whose drop frees the cell without destroying the pointee (e.g. the elements
-of a `@[2]@Node`) — a leak, reproduced on LLVM and native when the conversion was implemented.  The dynamic
-type is not known statically, so the checker cannot exclude it.  Fix: give every box row its owning slot-0
-dtor, raw-only boxes included (queue the dtor body whenever a row is created), then implement the entry
-below.  Also check whether gen_iface.bn's "boxing a managed pointer to an anonymous managed struct into `@any`
-is not yet supported" panic is still reachable (a direct `var a @any = p` of a `@struct { q @Inner }` compiles
-and runs).
-
 ### `cast` rejects a raw interface value of a named type to `*any`, which assignment accepts — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
 
 With `type NA *A` (A an interface) and `na NA`, `var x *any = na` compiles -- the value borrow boxes `&na`, its
@@ -1493,49 +1435,6 @@ itself A.  castSafeSetAllows' rule (1) (AssignableTo) does not take the value bo
 named-interface message, whose advice (convert through the underlying type) would box the value na holds, not
 na.  Fix: cast's set takes every conversion assignment makes, the value borrow into a raw interface value
 included.  Test: conformance spec/08-conversions/034 (xfail.all).
-
-### `cast` widening an interface value to or from a named type says "recover a narrower interface" — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-3, scoping the `unsafe_cast` raw-to-managed entry)
-
-With `interface B : A`, `type NB *B`, `type NA *A` and `type MA @A`: `cast(*A, nb)`, `cast(NA, rb)` and `cast(MA,
-mb)` are rejected -- an interface value of a named type is no unnamed composite, so it crosses only to and from its
-underlying (spec `type.named.assignability`), and `cast(*A, cast(*B, nb))` is the way -- but the message is "cast
-cannot recover a narrower interface from an interface value; use a type assertion `x.(J)`", the wrong direction and
-the wrong remedy (check/check_cast_safe.bn, the interface-value operand branch).  Fix: where the wrappers' underlying
-types convert, say that cast widens no interface value to or from a named type and to convert through the underlying
-type; a conformance error test of both directions.
-
-### Should `unsafe_cast` convert a RAW interface value to a MANAGED one (`*I -> @I`, `*I -> @J`)? — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN, DECIDED 2026-10-03, BACK-BURNERED (raised 2026-10-03, work-3, review of the unsafe_cast interface-widening change)
-
-§8.7 lists `*T -> @T` (raw pointer -> managed pointer, asserting a management header at the pointee's
-`-2W`) among unsafe_cast's additions, but says nothing about interface values.  The checker today:
-`unsafe_cast(@T, r)` with `r *I` (raw interface value -> managed CONCRETE pointer) is ACCEPTED — the
-narrowing branch puts no kind constraint on it — while `unsafe_cast(@I, r)` / `unsafe_cast(@J, r)` (raw
-interface value -> managed interface value) is REJECTED, with the interface-to-interface message (which
-advises a type assertion, and `x.(@J)` on a `*I` is itself forbidden by §11.12 `iface.assert.kind`).
-Options: (a) allow raw -> managed between interface values as the interface analogue of `*T -> @T` (the
-data word asserted to carry a header; a same-interface or widening vtable), lowering through the upcast;
-(b) reject it, and also reject `*I -> @T` for consistency, with a message that names the problem;
-(c) leave as is.  Recommendation: (a) — §8.7's `*T -> @T` already sanctions the assertion, and (b) would
-take away an accepted conversion.  Whichever: the diagnostic for a rejected raw -> managed interface
-conversion should say that, not "recover a narrower interface".
-Decision (user, 2026-10-03: "3, 5, 8, 9: go with your recs (though for 9 probably bnlint should complain about it)"): option (a) — allow it, as the interface analogue of `*T -> @T` (the data word asserted to carry a management header; a same-interface or widening vtable), lowered through the upcast; `genIfaceUpcast`'s raw -> managed panic and the checker's "does not convert a raw interface value to a managed one" message (with its TODO) go.  Spec §8.7 bullet plus tests (identity and widening, refcount-neutral).
-Back-burnered 2026-10-03 (work-3, self-drive): an implementation (checker branch, genIfaceUpcast taking
-"may assert managed", conformance spec/08-conversions 028) was written and reviewed, then withdrawn — not
-landed — because the assertion is unsound until a prerequisite exists.  (1) PREREQUISITE (its own entry
-above, "A raw interface box of a name-less pointee carries no owning slot-0 dtor") — a raw box's
-`(T, any)` / `(T, I)` vtable row leaves slot 0 (the owning dtor) null for a NAME-LESS pointee ("a raw iface
-borrows, slot 0 is never called", gen_iface.bn), and for an anonymous managed struct / managed func-value
-pointee no owning dtor is wired at all (a managed `@any` of one is an IR-gen panic, "FU4 Part B").  So
-`unsafe_cast(@any, r)` of a raw box of `@struct{ p @Inner }` produced a managed value whose drop freed the
-cell without releasing `p` — a leak, reproduced (refcount +1 on LLVM and native).  The dynamic type is not
-known statically, so the checker cannot exclude it: every box row must carry its owning slot-0 dtor (queue
-the body even for raw-only boxes; wire anonymous structs — `RegisterModulePendingDtor` /
-`boxSlot0DtorName` skip TYP_STRUCT with no name — and managed func values).  (2) The review also found a
-NAMED raw interface source (`type NB *B`; `unsafe_cast(@A, nb)`) accepted and miscompiled: the checker built
-the managed form from the peeled source (cast rejects a named source's widening), and
-`irbuild.EmitIfaceUpcast` reads `.Elem` without peeling, so the slot offset stayed 0 (LLVM / native crash;
-the VM peels and is right) — the checker must reject a named source unless the interfaces are identical, and
-EmitIfaceUpcast must peel (its own entry, "`irbuild.EmitIfaceUpcast` reads the interface off `.Elem`…").
 
 ### An expose "diamond" (`expose "P"` plus `expose "Q"` where Q itself exposes P) is an "exposed by both" error — 🔴 NEEDS DECISION (raised 2026-10-03, work-3, review of binate `bcf90223e`; code reading)
 
@@ -2725,23 +2624,6 @@ but `AsInt` (interp/value.bn) reads a host word through `*int` from `&v.Bytes[0]
 never -3.  interp.bni documents both as reading "a scalar Value's payload".  Fix: read min(len(v.Bytes), word) bytes
 (eight for AsInt64) and extend them by v.Typ as marshalArgs extends an argument (sign for a signed integer type under
 its wrappers, zero otherwise); a unit test of an int8, an int16, a uint8 and a named int8 result read by both.
-
-### The VM's function-value dispatch: bytecode calls a destructor handle through call_packed, and a release runs another VM's destructor here — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN 🟢 LOW (latent; found 2026-12-07, work-7, review of the call_packed spec text; from reading, not run)
-
-(1) Bytecode `_call_dtor` / `_call_free_fn` lower to OP_CALL_HANDLE, run as BC_CALL_FUNC_VALUE
-(pkg/binate/vm/lower_call.bn), which calls the handle's slot 2, call_packed.  The LLVM backend's
-closure-environment destructor triple puts its slot-1 shim in slot 2 too (codegen/emit_funcvals.bn: "its slot 2
-is never dispatched via call_packed"), so such a call would hand `(data, args, nSlots, retbuf)` to a function
-taking `(data, object)`.  Only the runtime's RefDec calls `_call_dtor`; whether it ever runs as bytecode, which
-would make this reachable, is not checked.  Fix: give the destructor triple a packed twin, or show that no
-bytecode calls one and say so where the triple is emitted.
-(2) Bytecode's release of an object whose count reaches zero (execRefDecZeroDtor, pkg/binate/vm/vm_exec_refdec.bn)
-runs a destructor handle whose data word's record has the VM closure kind tag as a call in this VM, by the
-record's function index, without checking that the record's VM word names this VM (`rec[1] == vm`), as the
-function-value fast path (vm_funcvalue_fastpath.bn) and call_iface_host.bn do: another VM's destructor handle
-would run the wrong function.  Whether one can reach it (e.g. an interface value whose vtable another VM built,
-released by bytecode here) is not checked.  Fix: check the VM word, and call another VM's handle through its
-`vtable.call`.
 
 ### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
@@ -4238,17 +4120,6 @@ either way the spec says which.
 - Missing-return check (test 245) uses Go-style termination analysis simplified: RETURN terminates; `panic(...)` terminates; BLOCK terminates if last stmt does; IF terminates if both branches do; FOR with no condition and no `break` in body terminates; SWITCH with default and all cases terminating (no break) terminates.
 - **Labeled break**: Binate currently has no labels. If/when we add them, termination analysis needs to track labels — a `break L` inside a nested for doesn't break the inner for (contrary to the current "any break disqualifies enclosing for/switch" rule). Revisit when labels are on the table.
 
-### Conformance harness: a test gets ONE search root — `pkg.resolve`'s multi-root facets are untestable — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🟢 OPEN (from the Ch.16 review, 2026-06-19; rest of that entry landed 2026-09-27)
-
-The runner prepends a single test root (`binate-paths.sh --prepend <test dir>`), so two `pkg.resolve`
-facets cannot be exercised: the `.bni` and the impl directory resolved on INDEPENDENT search paths
-(a `.bni` under one root, its impl dir under another — `spec/16-packages/012`), and
-`pkg.resolve.public`'s public-vs-local packages living under DIFFERENT roots (`013`).  Both tests now
-say so in their comments.  Closing it needs a harness extension — e.g. an optional second root
-directory inside a multi-file test (`NNN_name/root2/`) that every runner prepends as well — then a
-test per facet.  (Annex C, where the spec plan says untested rules are to be listed, is still an
-unauthored stub.)
-
 ### Observable optimizations and UB policy — broader question
 - Surfaced while planning const: allowing the compiler to allocate
   a shared static global for all-const composite literals is an
@@ -4610,16 +4481,14 @@ one, so decide whether monotonic gets its own type or `Now()` is wall-only.
 standard-library example series in binate/examples — the planned `time` example
 can only do arithmetic over constructed Points and file mtimes.
 
-### `os` errors carry only the op, not the failing path (P3) — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3)
-`pkg/std/os` `failErrno(op)` renders e.g. `"open: not found"`, but
-plan-std-error-hierarchy.md §7 specifies context `(path, op)` —
-`"open /etc/foo: not found"`. The path is available in `OpenFile`'s `name`
-param (Create/Open delegate to it); `read`/`write`/`seek` operate on an fd and
-have no path, so op-only is correct there. Add the failing path to the open
-family's error context (e.g. a path-aware wrapper, or `failErrno(op, path)`).
-Deferred 2026-06-11 (user: op-only acceptable for now) — low impact (message
-richness, not classification). Tests: extend the `TestOpen*Classified` cases
-to assert the path appears in the rendered message.
+### examples: `files` and `errors` pin os's old error text (`open: not found`) — 🔴 OPEN (minor: an expected output to update at the examples' next bnc bump; found 2026-12-09, work-3, landing self-drive batch 3)
+
+pkg/std/os errors name the failing path since binate `7e74302de` (`open /tmp/x: not found`).  The examples repo
+builds with its pinned bnc (BUILDER_VERSION bnc-0.0.17), whose stdlib predates it, so nothing fails today; at the
+first bump past it, files/tests/expected.txt (`message [open: not found]`) and errors/tests/expected.txt (`reading
+/definitely/not/here.conf: open: not found`, and the chain's `[open: not found]`) change.  The errors example wraps
+the error with its own `reading <path>`, so it will print the path twice: update the expected outputs, and have the
+example wrap with something the error does not already say.
 
 ## Package management & search paths
 
