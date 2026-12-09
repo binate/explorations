@@ -253,8 +253,8 @@ Tests: TestLenChainInstanceArgRecursiveAlias (panics without the fix), conforman
 collection-time error rather than V's type cycle; spec/09 229_err_len_head_instance_arg_reads_var pins the cycle
 and is expected to fail, under the open entry "A type whose array length reads a variable deferred while types are
 collected is left in error, nothing reported".  An operand's own errors (`undefined: zzz`) go unreported when its
-head reaches the error type through a named type, as main does for a head that is the error type itself; whether to
-check such operands in full is put to the user (2026-12-08).
+head reaches the error type through a named type, as main does for a head that is the error type itself; kept so
+(2026-12-08, user: "Keep as is (Recommended)": one error per root cause).
 
 ### bnfmt's type-parameter fill leaves a list past the cap around comments, an empty `()`, an alias that cannot break, and receivers — DONE (binate `c4fa55e40`, 2026-12-08, temp-4; landed on "wait 4 minutes, then land. (A) seems fine, btw"); was 🟡 IN PROGRESS (claimed 2026-12-07, temp-4, self-drive batch of the LOW bnfmt entries); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-4, review of the type-parameter fill; each as wide as before the fill)
 
