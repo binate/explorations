@@ -614,16 +614,6 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A member read of an imported generic's instance in progress is a cycle, where a local generic's waits — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, review of the batch's "a member an instance in progress will not get is undefined" change; pre-existing)
-
-With lib's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) h(x int) [3]int`, a
-main of `var bw lib.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.h(0))` is "cyclic type
-definition involving `Box`" at the `len`; with Box and h declared in main itself the read waits for Box[X]'s build and
-the program prints 19.  h is public, so it is not the private-method case of the curPkgPath entries above (a method
-private to another package's `.bn`); whether the cause is theirs (the foreign build's `curPkgPath`) is not traced.
-Fix: to trace -- where the read of an imported instance's method gives up rather than waiting -- with a conformance
-test of both forms.
-
 ### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` -- declared in main,
@@ -3758,16 +3748,6 @@ goes that renders it at no other column -- a property of the operand (a function
 rendering, or one the render cache already holds.
 
 ## bnlint rules, unused-entity checks & lint skips
-
-### bnlint: flag a pointer-receiver method value on a composite literal (`S{…}.PGet`) — 🔴 OPEN (proposed 2026-09-30 by the review of the method-value fixes; decided: add later)
-
-A pointer-receiver method value on an addressable composite literal captures the
-literal's ADDRESS (`func.method-value.capture`: `*T` captures `&x`), and the
-literal is a statement temporary (§18.4 `mem.temporary`), so the method value
-reads freed fields once the statement ends — user error by the spec, but
-inconsistent with `mk().PGet`, which captures a call result by value.  Likewise
-`var p *S = &S{m: mkLeaf(1000)}`.  Flag a method value or `&` of a composite
-literal whose result outlives its statement.
 
 ### bnlint: flag a capturing `*func` closure made in a loop and stored where it outlives the iteration — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (proposed 2026-09-30 by the spec review of the *func closure frame lifetime; decided: add later)
 

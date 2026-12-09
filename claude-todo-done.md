@@ -1,3 +1,35 @@
+### A member read of an imported generic's instance in progress is a cycle, where a local generic's waits — DONE (fixed by binate `dea234ee0`, temp-5; found no longer reproducing 2026-12-08, work-6, self-drive batch 2); was 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, review of the batch's "a member an instance in progress will not get is undefined" change; pre-existing)
+
+Resolution: with a bnc built from binate main `50e43076d`, both forms below (Box and h in lib's `.bni`, and in main)
+compile and print 19.  binate `dea234ee0` ("check: an imported generic's instance method read inside its build")
+made the read wait for the imported instance's build; its conformance test (an imported `q.Box[X1]` read as
+`const K1 = 16 + len(B1.H(0))`, with the local form beside it) is this program.
+
+With lib's `.bni` declaring `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) h(x int) [3]int`, a
+main of `var bw lib.Box[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.h(0))` is "cyclic type
+definition involving `Box`" at the `len`; with Box and h declared in main itself the read waits for Box[X]'s build and
+the program prints 19.  h is public, so it is not the private-method case of the curPkgPath entries above (a method
+private to another package's `.bn`); whether the cause is theirs (the foreign build's `curPkgPath`) is not traced.
+Fix: to trace -- where the read of an imported instance's method gives up rather than waiting -- with a conformance
+test of both forms.
+
+### bnlint: flag a pointer-receiver method value on a composite literal (`S{…}.PGet`) — SUPERSEDED (2026-12-08, work-6: the checker rejects the escape, expr.composite.addr-store); was 🔴 OPEN (proposed 2026-09-30 by the review of the method-value fixes; decided: add later)
+
+Resolution: the language now settles both halves, so no lint is left to add.  A composite literal's address stored
+past its statement -- an assignment, a field or element store, a `return`, a package-level `var` initializer -- is
+a compile error (spec expr.composite.addr-store): `g = S{v: 2}.PGet` and `return S{v: 1}.PGet` are "cannot store
+the address of a composite literal: it is released at the end of the statement" (probed 2026-12-08 with a bnc built
+from binate main `50e43076d`).  In a local `var` / `:=` initializer the literal lives as long as the binding (spec
+expr.composite.lifetime), so `var h *func() int = S{v: 3}.PGet` and `var p *S = &S{...}` are valid.
+
+A pointer-receiver method value on an addressable composite literal captures the
+literal's ADDRESS (`func.method-value.capture`: `*T` captures `&x`), and the
+literal is a statement temporary (§18.4 `mem.temporary`), so the method value
+reads freed fields once the statement ends — user error by the spec, but
+inconsistent with `mk().PGet`, which captures a call result by value.  Likewise
+`var p *S = &S{m: mkLeaf(1000)}`.  Flag a method value or `&` of a composite
+literal whose result outlives its statement.
+
 ### Spec: method values of interface values and of type parameters, and a constraint call through a pointer to a type parameter, are not in docs — DONE (docs `60fa706`, `17dfcc4`, 2026-12-08, work-6; pushed on "yes, go ahead and push the docs update"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-6; the wording awaits the user's approval); the code landed 2026-12-08 (binate `2f9750109`, `708bf028b`, `1072068b1`)
 
 Resolution: docs `60fa706` (§10.11 func.method-value, func.method-value.receiver, func.method-value.capture) and
