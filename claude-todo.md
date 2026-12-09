@@ -2863,7 +2863,7 @@ full design in [`plan-build-constraints.md`](plan-build-constraints.md), archive
 
 ## Standard library — pkg/stdx/fmt
 
-### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 OPEN
+### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2: the `+` / space flags on `%v` of a number and `#` on a float); was 🟡 OPEN
 
 Printf/Sprintf/Fprintf are complete for the common path — the verb-directed core,
 width/precision/flags, `#`/string-hex/`*`/`%q`, and custom `lang.Stringer`
