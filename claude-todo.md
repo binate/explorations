@@ -607,6 +607,20 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
+### A local grouped `const` block's `iota` is read as the package's `iota`: a false constant or initialization cycle — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; found 2026-12-08, the review of the groupIota change)
+
+A grouped `const` block written in a function literal binds `iota` as each spec's index (decl.const.iota), but the
+two collectors of what a function literal's body reads take its `iota` as a read of the package's: declConstDeps
+(check_const_deps.bn), for a constant's dependencies, and collectVarDepsDecl (check_var_resolve_iife.bn), for a
+package variable's initialization order.  So `const iota = K` with `const K = len(h(func() int { const ( X = iota );
+return X }).arr)` (h returning a struct with a `[3]int` field) is "constant definition cycle involving `iota`" (K
+is 3), the same through a generic's result length (`func G[_ any]() [len(h(func() int { ... }).arr)]int`, `const A
+= len(G[int8]())`), and `var iota int = V + 1` with `var V int = func() int { const ( X = iota + 7 ); return X }()`
+is "variable initialization cycle involving `iota`" (V is 7).  Since groupIota keeps an `iota` a generic's result
+length reads, the generic's form also rejects a grouped spec (`const ( A = len(G[int8]()); B )`), which compiled
+before.  Fix: bind `iota` in the dependency scope while each member of a local const group is collected.  Tests:
+unit tests of both collectors, and a conformance test of the three forms.
+
 ### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` -- declared in main,
