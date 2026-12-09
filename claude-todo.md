@@ -3400,6 +3400,12 @@ So is a method named in its own result type through a variable: `func (r R) M() 
 "undefined: M", in a `.bn` and in a `.bni` alike (found 2026-12-07, temp-5, a review of the `.bni` method-head walk;
 the same on main).
 
+The generic form, read from the type's own field (found 2026-12-08, work-6, a review of batch 2's head naming; the
+same on main at 50e43076d, where bnc-0.0.17 reports only the cycle): `type Box[X any] struct { x X; y
+[len(B.A())]uint8 }`, `func (b Box[X]) A() [len(B.A())]X` and `var B Box[int8]` report both "undefined: A" and
+"cyclic type definition involving `Box` (in Box[int8], instantiated at ...)" at A's head.  The fix above should
+leave one error; its unit test takes this form too.
+
 Back-burnered 2026-12-07 (work-6, self-drive batch): the functions a fix changes (definingFuncResult,
 definingInstanceResult and instanceMethodResult in check_var_head.bn, the callers of enterResultAlone) are being
 reworked by temp-5's in-progress len head chain work, which also adds a `.bni` path (bniChainResult) that gives
