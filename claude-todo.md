@@ -3049,13 +3049,6 @@ decl.const.acyclic).  A non-generic interface's head method is found by its decl
 instance has all its methods resolved when it is formed, so N's result reads Box[int], whose length reads K.  Fix:
 resolve the head method's result alone for an instance too; a unit test of the form, in both declaration orders.
 
-### A const group's first spec with no expression (`const ( A; B )`) is unspecified — 🟡 IN PROGRESS (claimed 2026-12-08, work-1), DECIDED 2026-12-08 (user chose "Reject it (Recommended)": a const group's first spec with no expression is an error, as a non-grouped const with no expression is); was 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; split from the declared-type entry when it landed)
-
-The checker takes it as `iota` itself (checkConstDeclAtIota; defineBniConst for a `.bni`): `const ( A; B )` prints 0
-and 1.  Section 9.1 says a bare member repeats the previous spec's type and expression, and a first spec has none to
-repeat.  Decide: specify it as implemented (`iota`), or reject it like a non-grouped const with no expression; then
-say so in decl.const.iota, with a conformance test.
-
 ### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
 
 `const ( A W[[2 - iota]int8] = 1; B; C; D )` reports "array length must be non-negative" at A's type (its `2 - iota`),
@@ -3395,6 +3388,22 @@ use of such a value; it left this file to the claimed entry "An alias of the err
 type", which changes the collection's side of the index and slice checks (`a[0]`, `a[1:2]`).  Fix, once both have
 landed: overErrType at the index-operand guards and at `unsafe_index`'s collection guard (`isErrType(collType)`),
 with cases in check_cascade_test.bn's TestCheckTypeOverMistakeOneError.
+
+### A lone `const X` with no expression cascades: `undefined: X` at each use — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-08, work-1, review of the first-spec-with-no-expression change; pre-existing: the same output from a compiler without that change)
+
+A `const X` with no expression, outside a group, is reported, but X is never defined, so each use reports too: `const
+X; var a [X]int; var b int = X` and `var c bool = X` in a function give "const `X` must have a value" and `undefined:
+X` at all three uses.  checkConstDeclAtIota reports it and returns without defining X, and registerConstPlaceholders
+registers no placeholder for a value-less single const, so a use checked before X is finds nothing either.  A group
+member with nothing to repeat is defined with no value and the error type (checkConstDeclAtIota, defineBniValueless),
+and its uses are quiet.  Fix: define a lone value-less const the same way, early enough for a use before it (its
+placeholder); a unit test of uses before and after it, at package level and in a function body.
+
+### An array length reading a constant whose initializer failed adds "array length must be a constant integer" — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-08, work-1, review of the first-spec-with-no-expression change; pre-existing: the same output from a compiler without that change)
+
+`const K = nope; var a [K]int` gives "undefined: nope" and then "array length must be a constant integer" at the
+length, which reads K: the length check reports a constant whose initializer already failed.  Fix: an array length
+reading such a constant reports nothing more; a unit test.
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 

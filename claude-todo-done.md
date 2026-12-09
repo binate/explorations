@@ -1,3 +1,19 @@
+### A const group's first spec with no expression (`const ( A; B )`) is unspecified — DONE (binate `186a44e56`, docs `3956d5e`, 2026-12-08, work-1; landed on "yes, go ahead; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1), DECIDED 2026-12-08 (user chose "Reject it (Recommended)": a const group's first spec with no expression is an error, as a non-grouped const with no expression is); was 🔴 NEEDS DECISION (found 2026-12-07, work-1, review of the iota-hiding change; split from the declared-type entry when it landed)
+
+The checker takes it as `iota` itself (checkConstDeclAtIota; defineBniConst for a `.bni`): `const ( A; B )` prints 0
+and 1.  Section 9.1 says a bare member repeats the previous spec's type and expression, and a first spec has none to
+repeat.  Decide: specify it as implemented (`iota`), or reject it like a non-grouped const with no expression; then
+say so in decl.const.iota, with a conformance test.
+
+Landed: binate `186a44e56` ("check: a const group's first spec with no expression is an error") and docs `3956d5e`
+(decl.const.iota).  A group's first spec with no expression is "const `A` must have a value", at package level, in a
+function body, in a .bni and at the prompt; the bare members after it have no value and the error type, so neither
+they nor their uses report anything more (checkConstDeclAtIota; defineBniGroupMember, defineBniValueless).  An
+importer also reports a lone value-less .bni const, and IR-gen's iota fallback for a nil initializer is an internal
+error.  Tests: TestCheckRejectGroupFirstSpecNoValue, TestCheckRejectBniConstNoValue,
+TestReplRejectGroupFirstSpecNoValue, conformance 244_err_const_group_first_spec_no_value and
+245_err_const_group_first_spec_no_value_bni.
+
 ### bnas lists an `ltmp0` symbol for `.` in x86-64 Mach-O data and relocates `.uint32 .` against it, where clang relocates against the section — CLOSED (2026-12-08, user: "5. go ahead and close.": bnas keeps its anchors; was NEEDS DECISION) (minor: a symbol table differing from clang's; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
 
 On x86-64 Mach-O, `nop` / `.uint32 .` lists a local `ltmp0` at the section's start and an extern
