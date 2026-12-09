@@ -1218,6 +1218,19 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
+### bnas arm32: a relocation operator on an assembler constant is rejected — 🔴 OPEN (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
+
+`.global a` / `a = 0x1234` (or `.set a, 0x1234`) then `.uint32 a(SBREL)` fails in bnas with
+"unexpected token after the directive's operands": a constant's use is its value, so the operator
+follows a number.  `(TARGET1)`, `(TARGET2)`, `(GOT)` and `(GOTOFF)` fail the same way.  clang 21
+writes each operator it was probed with -- SBREL, TARGET1, GOT, TARGET2 -- as a relocation against
+the constant's absolute symbol (`R_ARM_SBREL32 asym`, `R_ARM_TARGET1 asym`, `R_ARM_GOT_BREL asym`,
+`R_ARM_TARGET2 asym`), and lists a local constant so named as an ABS local (`.set lsym, 0x88` then
+`.word lsym(SBREL)`).  Fix: as clang, an operator on a constant names its absolute symbol
+(asm.Symbol.Abs) in a relocation, listing a local one; check the other arches' operators on a
+constant (x86-64 `@GOTPCREL`, AArch64 `:got:`) against clang the same way.  Until then bnld's tests
+of an SBREL32 to an absolute symbol build their object through the assembler API.
+
 ### bnas takes some AArch64 forms clang rejects: ELF relocation operators and `@PLT` on Mach-O, and `bl foo@GOT` the other way — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, a review of the memory-offset change; re-probed 2026-12-07, work-7, which found the label-difference parts decided; pre-existing)
 
 - Decided already, no change: a label difference fixed at assembly where clang reads only a constant
