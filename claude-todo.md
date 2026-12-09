@@ -243,7 +243,7 @@ AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to 
 lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
 type arguments out in its label" is time exponential in one alias's depth, a different shape.
 
-### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Keep current naming (Recommended)": a cycle through a variable's chain is named as the base names it, the pinned tests unchanged; the next attempt tries the candidate design at the end of the second attempt's note); was ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
+### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the third attempt below keeps main's naming only for a cycle at the chain's first read, and crashes off the by-name walk; how to keep the naming needs a decision); was 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Keep current naming (Recommended)": a cycle through a variable's chain is named as the base names it, the pinned tests unchanged; the next attempt tries the candidate design at the end of the second attempt's note); was ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
 `type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
@@ -304,19 +304,50 @@ chain only when none of the chain's own reads is being resolved (a constant reso
 followed or collected, a variable being typed), and otherwise take the ordinary read, whose placeholder names the
 cycle as the base does.
 
+Third attempt (2026-12-08, temp-5; not landed, on `archive/20261208-len-var-chain-gate`): the second attempt's chain
+with that candidate gate (varChainBlocked): V's chain is not read, its read the ordinary one, while an instance is
+being built, while a generic's head chain is followed, or when one of the chain's first-level reads names a
+declaration being resolved; a variable typed by a function literal has no chain.  The forms above compile in the
+entry's orders (K = 19 in the order given; with `var V A` before `type A` it is a separate path, filed as "`len` of a
+variable typed before its named type is collected"), two conformance tests for them pass (on the archive), and the
+check tests pass.  A review found it not ready:
+- Crashes: off the by-name walk (a `.bni` type's length, an interface method's or a generic function's signature, a
+  generic method, a generic alias's instance) lenVarHead recurses once per link -- `var V<i> [len(V<i+1>)]int8`
+  segfaults at 1500-3000 links where main takes 20000 -- and the `.bni` constant step, which now skips a variable
+  whose chain is not pushed instead of defining it, crashes a constant chain inside an instance build at 3000 links.
+- Time quadratic in the chain's length: finishVarChain's restoreBinding (Scope.Undefine scans the package scope for
+  each variable: 60000 links take 24.7 s against main's 2.4 s), and likely the `.bni` VarsDefining list.
+- Naming: the gate asks only the chain's first-level reads, so a declaration being resolved one read further down
+  gets V's cycle: `type J = [len(V)]int8; type K2 = J; var V K2` (main "invalid recursive type alias J"), `type A
+  [len(V)]int8; type B A; var V B` (main A's), `type GA[T any] = [len(V)]T; var V GA[int]` (main V's, the attempt
+  GA's alias), the `.bni` `const K = len(V); var V [K]int` (main K's); and `type J = [len(V)]int8; type L = @[]J;
+  var V L` adds an "array length must be a constant integer" to main's one error.
+- False cycles the gate's coarse conditions leave (main the same): a named type holding the element declared first
+  (`type A [3]J; type J = [len(V)]int8; var V A`), an instance built before V is typed (`var X G[int8]` with `type
+  G[T any] struct { a [len(V)]T }`), a generic's head chain reading V.
+Revert checks, stopped with the review partway: the walk hooks, both `len` sites, the build and generic conditions
+and the alias-resolving test each needed by a test; the alias, named-type and variable Following tests needed by none
+(the cycle reaches those only one read down); the rest not reached.
+Keeping main's naming needs the gate to ask what the chain reads transitively -- an iterative walk over the head
+chains lenChainType would follow, which could also replace the build and generic conditions -- and the chain itself
+run through the by-name walk on demand, not recursion, with linear restore and `.bni` bookkeeping.  Decision needed:
+build that transitive gate; or let a cycle closed through a variable's chain be named by the declaration the chain
+re-enters (the pinned tests change); or fold this into "Resolve every package-level declaration on demand (a full
+demand-driven resolver)".
+
 ### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🔴 OPEN (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
 `var V A`, `type A [3]T2` and `type T2 = [K]uint8` is "cyclic type definition involving `A`" when V is declared
 before A (K first or after V); K is 19.  Reproduced with binate main 463a14a3d plus the unlanded len head forms
-change, which does not touch this path; with T2, A, V, K in that order the len-variable chain fix (not yet landed)
-makes it compile.  V, with a declared type, is typed during collection before A is collected, so it is bound to A;
+change, which does not touch this path; with T2, A, V, K in that order the len-variable chain attempts (not landed)
+make it compile.  V, with a declared type, is typed during collection before A is collected, so it is bound to A;
 A's collection then resolves T2, then K, and `len(V)` reads V's type A while A is being collected
 (valueTypeNotBuilt), not along A's chain.  Fix: `len` of a value whose type is a named type being collected reads
 the length along that type's chain (lenChainNamed) when it reaches an array, a cycle still reported where the chain
 reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type definition involving `S`",
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
-spec/09-declarations-and-scope/254_len_var_typed_before_its_type_collected, expected to fail.
+spec/09-declarations-and-scope/252_len_var_typed_before_its_type_collected, expected to fail.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
