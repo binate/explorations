@@ -3225,14 +3225,15 @@ before the len head chain change): a generic function's instance called before t
 inside a generic function's result length that the walk reads ahead: collectLenHeadReads appends a stop after the
 head of a generic function's instance.
 
-🟡 IN PROGRESS (this paragraph only; claimed 2026-12-08, temp-5, self-drive batch: the `sizeof(*E)` fix resolves
-type arguments that are instances, and its walk needs collectTypeExprReads to read their arguments ahead).
 Also (found 2026-12-08, work-7, testing self-drive batch 2's forward-reference fix; the same with a bnc built from
 main before it): a chain of constants whose declared type is such an instance, its type argument's length the size
 of a type as long as the next constant -- `type W[T any] int8`, `const Ci W[[sizeof(Ti)]int8] = 1` and `type Ti
 [C(i+1)]uint8` -- overflows the stack at 6,000 links.  Likely cause (not traced): collectTypeExprReads stops at
 an instance before its type arguments, whose lengths are evaluated before the instance is built, so Ti's layout
 is not read ahead.
+(2026-12-08, temp-5: ruled out -- with collectTypeExprReads reading an instance's type arguments ahead, part of
+the `sizeof(*E)` fix, this chain still overflows at 3,000 links; the constants' dependencies, typeConstDeps,
+already go into type arguments.  Cause not traced.)
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
