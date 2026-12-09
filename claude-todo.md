@@ -3279,7 +3279,7 @@ nothing more; a call of F in the body of a function literal passed at the head s
 for it: decl.const.acyclic and decl.var.type-acyclic cover constants and variables; a new func.result.acyclic in
 §10.1, after func.sig.identity, would say a function's or method's result type may not depend on itself.
 
-### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
+### A `.bni` method of a generic type's instance called at a `len` head is resolved in full: a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head chain change; pre-existing, the same with a bnc built before it)
 
 In a `.bni`, `type T2 = [K]uint8`, `type Box[X any] struct { x X }`, `func (b Box[X]) M() [3]T2`, `var RV Box[int]`
 and `const K = 16 + len(RV.M())` is "invalid recursive type alias T2 (in Box[int], instantiated at ...)"; the `.bn`
