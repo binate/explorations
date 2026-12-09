@@ -3232,6 +3232,17 @@ of a type as long as the next constant -- `type W[T any] int8`, `const Ci W[[siz
 an instance before its type arguments, whose lengths are evaluated before the instance is built, so Ti's layout
 is not read ahead.
 
+### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
+
+In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
+M999() [3]uint8`, `var RV Box[int]` and `const K = 16 + len(RV.M0())` crash bnc with SIGSEGV (bnc-0.0.17 too); 500
+links compile.  Each method's collection (batchMethodOnDemand, defineBatchMethod, collectGenericMethodDecl) resolves
+its result, whose length's call defines the next method on demand: one level of recursion per link.  The `.bni`
+twin (the same declarations in a `.bni`) compiles 1,000 links and crashes at 1,500, in the copy of the instance's
+methods (copyMethodOnDemand from each copied signature).  Fix: walk the chain by name, as a `.bni` function chain is
+(bniChainResult resolves what a chain reads ahead, with no recursion).  Test: a generated chain of 2,000 links of
+each form, as the other chain entries' tests.
+
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
 `func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()
