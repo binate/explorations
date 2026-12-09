@@ -642,7 +642,7 @@ then check what the constant's own check does with the call on the placeholder (
 and checking the call in full may read K too; not traced).  Tests: the forms above, as unit tests and a conformance
 test (the main package's generic and an imported one).
 
-### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
+### An error in a generic method's result, read for a `len` head inside its instance's build, is reported without the instance — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: a diagnostic that reads as the generic declaration's; found 2026-12-07, temp-5, a review of the fix of "A method of an imported generic's instance read inside that instance's own build is a "cyclic type definition"" (not yet landed); pre-existing for a generic declared in main)
 
 With `type Box[U any, V any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U, V]) H(x int) [sizeof(V) - 100]int`
 declared in main, `var bw Box[X, int64]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(0))`, the
