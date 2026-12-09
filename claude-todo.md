@@ -208,6 +208,41 @@ through `Foo[[C]int]` read C.  A type's instance naming no generic no longer doe
 instanceArgsResolved, part of the `sizeof(*E)` change).  Fix: take an expression type argument's dependencies only
 where resolving it resolves them, as instanceArgsResolved does for a type -- with care, as `a[C]` may be an index.
 
+More forms (found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; the same on main before it): the
+false cycle also comes with a call's type argument whose instance has another number of type arguments
+(`F[G[[C]int, int]]`, `F[AL[[C]int, int]]` for a generic alias AL, `F[*GI[[C]int, int]]` for a generic
+interface), names no generic (`F[NS[[C]int]]`) or names a generic function (`F[F[[C]int]]`).  And a type argument
+the result's length does not form: `const C = len(H[[C]int]())` with `func H[E any]() [4]uint8` is "constant
+definition cycle involving `C`", while its `var` and `type` forms are accepted.  By decl.const.acyclic, `len(e)`
+needs e's head type, here H's result `[4]uint8` (decl.var.type-acyclic: a generic function's instance's call
+spells its type at its head), so C depends on nothing.  So the fix is wider: lenHeadConstDeps takes a generic
+call's type arguments as instanceHeadChain resolves them -- those the result's length forms (funcResultForms),
+each in full where its resolution resolves its own (exprInstanceArgsResolved) -- not every one written.
+
+### A chain through a generic alias's instance at a `len` head nests a level per link and overflows the stack — 🔴 OPEN (crash on a valid program; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main crashes the same)
+
+With `type AA[E any] = [3]E` and `func Id[E any]() E`, a chain of variables whose lengths each read the next
+through an alias's instance at a `len` operand's head crashes with a stack overflow at 1,000 links (fine at 3):
+`var V<i> [len(AA[[len(V<i+1>)]uint8]{})]int`, `var V<i> [len(Id[AA[[len(V<i+1>)]uint8]]())]int`, and `var V<i>
+[len(A<i>{})]int` with `type A<i> = AA[[len(V<i+1>)]uint8]`; the same with a generic type (`type GA[E any] [3]E`)
+resolves at 3,000.  Cause (read, not traced in a run): lenChainType and lenChainTypeOfArg resolve an alias's
+instance in full -- lenChainGeneric follows only a generic type's (headGenericTypeDecl) -- but the walk reads none
+of its type arguments ahead: collectLenChainReads takes it to collectFormedTypeArgReads, which for an alias
+(headInstanceArgsFormed nil) appends a stop alone, and collectTypeArgChainReads to collectInstanceArgReads
+(exprInstanceGeneric, a generic type's only), which declines, leaving a bare stop.  An interface's instance there
+(`len(Id[*GI[[len(V<i+1>)]uint8]]())`, an invalid program) crashes the same way.  Fix: read an instance
+lenChainGeneric does not follow as resolving it in full reads (collectTypeExprReads, collectTypeArgReads, which
+take its type arguments where instanceArgsResolved / exprInstanceArgsResolved say they are resolved).  Test: the
+three shapes at byNameLevels links in a unit test beside TestDeepChainThroughAliasAndIfaceInstance.
+
+### Independent declarations of nested generic alias instances take time quadratic in their number — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main the same)
+
+With `type G[E any] struct { p *E }` and `type AL[E any] = G[E]`, 3,000 declarations `type T<i>
+AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to check and 6,000 take 9.5 s;
+6,000 of a generic type's (`G[G[G[G[...]]]]`) take 2.0 s.  Not traced: profile it (the alias-instance cache,
+lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
+type arguments out in its label" is time exponential in one alias's depth, a different shape.
+
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Keep current naming (Recommended)": a cycle through a variable's chain is named as the base names it, the pinned tests unchanged; the next attempt tries the candidate design at the end of the second attempt's note); was ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
