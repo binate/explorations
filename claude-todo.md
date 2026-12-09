@@ -662,7 +662,7 @@ length reads, the generic's form also rejects a grouped spec (`const ( A = len(G
 before.  Fix: bind `iota` in the dependency scope while each member of a local const group is collected.  Tests:
 unit tests of both collectors, and a conformance test of the three forms.
 
-### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
+### A method `len` head on a variable whose own resolution builds its instance type takes the call's arguments as dependencies: `len(bw.H(K))` is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, fixing "A method of an imported generic's instance read inside that instance's own build"; pre-existing: the same with a compiler built before that fix)
 
 With `type Box[U any] struct { a [sizeof(U)]uint8 }` and `func (b Box[U]) H(x int) [3]int` -- declared in main,
 before or after the rest, or imported as `q.Box` --, `var bw Box[X]`, `type X struct { b [K]uint8 }` and `const K =
