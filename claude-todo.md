@@ -2626,7 +2626,7 @@ element carries a VM index, so a native callee that writes an element of such a 
 (`func.variadic.spread` forwards the slice, no copy) -- in all three dispatchers (the extern, func-value and native
 interface-method ones).
 
-### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🟡 IN PROGRESS (claimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
+### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🔴 NEEDS DECISION (the stated fix merges two copies of a package; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
 
 The VM binds a native package's interface identity markers (`__ifaceid.<J>`) to their native addresses only through
 the descriptors of the packages a host injects (RegisterPackageSatEntries: the IfaceIds and SatEntries tables).  A
@@ -2638,6 +2638,22 @@ the standard inject set it does not arise: of the packages the injected ones imp
 code linked in but not injected, and it makes no interface assertions.  Fix: register every linked package's
 identity tables, not only the injected ones' -- reached the way rt reaches every package's satisfaction entries,
 through the `__pkg_satfrag` graph from the host's root node (which would then need to carry the IfaceIds table too).
+
+The fix above is unsafe as stated (work-3, 2026-12-09, reading interp/externs.bn and vm/extern_register.bn before
+writing it).  Injection is what makes a package one instance across the modes: the VM lowers no bytecode copy of an
+injected package.  A native package linked into the host but not injected can also be lowered as a bytecode copy --
+a program importing pkg/stdx/slices gets one, and `bni --test pkg/binate/check` lowers check, ast, types, ... while
+cmd/bni links its own native copies.  Binding every linked package's records by name (RegisterPackageSatEntries
+binds each satentry's `__typeinfo.<T>` and registers its native vtable) would give the bytecode copy's T the native
+copy's type record, so a bytecode `x.(*J)` on a box of T could find the native (T, J) entry and run the host's
+native methods on the bytecode copy's object; even the interface markers alone merge the two copies' J.  Options:
+(a) bind only the IfaceIds markers, and only of native packages the injected ones reach that are not lowered as
+bytecode, which needs a hook after the loader decides the bytecode set and before lowering (bindNativeIdentity
+already refuses a record bound after a module made its own); (b) make injection close over what it reaches: a host
+injecting a package must inject every native package it reaches whose code asserts an interface (its IfaceIds non-
+empty), checked at injection through the `__pkg_satfrag` edges, failing loud otherwise -- cmd/bnld's pkg/binate/link
+passes (pkg/stdx/slices names none); (c) leave it latent: no host today reaches it.  Recommendation: (b), which keeps
+the one-instance rule injection rests on and turns the silent miss into a setup error.
 
 ### `__init` dispatcher (+ other main-enumerated structures) assume whole-program enumeration — remaining blockers for opaque binary distribution — 🟡 OPEN
 
