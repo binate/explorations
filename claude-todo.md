@@ -3371,7 +3371,7 @@ frames per link.  Fix (needs investigation): resolve such a chain without recurs
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
 
-### A chain of variables through function-literal `len` heads crashes the checker at under 1,000 links — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+### A chain of variables through function-literal `len` heads crashes the checker at under 1,000 links — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
 
 `var V0 [len(func() [len(V1)]int { var r [len(V1)]int; return r }())]int`, then V1 reading V2 the same way, ...,
 ending in `var VN [3]int`, compiles at 500 links and crashes bnc at 1,000 (SIGSEGV, rc 139); the same chain through
@@ -3380,7 +3380,7 @@ ahead (readResult).  For a function literal's head the walk stops (collectLenHea
 check/check_by_name_reads.bn), so each link's head is resolved inside the one before.  Fix: the walk reads what a
 called function literal's one result reads (the call's head), as it reads a named function's; a deep unit test.
 
-### A chain of constants each naming the next only as an index key of a literal of a named array type crashes the checker — 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-5, review of binate `24da9995b`; pre-existing)
+### A chain of constants each naming the next only as an index key of a literal of a named array type crashes the checker — 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-5, review of binate `24da9995b`; pre-existing)
 
 With `type A [9]int`, `const K0 = len(h(func() int { a := A{K1: 1}; return a[0] }).arr)`, `const K1 = ...K2...`, ...
 crashes bnc (SIGSEGV) at 1,000 links, as before binate `24da9995b`.  collectConstDeps (check_const_deps.bn) collects a
