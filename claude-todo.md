@@ -1407,16 +1407,26 @@ Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference ac
 drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
 lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
 
-### `cast` rejects a raw interface value of a named type to `*any`, which assignment accepts — 🟡 IN PROGRESS (claimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
+### `cast` takes no implicit value borrow into a raw interface value: `cast(*any, s)` is rejected where `var x *any = s` compiles — 🔴 NEEDS DECISION (a language question; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
 
-With `type NA *A` (A an interface) and `na NA`, `var x *any = na` compiles -- the value borrow boxes `&na`, its
-dynamic type NA (§8.1 case 7: any value satisfies `any`) -- but `cast(*any, na)` is rejected, though a cast
-accepts everything assignable (§8.5 (1)); by a review's reading, so is `cast(*A, na)` where an impl gives NA
-itself A.  castSafeSetAllows' rule (1) (AssignableTo) does not take the value borrow assignment uses
-(canBorrowValueIntoRawIface, check/check_addr.bn, by the same reading).  The rejection gets cast's
-named-interface message, whose advice (convert through the underlying type) would box the value na holds, not
-na.  Fix: cast's set takes every conversion assignment makes, the value borrow into a raw interface value
-included.  Test: conformance spec/08-conversions/034 (xfail.all).
+Assignment builds a raw interface value from a value through the implicit borrow (§11.4
+`iface.construct.value-borrow`: an addressable operand by `&x` anywhere, an rvalue only as a call argument or a local
+`var` initializer), and `cast` takes none: with `s` a struct value, `var x *any = s` compiles and `cast(*any, &s)`
+compiles and runs, but `cast(*any, s)` is "cast cannot widen this operand to the target interface value (it does not
+satisfy the interface, or a raw `*T` cannot widen to a managed `@I` -- box / convert to `@T` first)" (probed
+2026-12-09 with a bnc built from binate main `0e08502ed`); `cast(*any, n)` for an `int` the same.  With `type NA *A`
+(A an interface) and `na NA`, `var x *any = na` boxes `&na` as an NA, and `cast(*any, na)` gets cast's
+named-interface message, whose advice (convert through the underlying type) widens the interface value na holds
+instead.  The spec is consistent with the rejection: §8.5 (1) admits what §8.1's cases 1-9 make assignable, and
+§8.1's note puts the value borrow outside them, admitted by §11.4.  (The entry first said a cast must take it.)
+Options: (a) cast takes the borrow where assignment does, with the same position rule, so a cast spells every
+implicit conversion; §8.5 (1) names it, and genCastBuiltin lowers such an operand through genExprOrFuncRef as an
+implicit conversion does.  (b) cast takes no value borrow, as now: §8.5 says so (write `&x`), and the error for a
+value operand says to take its address, for a named interface value too (no "convert through the underlying type").
+Recommendation: (b).  The borrow is Provisional and position-restricted; an explicit `&x` says what is boxed, where
+`cast(*any, na)` reads as widening na's interface and the borrow would box na itself; and a cast gains nothing over
+`&x` here.  Either way: conformance spec/08-conversions/034 (now expected to fail everywhere, xfail.all) becomes a
+passing test under (a), or an error test of the new message under (b).
 
 ### An expose "diamond" (`expose "P"` plus `expose "Q"` where Q itself exposes P) is an "exposed by both" error — 🔴 NEEDS DECISION (raised 2026-10-03, work-3, review of binate `bcf90223e`; code reading)
 
