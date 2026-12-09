@@ -147,6 +147,47 @@ Where the instance loses the dependency is not traced.  Fix: reject, as the othe
 prefers a carve-out for a pointer's target, accept the other spellings instead (a spec change).  Test: none yet; it
 pins the direction.
 
+### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
+
+The `sizeof(*E)` rejection resolves a `len` head's type argument in full when the generic's length forms it: takes
+its size or alignment, a pointer's target included (`type G[E any] [sizeof(*E)]uint8`, `len(G[T1]{})` with `type T1
+= [K1]uint8` and `const K1 = 16 + len(G[T1]{})` is "invalid recursive type alias T1").  Whether a length forms a type
+parameter is read from its syntax alone (lenFormsParam, check/check_len_forms.bn), and `len` of another generic's
+instance or call forms nothing there, so one generic level down the cycle is missed and K1 is 24:
+`type H[E any] [len(G[E]{})]uint8` with `const K1 = 16 + len(H[T1]{})`; likewise `[len(G[E]{}) + 0]uint8`, a
+generic type declared as such an instance (`type GB[E any] H[E]`), a variable's length, and a generic function
+returning `[len(G[E]{})]uint8` called at the head (`len(F[T1]())`).  Fix: lenFormsParam looks through `len` of a
+generic type's instance or a generic function's call -- the type arguments it passes to parameters that generic's
+length forms (genericLenParams, funcResultForms) -- in the generic's own scope (lookupGenericDeclScope,
+genericHomeOf), with a guard for generics whose lengths read each other.  Test: conformance
+spec/09-declarations-and-scope/247_err_len_head_forms_through_generic_len, expected to fail.
+
+### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🔴 OPEN (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
+
+A `len` head's chain follows a generic type's declared type with its type parameters standing for themselves
+(lenChainGeneric), but not a generic alias's: genericTypeDeclIn (check/check_len_head_generic.bn) returns no
+declaration for an alias, so headGenericTypeDecl and nextChainGeneric do not either, and the alias's instance is
+resolved in full, its type arguments with it.
+- A false cycle: `type GAl2[U any] = [len([3]U{})]uint8` with `type T2 = [K]uint8` and `const K = 16 + len(GAl2[T2]{})`
+  is "invalid recursive type alias T2"; with a generic type in GAl2's place (`type GAl2[U any] [len([3]U{})]uint8`)
+  it compiles, K 19.
+- Missed cycles: with `type GAl[U any] = [sizeof(*U)]uint8`, `const K1 = 16 + len(GAl[T1]{})` is rejected (the
+  instance resolved in full), but `type GB[E any] GAl[E]` with `len(GB[T2]{})` and `func F[E any]() GAl[E]` with
+  `len(F[T3]())` are accepted, K 24, though an alias is its target (type.alias.transparency).
+Fix: follow a generic alias's target as a generic type's declared type is followed, in the head, along a generic's
+chain and at a generic function's result, with its forms read as a generic type's are.  Tests: conformance
+spec/09-declarations-and-scope/245_len_head_generic_alias_length_free_of_param and
+246_err_len_head_forms_through_generic_alias, expected to fail.
+
+### A pointer to an alias of a generic type's instance is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+
+`type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
+T9".  T9 is the instance GB[int], a defined type, which writes no array within `*T9`: `sizeof(*GB[int])` in its
+place compiles (K is 16 plus a pointer's size), as do `type N [K]int8` with `sizeof(*N)` and with `type T8 = N`,
+`sizeof(*T8)`.  The cause is not traced.  Fix: resolve the alias without laying out the instance it names, as a
+pointer to the instance written in place does.  Test: conformance
+spec/09-declarations-and-scope/244_sizeof_ptr_to_alias_of_instance, expected to fail.
+
 ### A `len` operand that is a variable whose type holds an alias reading the length is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Keep current naming (Recommended)": a cycle through a variable's chain is named as the base names it, the pinned tests unchanged; the next attempt tries the candidate design at the end of the second attempt's note); was ⏸ BACK-BURNERED (2026-12-08, temp-5, self-drive batch: the second attempt below leaves how a cycle through a variable's chain is named to decide; the attempts are on `archive/20261207-len-var-chain-backburnered` and `archive/20261208-len-var-chain-framing`); was 🟡 IN PROGRESS (resumed 2026-12-08, user: "fix the panic and resume the len-variable chain as a self-drive batch"); was ⏸ BACK-BURNERED (2026-12-07, temp-5, self-drive batch: the attempt below needs a design call first, work kept unlanded by that session); was 🔴 OPEN (false rejection of valid programs; pre-existing; found 2026-12-07, temp-5, a review of the len head chain change; the compiler before that change rejects them the same way)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
