@@ -3378,6 +3378,17 @@ Decision: (a) accept a read-only-wrapped collection, its element read-only as `c
 (recommended: §15.6's "exactly `c[i]`"), or (b) keep rejecting it and say so in §15.6.  Either way: an error test
 or a conformance test of the three forms.
 
+### An array literal's key that is itself a mistake also reports "array literal index must be a constant" — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's over-a-mistake key change; pre-existing, on main)
+
+`[3]int{u: 5}` with `u` undefined reports "undefined: u" and then "array literal index must be a constant" at the
+key; `[3]int{two(): 5}` (a two-result call as a value) and `[3]int{u + 1: 5}` do the same.  checkArrayLit
+(check_expr_composite.bn) reports the constant rule unless the key's recorded constant status is POISONED, and an
+expression whose own error was reported -- an undefined name, a multi-value call -- is recorded NOT_CONST, like any
+variable.  The key's type cannot tell them apart: `func f(k Nope)` makes `k` a variable, no constant whatever its
+type, and `{k: 5}` should still say so (TestCheckKeyOverMistakeNotConstant pins it).  Fix: record POISONED for an
+expression whose own error was reported, as a constant whose own declaration erred gets.  Test: the three keys as
+bodies of TestCheckOneMistakeOneError (check_cascade_test.bn), each one error.
+
 ### A value of a type declared over a mistake still cascades as an index, a slice bound or `unsafe_index`'s operand — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change)
 
 With `type E Nope` and `a E`, `arr[a]`, `s[a:2]` and `unsafe_index(s, a)` report "undefined: Nope" and then that the
