@@ -1187,7 +1187,7 @@ generic directives in any case (`.GLOBAL`, `.ASCII`, `.FPU`, `.EABI_ATTRIBUTE`) 
 (`.TEXT`: "unknown directive"); bnas matches every directive name as written.  **Fix:** decide each with the user;
 for (a), string tokens carrying their escape errors to the directives that decode them.
 
-### bnas rejects a literal-pool operand computed from a label difference, and a constant holding one not fixed at its definition, where clang evaluates them at the pool — 🔴 OPEN (minor: valid input rejected; found 2026-12-07, temp-4, a review of the literal-pool label-difference change; pre-existing)
+### bnas rejects a literal-pool operand computed from a label difference, and a constant holding one not fixed at its definition, where clang evaluates them at the pool — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (minor: valid input rejected; found 2026-12-07, temp-4, a review of the literal-pool label-difference change; pre-existing)
 
 clang evaluates a literal-pool operand where the pool is emitted, whatever its form: forward across Mach-O atoms, `ldr
 x1, =((_end - _start) >> 2)`, `=((_e - _f) * 2)` and `=((_e - _f) - (_e - _f))` fold to 4, 16 and 0; a constant `x =
