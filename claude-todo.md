@@ -3769,7 +3769,7 @@ inconsistent with `mk().PGet`, which captures a call result by value.  Likewise
 `var p *S = &S{m: mkLeaf(1000)}`.  Flag a method value or `&` of a composite
 literal whose result outlives its statement.
 
-### bnlint: flag a capturing `*func` closure made in a loop and stored where it outlives the iteration — 🔴 OPEN (proposed 2026-09-30 by the spec review of the *func closure frame lifetime; decided: add later)
+### bnlint: flag a capturing `*func` closure made in a loop and stored where it outlives the iteration — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (proposed 2026-09-30 by the spec review of the *func closure frame lifetime; decided: add later)
 
 A capturing `*func` closure site has one record per frame (`func.closure.allocation`):
 each evaluation re-captures into it, so every value the site produced sees the latest
