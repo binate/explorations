@@ -90,6 +90,21 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### CI red on main: E2E jobs past their 30-min cap — bnld-real-program builds gen2 three times, arm32-ffi-export waits on apt — 🟡 IN PROGRESS on (a) (claimed 2026-12-09, work-3, self-drive batch 4) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
+
+E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
+30-min cap.  (a) bnld-real-program: the last green run (47716702629, 2026-12-07) took 28.5 min; since then it is cut
+while building its tools or just after.  It builds bnc, bnas and bnld with scripts/build-{bnc,bnas,bnld}.sh, and
+build-bnas.sh and build-bnld.sh each build their own gen2 (BUILDER -> gen1 -> gen2) through build-bnc.sh, so the
+job builds gen2 three times.  About 20 e2e scripts build two or three tools that way (bnld-*.sh, env-paths.sh,
+cross-compile.sh, split-paths.sh, ...).  Fix: the tool build scripts take a gen2 bnc already built (`--bnc
+<path>`), and the e2e scripts that build bnc too pass it.  (b) arm32-ffi-export: its `apt-get install` of the arm32
+toolchains (qemu-user, gcc-arm-linux-gnueabihf, qemu-system-arm, lld, gcc-arm-none-eabi) took 21 and 24 min in the
+two runs, where the whole job took 12 min on 2026-12-07; then build-bnc.sh passes the cap.  Not a tree change;
+whether to install from a cache or the binate-ci image, or raise the cap, is a CI decision.  (c) In 48221259943
+macOS multi-file-main ran 3 h 23 min (05:52-09:15) and was cancelled; its log is gone (BlobNotFound), and it took
+2.5 min in the run before.
+
 ### A slice literal's keys are ignored, and not even checked: `@[]int{2: 5}` is a one-element slice holding 5 — 🔴 OPEN MAJOR, NEEDS DECISION (silent wrong code; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk; pre-existing, the same with a bnc built from binate main `186a44e56`)
 
 checkSliceLit (check/check_expr_composite.bn) never looks at an element's key, and IR-gen lays a slice literal's
