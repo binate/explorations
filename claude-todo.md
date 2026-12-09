@@ -182,6 +182,23 @@ length forms (genericLenParams, funcResultForms) -- in the generic's own scope (
 genericHomeOf), with a guard for generics whose lengths read each other.  Test: conformance
 spec/09-declarations-and-scope/251_err_len_head_forms_through_generic_len, expected to fail.
 
+### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
+
+With `var Z [3]int`, `func F[E any](x [K]int) [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 +
+len(F[T2](Z))`, the `sizeof(*E)` rejection reports "constant definition cycle involving `K`", and K is then 24
+anyway (16 and the length of F's result, 8): `F[T2](Z)` is also "cannot assign [3]int to [24]int", in a `.bn` and
+in a `.bni` (where "array length must be a constant integer" at T2's `[K]` comes between them, the entry on a
+`.bni`'s second errors).  Before that change the program was the assignment error alone, K's cycle missed.  A plain
+cycle reports nothing more: with `var X [K]int = Z` and `const K = 16 + sizeof(*([K]uint8))`, the cycle is the one
+error.  So a constant whose cycle a formed argument reports should stand for no value either.  Where the head still
+gives one is not traced.  TestFormedArgFuncNotDefined (check) pins only that the cycle is reported.
+
+The other way (found in the same review): with `interface GI[E any] { M() E }`, `func F[E any]() [sizeof(*E)]int8`,
+`type T [len(F[GI[[C]int]]())]int8` and `const C = sizeof(T)`, main reports only "interface name `GI` is not a type
+expression; use `*GI` or `@GI`" (the interface as a bare type argument); with the rejection, resolving the formed
+argument in full reports "cyclic type definition involving `T`", and the interface error is no longer reported.
+Both are mistakes in the program, and the checker should report both.
+
 ### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🔴 OPEN (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
 
 A `len` head's chain follows a generic type's declared type with its type parameters standing for themselves
@@ -1525,6 +1542,11 @@ cycle alone; `type N [len(G[[len(N{})]uint8]{})]int8` and `G[*([len(N{})]uint8)]
 The inner array's length is evaluated again in the `.bni` path (resolveTypeExpr, evalArrayLen); `const K = 16 +
 sizeof(*([K]uint8))` in a `.bni` gives the same two errors, before the `sizeof(*E)` change too, which made the
 `len` forms reach it (they were accepted before).
+
+Through a pending alias resolved on demand (found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection's
+fixes): in a `.bni`, `type W[X any] [len(F[T2](nil))]uint8`, `func F[E any](x *([K]int)) [sizeof(*E)]uint8`, `type
+T2 = [K]uint8` and `const K = 16 + len(W[int]{})` is the cycle and then "array length must be a constant integer"
+at T2's `[K]`, where the `.bn` reports the cycle alone (conformance 258).
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
