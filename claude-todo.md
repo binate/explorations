@@ -1149,7 +1149,7 @@ instruction is aligned to at least 4 -- as a deliberate difference from clang, w
 place code at an address that is not a multiple of 4.  **Fix:** make the assemble tests' cases full-layout goldens
 of bnas's layout, each noting the difference from clang.
 
-### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🔴 OPEN, NEEDS DECISION (work-7 self-drive batch 2, 2026-12-07: the reject is deliberate, see below) (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
+### bnas AArch64: `;` is rejected, where clang takes it as a statement separator on ELF and a comment on Mach-O — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; DECIDED 2026-12-08, user: "4. (a).", match clang by object format); was 🔴 OPEN, NEEDS DECISION (minor: valid input rejected; found 2026-12-07, work-6, probing alias redefinitions on one line)
 
 `nop; nop` assembles to two `nop`s with clang -target aarch64-linux-gnu and to one with arm64-apple-macos (the rest of
 the line a comment); bnas rejects the line on both ("unexpected character ';'").  The `;` separator change (binate
@@ -1171,6 +1171,8 @@ in ELF, a comment in Mach-O, an error naming the missing format when it is not k
 none); about 40 lines in asm/parse/parse_comment.bn and parse.bn (ParseLine already re-reads a line whose `.arch`
 changes its comment rules) plus tests.  (b) Keep rejecting it, as the deliberate reject says, and close this entry.
 Recommendation: (a), for clang's own Darwin output.
+
+**Decided 2026-12-08 (user: "4. (a)."):** option (a).
 
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
@@ -2907,25 +2909,6 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
-### bnas lists an `ltmp0` symbol for `.` in x86-64 Mach-O data and relocates `.uint32 .` against it, where clang relocates against the section — 🔴 NEEDS DECISION (2026-12-08, work-6, self-drive batch 2: both differences are deliberate; was OPEN) (minor: a symbol table differing from clang's; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
-
-On x86-64 Mach-O, `nop` / `.uint32 .` lists a local `ltmp0` at the section's start and an extern
-X86_64_RELOC_UNSIGNED against it; clang lists no `ltmp0` and makes a section relocation against `__text`.  `nop` /
-`A = .` / `.uint32 A` lists `ltmp0` beside A (clang: A alone, the relocation against A in both).  The linked words
-agree.  Fix: to trace -- where the label made for `.` becomes a listed symbol on x86-64 Mach-O -- with a symtabCase
-of both forms.
-
-Traced 2026-12-08 (work-6, self-drive batch 2): both differences are bnas's on purpose, each with its reason in a
-comment.  (1) A relocation against a temporary that no listed symbol precedes: clang (x86-64) writes a section
-relocation (r_extern 0) for every kind -- UNSIGNED, SIGNED, BRANCH, GOT_LOAD, a SUBTRACTOR pair -- and an atom
-symbol's extern one when a listed symbol precedes it; bnas defines the section's `ltmp<N>` and relocates against it
-(macho_reloc.bn, at `rextern`: an address-only reference can resolve into the wrong atom, under -ld_classic or a
-reordering link with subsections -- the address with its addend picks the atom).  (2) `A = .`: A is an alt entry in
-both objects (`nm -m`), the section's first listed symbol; bnas gives the section its anchor so that the first atom
-is not an alt entry, which ld64 rejects ("N_ALT_ENTRY bit set on first atom", macho_atoms.bn
-anchorLeadingAltEntries).  The linked words agree.  Decision: keep bnas's anchors (recommended -- the entry then
-moves to done as decided), or match clang's section relocations on x86-64 and its leading alt entry.
-
 ## bnld (self-hosted linker)
 
 ### bnld: no arm32 Linux target on the command line, and no dynamic arm32 link — 🔴 NEEDS DECISION (found 2026-12-08, work-2, TLS stage 5)
@@ -3059,10 +3042,10 @@ bare member's repeated type -- its copy (repeatedTypeRef) or the shared expressi
 initializer copy's are, around the type resolutions in checkBareGroupMember / defineCheckedConst and
 defineBniGroupMember; an error test of both shapes.
 
-### Spec: decl.const.acyclic does not count a typed constant's declared type among its dependencies — 🔴 OPEN (minor: spec wording; found 2026-12-08, work-7, a review of the fix for the entry above)
+### Spec: decl.const.acyclic does not count a typed constant's declared type among its dependencies — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3); was 🔴 OPEN (minor: spec wording; found 2026-12-08, work-7, a review of the fix for "A constant's declared type naming a constant declared after it is `undefined`", binate `79c6c306e`)
 
 `decl.const.acyclic` (docs/spec/09-declarations-and-scope.md) gives a constant's dependencies through its
-initializer and its `len` operands only.  With the fix for the entry above, the checker also counts what a typed
+initializer and its `len` operands only.  With that fix (binate `79c6c306e`), the checker also counts what a typed
 constant's declared type's array lengths read: `var v [A]int; const A R = 3; type R = W[[M]int8]; type W[T any]
 int8; const M = len(v)` is "variable type cycle involving `v`", and `func f() [A]int; const A W[[N]int8] = 2; const
 N = len(f())` is "constant definition cycle involving `A`" (before the fix, "undefined: M" / "undefined: N");
@@ -3070,11 +3053,12 @@ check's TestConstTypeReadingItselfIsOneError pins `const A W[[A]int8] = 3` as on
 A's type needs A's value, through M or N -- but the rule's text does not say so.  Fix: say in decl.const.acyclic
 that a typed constant also depends on what its declared type needs, as a variable does on its type
 (decl.var.type-acyclic), regenerate spec/rule-ids.txt, and name the rule in the test's comment.  A change to a
-language rule's text: confirm the wording with the user first.
+language rule's text: confirm the wording with the user first.  Decided 2026-12-08 (user: "6. yes, I think so
+(get a focused review of any spec update)"): make the change, and have the wording reviewed.
 
-### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
+### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "7. yes."); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
-The batch's change (the entry above) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
+The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
 and a `.bni`, an instance's structure in a `.bn`, and a generic's declaration.  Two places still check the operand at
 once, so its `sizeof` lays out a type being resolved:
 - An instance built inside a `.bni`'s build: `pkg/lw.bni` with `func F(x int) [3]int`, `type D2[T any] struct { a
@@ -3090,7 +3074,7 @@ once, so its `sizeof` lays out a type being resolved:
 Fix: check such an operand once the declarations it reads are resolved -- in a `.bni`, at the build's end
 (endBniBuild); for a generic alias's target, through the batch's queue -- with unit tests of both shapes.
 
-### In an array length already in error, a `sizeof` / `alignof` of the type in a `len` operand the evaluation does not reach is a false cycle — 🔴 OPEN 🟢 LOW (a spurious second error; found 2026-12-07, work-7, fixing the false cycle of a `sizeof` in a `len` head call's arguments; pre-existing on binate main `dd1eaac17`)
+### In an array length already in error, a `sizeof` / `alignof` of the type in a `len` operand the evaluation does not reach is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "7. yes."); was 🔴 OPEN 🟢 LOW (a spurious second error; found 2026-12-07, work-7, fixing the false cycle of a `sizeof` in a `len` head call's arguments; pre-existing on binate main `dd1eaac17`)
 
 `var x int` and `type T struct { a [x + len(f(cast(int, sizeof(T))))]int }`, with `func f(x int) [3]int`, report
 "array length must be a constant integer" and also "cyclic type definition involving `T`".  The length's evaluation
@@ -3100,6 +3084,27 @@ operand the evaluation reaches is queued and checked once T is laid out, which r
 design): queue an operand the evaluation does not reach for the batch's check too -- with no head to compare its type
 with, and not checked twice when a later evaluation of a length that is not known yet reaches it.  Test: the program
 above, expecting the one error (a check unit test beside the `len` head tests).
+
+### A `.bni`'s kept `len` operand is validated under the package path current at the build's end, not the one it was read under — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "1. I guess we can harden it.") (latent: no input found that reaches it; found 2026-12-07, work-7, a review of the self-drive batch's `len` operand change)
+
+A `len` operand of a `.bni`'s array length that has a head is kept to be validated at the end of the `.bni`'s
+build (keepBniHeadLen, check/eval_const_int.bn; binate `2d8a87f59`) with the scope it is read in (bniHeadLen.s),
+and validateBniHeadLens sets that scope back while validating it -- but not the package path (c.curPkgPath),
+which stays whatever it is at the build's end.  Anything the validation reads through the path would be another
+package's if an operand were kept under a path other than the build's last; no input was found that does so.
+Fix: keep the path with the scope and restore both while validating, with a unit test if a reaching input turns
+up.
+
+### groupIota drops every `iota` a grouped spec's walk collects, one a generic's result length reads at package level too — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3; user: "2. yes.") (latent: no wrong result found; found 2026-12-08, work-7, the self-drive batch's review of the grouped-`iota` change)
+
+groupIota (check/check_const_deps.bn) drops the name `iota` from the dependencies the by-name walk collects for a
+grouped spec (stepConstByName, stepBniConst), since `iota` in the spec is its index (spec decl.const.iota).  The
+walk also adds names read outside the spec: headGenericLenDeps (check_len_head_generic.bn) adds what a generic's
+result length reads, for a `len` head in the spec calling it, and there `iota` is the package's `const iota` when
+one is declared -- a real dependency.  Dropping it leaves that constant to on-demand resolution, which gave the
+right value in every case tried.  Fix: drop only an `iota` read in the spec's own text (its initializer, a head
+call's arguments, its declared type), and keep one collected from elsewhere; a unit test with a package-level
+`const iota` read through a generic's result length at a head in a group.
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
