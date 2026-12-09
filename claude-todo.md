@@ -559,6 +559,13 @@ estimate was ~47), unit int-int's slowest of 12 52.4 of 60 (40-44 in the five ru
 slowest 24.9 of 30.  Both int-int lanes keep ~8 min of room.  Open: the fork-server plan's decision, which would
 remove the outer bni's load from each test; then close this entry.
 
+### check's TestDiagNameNestedLabelInRootScope assumes 8-byte pointers: the arm32 unit lanes are red — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (CI red on main; found 2026-12-08, work-3, reading CI's unit run at binate `a5ebaf9f7`)
+
+The test (pkg/binate/check/check_diag_name_test.bn, binate `f48df0cf2`) instantiates `inner[*T]`, whose `var b
+[4]uint8 = a` with `a` a `[sizeof(U)]uint8` is a mismatch only where a pointer is 8 bytes; on arm32 (4-byte pointers)
+the program is valid, and the test fails "expected an error, got none" in the builder-comp_arm32_linux and
+builder-comp_arm32_baremetal unit lanes.  Fix: a length no pointer size gives (3).
+
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
 - **pkg/binate/format's tests: confirm the lanes no longer time out on the package** -- 🟡 IN PROGRESS (claimed
