@@ -4291,7 +4291,7 @@ urgency (no current miscompile; the writable placement is safe, just unhardened)
   fan of per-mode xfail files.
 - Surfaced 2026-06-03 by the drop-libc / native-only-rt work.
 
-### Test runner improvements
+### Test runner improvements — 🟡 IN PROGRESS on filtering and hang handling (claimed 2026-12-09, work-3, self-drive batch 4)
 - **Better filtering (individual test functions)**: ability to specify individual test functions, not just packages (e.g., `run.sh boot-comp pkg/ir TestFoo`).
 - **Timeout/hang handling**: better and/or automatic detection and handling of tests that hang.
 - **Parallelization**: consider running test packages in parallel within a mode.
