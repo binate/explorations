@@ -3394,7 +3394,7 @@ needs each instantiation traced to the parameters it is formed from; (c) the par
 constraint, so its "does not satisfy" errors stay at the declaration (one per use there), and only selections and
 instance bodies are quiet.
 
-### A type argument that does not satisfy its constraint cascades into the instance's body: "cannot access field on this type (in G[int], ...)" — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the type-parameter-over-a-mistaken-constraint change; pre-existing)
+### A type argument that does not satisfy its constraint cascades into the instance's body: "cannot access field on this type (in G[int], ...)" — ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: waits on the decision in "A type parameter whose constraint is a mistake cascades"); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the type-parameter-over-a-mistaken-constraint change; pre-existing)
 
 `interface Getter { Get() int }`, `func G[U Getter](u U) int { return u.Get() }` and `_ = G[int](1)` report "type
 argument int does not satisfy constraint Getter" at the call, then "cannot access field on this type (in G[int],
@@ -3403,6 +3403,14 @@ as int, which lacks the Get the constraint promised.  An instance whose type arg
 that mistake.  Fix: such an instance has its signature alone judged again (rejudgeInstanceSignature), as an instance
 of a generic whose body check failed does -- a generic type's method instances too -- with a unit test of a function
 and of a generic type's method.
+
+Back-burnered 2026-12-08 (work-6, self-drive batch 2), not started.  Skipping such an instance's body hides what only
+that instance would show while the miss stands -- the policy question of "A type parameter whose constraint is a
+mistake cascades" (its option (a), BodyErrs extended), which the user has not decided; the answer there applies here.
+Mechanism to work out: whether an instance's argument missed depends on the view (impls visible) its class is checked
+in, and on misses deferred past collection (constraintMissDeferred), so the body check (checkFuncInstance,
+checkInstanceMethod) needs the miss as judged for its class -- a DeclMisses-like record per instance and view, or the
+constraint judged again there (checkInstantiationConstraints's resolution of a constraint copy under the arguments).
 
 ### An alias of an undefined type still cascades in a constraint and in assignments — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, reviews' probes; still on binate main `f2053194c`; split from "An alias of the error type is not taken as the error type", now done)
 
