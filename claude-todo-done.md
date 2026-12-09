@@ -1,3 +1,174 @@
+### Forwarder-audit items fixed: a cross-package method expression, a native emission failure that went on to link, the REPL's generic-body registration — DONE (binate `d695332ee`, `eaebecf5e`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"; and binate `830383e27`, 2026-10-06, work-7; split from "Loud miscompiles / wrong rejections found by the forwarder audit")
+
+Resolution: binate `d695332ee` ("check, irgen: a method expression on another package's type"): the checker takes
+`pkg.T.M`, pkg an import and T one of its types, as it takes a local `T.M` (checkMethodExpr), and IR-gen names, calls
+and lowers it from the checker's record; conformance spec/10-functions 227_method_expr_cross_pkg and
+228_method_expr_cross_pkg_indirect.  binate `eaebecf5e` ("bnc: a native emission failure stops the build"):
+nativeBackend.compileModule exits after printing the error, as llvmBackend does on a codegen error;
+e2e/native-emit-failure.sh.  The REPL item was done by binate `830383e27` (done entry "The REPL never runs the
+generic-body dependency registration").
+
+- 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced on binate main `186a44e56`: `home.S.Sum(s, 3)` is "S
+  is a type, not a value", where the local `S.Sum(s, 3)` works) **Cross-package non-generic method expression drops
+  the receiver in the checker:**
+  `home.S.Sum(s)` → "wrong number of arguments"; `*func(home.S) int = home.S.Sum` → "cannot assign
+  *func()int to *func(S)int" (local `S.Add(s, x)` works).
+  Note (2026-10-01, work-3): since the type-name-as-value check (binate, `check: a type or interface name
+  read as a value is an error`, not yet landed when written), `pkg.T.M` is rejected earlier with "T is a
+  type, not a value" (checkSelectorExpr checks `pkg.T` as an expression before the method lookup) — the
+  error text above changes; the fix still needs the qualified-type branch before checkExpr(c, e.X).
+- 🟡 IN PROGRESS (2026-12-08, work-1, self-drive batch; reproduced with cmd/bnc as on binate main `463a14a3d`:
+  an invalid `-fnative-place-probe-phase` fails every module's emission; `--pkg` then prints an empty object path
+  and exits 0, `--library` hands `ar` empty names, and a whole-program build goes on to the next package)
+  **After the native backend fails to emit a package's object, bnc still links** and reports an
+  unrelated undefined symbol instead of the emission failure.
+- **Unverified:** the REPL (`repl/ir_imports.bn`) has no equivalent of `registerGenericBodyExternDeps`.
+
+### An error a bare const member's repeated declared type has only at the member's iota is reported at the explicit member's text — DONE (binate `52421a67a`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-1, review of the bare-member repeated-type change; pre-existing for a plain `W[[2 - iota]int8]`)
+
+Resolution (binate `52421a67a`): an error found resolving a bare member's declared type -- its own copy when iota is
+in it, or the explicit member's -- at a node of that type is the member's, reported at it (claimTypeErrors): in a
+batch (checkBareGroupMember, and defineCheckedConst for a member resolved by name), in an imported `.bni`
+(defineBniGroupMember), and at the prompt (claimRepeatErrors over the tentative check's errors; settleClaimedErrors
+drops a claimed copy of an error the explicit member reported too).  Tests: TestBareMemberDeclaredTypeErrorAtMember,
+TestBarePoisonedMemberTypeErrorAtMember, TestBareMemberIotaErrorsAtMemberAtPrompt.  The cycle only the bare member has
+(work-7's paragraph) is not this, and is unchanged: it is its own entry, "A cycle only a bare const member's repeated
+declared type has is reported at the explicit member".
+
+`const ( A W[[2 - iota]int8] = 1; B; C; D )` reports "array length must be non-negative" at A's type (its `2 - iota`),
+though A is fine and D's repeat is the one in error; with a function literal in the type (`A W[[len(func() [2 -
+iota]int8 { ... }())]int8] = 1; B; C; D`) the same, at A's literal.  The same shape in an initializer is claimed for
+the bare member and reported at it (claimErrors in checkBareGroupMember).  Fix: claim the errors found resolving a
+bare member's repeated type -- its copy (repeatedTypeRef) or the shared expression -- for the member, as the
+initializer copy's are, around the type resolutions in checkBareGroupMember / defineCheckedConst and
+defineBniGroupMember; an error test of both shapes.
+
+### A `.bni` chain of constants each typed by the next crashes the checker (stack overflow) at 1,500 links — DONE (binate `da74b6abf`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
+
+Resolution (binate `da74b6abf`): stepBniConst resolves ahead the constants a `.bni` constant's declared type's lengths
+name (collectTypeExprConstDeps on constWalkTypeRef), as the batch's walk does -- constants only, so a cycle through a
+variable such a length reads is still reported as one of the variable's type.  Tests: TestDeepBniConstTypeChain (6,000
+links of single constants and of a group's members), TestBniConstTypeReadsVarCycle.
+
+A `.bni` with `type W[T any] int8` and `const A0 W[[A1]int8] = 1`, `const A1 W[[A2]int8] = 1`, ... `const A1500 =
+1`, imported and read (`q.A0`), segfaults bnc; 500 links compile, as do a `.bni` chain of 6,000 through
+initializers and a `.bn` chain of 6,000 through declared types (TestDeepConstTypeChain: binate `79c6c306e`'s
+constWalkTypeRef has the batch's by-name walk resolve what a declared type names ahead of the constant).  A
+`.bni`'s walk (stepBniConst, check/bni_by_name_walk.bn) collects the declared type's type names
+(collectTypeExprNames(bniConstTypeRef(...))) but not the constants its array lengths name, so each link resolves
+the next on demand inside its own check.  Fix: the `.bni` counterpart of constWalkTypeRef, and a deep-chain unit
+test of a `.bni`.
+
+### A chain of variables through function-literal `len` heads crashes the checker at under 1,000 links — DONE (binate `341102006`, `f77cb744e`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-07, work-1, review of the function-literal `len` head change; reproduced with a bnc built from binate main `a9ae8d2c6`; pre-existing)
+
+Resolution: fixed by binate `341102006` (temp-5, "check: a len operand's head reads only the chain to its array"),
+whose walk reads a called function literal's one result ahead; it tested the form through type aliases.  binate
+`f77cb744e` adds TestDeepVarChainFuncLitHeads, 6,000 links of variables in this entry's form.
+
+`var V0 [len(func() [len(V1)]int { var r [len(V1)]int; return r }())]int`, then V1 reading V2 the same way, ...,
+ending in `var VN [3]int`, compiles at 500 links and crashes bnc at 1,000 (SIGSEGV, rc 139); the same chain through
+named functions (`func f0() [len(V1)]int`) compiles at 20,000, as the by-name walk resolves a named function's result
+ahead (readResult).  For a function literal's head the walk stops (collectLenHeadReads,
+check/check_by_name_reads.bn), so each link's head is resolved inside the one before.  Fix: the walk reads what a
+called function literal's one result reads (the call's head), as it reads a named function's; a deep unit test.
+
+### A chain of constants each naming the next only as an index key of a literal of a named array type crashes the checker — DONE (binate `f312d566b`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN 🟢 LOW (found 2026-12-03, temp-5, review of binate `24da9995b`; pre-existing)
+
+Resolution (binate `f312d566b`): arrayLitType (check_const_deps.bn) follows a literal's written type -- through
+parentheses and `readonly`, and its name through the batch's or a `.bni` build's declarations, aliases and types
+declared as another, to a type defined already or an imported package's -- and the walk reads the keys only when the
+type is surely an array.  A name in a function body is the package's, as a body declares no type, unless the body
+binds it (Checker.ConstLitScopes).  Tests: unit tests in place of the conformance chain the entry suggested --
+TestDeepConstChainNamedArrayKeys (6,000 links through an alias and a type declared as it, and a struct literal whose
+field is named as the constant reading it, which is no cycle) and TestConstChainNamedArrayKeyForms.
+
+With `type A [9]int`, `const K0 = len(h(func() int { a := A{K1: 1}; return a[0] }).arr)`, `const K1 = ...K2...`, ...
+crashes bnc (SIGSEGV) at 1,000 links, as before binate `24da9995b`.  collectConstDeps (check_const_deps.bn) collects a
+composite literal's keys only when its written type is an array (`[N]T{k: v}`), since a struct literal's keys
+are field names, so each constant named only as a key of an `A{...}` literal is resolved on demand inside the
+one reading it.  Fix: tell an index key from a field name by the literal's type -- a named type's declaration, through
+aliases -- in the walk; collecting a field name as a dependency would make a false cycle.  Test: a generated
+conformance chain beside regressions/const-chain-through-types.
+
+### An array literal's key that is itself a mistake also reports "array literal index must be a constant" — DONE (binate `5b681404b`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, work-6, review of batch 2's over-a-mistake key change; pre-existing, on main)
+
+Resolution (binate `5b681404b`): an identifier whose own text is the mistake (undefined, `_`, a name that is no value)
+marks itself (ownMistake), and checkExprRaw records it with no value (POISONED), as checkExpr does a call with several
+results or none used as a value.  constval.Step carries POISONED up through operators, but a POISONED operand beside
+one that is no constant gives NOT_CONST in either order, as does an address or a dereference; checkArrayLit's "must be
+an integer" skips a key whose type is over a mistake (overErrType).  Tests: TestCheckMistakenKeyOneError,
+TestCheckMistakenKeyStillNotConstant, TestParkedKeyValuedOnRetry, constval's TestStep.
+
+`[3]int{u: 5}` with `u` undefined reports "undefined: u" and then "array literal index must be a constant" at the
+key; `[3]int{two(): 5}` (a two-result call as a value) and `[3]int{u + 1: 5}` do the same.  checkArrayLit
+(check_expr_composite.bn) reports the constant rule unless the key's recorded constant status is POISONED, and an
+expression whose own error was reported -- an undefined name, a multi-value call -- is recorded NOT_CONST, like any
+variable.  The key's type cannot tell them apart: `func f(k Nope)` makes `k` a variable, no constant whatever its
+type, and `{k: 5}` should still say so (TestCheckKeyOverMistakeNotConstant pins it).  Fix: record POISONED for an
+expression whose own error was reported, as a constant whose own declaration erred gets.  Test: the three keys as
+bodies of TestCheckOneMistakeOneError (check_cascade_test.bn), each one error.
+
+### An array literal's key that is a qualified name's own mistake still adds "array literal index must be a constant": `os.Nope`, `os.File`, `nosuch.X`, `uu.x` — DONE (binate `67cf3f66c`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-09, work-1, self-drive batch); was 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; not a regression)
+
+Resolution (binate `67cf3f66c`): checkSelectorExpr and checkMethodExpr mark a selector as its own mistake where they
+report one -- a member a package, a struct, an interface value or a type parameter lacks; another package's type or
+bare generic read as a value; `s._`; a field of a type with none; a method past two pointer levels; a method
+expression's missing method or bare generic -- and a selector whose base has no value (constPoisoned);
+nonConstantOperand adds nothing for an operand with no value.  Tests: cases in TestCheckMistakenKeyOneError,
+TestCheckConstSelectorMistakeOneError.  The review's order note (a mistake beside a type-parameter-dependent operand)
+is unchanged and is its own entry, "In a generic body, a key mixing a mistake and a type-parameter-dependent operand
+reports by operand order".
+
+The batch's change marks an identifier whose own text is the mistake (ownMistake in check_expr.bn's checkIdent:
+undefined, `_`, a name that is no value), so such a key reports that one error.  A selector's own mistakes are not
+marked -- a member another package does not have (`os.Nope`), another package's type read as a value (`os.File`), an
+undefined qualifier (`nosuch.X`), a member of an undefined name (`uu.x`) -- so each still adds "array literal index
+must be a constant".  Fix: mark a selector where its check reports its own mistake, and one whose base has no value
+(POISONED); cases in check_cascade_test.bn's TestCheckMistakenKeyOneError.  Also (the review's probe): in a generic
+body, a key mixing a POISONED and a DEPENDENT operand depends on their order (`sizeof(T) + u` two errors, `u +
+sizeof(T)` one: constval.Step takes the first that is not OK), mostly hidden behind "Language feature: array-literal
+keys that depend on a type parameter".
+
+### The constant walk does not read the keys of a literal of an alias of a generic type's instance: a chain through `type B = G[int]` still overflows the stack — DONE (binate `6dca62d77`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN 🟢 LOW (a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk)
+
+Resolution (binate `6dca62d77`): arrayLitType follows an instance to its generic's declaration and the walk reads the
+literal's keys when that declaration's type is directly an array; a generic declared as anything else (`type G[T any]
+T`) is not followed.  Tests in TestConstChainNamedArrayKeyForms: the instance through an alias and written as the
+literal's type (`G[int]{K1: 1}`), 6,000 links each, and a struct through `type G[T any] T` whose field is named as the
+constant reading it, which is no cycle.
+
+arrayLitType (check_const_deps.bn) reads a literal's keys when its type is surely an array; an instance of a generic
+type (`type G[T any] [9]T`, `type B = G[int]`, `B{K1: 1}`) is not followed, so in the review's probe a chain of
+constants each named only as such a key crashed bnc at 1,500 links (5 compile).  Fix: follow an instance to its
+generic's declaration when that declaration's type is an array (not `type G[T any] T`, which can be anything); a deep
+unit test beside TestConstChainNamedArrayKeyForms.
+
+### A lone `const X` with no expression cascades: `undefined: X` at each use — DONE (binate `1fb51cb1d`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-08, work-1, review of the first-spec-with-no-expression change; pre-existing: the same output from a compiler without that change)
+
+Resolution (binate `1fb51cb1d`): a lone const with no expression is defined with no value (POISONED, of the error
+type) -- at package level ahead of the batch's walk (registerConstPlaceholders) as at its own check -- so its uses
+before and after it, through a bare group member repeating an initializer that reads it, and in a function body report
+nothing more; a bare member defined with no value takes the error type when the initializer it repeats is in error.
+At the prompt the declaration is rejected and undone.  Tests in check_const_test.bn.
+
+A `const X` with no expression, outside a group, is reported, but X is never defined, so each use reports too: `const
+X; var a [X]int; var b int = X` and `var c bool = X` in a function give "const `X` must have a value" and `undefined:
+X` at all three uses.  checkConstDeclAtIota reports it and returns without defining X, and registerConstPlaceholders
+registers no placeholder for a value-less single const, so a use checked before X is finds nothing either.  A group
+member with nothing to repeat is defined with no value and the error type (checkConstDeclAtIota, defineBniValueless),
+and its uses are quiet.  Fix: define a lone value-less const the same way, early enough for a use before it (its
+placeholder); a unit test of uses before and after it, at package level and in a function body.
+
+### An array length reading a constant whose initializer failed adds "array length must be a constant integer" — DONE (binate `a947c1419`, 2026-12-09, work-1, self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-08, work-1, self-drive batch); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-08, work-1, review of the first-spec-with-no-expression change; pre-existing: the same output from a compiler without that change)
+
+Resolution (binate `a947c1419`): defineCheckedConst records a constant whose initializer has the error type as having
+no value (POISONED), its error reported, so a length reading it -- directly, through another constant, through a bare
+group member, or in a function body -- reports nothing more.
+
+`const K = nope; var a [K]int` gives "undefined: nope" and then "array length must be a constant integer" at the
+length, which reads K: the length check reports a constant whose initializer already failed.  Fix: an array length
+reading such a constant reports nothing more; a unit test.
+
 ### Forwarder-audit items that no longer reproduce — DONE (re-verified 2026-12-08, work-1, on binate main `186a44e56`; split from "Loud miscompiles / wrong rejections found by the forwarder audit")
 
 Probed on binate main `186a44e56`: the generic body reading `home.K + home.V` through `glib` prints 12; the method
