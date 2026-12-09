@@ -160,7 +160,7 @@ returning `[len(G[E]{})]uint8` called at the head (`len(F[T1]())`).  Fix: lenFor
 generic type's instance or a generic function's call -- the type arguments it passes to parameters that generic's
 length forms (genericLenParams, funcResultForms) -- in the generic's own scope (lookupGenericDeclScope,
 genericHomeOf), with a guard for generics whose lengths read each other.  Test: conformance
-spec/09-declarations-and-scope/247_err_len_head_forms_through_generic_len, expected to fail.
+spec/09-declarations-and-scope/251_err_len_head_forms_through_generic_len, expected to fail.
 
 ### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🔴 OPEN (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
 
@@ -176,8 +176,8 @@ resolved in full, its type arguments with it.
   `len(F[T3]())` are accepted, K 24, though an alias is its target (type.alias.transparency).
 Fix: follow a generic alias's target as a generic type's declared type is followed, in the head, along a generic's
 chain and at a generic function's result, with its forms read as a generic type's are.  Tests: conformance
-spec/09-declarations-and-scope/245_len_head_generic_alias_length_free_of_param and
-246_err_len_head_forms_through_generic_alias, expected to fail.
+spec/09-declarations-and-scope/249_len_head_generic_alias_length_free_of_param and
+250_err_len_head_forms_through_generic_alias, expected to fail.
 
 ### A pointer to an alias of a generic type's instance is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
@@ -188,7 +188,7 @@ place compiles (K is 16 plus a pointer's size), as do `type N [K]int8` with `siz
 len(G[T9]{})` is the same false cycle once the `sizeof(*E)` rejection resolves G's formed type argument in full
 (accepted before it; `len(G[GB[int]]{})` is accepted).  The cause is not traced.  Fix: resolve the alias without
 laying out the instance it names, as a pointer to the instance written in place does.  Test: conformance
-spec/09-declarations-and-scope/244_sizeof_ptr_to_alias_of_instance, expected to fail.
+spec/09-declarations-and-scope/248_sizeof_ptr_to_alias_of_instance, expected to fail.
 
 ### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
