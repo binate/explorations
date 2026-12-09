@@ -1316,7 +1316,7 @@ Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference ac
 drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
 lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
 
-### A raw interface box of a name-less pointee carries no owning slot-0 dtor — blocks `unsafe_cast` `*I -> @I` — 🔴 OPEN (filed 2026-10-17, work-3, split out of the entry below)
+### A raw interface box of a name-less pointee carries no owning slot-0 dtor — blocks `unsafe_cast` `*I -> @I` — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3); was 🔴 OPEN (filed 2026-10-17, work-3, split out of the entry below)
 
 A box's `(T, any)` / `(T, I)` vtable row has slot 0 = the owning dtor, which a MANAGED interface value calls
 when it drops its data.  For a RAW box of a name-less pointee (isBoxableNamelessType: a pointer to a slice,
