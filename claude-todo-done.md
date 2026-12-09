@@ -1,3 +1,30 @@
+### CI red on main: E2E jobs past their 30-min cap — (a) bnld-real-program builds gen2 three times — DONE (binate `ec4efec6d`, 2026-12-09, work-3; landed on "wait 8 minutes, then go ahead and land"); was 🟡 IN PROGRESS on (a) (claimed 2026-12-09, work-3, self-drive batch 4) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
+
+Resolution: scripts/build-{bnas,bnld,bni,bnlint,bnfmt}.sh take `--bnc <path>`, a gen2 bnc already built (an
+absolute path, checked to be an executable file before anything is built), and build with it instead of building
+their own gen2.  The 14 e2e/bnld-*.sh, bnld-real-program.sh, env-paths.sh and bnc-bnld-linux.sh build gen2 once
+and pass it to each tool; make-bundle.sh passes its bundle's bnc (a host bundle) or a gen2 it builds (a cross
+bundle) to all five.  bnld-real-program builds gen2 once instead of three times.  (b) and (c), and the new
+bnld-arm32-target2.sh's two gen2s, stay in claude-todo.md.
+
+(a) bnld-real-program: the last green run (47716702629, 2026-12-07) took 28.5 min; since then it is cut
+while building its tools or just after.  It builds bnc, bnas and bnld with scripts/build-{bnc,bnas,bnld}.sh, and
+build-bnas.sh and build-bnld.sh each build their own gen2 (BUILDER -> gen1 -> gen2) through build-bnc.sh, so the
+job builds gen2 three times.  About 20 e2e scripts build two or three tools that way (bnld-*.sh, env-paths.sh,
+cross-compile.sh, split-paths.sh, ...).  Fix: the tool build scripts take a gen2 bnc already built (`--bnc
+<path>`), and the e2e scripts that build bnc too pass it.
+
+### Test runner improvements: individual test functions, and hang handling — DONE (binate `1e8c885bc`, 2026-12-09, work-3; landed on "wait 8 minutes, then go ahead and land"); was 🟡 IN PROGRESS on filtering and hang handling (claimed 2026-12-09, work-3, self-drive batch 4)
+
+Resolution: scripts/unittest/run.sh --run <substr> runs only the Test* functions whose names contain it, in every
+mode (each runner passes it to bni --test --run or the compiled test runner's --run); a substring no test matches
+fails the run, and --run with --check-xpass is an error.  UNIT_MAX_SECONDS / UNIT_MAX_RSS_MB (opt-in, unset on
+CI) run each package, or a double-VM batch, through scripts/lib/proc-guard.sh's guard_run, killing a run past its
+budget and failing it with the reason, in a TMPDIR of its own.  Parallelization stays in claude-todo.md.
+
+- **Better filtering (individual test functions)**: ability to specify individual test functions, not just packages (e.g., `run.sh boot-comp pkg/ir TestFoo`).
+- **Timeout/hang handling**: better and/or automatic detection and handling of tests that hang.
+
 ### bnld arm32: R_ARM_TARGET2 is unsupported — DONE (binate `66f5169fa`, 2026-12-09, work-2's self-drive batch; landed on "wait 4 minutes, then go ahead and land"); TARGET2 of "R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported" (found 2026-12-07, work-2, linking arm32's PIC operators; decided 2026-12-08, user: "go with your recs, I guess")
 
 bnas writes `.word x(TARGET2)` (R_ARM_TARGET2), as clang does, and C++ exception tables reach their

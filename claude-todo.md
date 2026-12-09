@@ -90,15 +90,15 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### CI red on main: E2E jobs past their 30-min cap — bnld-real-program builds gen2 three times, arm32-ffi-export waits on apt — 🟡 IN PROGRESS on (a) (claimed 2026-12-09, work-3, self-drive batch 4) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
+### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`), its follow-up for e2e/bnld-arm32-target2.sh 🟡 IN PROGRESS (claimed 2026-12-09, work-3) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
-30-min cap.  (a) bnld-real-program: the last green run (47716702629, 2026-12-07) took 28.5 min; since then it is cut
-while building its tools or just after.  It builds bnc, bnas and bnld with scripts/build-{bnc,bnas,bnld}.sh, and
-build-bnas.sh and build-bnld.sh each build their own gen2 (BUILDER -> gen1 -> gen2) through build-bnc.sh, so the
-job builds gen2 three times.  About 20 e2e scripts build two or three tools that way (bnld-*.sh, env-paths.sh,
-cross-compile.sh, split-paths.sh, ...).  Fix: the tool build scripts take a gen2 bnc already built (`--bnc
-<path>`), and the e2e scripts that build bnc too pass it.  (b) arm32-ffi-export: its `apt-get install` of the arm32
+30-min cap.  (a), bnld-real-program building gen2 three times, is done (binate `ec4efec6d`: the tool build scripts
+take `--bnc <gen2>`, and the e2e scripts and make-bundle.sh that build several tools build gen2 once).  Left of it:
+e2e/bnld-arm32-target2.sh (binate `66f5169fa`, landed the same day) builds bnas and bnld without `--bnc`, so gen2
+twice; it is to build gen2 once, as the other bnld-*.sh do (work-3 on it).  The other scripts calling a tool build
+script without `--bnc` build one tool each.
+(b) arm32-ffi-export: its `apt-get install` of the arm32
 toolchains (qemu-user, gcc-arm-linux-gnueabihf, qemu-system-arm, lld, gcc-arm-none-eabi) took 21 and 24 min in the
 two runs, where the whole job took 12 min on 2026-12-07; then build-bnc.sh passes the cap.  Not a tree change;
 whether to install from a cache or the binate-ci image, or raise the cap, is a CI decision.  (c) In 48221259943
@@ -4145,9 +4145,7 @@ urgency (no current miscompile; the writable placement is safe, just unhardened)
   fan of per-mode xfail files.
 - Surfaced 2026-06-03 by the drop-libc / native-only-rt work.
 
-### Test runner improvements — 🟡 IN PROGRESS on filtering and hang handling (claimed 2026-12-09, work-3, self-drive batch 4)
-- **Better filtering (individual test functions)**: ability to specify individual test functions, not just packages (e.g., `run.sh boot-comp pkg/ir TestFoo`).
-- **Timeout/hang handling**: better and/or automatic detection and handling of tests that hang.
+### Test runner improvements
 - **Parallelization**: consider running test packages in parallel within a mode.
 
 ### Build out e2e testing
