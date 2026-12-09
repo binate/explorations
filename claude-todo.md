@@ -3047,6 +3047,11 @@ the bare member and reported at it (claimErrors in checkBareGroupMember).  Fix: 
 bare member's repeated type -- its copy (repeatedTypeRef) or the shared expression -- for the member, as the
 initializer copy's are, around the type resolutions in checkBareGroupMember / defineCheckedConst and
 defineBniGroupMember; an error test of both shapes.
+The same for a cycle only the bare member has (found 2026-12-08, work-7, probing for the decl.const.acyclic
+wording): in `const ( A W[[B]int8] = 1; B )` B repeats `W[[B]int8]`, so B's value depends on itself (a bare
+member's declared type is the one it repeats), and the checker reports "constant definition cycle involving
+`A`" at A, which only reads B; `const ( B W[[A]int8] = 1; A )` names B.  Two separate declarations (`const A
+W[[B]int8] = 1`, `const B W[[B]int8] = 1`) name B, at B.
 
 ### Spec: decl.const.acyclic does not count a typed constant's declared type among its dependencies — 🟡 IN PROGRESS (claimed 2026-12-08, work-7/session ff6d76c5, self-drive batch 3); was 🔴 OPEN (minor: spec wording; found 2026-12-08, work-7, a review of the fix for "A constant's declared type naming a constant declared after it is `undefined`", binate `79c6c306e`)
 
