@@ -2946,13 +2946,24 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
-### bnas lists an `ltmp0` symbol for `.` in x86-64 Mach-O data and relocates `.uint32 .` against it, where clang relocates against the section — 🔴 OPEN (minor: a symbol table differing from clang's; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
+### bnas lists an `ltmp0` symbol for `.` in x86-64 Mach-O data and relocates `.uint32 .` against it, where clang relocates against the section — 🔴 NEEDS DECISION (2026-12-08, work-6, self-drive batch 2: both differences are deliberate; was OPEN) (minor: a symbol table differing from clang's; found 2026-12-07, work-6, a review's probes of the alias-redefinition change; pre-existing)
 
 On x86-64 Mach-O, `nop` / `.uint32 .` lists a local `ltmp0` at the section's start and an extern
 X86_64_RELOC_UNSIGNED against it; clang lists no `ltmp0` and makes a section relocation against `__text`.  `nop` /
 `A = .` / `.uint32 A` lists `ltmp0` beside A (clang: A alone, the relocation against A in both).  The linked words
 agree.  Fix: to trace -- where the label made for `.` becomes a listed symbol on x86-64 Mach-O -- with a symtabCase
 of both forms.
+
+Traced 2026-12-08 (work-6, self-drive batch 2): both differences are bnas's on purpose, each with its reason in a
+comment.  (1) A relocation against a temporary that no listed symbol precedes: clang (x86-64) writes a section
+relocation (r_extern 0) for every kind -- UNSIGNED, SIGNED, BRANCH, GOT_LOAD, a SUBTRACTOR pair -- and an atom
+symbol's extern one when a listed symbol precedes it; bnas defines the section's `ltmp<N>` and relocates against it
+(macho_reloc.bn, at `rextern`: an address-only reference can resolve into the wrong atom, under -ld_classic or a
+reordering link with subsections -- the address with its addend picks the atom).  (2) `A = .`: A is an alt entry in
+both objects (`nm -m`), the section's first listed symbol; bnas gives the section its anchor so that the first atom
+is not an alt entry, which ld64 rejects ("N_ALT_ENTRY bit set on first atom", macho_atoms.bn
+anchorLeadingAltEntries).  The linked words agree.  Decision: keep bnas's anchors (recommended -- the entry then
+moves to done as decided), or match clang's section relocations on x86-64 and its leading alt entry.
 
 ## bnld (self-hosted linker)
 
