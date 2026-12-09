@@ -90,6 +90,13 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### CI red on main: the arm32 Linux unit lane cannot compile pkg/binate/link's tests — `0xfffffff0` does not fit a 32-bit `int` — 🟡 IN PROGRESS (claimed 2026-12-08, work-3, self-drive batch 3) (major: a red CI lane; found 2026-12-08, work-3, reading CI; caused by binate `490956899`, work-3's batch 2)
+
+The unit run's builder-comp_arm32_linux job (runs at binate `f2053194c` and `3e658db85`) fails pkg/binate/link with
+`libsearch_test.bn:284:35: cannot assign untyped int to int`: TestReadDynSymbolNamesSkipsNameOffPastFile writes
+st_name `0xfffffff0` with `writeLE(so, off, 0xfffffff0, 4)`, whose value parameter is an `int`, 32 bits on arm32.
+(The runs' other "failures" are cancellations.)  Fix: write -16, the same four bytes little-endian.
+
 ### `bnc -g` succeeds when clang rejects its debug info: clang drops the module's debug info with a warning, and no test sees it — 🟡 IN PROGRESS (claimed 2026-12-08, work-6, self-drive batch 2); was 🔴 OPEN MAJOR (found 2026-12-07, work-7, review of the batch's inlined-location change; pre-existing)
 
 When the LLVM backend's `.ll` holds debug info the IR verifier rejects, clang prints the verifier's text and
