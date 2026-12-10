@@ -1,3 +1,23 @@
+### clang crashes compiling the -g debug info of a 20,000-struct ring — WON'T FIX: LLVM's own limit (decided 2026-12-10, work-1; was 🔴 NEEDS DECISION) 🟢 LOW (found 2026-11-15, work-1, deep-nesting codegen stage)
+
+Decision (2026-12-10), the user: "your rec is fine. as an alternative, a possibility is to impose (arbitrary,
+configurable) compiler limitations, so it'd fail gracefully before reaching clang. (in some ways, this is a
+viable strategy for dealing with various degeneracies, including perf ones.)"  So bnc keeps emitting the ring's
+debug info as it is; a configurable limit that fails before clang is the alternative, not taken here.
+
+With -g, bnc emits the debug info of a ring of structs each holding a pointer to the next (binate `7f47f5003` interns
+it from a stack), but clang (Apple clang 21, arm64) crashes compiling it ("Illegal instruction: 4") at 20,000 structs;
+2,000 compile in 0.1 s.  Each struct's DICompositeType has a member whose DIDerivedType points at the next struct, so
+LLVM follows the ring through its own type graph, presumably recursively.  The native back ends emit no DWARF.
+Options: describe a struct reached through a pointer by a declaration (DIFlagFwdDecl with an identifier) so the
+graph has no long path, or accept it as LLVM's limit.
+Probed 2026-12-09 (work-1, bnc built from binate main `00c602ea6`): clang crashes the same way on the ring written
+in C (20,000 `struct Si { long v; struct Si1 *n; }`, `clang -g -c`, also with `-fno-standalone-debug`; only
+`-gline-tables-only` compiles), and on bnc's `.ll` already in reading it (`clang -S -emit-llvm` crashes, `-g0` too),
+also with every DICompositeType made `distinct` as clang emits it.  So it is LLVM's own limit for any front end;
+working around it means describing pointees by declaration, which lldb then resolves by name, in every program.
+Recommendation: accept it as LLVM's limit.
+
 ### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — DONE (binate `a0381e788`, 2026-12-09, temp-5, self-drive batch; landed on "wait 7 minutes, then go ahead"); DECIDED 2026-12-08 (user: "Reject (Recommended)": the `G[T2]` form is rejected as the other spellings are, the spec unchanged; a pointer's target is not exempt); found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing
 
 With `type G[E any] [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(G[T2]{})`, bnc accepted the

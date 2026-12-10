@@ -3588,21 +3588,6 @@ it is read (batchConstOnDemand).  No wrong output seen; a 20,000-link chain alte
 Ai = [Ci]int8` / `const Ci = sizeof(Ai+1)`) compiles in 2.2 s.  Fix: pass the batch's lists (b.ConstNames /
 b.ConstDecls) as the other batch walks do, or say why the alias walk must not resolve constants ahead.
 
-### clang crashes compiling the -g debug info of a 20,000-struct ring — 🔴 NEEDS DECISION (2026-12-09, work-1: clang crashes on the same ring written in C; was 🟡 IN PROGRESS, claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-15, work-1, deep-nesting codegen stage)
-
-With -g, bnc emits the debug info of a ring of structs each holding a pointer to the next (binate `7f47f5003` interns
-it from a stack), but clang (Apple clang 21, arm64) crashes compiling it ("Illegal instruction: 4") at 20,000 structs;
-2,000 compile in 0.1 s.  Each struct's DICompositeType has a member whose DIDerivedType points at the next struct, so
-LLVM follows the ring through its own type graph, presumably recursively.  The native back ends emit no DWARF.
-Options: describe a struct reached through a pointer by a declaration (DIFlagFwdDecl with an identifier) so the
-graph has no long path, or accept it as LLVM's limit.
-Probed 2026-12-09 (work-1, bnc built from binate main `00c602ea6`): clang crashes the same way on the ring written
-in C (20,000 `struct Si { long v; struct Si1 *n; }`, `clang -g -c`, also with `-fno-standalone-debug`; only
-`-gline-tables-only` compiles), and on bnc's `.ll` already in reading it (`clang -S -emit-llvm` crashes, `-g0` too),
-also with every DICompositeType made `distinct` as clang emits it.  So it is LLVM's own limit for any front end;
-working around it means describing pointees by declaration, which lldb then resolves by name, in every program.
-Recommendation: accept it as LLVM's limit.
-
 ### A chain of aliases over containers of the next (`type S0 = @[]S1`) is checked in time quadratic in its length — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Yes, add it to the list") 🟢 LOW (compile time; found 2026-11-23, work-1, review of the unsafe_cast retype change; pre-existing)
 
 checkDeclsEmbedding's requireSizedType walks each alias declaration's whole type, and an alias over a container of
