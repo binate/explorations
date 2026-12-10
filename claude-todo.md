@@ -90,6 +90,18 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A generic function whose result type's length calls its own instance at a growing type crashes bnc (stack overflow): `func G[T any]() [len(G[*T]())]T` — 🔴 OPEN MAJOR (a compiler crash on a three-line program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: the same with a bnc built from main before that fix)
+
+`func G[T any]() [len(G[*T]())]T { var r [1]T; return r }` with `_ = G[int]()` in main crashes bnc (SIGSEGV after
+about 2.6 s, no diagnostic), with a bnc built from main before the func.result.acyclic fix and with one built with it.
+G[int]'s result type needs G[*int]'s, which needs G[**int]'s, without end: the fix finds a result type reached again
+only with the same type arguments (resultReentered), and nothing bounds the nesting of instances whose results are
+resolved alone (enterResultAlone).  The same growth in a body (`func G[T any]() int { return G[*T]() }`) is reported:
+"generic instantiation nested too deeply (polymorphic recursion?): G[int] names G[*int], and so on through 128
+levels".  Fix: bound the nesting of instance results resolved alone the same way (the 128-level limit and its
+message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
+growing instance's method the same way, and a conformance error test.
+
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
@@ -3443,6 +3455,11 @@ G" (or F), with a bnc built from binate main before the result-cycle fix and wit
   (conformance 230_func_result_call_in_head_literal).
 - `func F() [len(h(func() int { var a [2]int = F(); return a[0] }).arr)]int` with `type Hd struct { arr [2]int }`
   and `func h(f *func() int) Hd`: a non-generic F, the literal at the head of a selector chain (not traced).
+- Found by a review of the func.result.acyclic fix (2026-12-10), the same before it: a generic type's method's
+  parameter reading its own result (`func (b Bx[X]) A(p *([len(B.A(nil))]int)) [2]X` with `var B Bx[int]`), and the
+  same through two methods (A's result reads `Q.C(nil)`, C's parameter reads `Q.A()`); the own call inside the head
+  call's argument, which the length does not need (`func H[T any]() [len(G(len(H[int]())))]T`; the non-generic form
+  compiles); and the function-literal bullet's forms in a generic type's method.
 
 Cause, for the generic forms: a generic's signature is checked in full where it is written (lenChecksQueue is false
 there, so lenOperandType runs checkDimOperand), and the full check reaches a call of a function whose own signature
@@ -3452,6 +3469,17 @@ error already reported; a head that resolves still falls to the full check.  A l
 `.bn` function's signature is checked -- the length from its head, the operand's full check queued until the
 signature is defined (lenChecksQueue / drainLenChecks) -- for a generic's signature too.  Tests: each form above
 compiles, in a `.bn` and in a `.bni`.
+
+### A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle: `func (r R) M() [len(R{}.M())]int8` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: "undefined" before that fix too)
+
+`func (r R) M() [len(R{}.M())]int8` and `func (b Bx[X]) A() [len(Bx[int8]{}.A())]X` (a composite literal's method),
+and `len(H.b.A())` / `len(H2.r.M())` (a method through a package variable's field), are "undefined: M" / "undefined:
+A".  Each result type needs itself (spec func.result.acyclic: "for a `len(e)` whose operand is a call, the result of
+the function or method called"), so the diagnostic should be "result type cycle involving `M`", as for `len(V.M())`
+with `var V R`.  The `len` head forms (spec §9.2 decl.var.type-acyclic) name a method only of a package variable, so
+these operands are checked in full, and the method, its signature being defined, is not bound there.  Fix: type such
+a call by its callee's result alone where the callee's signature is being defined (as definingCallHead does for the
+receivers calleeDefining knows) and report the cycle; a unit test per receiver form.
 
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
