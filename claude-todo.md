@@ -3076,23 +3076,20 @@ so bnld's arm32 and aarch64 images may not.  Fix: lay out and write arm32's and 
 64 KiB, the two linkers' maximum page size there, as LayoutPaged already takes 16 KiB for the Mach-O
 target.
 
-### bnld arm32: R_ARM_SBREL32 is unsupported — 🟡 IN PROGRESS (claimed 2026-12-08, work-2's self-drive batch; decided 2026-12-08, user: "go with your recs, I guess": as lld; split 2026-12-09 from "R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported", whose TARGET2 landed as binate `66f5169fa`) (found 2026-12-07, work-2, linking arm32's PIC operators)
+### bnld arm32: SBREL32 targets lld links and bnld rejects — 🟡 IN PROGRESS (claimed 2026-12-09, work-2's self-drive batch; decided 2026-12-09, user: "wait 3 minutes, then land (you can do the follow-up next)", on matching lld in a commit of its own) (found 2026-12-09, work-2, linking R_ARM_SBREL32, binate `912322406`)
 
-bnas writes `.word x(SBREL)` (R_ARM_SBREL32), as clang does; bnld rejects it ("unsupported relocation").
-SBREL32 is S + A - B(S), B the static base.  Probed 2026-12-08/09: lld 21 takes B(S) as the start
-(p_vaddr) of S's PT_LOAD, whose first section is the ELF headers when they are mapped there.  In lld's
-default arm32 layout a `.rodata` symbol at 0x100d4 links as 0xd4 (the headers and `.rodata` share the R
-segment at 0x10000), and a `.text` one 4 bytes into its own RX segment as 4; with `--no-rosegment` (one
-R E segment at 0x10000, as bnld lays it out) the `.text` symbol is 0xd0.  Writable data counts from its
-segment's start in every layout probed.  lld rejects SBREL32 with `--oformat binary` ("SBREL relocation
-to x without static base"), and it crashes (a segfault in getRelocTargetVA) on an absolute or a weak
-undefined target; a script symbol counts from the segment of the section it is defined in (one defined
-between sections, from the section before it).  GNU ld (2.42 Linux, 2.45.50 arm-none-eabi) rejects every
-SBREL32 ("dangerous relocation: unsupported relocation").  Plan: B(S) is the p_vaddr bnld's ELF writer
-gives S's segment (the first one's includes the headers' prefix); an absolute or weak undefined target, a
-symbol defined outside any section, a section in no PT_LOAD and a raw binary image are errors, in lld's
-words; a script symbol defined in a section and the linker's own (`_GLOBAL_OFFSET_TABLE_`, the array and
-exidx bounds) count from their section's segment.
+bnld links R_ARM_SBREL32 as lld 21 does (S + A - B(S), B(S) the p_vaddr of the PT_LOAD holding S),
+but reports "SBREL relocation to x without static base" for three targets lld links:
+- the bounds of an init array the link does not have (`__preinit_array_start` / `_end` with no
+  preinit array): lld defines them at the ELF headers, so both read 0, and newlib's
+  `__libc_init_array` built with `-frwpi` links and runs no entries; bnld's Link rejects them
+  (LayoutResult.ArraySec is -1 for an absent array).
+- a symbol a script defines at `.` between sections: lld measures it from the segment of the section
+  before it; bnld's SymbolAtDot gives it no section there (b.cur is -1).
+- an empty section a page or more past the segment before it, at the same VMA-LMA delta: lld grows the
+  segment over the gap and measures from its start; bnld's deriveSegments puts it in no segment's
+  Empty (`continues` needs the gap under a page).
+Fix: match lld in all three.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 

@@ -1,3 +1,23 @@
+### bnld arm32: R_ARM_SBREL32 is unsupported — DONE (binate `912322406`, 2026-12-09, work-2's self-drive batch; landed on "wait 3 minutes, then land (you can do the follow-up next)"); split 2026-12-09 from "R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported" (found 2026-12-07, work-2, linking arm32's PIC operators; decided 2026-12-08, user: "go with your recs, I guess": as lld)
+
+bnas writes `.word x(SBREL)` (R_ARM_SBREL32), as clang does; bnld rejected it ("unsupported
+relocation").  SBREL32 is S + A - B(S), B(S) the static base.  lld 21 takes B(S) as the start
+(p_vaddr) of the PT_LOAD holding S, the ELF headers' address when that segment maps them; GNU ld (2.42
+Linux, 2.45.50 arm-none-eabi) rejects every SBREL32 ("dangerous relocation: unsupported relocation").
+Landed, as lld: B(S) is the p_vaddr bnld's ELF writer gives the PT_LOAD holding S's output section,
+read from the plan the image is written by (elfPlan, set by Link and by a LayoutBuilder's Finish), so
+an arm32 Linux image measures code and read-only data from 0x10000, as lld's --no-rosegment image
+does, and writable data from its segment's start.  A builder's segments are fixed by Finish
+(DefineSegment and AssignSection after it latch an error).  A layout-defined symbol records its output
+section (AbsSym.Sec): a SymbolAtDot in a section, the GOT's start, and the bounds of an init array or
+unwind index the link has.  An empty section takes the static base of the segment it continues
+(outSeg.Empty), as lld gives it the flags of the section before it.  An absolute or weak undefined
+target (lld 21 crashes on both), a section in no PT_LOAD, an image the plan cannot write and a raw
+binary image (as lld's --oformat binary) are errors in lld's words ("SBREL relocation to x without
+static base").  Three targets lld links are still rejected; they are open in the todo ("SBREL32
+targets lld links and bnld rejects").  e2e/bnld-arm32-sbrel.sh links a bnas-written SBREL word
+through bnld -target linux-arm32 and the bare-metal driver.
+
 ### Checking is quadratic in a package's number of declarations: generic declarations, vtable slot counts, declared symbols and a receiver's impl rows — DONE (binate `16a0b8c51`, `17a321aad`, `c7551dd76`, 2026-12-09, work-1 self-drive batch; landed on "yes, go ahead"; the entry stays open for the djb2 copies)
 
 Resolution: the checker's generic stash is built through vecs and indexed by declaration and by package and stash
