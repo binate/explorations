@@ -3070,9 +3070,9 @@ gap (a large gap costs that many file bytes, as in lld); (b) as GNU ld: a new se
 maximum page size, with the 64 KiB alignment fix; (c) keep the 4 KiB split.  Recommendation: (a),
 bnld following lld, unless the file size a gap costs rules it out; (b) otherwise.
 
-### bnld arm32: five cases where R_ARM_SBREL32's static base or an array bound differs from lld's — 🔴 OPEN (found 2026-12-09, work-2, reviewing the SBREL32 follow-up; decided 2026-12-10, user: "Land now, follow up (Recommended)": the follow-up lands first, this is next)
+### bnld arm32: five cases where R_ARM_SBREL32's static base or an array bound differs from lld's — 🟡 IN PROGRESS (claimed 2026-12-10, work-2's self-drive batch: 1-3) (found 2026-12-09, work-2, reviewing the SBREL32 follow-up; decided 2026-12-10, user: "Land now, follow up (Recommended)": the follow-up lands first, this is next)
 
-With the SBREL32 follow-up (the entry below), bnld gives an empty section of a scripted layout the
+Since binate `941ab7f1e`, bnld gives an empty section of a scripted layout the
 static base of the section before it in the script when lld puts it in that one's PT_LOAD (the
 same VMA and LMA regions and no AT(); with PHDRS, one that names none), and the bounds of an init
 array the link does not have the ELF headers' address.  Five differences from lld 21
@@ -3097,21 +3097,6 @@ Fix: 1-3 by modelling lld's PT_LOAD formation for empty sections in the layout b
 section's flags from its inputs or the previous kept section, sections lld discards skipped, the
 headers' PT_LOAD first).  4 and 5 change images' layout: decide them with "a gap of 4 KiB between
 sections starts a new ELF segment" above.
-
-### bnld arm32: SBREL32 targets lld links and bnld rejects — 🟡 IN PROGRESS (claimed 2026-12-09, work-2's self-drive batch; decided 2026-12-09, user: "wait 3 minutes, then land (you can do the follow-up next)", on matching lld in a commit of its own) (found 2026-12-09, work-2, linking R_ARM_SBREL32, binate `912322406`)
-
-bnld links R_ARM_SBREL32 as lld 21 does (S + A - B(S), B(S) the p_vaddr of the PT_LOAD holding S),
-but reports "SBREL relocation to x without static base" for three targets lld links:
-- the bounds of an init array the link does not have (`__preinit_array_start` / `_end` with no
-  preinit array): lld defines them at the ELF headers, so both read 0, and newlib's
-  `__libc_init_array` built with `-frwpi` links and runs no entries; bnld's Link rejects them
-  (LayoutResult.ArraySec is -1 for an absent array).
-- a symbol a script defines at `.` between sections: lld measures it from the segment of the section
-  before it; bnld's SymbolAtDot gives it no section there (b.cur is -1).
-- an empty section a page or more past the segment before it, at the same VMA-LMA delta: lld grows the
-  segment over the gap and measures from its start; bnld's deriveSegments puts it in no segment's
-  Empty (`continues` needs the gap under a page).
-Fix: match lld in all three.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 

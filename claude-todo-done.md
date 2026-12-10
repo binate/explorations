@@ -1,3 +1,21 @@
+### bnld arm32: SBREL32 targets lld links and bnld rejects — DONE (binate `941ab7f1e`, 2026-12-10, work-2's self-drive batch; landed on "yes, go ahead and land; then continue"; decided 2026-12-09, user: "wait 3 minutes, then land (you can do the follow-up next)") (found 2026-12-09, work-2, linking R_ARM_SBREL32, binate `912322406`)
+
+Resolution: bnld links the three R_ARM_SBREL32 targets it rejected, as lld 21 does (--no-rosegment,
+probed): the bounds of an init array the link does not have are at the ELF headers in static and
+dynamic links (an SBREL32 reads 0, an ABS word the headers' address), in the image's first
+segment (secHeaderSeg), and those of a missing arm32 unwind index where it would be, measured from
+that segment; a symbol a script defines at `.` between sections takes the section before it (one
+before every section has none, as in lld); an empty section takes the static base of the section
+before it in the script, at any gap, when lld puts it in that one's PT_LOAD -- the same VMA and
+LMA regions and no AT(), or with PHDRS one that names none (LayoutBuilder.emptyFollows,
+elfPlan.Follows) -- and otherwise has none, as in lld.  The static Link sets its image plan in
+layoutStatic; the dynamic writer's header prefix is factored out (dynElfPrefix); the plan's code
+is in emit_plan.bn.  Tests: TestLinkArmSbrelAbsentBounds, TestAbsentArraySymbolsAtHeaders,
+TestLinkerSymbolSections, TestLinkScriptedArmSbrelScriptSymbols, arm_sbrel_empty_test.bn (a gap,
+script order, regions and AT(), explicit segments), TestPlanSegments; e2e/bnld-arm32-sbrel.sh
+links SBREL words to a missing preinit array's bounds.  Five differences from lld remain open in
+the todo ("five cases where R_ARM_SBREL32's static base or an array bound differs from lld's").
+
 ### Stale xfails: the conformance xfail markers re-run in every mode that carries one — DONE (binate `594039d04`, 2026-12-10, work-3, self-drive batch 4; landed on "wait 4 minutes, then land") (found 2026-12-09, work-3)
 
 Both xpass sweeps are workflow_dispatch only (the conformance one last ran 2026-06-15), and a push run skips an
