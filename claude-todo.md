@@ -2549,7 +2549,7 @@ See explorations/done/plan-funcvalue-byaddr-abi.md.
 
 ## Cross-mode interface dispatch & compiler/interpreter interop
 
-### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
+### Cross-mode slices of interface values: latent gaps around substituteSliceIfaceArgs — ⏸ BACK-BURNERED (2026-12-10, work-1 self-drive batch: see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (none reachable from the stdlib; found 2026-11-16, work-1, review of the argIsSliceOfRawIface fix)
 
 Only a raw slice of raw interface values passed directly as an argument (a `...*any` / `...*I` pack or spread) has its
 elements translated for a native callee.  Not translated: a slice of MANAGED interface values (`*[]@I`;
@@ -2559,6 +2559,14 @@ function to native code (collectIfaceVtOffsets does not descend into slices).  T
 element carries a VM index, so a native callee that writes an element of such a spread does not write the caller's
 (`func.variadic.spread` forwards the slice, no copy) -- in all three dispatchers (the extern, func-value and native
 interface-method ones).
+
+Back-burnered 2026-12-10 (work-1 self-drive batch): each part needs a decision before code.  The lost writes need
+the copy written back after the call, which maps a native vtable word the callee stored back to a VM index (one
+substituteSliceIfaceArgs built) or keeps it native, and says whether a callee may write the elements at all.  A
+slice of managed interface values cannot take the raw translation as it is: a callee assigning an element through
+the copy releases a reference the caller's backing still holds, so the elements' ownership across the copy must be
+settled first.  A slice nested in a by-value aggregate, or returned to native code, needs the aggregate image
+copied with its slice headers pointed at translated backings.
 
 ### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🔴 NEEDS DECISION (the stated fix merges two copies of a package; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
 
@@ -3642,7 +3650,7 @@ it is read (batchConstOnDemand).  No wrong output seen; a 20,000-link chain alte
 Ai = [Ci]int8` / `const Ci = sizeof(Ai+1)`) compiles in 2.2 s.  Fix: pass the batch's lists (b.ConstNames /
 b.ConstDecls) as the other batch walks do, or say why the alias walk must not resolve constants ahead.
 
-### A chain of aliases over containers of the next (`type S0 = @[]S1`) is checked in time quadratic in its length — 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Yes, add it to the list") 🟢 LOW (compile time; found 2026-11-23, work-1, review of the unsafe_cast retype change; pre-existing)
+### A chain of aliases over containers of the next (`type S0 = @[]S1`) is checked in time quadratic in its length — ⏸ BACK-BURNERED (2026-12-10, work-1 self-drive batch: see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Yes, add it to the list") 🟢 LOW (compile time; found 2026-11-23, work-1, review of the unsafe_cast retype change; pre-existing)
 
 checkDeclsEmbedding's requireSizedType walks each alias declaration's whole type, and an alias over a container of
 the next alias is a type as deep as the rest of the chain, so the opaque rules (rulesSigsStep,
@@ -3653,6 +3661,16 @@ through alias and readonly links from the top, not at one inside a container.  V
 each declaration is reported too deep after the same walks (4,000 links 13 s).  Fix: let these walks stop at a
 kept alias anywhere in a type, which needs the kept answers per view and frame the opaque walks take (pointsStep,
 rulesSigsStep).
+
+Back-burnered 2026-12-10 (work-1 self-drive batch): a valid chain of 1,000 links compiled at native -O0 with a bnc
+built from binate main `c6ed2bf63` spends about 18% of its samples checking (requireSizedType's opaque walks) and
+about 75% in the native backend, most of that on symbol names: a nested type's destructor and other symbols spell
+the whole type (`..._dtor_ms_elems_ms_ms_ms_...`, one `ms_` a level), so main.o is 16 MB, 15.4 MB of it 10,028
+names up to 3,045 characters, and hashing, sorting and writing them grows with the square of the chain too.  The
+1,024-level cap bounds both terms for a valid program (about 3 s at 1,000 links, timed on a loaded machine).  The
+checker fix above is intricate for that bound; the other ways are a configurable limit that fails early (the
+user's suggestion for degenerate inputs, 2026-12-10, on the clang -g ring) and, for the names, a mangling that
+refers back to a repeated part -- a design question.
 
 ### An impl's vtable has ~2^h slots on a ladder of diamonds: each ancestor's full vtable is laid out inside it — 🔴 NEEDS DECISION 🟢 LOW (compile time and code size; found 2026-11-23, work-1, measuring the interface-ancestor walks)
 
