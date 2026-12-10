@@ -3224,6 +3224,19 @@ ancestor's, generic parents included) and its result is resolved alone with the 
 written arguments -- with aliases of the instance and `.bni` variables to cover.  The code it changes
 (calleeResult, ifaceHeadSource) is where several sessions' `len` head work is in flight (3419, 3482, 3491).
 
+### A bare const member's `len` operand is not checked at its own iota: `const ( A = iota + len(f8(cast(uint8, 255 + iota))); B )` compiles — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); was 🔴 OPEN (minor: a missed rejection of an invalid program; found 2026-12-10, work-6, while folding float constants; pre-existing, the same with a bnc built before that change)
+
+B repeats A's expression at iota 1 (spec decl.const.iota), so its `len` operand holds `cast(uint8, 256)`, a
+constant that does not fit the cast's type: an error when written out (`B = 1 + len(f8(cast(uint8, 256)))`), none
+as a bare member (with `func f8(x uint8) [3]int`).  checkBareGroupMember evaluates a bare member's repeat without
+checking it, and the evaluation reads a `len` operand's head type, not the operand; a copy is checked at the
+member's iota only when iota shapes a type (iotaShapesType) or the value is no constant and mentions iota
+(NOT_CONST, a float, whose expression IR-gen lowered).  The float form (`A = 0.5 * cast(float64, iota + len(...))`)
+was rejected only through that second copy, and folding float constants ("A float constant past its type's
+largest finite value is accepted as an infinity") evaluates it, so it would compile as well
+(TestLenHeadConstBareFloatCopy fails).  Fix: check a copy at the member's iota when iota occurs in a `len` operand;
+a unit test for the integer and the float form.
+
 ### A cycle only a bare const member's repeated declared type has is reported at the explicit member: `const ( A W[[B]int8] = 1; B )` names `A` — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-7, probing for the decl.const.acyclic wording; split 2026-12-09 from the entry on a bare member's iota-only type errors, which binate `52421a67a` fixed)
 
 With `type W[T any] int8`, in `const ( A W[[B]int8] = 1; B )` B repeats `W[[B]int8]`, so B's value depends on itself
