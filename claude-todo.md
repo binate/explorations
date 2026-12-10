@@ -3093,9 +3093,13 @@ array the link does not have the ELF headers' address.  Five differences from ll
 5. lld keeps an init array whose input sections are all empty as an empty output section and
    defines its bounds there; bnld's Link leaves the kind out and defines them at the ELF headers,
    as for a missing array.  Start and end agree either way; an ABS word differs.
+6. lld starts a PT_LOAD at an empty section it keeps ahead of a non-empty one, where bnld's segment
+   starts at the non-empty one (probed 2026-12-10: `.bss` holding empty writable inputs at 0x9004,
+   `.data` at 0x9008 -- lld measures a symbol in either from 0x9004, reading 0 and 4; bnld reads
+   the one in `.bss` as 0xfffffffc and the one in `.data` as 0).  With no gap they agree.
 Fix: 1-3 by modelling lld's PT_LOAD formation for empty sections in the layout builder (an empty
 section's flags from its inputs or the previous kept section, sections lld discards skipped, the
-headers' PT_LOAD first).  4 and 5 change images' layout: decide them with "a gap of 4 KiB between
+headers' PT_LOAD first).  4-6 change images' layout: decide them with "a gap of 4 KiB between
 sections starts a new ELF segment" above.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
