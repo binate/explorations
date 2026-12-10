@@ -169,20 +169,6 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — 🟡 IN PROGRESS (claimed 2026-12-08, temp-5, self-drive batch); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Reject (Recommended)": the `G[T2]` form is rejected as the other spellings are, the spec unchanged; a pointer's target is not exempt); was 🔴 OPEN (a program the spec rejects is accepted, unlike its other spellings; the direction to confirm with the user; found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing)
-
-With `type G[E any] [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(G[T2]{})`, bnc accepts the
-program and K is 24 (`sizeof(@E)` the same); spelled `const K = 16 + sizeof(*T2)`, or `len(GB[*T2]{})` with `type
-GB[E any] [sizeof(E)]uint8`, it is "invalid recursive type alias T2".  An alias is its target
-(type.alias.transparency), so `*T2` is `*[K]uint8`, a type with the array length K written within it, and K's value
-depends on itself (decl.const.acyclic; decl.var.type-acyclic: "a type depends on each ... constant whose value the
-value of an array length written within it needs"; builtin.sizeof makes no exception for a pointer's target).  The
-same with a variable: `type T2 = [len(V)]uint8` and `var V = [1][len(G[T2]{})]int8{}[0]` is accepted, V an [8]int8.
-A distinct type (`type T2 [K]uint8`) writes no array within `*T2`, and `len(GB[*T2]{})` with it is 24, correctly.
-Where the instance loses the dependency is not traced.  Fix: reject, as the other spellings are -- or, if the user
-prefers a carve-out for a pointer's target, accept the other spellings instead (a spec change).  Test: none yet; it
-pins the direction.
-
 ### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
 
 The `sizeof(*E)` rejection resolves a `len` head's type argument in full when the generic's length forms it: takes
@@ -196,7 +182,7 @@ returning `[len(G[E]{})]uint8` called at the head (`len(F[T1]())`).  Fix: lenFor
 generic type's instance or a generic function's call -- the type arguments it passes to parameters that generic's
 length forms (genericLenParams, funcResultForms) -- in the generic's own scope (lookupGenericDeclScope,
 genericHomeOf), with a guard for generics whose lengths read each other.  Test: conformance
-spec/09-declarations-and-scope/251_err_len_head_forms_through_generic_len, expected to fail.
+spec/09-declarations-and-scope/256_err_len_head_forms_through_generic_len, expected to fail.
 
 ### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
 
@@ -229,8 +215,8 @@ resolved in full, its type arguments with it.
   `len(F[T3]())` are accepted, K 24, though an alias is its target (type.alias.transparency).
 Fix: follow a generic alias's target as a generic type's declared type is followed, in the head, along a generic's
 chain and at a generic function's result, with its forms read as a generic type's are.  Tests: conformance
-spec/09-declarations-and-scope/249_len_head_generic_alias_length_free_of_param and
-250_err_len_head_forms_through_generic_alias, expected to fail.
+spec/09-declarations-and-scope/254_len_head_generic_alias_length_free_of_param and
+255_err_len_head_forms_through_generic_alias, expected to fail.
 
 ### A pointer to an alias of a generic type's instance is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
@@ -241,7 +227,7 @@ place compiles (K is 16 plus a pointer's size), as do `type N [K]int8` with `siz
 len(G[T9]{})` is the same false cycle once the `sizeof(*E)` rejection resolves G's formed type argument in full
 (accepted before it; `len(G[GB[int]]{})` is accepted).  The cause is not traced.  Fix: resolve the alias without
 laying out the instance it names, as a pointer to the instance written in place does.  Test: conformance
-spec/09-declarations-and-scope/248_sizeof_ptr_to_alias_of_instance, expected to fail.
+spec/09-declarations-and-scope/253_sizeof_ptr_to_alias_of_instance, expected to fail.
 
 ### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
@@ -392,7 +378,7 @@ demand-driven resolver)".
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
 `var V A`, `type A [3]T2` and `type T2 = [K]uint8` is "cyclic type definition involving `A`" when V is declared
-before A (K first or after V); K is 19.  Reproduced with binate main 463a14a3d plus the unlanded len head forms
+before A (K first or after V); K is 19.  Reproduced with binate main 463a14a3d plus the len head forms
 change, which does not touch this path; with T2, A, V, K in that order the len-variable chain attempts (not landed)
 make it compile.  V, with a declared type, is typed during collection before A is collected, so it is bound to A;
 A's collection then resolves T2, then K, and `len(V)` reads V's type A while A is being collected
@@ -400,7 +386,7 @@ A's collection then resolves T2, then K, and `len(V)` reads V's type A while A i
 the length along that type's chain (lenChainNamed) when it reaches an array, a cycle still reported where the chain
 reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type definition involving `S`",
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
-spec/09-declarations-and-scope/252_len_var_typed_before_its_type_collected, expected to fail.
+spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 

@@ -1,3 +1,27 @@
+### A generic type's length `sizeof(*E)`, E an alias reading the constant being resolved, is accepted — DONE (binate `a0381e788`, 2026-12-09, temp-5, self-drive batch; landed on "wait 7 minutes, then go ahead"); DECIDED 2026-12-08 (user: "Reject (Recommended)": the `G[T2]` form is rejected as the other spellings are, the spec unchanged; a pointer's target is not exempt); found 2026-12-08, work-5, the re-review of the len head error-type fix; pre-existing
+
+With `type G[E any] [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 + len(G[T2]{})`, bnc accepted the
+program with K 24, while `const K = 16 + sizeof(*T2)`, and `len(GB[*T2]{})` with `type GB[E any] [sizeof(E)]uint8`,
+were "invalid recursive type alias T2": an alias is its target (type.alias.transparency), so `*T2` writes the array
+length K within it (decl.const.acyclic, decl.var.type-acyclic, builtin.sizeof).  The `len` head chain followed G with
+its type parameters standing for themselves and never resolved T2.
+
+Landed: a length forms a type parameter (lenFormsParam, typeFormsParam, check/check_len_forms.bn) where a `sizeof`
+or `alignof` takes a type naming it, a pointer's target included.  The type arguments a `len` head's generic
+instance's length forms are resolved in full where the instance is -- at a generic type's instance head, a type
+argument written as an instance, and a generic function's result (funcResultForms; the result's generic is looked
+up where the function is declared, funcDeclArgsFormed) -- and the by-name walk reads them ahead, so deep chains
+stay linear.  A pending alias resolved on demand (resolvePendingAliasNamed) starts its by-name call with the batch's
+or the `.bni`'s constants (byNamePushHere): with none, a formed argument resolved in full made the alias the error
+type, and IR-gen stopped on "has no type for the checker's <error>" (found by the change's review).  Tests: check's
+TestFormedArg* and deep-chain tests; conformance 251, 252 and 258.  binate `c5da26d17` landed with it: conformance
+257, expected to fail, the test of "`len` of a variable typed before its named type is collected is a false cycle".
+
+Left open, each with its entry in claude-todo.md: 256 (a length forming its parameter through another generic's
+length is missed), 254 and 255 (the chain does not follow a generic alias), 253 (a pointer to an alias of a generic
+type's instance is a false cycle; its `len` head form, `len(G[T10]{})`, was accepted before this change), the
+cycle's constant still taking a value and a lost interface error, and a `.bni`'s second errors.
+
 ### bnld arm32: R_ARM_SBREL32 is unsupported — DONE (binate `912322406`, 2026-12-09, work-2's self-drive batch; landed on "wait 3 minutes, then land (you can do the follow-up next)"); split 2026-12-09 from "R_ARM_TARGET2 and R_ARM_SBREL32 are unsupported" (found 2026-12-07, work-2, linking arm32's PIC operators; decided 2026-12-08, user: "go with your recs, I guess": as lld)
 
 bnas writes `.word x(SBREL)` (R_ARM_SBREL32), as clang does; bnld rejected it ("unsupported
