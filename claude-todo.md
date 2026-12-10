@@ -3070,12 +3070,12 @@ gap (a large gap costs that many file bytes, as in lld); (b) as GNU ld: a new se
 maximum page size, with the 64 KiB alignment fix; (c) keep the 4 KiB split.  Recommendation: (a),
 bnld following lld, unless the file size a gap costs rules it out; (b) otherwise.
 
-### bnld arm32: five cases where R_ARM_SBREL32's static base or an array bound differs from lld's — 🟡 IN PROGRESS (claimed 2026-12-10, work-2's self-drive batch: 1-3) (found 2026-12-09, work-2, reviewing the SBREL32 follow-up; decided 2026-12-10, user: "Land now, follow up (Recommended)": the follow-up lands first, this is next)
+### bnld arm32: seven cases where R_ARM_SBREL32's static base or an array bound differs from lld's — 🟡 IN PROGRESS (claimed 2026-12-10, work-2's self-drive batch: 1-3) (found 2026-12-09, work-2, reviewing the SBREL32 follow-up; decided 2026-12-10, user: "Land now, follow up (Recommended)": the follow-up lands first, this is next)
 
 Since binate `941ab7f1e`, bnld gives an empty section of a scripted layout the
 static base of the section before it in the script when lld puts it in that one's PT_LOAD (the
 same VMA and LMA regions and no AT(); with PHDRS, one that names none), and the bounds of an init
-array the link does not have the ELF headers' address.  Five differences from lld 21
+array the link does not have the ELF headers' address.  Seven differences from lld 21
 (--no-rosegment) remain, each probed 2026-12-09:
 1. lld gives an output section whose input sections are all empty their flags (only one with no
    inputs takes the previous section's), so empty RW inputs right after `.text` (`.bss : {
@@ -3097,10 +3097,21 @@ array the link does not have the ELF headers' address.  Five differences from ll
    starts at the non-empty one (probed 2026-12-10: `.bss` holding empty writable inputs at 0x9004,
    `.data` at 0x9008 -- lld measures a symbol in either from 0x9004, reading 0 and 4; bnld reads
    the one in `.bss` as 0xfffffffc and the one in `.data` as 0).  With no gap they agree.
+7. lld maps the ELF headers only where they fit below the first section within its page (its
+   allocateHeaders: the header size at most the first address less that address rounded down to
+   the maximum page size); otherwise no PT_LOAD maps them, and the first starts at the first
+   section.  bnld's first segment always backs up over the headers (binate `912322406`), a page
+   below a page-aligned first section ("load base too low to hold the ELF headers" where it
+   cannot).  Probed 2026-12-10: with `.text` at 0x10000, lld at 64 KiB or 4 KiB pages measures a
+   symbol 0x14 into it from 0x10000 (0x14), bnld from 0xf000 (0x1014); with `.text` at 0x8000,
+   lld's 64 KiB pages map the headers at 0 (0x8014), its 4 KiB ones not at all (0x14), and bnld
+   at 0x7000 (0x1014).  The headers' PT_LOAD being read-only, lld gives a writable first section
+   one of its own (`.e0 0x7800 : { s = .; }`, then `.data` at 0x8000: a symbol at `.data`'s start
+   reads 0 at 4 KiB pages), where bnld's first segment, writable, backs up over them (0x1000).
 Fix: 1-3 by modelling lld's PT_LOAD formation for empty sections in the layout builder (an empty
 section's flags from its inputs or the previous kept section, sections lld discards skipped, the
-headers' PT_LOAD first).  4-6 change images' layout: decide them with "a gap of 4 KiB between
-sections starts a new ELF segment" above.
+headers' PT_LOAD first).  4-7 change images' layout: decide them with "a gap of 4 KiB between
+sections starts a new ELF segment" and "segments are aligned to 4 KiB" above.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 
