@@ -1,3 +1,35 @@
+### Checking is quadratic in a package's number of declarations: generic declarations, vtable slot counts, declared symbols and a receiver's impl rows — DONE (binate `16a0b8c51`, `17a321aad`, `c7551dd76`, 2026-12-09, work-1 self-drive batch; landed on "yes, go ahead"; the entry stays open for the djb2 copies)
+
+Resolution: the checker's generic stash is built through vecs and indexed by declaration and by package and stash
+name (check_generic_stash.bn), and its infinite-family verdicts, resolved declarations and generic functions' homes
+are tables; IR-gen's generic function, type and interface registries are indexed the same way
+(gen_generic_registry.bn), each index made again when a REPL rollback cuts its lists, and dropped when a REPL
+redefinition replaces an entry in place or its undo restores one (`16a0b8c51`).  LLVM codegen finds an interface
+value's vtable through an index of the module's vtable names, asks ir.ModuleImplRow whether a local row covers an
+imported one, and dedups the declared `__c_call`, `__c_global` and data symbols with a symbolSet
+(emit_symbol_set.bn); IR-gen's requireGenericImplMethods asks ir.LookupModuleFunc (`17a321aad`).  ir's impl index
+keeps each receiver's rows in list order (ir.ModuleImplRowsOf), which ensureVariantRows visits, and the minted
+generic impl instances are indexed by instance name (gen_generic_impl_minted.bn, `c7551dd76`).  User CPU against
+each parent: 10,000 generic types, each a `len` head through a chain of four generics, 5.06-5.81 s to 0.27-0.32 s;
+16,000 generic functions, 2.81-3.20 s to 0.55-0.61 s; 8,000 generic instances boxed into interface values,
+27.6-27.8 s to 2.35-2.42 s, and 16,000 of them 5.83-5.97 s to 2.69-2.72 s (about twice per doubling now).  The
+probes' LLVM IR is unchanged, and so are the objects of the conformance corpus and cmd/bnc on native aarch64,
+x86-64, arm32 and LLVM (scripts/codegen-ab.sh).
+
+### Compile time is superlinear in function size: the native allocator's block live sets — DONE (binate `c6ed2bf63`, 2026-12-09, work-1 self-drive batch; landed on "yes, go ahead"; the entry stays open for its other terms)
+
+Resolution: the block live sets were bitsets over every value that crosses a block boundary, for every block,
+iterated to a fixpoint -- the number of blocks times the number of those values, in time and memory, and about 40%
+of a native -O1 compile of a function of 32,000 loops.  computeLiveSetsWithin now walks back from each value's
+upward-exposed uses to its defining blocks (regalloc_live_walk.bn), grouping the (block, value) pairs by block in
+Globals order, and falls back to the bitsets (regalloc_live_bits.bn) once the walk has found as many pairs as the
+bitsets would have words, so a function where many values are live in most blocks costs what it did.  Both give
+the dataflow's least solution in the same order, so the allocation and the objects are unchanged.  Native aarch64
+-O1, user CPU: 32,000 loops, 2.96-3.28 s to 2.15-2.33 s and 2.2 GB to 0.75 GB peak; 16,000, 1.16-1.23 s to
+0.97-1.15 s; 4,000 locals each live from the function's start to its end (the bitsets' case), 2.49-3.02 s against
+2.54-2.74 s.  Tests: liveSetsMismatch (regalloc_live_dataflow_test.bn, both ways against a dense fixpoint),
+TestLiveWalkSelfLoops, TestLiveSetsChooseByBudget, TestLiveBitsListAsTheWalk.
+
 ### bnfmt formats a signature whose one-line struct result expands after the `)` differently a second time — DONE (binate `28f4341b1`, 2026-12-09, temp-4; landed on "wait 12 minutes, then go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-11-24, temp-4, a sweep of signatures with long results, working on the parameter-list width entry; pre-existing, main the same)
 
 Resolution: the parameter list measures the room a struct result gets after its `)` where the list puts the last

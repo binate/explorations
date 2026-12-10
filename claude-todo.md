@@ -1187,16 +1187,12 @@ per-alloca walk over its own key blocks (`295d047e7`); IR-gen's locals by name t
 fault pads matched by an interned live-set id, its releases walking the releasing bindings (`c601a41fa`); the
 native allocator's positions in a loop-depth order, so a loop stays together, and its tie partners ranked by loop
 weight (`a4839eb61`); dead-phi elimination's worklist and LICM per loop (`764d5c5b8`); loop bounds-check
-elimination's per-function context (`b3737f3e6`).  Open, measured with N
-loops `for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in its own loop:
-- at -O1, native 0.25 / 0.56 / 1.20 s at 4,000 / 8,000 / 16,000 loops since `764d5c5b8` (13.1 s at 16,000
-  before `a4839eb61`), about 2.1x per doubling.  Profiled 2026-12-07 at 16,000: the largest term is the native
-  allocator's liveness (livenessFixpoint, ~22% of samples): LiveIn / LiveOut are dense bitsets over Globals
-  (every value upward-exposed in some block) for every block, so a sweep is O(blocks x globals) in time and
-  memory -- at 16,000 loops ~48,000 blocks x ~32,000 globals, ~380 MB of bits.  Sparse liveness (per value, a
-  backward walk from its uses to its def; or per-block sets of the ids actually live) would be linear in the
-  live ranges' total size, but it changes how LivenessInfo answers IsLiveIn / IsLiveOut / LiveInIDs /
-  LiveOutIDs for every pass that asks: a design question (the allocation, and the output, stay the same);
+elimination's per-function context (`b3737f3e6`); the native allocator's block live sets by a walk back from each
+value's uses, the bitsets kept where the walk would cost more (`c6ed2bf63`).  Open, measured with N loops
+`for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in its own loop:
+- at -O1, native aarch64 0.97-1.15 / 2.15-2.33 s at 16,000 / 32,000 loops since `c6ed2bf63` (1.16-1.23 /
+  2.96-3.28 s before it; at 32,000, 0.75 GB peak against 2.2 GB), about 2.1x per doubling: profile it for the
+  next term;
 - at -O0, native 0.82 / 2.33 s at 8,000 / 16,000 loops: PlanFrame's alloca sharing (placeSharedAllocas ->
   planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
   slot assignment by live interval would be linear-ish but lays the frame out differently, so the output
@@ -3136,28 +3132,17 @@ since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtable
 `663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
 generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`; a function's
 CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f`; its dominance at -O1 (semi-NCA)
-since `1a812c190`; a wide phi at -O1 since `e58e57404`; mem2reg's per-alloca walk since `295d047e7`
-(claude-todo-done.md).  What is
-left grows with a package's number of declarations, or a function's size, elsewhere:
+since `1a812c190`; a wide phi at -O1 since `e58e57404`; mem2reg's per-alloca walk since `295d047e7`; the
+checker's and IR-gen's generic declarations since `16a0b8c51`; LLVM codegen's vtable slot counts and declared
+symbols since `17a321aad`; a receiver's impl rows and the minted generic impl instances since `c7551dd76`
+(claude-todo-done.md).  What is left grows with a package's number of declarations, or a function's size,
+elsewhere:
 - djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
   (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
   changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
   (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
-- a survey of declaration shapes at 8,000 and 16,000 (binate `244c56ecb`, `--emit-llvm` / native `-c`; funcs, call
-  chains, types, globals, consts and strings are linear) found these still superlinear:
-  - IR-gen's ensureVariantRows (gen_iface_variants.bn) still scans m.Impls once per generic-instance reference;
-    its appendVariantRows calls follow Impls order, so an index lookup per interface would reorder the variant
-    rows (and the output): it needs a lookup returning a row's place (sort the matched places);
-  - the shapes that grow with a function's size (N loops, N locals) continue in "Compile time is superlinear in
-    function size" (in the MAJOR section), which work-1 holds too;
-- the checker's generic-type lookups (found 2026-12-07, temp-5, a review of the len head generic-result change;
-  pre-existing): findGenericDeclKeyed (check_generic_lookup.bn) scans every stashed generic type with CharEq, and
-  lookupGenericDeclScope and genericTypeDeclPkg scan as well, so N unrelated `type Ui[E any] [1]E` and N heads
-  `const Kj = len(GA[[j%7+1]uint8]{})` through a chain GA -> GB -> GC -> GD take 1.6 s at 2,500 and 6.7 s at 5,000.
-  The len head generic-result change (not yet landed) follows each generic of such a chain once more, about 1.5
-  times the time.  Fix: key the stash by (package, name) and keep a table from a declaration to its scope and
-  package;
-Fix: index what these scan by name, and build the lists with vec.
+- the shapes that grow with a function's size (N loops, N locals) continue in "Compile time is superlinear in
+  function size" (in the MAJOR section), which work-1 holds too.
 
 ### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report -- 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
 
