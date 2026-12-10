@@ -380,7 +380,7 @@ reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type defini
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
 spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
 
-### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
+### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
 the review saw the same on native and the VM).  §6.7 `const.overflow` says assigning a constant to a type that
@@ -3389,7 +3389,16 @@ lengths -- as the by-name walk reads a head's chain ahead, so a forward chain's 
 first, with no nesting.  Related: "A long chain of constants read through generic functions' instances overflows the
 stack" (the heads' side).
 
-### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+### `bniLaterMethodEntry`'s early returns: a test runs each path — 🟡 IN PROGRESS (claimed 2026-12-10, work-6; DECIDED 2026-12-10, user: "For 12: (a) is fine, as long as we have complete test coverage of the code paths.")
+
+bniLaterMethodEntry (bni_len_chain.bn, binate `494463d8c`) returns nil early on guards that only narrow its
+scope or save work: outside a `.bni` build (inBniBuild), when the instance has the method already
+(LookupMethod), and while the instance's methods are being copied (MethodsCopying, which keeps a 1,000-link
+`.bni` chain at 0.35 s, not 6.7 s).  No test fails without any of them.  Decided: no test of what a guard saves
+(option (b), a test-only counter, was not chosen), but a test runs every path through the function.  To do:
+find which tests reach each early return and the entry lookup, and add tests for the paths none reaches.
+
+### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — 🟡 IN PROGRESS (claimed 2026-12-10, work-6; the new spec rule func.result.acyclic approved 2026-12-10, user: "For 4: Go ahead."); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
 
 `func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
 [len(G[int]())]T { var r [1]T; return r }` is "undefined: G" and "int is a type, not a value" (`G[int]` read as an
@@ -3486,7 +3495,7 @@ length that takes some type parameters' layouts, have the head need only those t
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
 
-### `unsafe_index` rejects a read-only array or slice that `c[i]` takes; the spec names only a named-distinct collection as not peeled — 🔴 NEEDS DECISION (found 2026-12-08, work-6, review of batch 2's over-a-mistake index change; pre-existing)
+### `unsafe_index` rejects a read-only array or slice that `c[i]` takes; the spec names only a named-distinct collection as not peeled — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED 2026-12-10 (user: "For 8: (a).": accept a read-only-wrapped collection, its element read-only as `c[i]`'s is, and say so in §15.6); was 🔴 NEEDS DECISION (found 2026-12-08, work-6, review of batch 2's over-a-mistake index change; pre-existing)
 
 `func g(x readonly [3]int) int { return unsafe_index(x, 1) }`, a value of `type RA = readonly [3]int`, and a
 `readonly *[]int` each report "unsafe_index collection must be slice, array, or pointer", where `x[1]` is accepted

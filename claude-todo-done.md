@@ -536,6 +536,10 @@ loop_closure_store_test.bn.  Put to the user 2026-12-08: the spec sentence namin
 (func.closure.escape-lint), and that the "declared outside the loop" branch also fires on one slot reused each
 iteration (a loop-invariant capture, an unchanging receiver).
 
+Decided 2026-12-10 (user: "For 11: (a) is fine."): the "declared outside the loop" branch stays; it
+reports where a closure value later copied out of the slot (`g = f`) comes from.  The spec sentence is
+still to be decided.
+
 A capturing `*func` closure site has one record per frame (`func.closure.allocation`):
 each evaluation re-captures into it, so every value the site produced sees the latest
 captures.  `for i := 0; i < 3; i++ { fs[i] = func() int { return i } }` gives three
