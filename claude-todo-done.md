@@ -1,3 +1,15 @@
+### Stale xfails: the conformance xfail markers re-run in every mode that carries one — DONE (binate `594039d04`, 2026-12-10, work-3, self-drive batch 4; landed on "wait 4 minutes, then land") (found 2026-12-09, work-3)
+
+Both xpass sweeps are workflow_dispatch only (the conformance one last ran 2026-06-15), and a push run skips an
+xfailed test, so a marker whose test has started passing stays.  Swept 2026-12-09 at binate `836ab2408`:
+--check-xpass over each mode's xfailed tests -- the 232 conformance markers over 14 modes -- on macOS for the host
+modes and in binate-ci / binate-ci-amd64 for the Linux ones.  Two were stale, and every other marked test still
+fails: regressions/alias-through-distinct-type-in-length (all 14 modes; its entry's interface-alias shape is still
+rejected) and 1733_stack_overflow_in_eq_helper on builder-comp_arm32_baremetal (the marker was copied from the other
+compiled modes; bare metal's MMU stack guard, binate `0a570706c`, came after it and reports the overflow as "stack
+overflow").  binate `594039d04` drops both.  The unit markers' sweep found four stale bare-metal markers; dropping
+them is a CI decision, kept in claude-todo.md with the xpass workflows' coverage.
+
 ### clang crashes compiling the -g debug info of a 20,000-struct ring — WON'T FIX: LLVM's own limit (decided 2026-12-10, work-1; was 🔴 NEEDS DECISION) 🟢 LOW (found 2026-11-15, work-1, deep-nesting codegen stage)
 
 Decision (2026-12-10), the user: "your rec is fine. as an alternative, a possibility is to impose (arbitrary,

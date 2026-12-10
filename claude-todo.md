@@ -103,22 +103,14 @@ whether to install from a cache or the binate-ci image, or raise the cap, is a C
 macOS multi-file-main ran 3 h 23 min (05:52-09:15) and was cancelled; its log is gone (BlobNotFound), and it took
 2.5 min in the run before.
 
-### Stale xfails: the conformance and unit xfail markers re-run in the modes that run here — 🟡 IN PROGRESS, NEEDS DECISION on (1) and (2) below (claimed 2026-12-09, work-3, self-drive batch 4; user: "yes go ahead with the sweep") (found 2026-12-09, work-3)
+### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3)
 
 Both xpass sweeps (.github/workflows/conformance-xpass.yml, unit-tests-xpass.yml) are workflow_dispatch only;
 the conformance one last ran 2026-06-15 and the unit one never.  A push run skips an xfailed test, so a marker
-whose test has started passing stays.  The tree has 232 conformance markers (146 at the top level, 86 under
-spec/, regressions/ and stdlib/) over 14 modes, and 18 unit package markers, all on builder-comp_arm32_baremetal.
-Sweep: --check-xpass over each mode's xfailed tests, on macOS for the host modes and in the binate-ci image for the
-Linux ones; a test that passes loses its marker (its todo entry checked), and a test that fails otherwise than its
-marker says is filed.
-
-Swept 2026-12-09 at binate `836ab2408` -- every mode that carries a marker, the host ones on macOS and the Linux ones
-in binate-ci / binate-ci-amd64.  Conformance: two stale markers, everything else still fails --
-regressions/alias-through-distinct-type-in-length (all 14 modes; the interface-alias shape in its entry is still
-rejected) and 1733_stack_overflow_in_eq_helper on builder-comp_arm32_baremetal (bare metal's MMU stack guard, binate
-`0a570706c`, came after the marker); their removal is ready, not yet landed.  Unit, builder-comp_arm32_baremetal: 4 of
-the 18 package markers are stale -- pkg/std/os (1 test, TestBaremetalNoFS), pkg/binate/asm/x64 (210),
+whose test has started passing stays.  A sweep on 2026-12-09 (binate `836ab2408`) of every mode that carries a
+marker, the host ones on macOS and the Linux ones in binate-ci / binate-ci-amd64, found two stale conformance markers
+(dropped by binate `594039d04`; see claude-todo-done.md) and four stale unit ones.  Unit, builder-comp_arm32_baremetal:
+4 of the 18 package markers are stale -- pkg/std/os (1 test, TestBaremetalNoFS), pkg/binate/asm/x64 (210),
 pkg/binate/codegen (500), pkg/binate/native/common (409) -- and the other 14 still fail.
 
 NEEDS DECISION (CI): (1) the four unit markers.  The bare-metal unit job took 39.6 min in its last green run
@@ -1454,7 +1446,8 @@ reaching the alias "directly or through other aliases"; here it goes through the
 the program is valid.  The composite `[2]U{}` in A's length collects U on demand while A is being resolved
 (ALIAS_RESOLVING), and U's field type `*A` names A, which resolvePendingAliasNamed reports as recursive.  Fix: needs
 design -- an alias being resolved, reached through a distinct type behind a pointer, is not a cycle.  Test: conformance
-regressions/alias-through-distinct-type-in-length, xfailed (binate `a384b3777`).
+regressions/alias-through-distinct-type-in-length, xfailed (binate `a384b3777`) until binate `594039d04` dropped the
+marker (the stale-xfail sweep found the test passing in all 14 modes).
 
 The same through an interface alias (found 2026-12-07, work-6, a review's probe): `interface I[T any] { M() [3]int; N(p
 *([sizeof(T)]uint8)) }`, `interface IA = I[X]`, `var iv *IA`, `type X struct { b [K]uint8 }` and `const K = 16 +
