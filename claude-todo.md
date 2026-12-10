@@ -3429,6 +3429,30 @@ nothing more; a call of F in the body of a function literal passed at the head s
 for it: decl.const.acyclic and decl.var.type-acyclic cover constants and variables; a new func.result.acyclic in
 §10.1, after func.sig.identity, would say a function's or method's result type may not depend on itself.
 
+### A function called in its own signature where the length does not need it is "undefined": in a generic's signature, or in a function literal at a `len` head — 🔴 OPEN (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
+
+Each of these is valid -- no result type in it depends on itself (spec func.result.acyclic) -- and each is "undefined:
+G" (or F), with a bnc built from binate main before the result-cycle fix and with one built with it:
+- `func G[T any](a [len(G[int]([3]int{}))]int) [3]T`: a generic's parameter type calls the generic.  The
+  non-generic `func F(a [len(F([3]int{}))]int) [3]int` compiles in a `.bn`; its `.bni` form is in "A `.bni` constant
+  reading a variable whose type names the constant is reported otherwise than in a `.bn`".
+- `func G[T any]() [len(H[int](Z))]T` with `func H[T any](x [len(G[int]())]int) [2]T` and `var Z [2]int`: H's
+  parameter type reads G's result while G's signature, checked in full, checks the call of H[int].
+- `func G[T any]() [len(pick(func() int { _ = G[int](); return 0 }))]T` with `func pick(f *func() int) [2]int`: G
+  called in the body of a function literal at the head of a generic's length.  The non-generic form compiles
+  (conformance 230_func_result_call_in_head_literal).
+- `func F() [len(h(func() int { var a [2]int = F(); return a[0] }).arr)]int` with `type Hd struct { arr [2]int }`
+  and `func h(f *func() int) Hd`: a non-generic F, the literal at the head of a selector chain (not traced).
+
+Cause, for the generic forms: a generic's signature is checked in full where it is written (lenChecksQueue is false
+there, so lenOperandType runs checkDimOperand), and the full check reaches a call of a function whose own signature
+is being defined, which batchFuncOnDemand declines (Batch.FuncsDefining), so the name is undefined.  The result-cycle
+fix types such a call by its head first (definingCallHead, check_result_cycle.bn), but only to report a cycle or an
+error already reported; a head that resolves still falls to the full check.  A likely fix: check such an operand as a
+`.bn` function's signature is checked -- the length from its head, the operand's full check queued until the
+signature is defined (lenChecksQueue / drainLenChecks) -- for a generic's signature too.  Tests: each form above
+compiles, in a `.bn` and in a `.bni`.
+
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
 `const K = len(f())` with `func f() A`, `type A N` and `type N struct { x [K]int }` is "cyclic type definition
