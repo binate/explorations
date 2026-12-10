@@ -3062,6 +3062,21 @@ so bnld's arm32 and aarch64 images may not.  Fix: lay out and write arm32's and 
 64 KiB, the two linkers' maximum page size there, as LayoutPaged already takes 16 KiB for the Mach-O
 target.
 
+### bnld: a gap of 4 KiB between sections starts a new ELF segment; lld never splits there, GNU ld past 64 KiB — 🔴 NEEDS DECISION (found 2026-12-09, work-2, probing lld's R_ARM_SBREL32 static bases)
+
+bnld's deriveSegments (link's emit_seg.bn) starts a new PT_LOAD when a section begins a page
+(linkPageSize, 4 KiB) or more past the end of the segment before it, even with the same flags and
+VMA-LMA delta.  Probed 2026-12-09 (arm32, a script placing `.text` at 0x8000 and an executable
+`.text2` after a gap): lld 21 never starts a segment at a gap -- `.text2` at 0xc000 or at 0x30000 shares
+`.text`'s PT_LOAD, whose file bytes it pads over the gap (0x30004 of them); GNU ld 2.46 keeps one
+segment over the 0x4000 gap and starts a new one past 64 KiB, its maximum page size there (see "ELF
+segments are aligned to 4 KiB" above).  Besides the images' segments and file sizes, this decides
+R_ARM_SBREL32's value for a symbol past such a gap: lld measures `.text2`'s from 0 (`--no-rosegment`;
+0x8000 in its default layout), bnld from 0xc000 or 0x30000.  Options: (a) as lld: no new segment at a
+gap (a large gap costs that many file bytes, as in lld); (b) as GNU ld: a new segment only past the
+maximum page size, with the 64 KiB alignment fix; (c) keep the 4 KiB split.  Recommendation: (a),
+bnld following lld, unless the file size a gap costs rules it out; (b) otherwise.
+
 ### bnld arm32: SBREL32 targets lld links and bnld rejects — 🟡 IN PROGRESS (claimed 2026-12-09, work-2's self-drive batch; decided 2026-12-09, user: "wait 3 minutes, then land (you can do the follow-up next)", on matching lld in a commit of its own) (found 2026-12-09, work-2, linking R_ARM_SBREL32, binate `912322406`)
 
 bnld links R_ARM_SBREL32 as lld 21 does (S + A - B(S), B(S) the p_vaddr of the PT_LOAD holding S),
