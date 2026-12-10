@@ -3654,7 +3654,7 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
 The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an element holding a function literal
 keeps the read-back check, as a block's layout follows its source.  Real code does not nest this deep.
 
-### bnfmt formats a statement of nested builtins ~8x slower since binate `1b6d3ed64`, and two format tests now cut the single-VM unit shards at 30 min — 🔴 OPEN (major: a red CI lane; found 2026-12-09, work-3, reading CI; unclaimed: bnfmt is temp-4's area)
+### bnfmt formats a statement of nested builtins ~8x slower since binate `1b6d3ed64`, and two format tests now cut the single-VM unit shards at 30 min — 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 4) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 Since binate f2053194c (2026-12-08) the format part of one builder-comp-int and one builder-comp-comp-int unit
 shard takes 728-1048 s, where every part took 5-30 s through a54a0d888 (unit runs 48116560100 to 48221260079);
