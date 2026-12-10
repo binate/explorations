@@ -102,6 +102,18 @@ levels".  Fix: bound the nesting of instance results resolved alone the same way
 message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
 growing instance's method the same way, and a conformance error test.
 
+### A `switch` on a float32 tag compares each untyped float case at float64: native takes the wrong case, LLVM fails to compile — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-6, a conformance test of the float constant change; pre-existing: the same with a bnc built before that change)
+
+`var x float32 = 0.1; switch x { case 0.1: ... default: ... }` runs the default on native aa64 and native x64
+(darwin), though `x == 0.1` is true: the case's `0.1` is lowered as an untyped (float64) constant and compared
+with the float32 tag unconverted.  On LLVM the same compare is `fcmp oeq float %tag, %case` with the case a
+`double`, which clang rejects ("defined with type 'double' but expected 'float'").  A float64 tag is right, and
+`x == 0.1` converts the constant (an `fptrunc`).  Root cause: genSwitch (irgen/gen_flow.bn) emits an integer
+case constant at the tag's type and leaves every other case to genExpr, which keeps an untyped float literal at
+float64.  Fix: emit a constant float case at the tag's type, its value rounded to it (as a constant taking a
+float32 type is), the integer path's twin.  Test: a conformance test of a float32 tag with untyped constant
+cases (a literal, a constant expression, a named untyped constant), xfailed where it fails.
+
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
