@@ -3077,6 +3077,34 @@ gap (a large gap costs that many file bytes, as in lld); (b) as GNU ld: a new se
 maximum page size, with the 64 KiB alignment fix; (c) keep the 4 KiB split.  Recommendation: (a),
 bnld following lld, unless the file size a gap costs rules it out; (b) otherwise.
 
+### bnld arm32: five cases where R_ARM_SBREL32's static base or an array bound differs from lld's — 🔴 OPEN (found 2026-12-09, work-2, reviewing the SBREL32 follow-up; decided 2026-12-10, user: "Land now, follow up (Recommended)": the follow-up lands first, this is next)
+
+With the SBREL32 follow-up (the entry below), bnld gives an empty section of a scripted layout the
+static base of the section before it in the script when lld puts it in that one's PT_LOAD (the
+same VMA and LMA regions and no AT(); with PHDRS, one that names none), and the bounds of an init
+array the link does not have the ELF headers' address.  Five differences from lld 21
+(--no-rosegment) remain, each probed 2026-12-09:
+1. lld gives an output section whose input sections are all empty their flags (only one with no
+   inputs takes the previous section's), so empty RW inputs right after `.text` (`.bss : {
+   __bss_start = .; *(.bss*) }` with an object's empty .bss) start a PT_LOAD lld drops as empty,
+   and an SBREL32 to the bounds is an error; bnld measures them from `.text`'s segment.
+2. lld discards an empty section with no inputs and no symbol, so the section after it chains to
+   the one before: `.text`, an empty `.mid` with AT() or in another region, then an empty `.e1 {
+   sym = .; }` puts `.e1` in `.text`'s PT_LOAD; bnld's chain stops at `.mid`, an error.
+3. An empty first section joins the ELF headers' PT_LOAD in lld (`.e0 0x7800 : { sym = .; }`
+   before `.text`); bnld gives it no static base, an error.
+4. With MEMORY regions lld gives the ELF headers a PT_LOAD of their own (R, at the region's
+   start), apart from `.text`'s, so a symbol 0x10 into `.text` reads 0x10; bnld's first segment
+   backs up over the headers (binate `912322406`), so it reads 0x1010 -- drivers/firmware-arm.bn's
+   shape.
+5. lld keeps an init array whose input sections are all empty as an empty output section and
+   defines its bounds there; bnld's Link leaves the kind out and defines them at the ELF headers,
+   as for a missing array.  Start and end agree either way; an ABS word differs.
+Fix: 1-3 by modelling lld's PT_LOAD formation for empty sections in the layout builder (an empty
+section's flags from its inputs or the previous kept section, sections lld discards skipped, the
+headers' PT_LOAD first).  4 and 5 change images' layout: decide them with "a gap of 4 KiB between
+sections starts a new ELF segment" above.
+
 ### bnld arm32: SBREL32 targets lld links and bnld rejects — 🟡 IN PROGRESS (claimed 2026-12-09, work-2's self-drive batch; decided 2026-12-09, user: "wait 3 minutes, then land (you can do the follow-up next)", on matching lld in a commit of its own) (found 2026-12-09, work-2, linking R_ARM_SBREL32, binate `912322406`)
 
 bnld links R_ARM_SBREL32 as lld 21 does (S + A - B(S), B(S) the p_vaddr of the PT_LOAD holding S),
