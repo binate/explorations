@@ -3774,26 +3774,30 @@ operands lay out as a call's arguments", 2026-12-04): 0.26 s at its parent, 2.24
 layout re-tries in that statement (its time, not its output); until then the two tests could join the single-VM
 lanes' skip lists, as the 14 deep-nest tests did (binate `d1b066aa5`) -- a CI call for the user.
 
-### bnfmt: a rendering shared by shape can differ from a fresh one -- the reading back it is reused in can hold overrides it did not see — 🔴 OPEN (minor: a layout read back can depend on what was rendered before it; found 2026-12-10, work-3, validating the nested-builtins slowdown fix; pre-existing, main has it)
+### bnfmt: a rendering shared by shape can differ from a fresh one -- a cached rendering does not see an override under its node set after it was rendered — 🔴 OPEN (minor: a layout read back can depend on what was rendered before it; found 2026-12-10, work-3, validating the nested-builtins slowdown fix; pre-existing, main has it)
 
-Readings back share renderings by shape (print_reread_shape.bn, shapeRenders): a node's rendering made in one reading
-back is reused for a node of the same shape in another.  But a fill decision that takes a read-back layout records an
-override for its node and place, per reading back (setOverride, print_reread.bn), which later renderings there print
-(printOverride).  A rendering made in a reading back with no override for a node inside it is reused in one that has
-one (or the reverse), so it differs from what the node renders as there afresh, and what a reading back prints
-depends on the order its nodes' shapes were first rendered in.  Found with a debug build (not landed): at each shape
-hit in renderExposedAt it renders the node again with shapeOf turned off (passing the same trialRequest) and records
-both texts when they differ.  On main it flags 1 of the 11,472 files of five bnfmt-check corpora (gen, genb, fuzz,
-p-cmt, rv): corpora.sh's `gen` file g9_147.bn, a cast of a string run.  With function types shared in comment-free
-shapes (the slowdown fix), it flags 6 of 1,390 probe files with function types in deep nests.  With the overrides
-hidden in the fresh rendering, the two flagged files checked agree (g9_147.bn on main, one probe file with the fix).
-No file formats differently for it in any corpus -- the stability decisions absorb it -- but nothing guarantees that.
-In readings back with comments a function type keeps a shape of its own (writeTypeShape's TODO points here): shared
-there, 45 of those probe files were flagged, one pair from a gap in the comment shape (a comment after a single
-result's `(` and one before a bare result spelled alike; the results' `(` among the span's positions fixes that);
-whether the rest are this overrides case is not checked.  Fix: to design -- e.g. a shared rendering records the
-overrides it read (or that it read none), and a hit is not taken in a reading back holding overrides for nodes under
-the hit's node; or overrides kept by shape in readings back, as renderings are.
+A fill decision that takes a read-back layout records an override for its node and place, per reading back
+(setOverride, print_reread.bn), which later renderings there print (printOverride).  But a rendering kept before the
+override was set -- in a reading back's node-keyed cache (rf.cache), or shared by shape among readings back
+(print_reread_shape.bn, shapeRenders) -- holds the node's text from before, so a rendering read from a cache can
+differ from what the node renders as afresh, and what a reading back prints depends on the order things were
+rendered in.  Found with a debug build (not landed): at each shared-shape hit in renderExposedAt it renders the node
+again with shapeOf turned off (passing the same trialRequest) and records both texts when they differ; it does not
+check node-keyed hits, nor a reading back that matches its element's shape and renders as the element does
+(sameShapeAs).  On main it flags 1 of the 11,472 files of five bnfmt-check corpora (gen, genb, fuzz, p-cmt, rv):
+corpora.sh's `gen` file g9_147.bn, a cast of a string run, all within one reading back.  With function types
+shared in comment-free shapes (the slowdown fix) it flags 6 of 1,390 probe files with function types in deep nests:
+5 within one reading back, where the node-keyed cache returns the same text, and one (a cast of `*func(T, x, int)
+int` holding a bit_cast, shared from reading back the cast element into reading back the call around it) across
+readings back, which sharing adds.  With the overrides hidden in the fresh rendering none of them is flagged.  No
+file formats differently for it in any corpus, nor in some 600 a review built around those files (each
+statement checked against itself formatted alone) -- the stability decisions absorb it -- but nothing guarantees
+that.  In readings back with comments a function type keeps a shape of its own (writeTypeShape's TODO points here):
+shared there, 45 of those probe files were flagged, one pair from a gap in the comment shape (a comment after a
+single result's `(` and one before a bare result spelled alike; the results' `(` among the span's positions fixes
+that); whether the rest are this overrides case is not checked.  Fix: to design -- e.g. setOverride drops the
+cached renderings of the nodes around the one it overrides (in its reading back, and shared ones made from it), or
+a kept rendering records the overrides it read and is not reused where another applies.
 
 ### bnfmt takes 12 s on a function type nested 1,024 deep, where a struct type as deep takes 0.01 s — 🔴 OPEN 🟢 LOW (found 2026-12-07, temp-4, timing a corpus comparison's timeout; main the same)
 
