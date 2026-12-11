@@ -102,7 +102,7 @@ levels".  Fix: bound the nesting of instance results resolved alone the same way
 message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
 growing instance's method the same way, and a conformance error test.
 
-### A `switch` on a float32 tag compares each untyped float case at float64: native takes the wrong case, LLVM fails to compile — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-6, a conformance test of the float constant change; pre-existing: the same with a bnc built before that change)
+### A `switch` on a float32 tag compares each untyped float case at float64: native takes the wrong case, LLVM fails to compile — 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 4) MAJOR (silent wrong code; found 2026-12-10, work-6, a conformance test of the float constant change; pre-existing: the same with a bnc built before that change)
 
 `var x float32 = 0.1; switch x { case 0.1: ... default: ... }` runs the default on native aa64 and native x64
 (darwin), though `x == 0.1` is true: the case's `0.1` is lowered as an untyped (float64) constant and compared
