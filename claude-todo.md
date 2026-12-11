@@ -239,7 +239,7 @@ expression; use `*GI` or `@GI`" (the interface as a bare type argument); with th
 argument in full reports "cyclic type definition involving `T`", and the interface error is no longer reported.
 Both are mistakes in the program, and the checker should report both.
 
-### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🔴 OPEN (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
+### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
 
 A `len` head's chain follows a generic type's declared type with its type parameters standing for themselves
 (lenChainGeneric), but not a generic alias's: genericTypeDeclIn (check/check_len_head_generic.bn) returns no
@@ -3611,7 +3611,7 @@ would make the alias forms cycles too, and (a) the in-place forms 19.  A generic
 named type's underlying type (decl.var.type-acyclic).  A variable already takes (a), before the change and with it:
 `var V = [len(G[[len(V)]int8]())]int{}` is a `[3]int` for both Gs, as is `var V [len(Id[[3][len(V)]int8]())]int`.
 
-### A generic type declared as its type parameter, at a `len` head, is resolved in full: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
+### A generic type declared as its type parameter, at a `len` head, is resolved in full: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected; found 2026-12-07, temp-5, a second review of the len head chain change; the same with a bnc built before it)
 
 With `type GI[E any] E`, `const K = len(GI[[3][K]int8]{})` is "constant definition cycle involving `K`"; the length
 is 3 (decl.var.type-acyclic: through a named type's underlying type, only the array the length is read from).
