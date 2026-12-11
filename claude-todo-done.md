@@ -1,3 +1,18 @@
+### bnfmt: layouts read back above a function type were rendered afresh, never shared by shape — DONE (binate `e17fb7a1d`, 2026-12-10, work-3's self-drive batch 4; landed on "wait 7 minutes, then land") (the main part of "bnfmt formats a statement of nested builtins ~8x slower since binate `1b6d3ed64`"; the rest stays open in the todo)
+
+Resolution: a function type gave its expression a shape of its own (print_reread_shape.bn), as its printer finds its
+parameters' `(` through the file's bracket pairs, which the shape did not spell out; so every layout read back above
+a function type was rendered afresh, and with `1b6d3ed64`'s fill decisions for typed builtins
+TestStableReadBackTwice's statement made 138,689 renderings.  A function type's shape now spells out the line of its
+parameters' `(` (funcTypeOpen), so such layouts share renderings: the statement makes 21,409 and takes 0.44 s of
+user time against 1.93 s (medians of 8 interleaved runs), and the test 68 s against 594 s in a single-VM unit run.
+In readings back with comments a function type keeps a shape of its own: shared there, `@func() /* c */ T` and
+`@func() (/* c */ T)` spelled one shape and other differences were not traced; writeTypeShape's TODO points at the
+todo entry "a rendering shared by shape can differ from a fresh one".  Output is the parent's on the bnfmt-check
+corpora (27,587 files), 800 generated files holding function types and two reviews' some 2,570 probe files.  Tests:
+TestShapeKeepsFuncTypeOpenerLine, TestRereadSharesFuncTypeShapes, TestDeepFuncTypesShareRenderings,
+TestShapeOwnForCommentedFuncType, TestFormatResultParensBesideBareResult.
+
 ### bnld arm32: an empty section's static base in three scripted layouts — DONE (binate `686942349`, 2026-12-10, work-2's self-drive batch; landed on "wait 3 minutes, then land") (found 2026-12-09, work-2, reviewing the SBREL32 follow-up)
 
 Resolution: items 1-3 of "seven cases where R_ARM_SBREL32's static base or an array bound differs

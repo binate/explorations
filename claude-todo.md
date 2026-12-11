@@ -3730,21 +3730,25 @@ Still exponential after binate `9090deeff` (timed with a bnfmt built from it):
 The cap past 12 nested lists (binate `5262e31c9`) does not bound these: an element holding a function literal
 keeps the read-back check, as a block's layout follows its source.  Real code does not nest this deep.
 
-### bnfmt formats a statement of nested builtins ~8x slower since binate `1b6d3ed64`, and two format tests now cut the single-VM unit shards at 30 min — 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 4) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
+### bnfmt formats a statement of nested builtins ~1.7x slower since binate `1b6d3ed64`, and two format tests cut the single-VM unit shards at 30 min — 🔴 OPEN (partly fixed by binate `e17fb7a1d`; major: a red CI lane until the shards fit; found 2026-12-09, work-3, reading CI)
 
 Since binate f2053194c (2026-12-08) the format part of one builder-comp-int and one builder-comp-comp-int unit
-shard takes 728-1048 s, where every part took 5-30 s through a54a0d888 (unit runs 48116560100 to 48221260079);
-in two of those four runs a shard was cut at its 30-min cap.  On the single VM here TestStableReadBackTwice takes 211
-s and
-TestDeepBuiltinsGrowSlowly 29.6 s (both added that day, 314d16118 and acb242aca; neither on the single-VM skip
-lists); natively the first takes 9 s.  Its input, one statement nesting make_slice / box / len / __c_call /
-bit_cast / unsafe_index / cast / unsafe_cast about 15 deep, formats in 1.8 s with the tree's bnfmt and 0.27 s with
-the pinned CHECK_TOOLS bnfmt (bnc-0.0.17).  A bisect over pkg/binate/format and cmd/bnfmt from bnc-0.0.17 (each
-step's bnfmt built by one gen2, best of 3 runs) puts it at binate `1b6d3ed64` ("bnfmt: a builtin's type and value
-operands lay out as a call's arguments", 2026-12-04): 0.26 s at its parent, 2.24 s there.  Plain nested `cast` /
-`make_slice(T, len(...))` stays fast (depth 12: 0.09 s), so it takes the mix.  Fix: find what the builtin's list
-layout re-tries in that statement (its time, not its output); until then the two tests could join the single-VM
-lanes' skip lists, as the 14 deep-nest tests did (binate `d1b066aa5`) -- a CI call for the user.
+shard took 728-1048 s, where every part took 5-30 s through a54a0d888 (unit runs 48116560100 to 48221260079); in two
+of those four runs a shard was cut at its 30-min cap.  TestStableReadBackTwice (314d16118) formats one statement
+nesting make_slice / box / len / __c_call / bit_cast / unsafe_index / cast / unsafe_cast about 15 deep, two of them
+casting to function types; a bisect put its slowdown at binate `1b6d3ed64` ("bnfmt: a builtin's type and value
+operands lay out as a call's arguments", 2026-12-04).  binate `e17fb7a1d` shares the renderings of layouts read back
+above a function type: the statement takes 0.44 s of user time natively against 1.93 s, and 0.26 s at
+`1b6d3ed64`'s parent (medians of 8 interleaved runs); the test takes 68 s in a single-VM unit run here, against 594 s.
+What is left:
+1. The statement's 0.44 s against 0.26 s: the stability check past STABLE_LIST_DEPTH, which an element holding a
+   function type keeps (holdsBlock, print_deep.bn).  Taking function types out of it changes that statement's
+   layout, so the change is a layout decision as well as a speed-up.
+2. TestDeepBuiltinsGrowSlowly (acb242aca, no function types) takes about 30 s on the single VM; `e17fb7a1d` does
+   not touch it, and whether `1b6d3ed64` slowed it is not checked.
+3. Whether the format part of those shards now fits: read the unit runs after `e17fb7a1d`.  If not, the two tests
+   could join the single-VM lanes' skip lists, as the 14 deep-nest tests did (binate `d1b066aa5`) -- a CI call for
+   the user.
 
 ### bnfmt: a rendering shared by shape can differ from a fresh one -- a cached rendering does not see an override under its node set after it was rendered — 🔴 OPEN (minor: a layout read back can depend on what was rendered before it; found 2026-12-10, work-3, validating the nested-builtins slowdown fix; pre-existing, main has it)
 
