@@ -305,7 +305,7 @@ The same through a generic's instance, `type Si struct { a GA[[len(S(i+1){}.a)]u
 operand that selects a field of a literal is likely not read ahead by the by-name walk, so each link nests.  Fix:
 read such an operand's chain ahead (the literal's type, then the field's), with a deep unit test.
 
-### A chain of constants each reading an element's length of a variable whose element length is the next constant overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-10, temp-5, testing the `len` variable chain's review fixes; pre-existing, main crashes the same)
+### A chain of constants each reading an element's length of a variable whose element length is the next constant overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a crash on a deep program; found 2026-12-10, temp-5, testing the `len` variable chain's review fixes; pre-existing, main crashes the same)
 
 In a `.bn`, `const K<i> = len(V<i>[0])` and `var V<i> [2][K<i+1>]int8` for i from 0, then `const K<n> = 3`,
 crashes bnc (SIGSEGV, a stack overflow) at 1,000 links on main (600 compile); the `len` variable chain change does
@@ -394,7 +394,7 @@ Each needs the chain read where the gate now gives up -- an alias instance's arg
 resolved on demand (see "Resolve every package-level declaration on demand").  Tests to add with a fix: each
 program above, compiling, as a check unit test (check_len_var_gate_test.bn) and a conformance test.
 
-### A `.bni` chain of variables whose lengths each read the next takes time quadratic in its length (bniVarVisiting) — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-10, temp-5, timing the `len` variable chain gate; the same on main)
+### A `.bni` chain of variables whose lengths each read the next takes time quadratic in its length (bniVarVisiting) — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") 🟢 LOW (compile time; found 2026-12-10, temp-5, timing the `len` variable chain gate; the same on main)
 
 A `.bni` holding `var W [len(V0)]int8`, `const K = len(W)` and `var V<i> [len(V<i + 1>)]int8` for i up to n takes
 0.3 s to check at 3,000 links, 2.3 s at 20,000 and 20 s at 60,000 (main: 0.3 s, 3.4 s, 42 s).  A sample at
@@ -1103,17 +1103,20 @@ the `len(nosuch)` change; reproduced): `type T [N]int` before `const N = 3` in `
 before `var V [3]int`, is "array length must be a constant integer" at q.bni, though the same in a `.bn`
 compiles (a `.bn` constant or variable is resolved on demand): buildScopeFromFile's pass 2 resolves T, and so
 evaluates its length, before it reaches N.
-Those two compile on main now (rechecked 2026-12-10).  What still fails (found 2026-12-10, temp-5, the deep
-probes of the `len` variable chain gate; the same on main): a `.bni` variable whose array length is the length of a
-variable typed by a named type declared after both -- `var V [len(W)]int8`, `var W A1`, `type A1 [3]int8` in q.bni
--- is "array length must be a constant integer" at V's length, where the `.bn` twin, or A1 declared first, compiles.
-V's walk (stepBniVar) defines W first, typed by A1 not resolved yet, and then `len(W)` reads W as bound.  So does
-an instance's field length built in the `.bni` (`var X G[int]`, `type G[T any] struct { a [len(V0)]T }`, `var V0
-A1`, `type A1 [3]int8`), where a variable's chain is not read while an instance is built.  A type's or a struct's
-length reading such a variable (`type T [len(V0)]int8`) is rejected the same on main, and compiles with the `len`
-variable chain change (not landed yet), which reads V0 along its chain.  Likely fix: read a variable dependency of a
-`.bni` variable along its chain, as a constant's does (pushHeadVarFrom), or resolve the head of a `.bni` variable's
-declared type where it is defined.
+Those two compile on main now (rechecked 2026-12-10).  A `.bni` variable whose length reads a variable typed by a
+later named type is an entry of its own, below.
+
+### A `.bni` variable whose length reads a variable typed by a named type declared after both is rejected: `var V [len(W)]int8`, `var W A1`, `type A1 [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected; found 2026-12-10, temp-5, the deep probes of the `len` variable chain gate; the same on main)
+
+A `.bni` variable whose array length is the length of a variable typed by a named type declared after both --
+`var V [len(W)]int8`, `var W A1`, `type A1 [3]int8` in q.bni -- is "array length must be a constant integer" at
+V's length, where the `.bn` twin, or A1 declared first, compiles.  V's walk (stepBniVar) defines W first, typed by
+A1 not resolved yet, and then `len(W)` reads W as bound.  So does an instance's field length built in the `.bni`
+(`var X G[int]`, `type G[T any] struct { a [len(V0)]T }`, `var V0 A1`, `type A1 [3]int8`), where a variable's
+chain is not read while an instance is built.  A type's or a struct's length reading such a variable (`type T
+[len(V0)]int8`) compiles since the `len` variable chain change (binate add32e6d9), which reads V0 along its chain.
+Likely fix: read a variable dependency of a `.bni` variable along its chain, as a constant's does
+(pushHeadVarFrom), or resolve the head of a `.bni` variable's declared type where it is defined.
 
 ### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; a rejected line's bytes in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "Next, after this lands", then "yes"; landing family by family)
 
