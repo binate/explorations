@@ -293,8 +293,11 @@ fixup kind for an operator is 400 + its relocation type.
   - A thread-local reference to a name no needed library defines is an error, weak or not (stage
     5's rule: lld writes a TPOFF64 / TPREL64 against the weak UND symbol, GNU ld x86-64 rewrites
     the load into `mov $0` and aarch64 writes the TPREL64).
-  - x86-64: an addend other than the field's -4 is an error, as for the program's own (both
-    linkers add it to the slot's address, reading past it).  AArch64: a slot per (symbol, addend),
+  - x86-64: the field is the slot + A - P (G + GOT + A - P), as both linkers write it and as bnld
+    writes a GOTPCREL of an import -- A is the field's distance back from the instruction's end,
+    -5 for a CMP with an imm8 after it (review 2026-12-10: the -4 rule first written here
+    rejected that; only the program's own variables need -4, to be rewritten).
+    AArch64: a slot per (symbol, addend),
     its TPREL64 carrying the addend -- AAELF64's G(GTPREL(S+A)), the GOT's rule here (GNU ld drops
     the addend, lld reads past the slot).  The literal and move-wide forms reach the slot as for the
     program's own (lld 21: "unknown relocation"; GNU ld keeps the object's MOVN).
