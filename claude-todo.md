@@ -3332,7 +3332,7 @@ checkGroupDeclTentative), and the parked repeat is checked again as a declaratio
 retryGroup too, which needs the repeat recognized (see the entry on the prompt's "not a constant expression" for a
 repeat); a test at the prompt with a retry.
 
-### A constant declared with a distinct named type whose declaration reads the constant gets "cannot assign" and "requires a scalar type", not a cycle — 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
+### A constant declared with a distinct named type whose declaration reads the constant gets "cannot assign" and "requires a scalar type", not a cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
 
 `type W[T any] int8`, `type R W[[A]int8]` and `const A R = 3` is "cannot assign untyped int to R" and "const `A`
 requires a scalar type, got `R`"; R is a scalar type (over int8), so both are false.  The same with `var v [A]int`,
@@ -3491,7 +3491,7 @@ lengths -- as the by-name walk reads a head's chain ahead, so a forward chain's 
 first, with no nesting.  Related: "A long chain of constants read through generic functions' instances overflows the
 stack" (the heads' side).
 
-### A function called in its own signature where the length does not need it is "undefined": in a generic's signature, or in a function literal at a `len` head — 🔴 OPEN (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
+### A function called in its own signature where the length does not need it is "undefined": in a generic's signature, or in a function literal at a `len` head — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
 
 Each of these is valid -- no result type in it depends on itself (spec func.result.acyclic) -- and each is "undefined:
 G" (or F), with a bnc built from binate main before the result-cycle fix and with one built with it:
@@ -4088,7 +4088,7 @@ and owning the backing is the trivial fix.
 
 ## Hygiene checks: tier dependencies & file length
 
-### `pkg/binate/types.bni` is at ~990 of its 1000-line cap — move a coherent group of declarations to a subpackage — 🔴 OPEN (found 2026-11-04, work-1, deep-nesting stage types/abi)
+### `pkg/binate/types.bni` is at ~990 of its 1000-line cap — move a coherent group of declarations to a subpackage — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; at 945 lines on main); was 🔴 OPEN (found 2026-11-04, work-1, deep-nesting stage types/abi)
 
 A package has one `.bni`, so making room means moving declarations out, as `check` and `types/abi` were.  The
 deep-nesting stage types/abi added `BeginLayoutQuery` / `EndLayoutQuery` (980 -> 990 lines); user (2026-11-04):
