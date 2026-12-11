@@ -403,6 +403,18 @@ whole chain of variable calls above it on the walk's stack for its own name, so 
 Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
 it returns), and ask that, with a deep unit test timed at a size where the scan shows.
 
+### `len` of a variable whose type is an array written in place, an alias of one or a generic's instance, its element reading the constant, is a false cycle — 🔴 OPEN (minor: valid programs rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
+
+Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds,
+so K is 3 in each of these, and each is rejected (a bnc built from the batch that makes `var V A`, `type A
+[3][K]int`, `const K = len(V)` compile, by reading A's declaration along the `len` head chain):
+- `var V [3][K]int`, `const K = len(V)`: "variable type cycle involving `V`";
+- `type A = [3][K]int`, `var V A`, `const K = len(V)`: "invalid recursive type alias A";
+- `type G[E any] [3]E`, `var V G[[K]int]`, `const K = len(V)`: "variable type cycle involving `V`".
+A named type being collected has that path (lenOnwardBeingBuilt); a variable's own declared array, an alias and a
+generic's instance do not.  Fix: to work out -- read a variable's declared type along its chain (lenChainType) when
+`len` of the variable's name is what is needed; a unit test of each form, in a `.bn` and a `.bni`.
+
 ### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
@@ -1016,6 +1028,18 @@ one) as an operand before a later operand that contains a call (any call can rea
   abstract check and an instance's).
 Plan (done): `done/plan-generic-instance-check.md`.
 
+### In a generic body an array length adding a variable to a size of a type parameter is reported by operand order: `[cast(int, sizeof(T)) + v]int` only in its instances, `[v + cast(int, sizeof(T))]int` at the generic — 🔴 OPEN (minor: where an error is reported, and none for a generic never instantiated; found 2026-12-11, work-1, a review of the self-drive batch's constval.Step change)
+
+constval.Eval stops at the first failing operand, so with `sizeof(T)` first the length is DEPENDENT and is
+evaluated in each instance, where the variable is reported ("... (in g[int], instantiated at ...)"), and a generic
+never instantiated reports nothing; with the variable first it is no constant, reported at the generic.  The
+checker's bottom-up Step lets a DEPENDENT operand give way to a later one no instantiation makes a constant (the
+batch's constval change); Eval, which array lengths use (evalDimConst), does not.  Fix: let Eval go on past a
+DEPENDENT operand to such a later one, as Step does -- minding evalDimConst's reportUnbound, which reports an unbound
+name as it evaluates it, while checkDimLenOperands reports those after a DEPENDENT stop itself, so that none is
+reported twice.  Probe: `func g[T any](v int) int { var a [cast(int, sizeof(T)) + v]int; return len(a) }` is
+accepted, `[v + cast(int, sizeof(T))]int` rejected.
+
 ### Language feature: array-literal keys that depend on a type parameter — 🔴 OPEN (raised 2026-09-28, work-4)
 `[sizeof(T)]uint8{sizeof(T) - 1: 7}` (a key whose value depends on a type parameter) is rejected today
 (check_expr_composite.bn, "must be a constant").  User (2026-09-28): "they seem like they could be useful
@@ -1339,6 +1363,14 @@ expression").  bnas rejects it in Mach-O ("expected an operand"), so a Mach-O AA
 statements on one line.  Fix: in statementEnd, split at a `%%` outside strings, character literals and comments on
 AArch64 in Mach-O, failing loud with the format not yet known as a `;` does (semicolonNeedsFormat), with tests
 beside TestAarch64SemicolonByObjectFormat.
+
+### bnas: `.arch aarch64 %% nop` before the architecture is known is one statement, where `.arch aarch64; nop` is two — 🔴 OPEN 🟢 LOW (found 2026-12-11, work-1, a review of the self-drive batch's `%%` separator)
+
+A `;` after an `.arch` that is the line's first statement is read by the architecture it names (archStatement,
+semicolonNeedsArch).  A `%%` separates statements only on AArch64 in a Mach-O object (percentMaySeparate), so before
+the architecture is known `.arch aarch64 %% nop` (bnas with no -arch, the format Mach-O) is one statement: "unexpected
+token after the directive's operands".  clang, whose target always has an architecture, takes two.  Fix: split at a
+`%%` after an `.arch` statement naming AArch64 where the format is or would be Mach-O, as the `;` handling decides.
 
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
