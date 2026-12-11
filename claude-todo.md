@@ -1344,7 +1344,7 @@ on arm32 and x86-64 both, changing the x86-64 record and its test.
 - clang takes `bl foo@GOT` (ELF and Mach-O) as a plain call to foo, dropping the specifier; bnas rejects it
   ("unsupported symbol specifier").  Recommended: keep rejecting.
 
-### bnas: `.arch aarch64 %% nop` before the architecture is known is one statement, where `.arch aarch64; nop` is two — 🔴 OPEN 🟢 LOW (found 2026-12-11, work-1, a review of the self-drive batch's `%%` separator)
+### bnas: `.arch aarch64 %% nop` before the architecture is known is one statement, where `.arch aarch64; nop` is two — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") 🟢 LOW (found 2026-12-11, work-1, a review of the self-drive batch's `%%` separator)
 
 A `;` after an `.arch` that is the line's first statement is read by the architecture it names (archStatement,
 semicolonNeedsArch).  A `%%` separates statements only on AArch64 in a Mach-O object (percentMaySeparate), so before
