@@ -3636,6 +3636,15 @@ it, and checkArrayLit reports a DEPENDENT key as no constant (see "Language feat
 a type parameter").  Fix: in Step, a POISONED operand beside a DEPENDENT one gives POISONED in either order (the key
 has no value in any instance); a case of each order in TestStep and in check_cascade_test.bn.
 
+### A non-integer constant key in an array or slice literal gets a second, wrong error: `[3]int{true: 1}` is also "not a constant", `{1.5: 1}` and `{"x": 1}` also "out of bounds" — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch, beside the slice keys; user: "yes, we should do that for slice keys. go ahead and fix the array bug first, and then do the slice key implementation. you can do all of this as one big batch (in self-drive mode)") 🟢 LOW (an extra diagnostic for an invalid program; found 2026-12-10, work-1, writing the slice-key error test; pre-existing for arrays)
+
+checkArrayLit's key walk (checkIndexedElems since the slice keys, check/check_expr_composite.bn) reports a key whose
+type is not an integer ("index must be an integer"); then, the key giving no usable index, it reports "index out of
+bounds" for any constant that is not a bool and "index must be a constant" for anything else, so a bool constant is
+also called no constant, and a float or string constant out of bounds.  Fix: "out of bounds" only for an integer
+constant (one past the target's int), "must be a constant" only for a key that is no constant.  Test: a unit test
+that each such key gives one error, in an array and a slice literal.
+
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
 `func G[T Nope](x T) { x.M(); var f = x.M; _ = f }` reports "undefined: Nope" at the constraint and then "undefined: M"
