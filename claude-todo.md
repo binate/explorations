@@ -3195,7 +3195,7 @@ largest finite value is accepted as an infinity") evaluates it, so it would comp
 (TestLenHeadConstBareFloatCopy fails).  Fix: check a copy at the member's iota when iota occurs in a `len` operand;
 a unit test for the integer and the float form.
 
-### A cycle only a bare const member's repeated declared type has is reported at the explicit member: `const ( A W[[B]int8] = 1; B )` names `A` — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-08, work-7, probing for the decl.const.acyclic wording; split 2026-12-09 from the entry on a bare member's iota-only type errors, which binate `52421a67a` fixed)
+### A cycle only a bare const member's repeated declared type has is reported at the explicit member: `const ( A W[[B]int8] = 1; B )` names `A` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a diagnostic at the wrong place; found 2026-12-08, work-7, probing for the decl.const.acyclic wording; split 2026-12-09 from the entry on a bare member's iota-only type errors, which binate `52421a67a` fixed)
 
 With `type W[T any] int8`, in `const ( A W[[B]int8] = 1; B )` B repeats `W[[B]int8]`, so B's value depends on itself
 (a bare member's declared type is the one it repeats), and the checker reports "constant definition cycle involving
