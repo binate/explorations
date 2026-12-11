@@ -114,6 +114,21 @@ float64.  Fix: emit a constant float case at the tag's type, its value rounded t
 float32 type is), the integer path's twin.  Test: a conformance test of a float32 tag with untyped constant
 cases (a literal, a constant expression, a named untyped constant), xfailed where it fails.
 
+### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
+
+`const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
+(genConstExpr / genDeclaredConstExpr, irgen/gen_const_expr.bn) as untyped float64 operations (`fmul double`); the
+constant's declared type is never applied.  So with `const ty float32 = 0.3`, `tx == 0.3` and `cast(float64, tx) ==
+cast(float64, ty)` print false on LLVM and native aa64 (a bnc of binate main `e17fb7a1d` plus the switch fix), and
+`switch tx { case 0.3: ... }` takes the default.  With tx as a tag and a float32 variable v as its case, the compare
+is `fcmp oeq double %tag, float %v`, which clang rejects, and native aa64 takes the default though `tx == v` is
+true (`==` reconciles both operands' widths; a switch narrows only its case).  `var a float32 = tx` is right (the
+store narrows it).  Fix: give an expression constant's read its declared type (a conversion to the constant's Typ
+where emitModuleConstAt, gen_expr.bn, and the package-qualified read in gen_selector.bn lower a CONST_EXPR), or
+fold it: work-6's in-progress decision (b) on "A float constant past its type's largest finite value" folds float
+constant arithmetic in constval, which may settle this -- check with that work before starting.  Test: the three
+reads above (`==`, a conversion to float64, a switch tag) as a conformance test, on every mode.
+
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
