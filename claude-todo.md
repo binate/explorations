@@ -102,18 +102,6 @@ levels".  Fix: bound the nesting of instance results resolved alone the same way
 message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
 growing instance's method the same way, and a conformance error test.
 
-### A `switch` on a float32 tag compares each untyped float case at float64: native takes the wrong case, LLVM fails to compile — 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 4) MAJOR (silent wrong code; found 2026-12-10, work-6, a conformance test of the float constant change; pre-existing: the same with a bnc built before that change)
-
-`var x float32 = 0.1; switch x { case 0.1: ... default: ... }` runs the default on native aa64 and native x64
-(darwin), though `x == 0.1` is true: the case's `0.1` is lowered as an untyped (float64) constant and compared
-with the float32 tag unconverted.  On LLVM the same compare is `fcmp oeq float %tag, %case` with the case a
-`double`, which clang rejects ("defined with type 'double' but expected 'float'").  A float64 tag is right, and
-`x == 0.1` converts the constant (an `fptrunc`).  Root cause: genSwitch (irgen/gen_flow.bn) emits an integer
-case constant at the tag's type and leaves every other case to genExpr, which keeps an untyped float literal at
-float64.  Fix: emit a constant float case at the tag's type, its value rounded to it (as a constant taking a
-float32 type is), the integer path's twin.  Test: a conformance test of a float32 tag with untyped constant
-cases (a literal, a constant expression, a named untyped constant), xfailed where it fails.
-
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read

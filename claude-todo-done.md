@@ -1,3 +1,18 @@
+### A `switch` on a float32 tag compared each untyped float case at float64: native and the VM took the wrong case, LLVM failed to compile — DONE (binate `bfe11ef8c`, 2026-12-10, work-3's self-drive batch 4; landed on "yes") (was MAJOR: silent wrong code; found 2026-12-10, work-6, a conformance test of the float constant change)
+
+Resolution: genSwitch (irgen/gen_flow.bn) gave a constant integer case the tag's type and generated every other
+case with genExpr, which keeps an untyped float literal or constant at float64; against a float32 tag the case was
+compared unconverted, so `var x float32 = 0.1; switch x { case 0.1: ... }` took the default on native aa64, native
+x64 and the VM (the entry had not listed the VM), and on LLVM the compare `fcmp oeq float %tag, <double>` was
+rejected by clang.  An untyped float case now takes a float tag's type through coerceScalarWidth, the narrowing a
+call's argument, a composite's field and a return value already get, and the value `x == 0.1` compares with.  The
+entry proposed emitting the constant at the tag's type instead; narrowing at run time matches `==` exactly and also
+covers a constant expression case, which has no folded value to emit.  Test: conformance 1802_switch_float32_case
+(a literal, a constant expression, a named untyped constant negated and two cases in one clause against a float32
+tag, a named float32 tag, and a float64 tag that must not match a float32 widened), passing on LLVM, the VM and
+native aa64, x64 and arm32; with the change reverted it fails on LLVM, the VM and native aa64.  A review of the fix
+found a related pre-existing bug, filed in the todo: "A typed float32 constant expression is read at float64".
+
 ### An alias whose array length reads a composite of a type pointing back at the alias is a "recursive alias" in one declaration order (the distinct-type form) — DONE (2026-12-10; its stale xfail dropped by binate `594039d04`; the interface-alias form's test added by binate `c480b4288`, temp-5, landed on "wait 11 minutes, then land"); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-09, work-1, review of the deep-nesting dependencies-first stage)
 
 Resolution: `type A = [len([2]U{})]uint8` declared before `type U struct { p *A }` was "invalid recursive type
