@@ -429,6 +429,19 @@ reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type defini
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
 spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
 
+### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
+
+The spec's `bit_cast` (§8.6 conv.bit-cast) says nothing of an untyped operand.  The checker gives an untyped int its
+default type, `int` (`bit_cast(uint64, 1)` is 1 and `bit_cast(uint32, 1)` a size error on a 64-bit target), and an
+untyped float `float64` (`bit_cast(uint64, 1.5)` is 0x3FF8000000000000), but an untyped bool none:
+`bit_cast(uint8, x == y)`, `bit_cast(uint8, !b)` and `bit_cast(uint8, b && c)` (even with b and c of a named bool
+type, the result of `&&` being an untyped bool) are each "bit_cast requires the source and target to be the same
+size", while `var d bool = b && c` is accepted.  Options: (a) an untyped operand takes its default type, a bool
+`bool` (size 1) as an int takes `int` and a float `float64`, and the spec says so in conv.bit-cast; (b) keep the
+rejection, with its own message ("an untyped bool has no size; give it a type") and a spec sentence, as for `nil`.
+Recommendation: (a), the same rule for all three kinds.  With (a), the LLVM backend's bit_cast of a bool
+(emitBitCast, which holds a bool as i1) must take an untyped bool's type as `bool`; a test on each backend.
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED again 2026-12-10 (user: "Let's go with (a)."): a typed float constant's arithmetic is IEEE at its type, as at run time (an overflow is ±Inf, `x / 0.0` ±Inf or NaN, no error); untyped float arithmetic stays checked (an overflow or a division by zero is an error); a literal that rounds to ±Inf is an error, as is an untyped constant past float32's range at a float32 type; a `bit_cast` of an integer constant makes any value, its bits kept; a NaN an operation or conversion makes is the canonical quiet NaN; DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
@@ -3598,6 +3611,17 @@ involving `M`" (`A`), as a call through a value is with the value-receiver chang
 `(R{}.N)()` is reported as the cycle, and an acyclic method expression (`len(R.B(R{}))`) compiles.  Fix: type a
 method expression's call whose method's signature is being defined by that method's result alone, as a call through
 a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
+
+### A bare const member whose initializer fails only at its own iota is untyped int: each use of it reports a second error — 🔴 OPEN (minor: a spurious error after a real one; found 2026-12-11, work-6, a review of the dependent bare member fix; pre-existing, the same with bnc-0.0.17)
+
+`const ( E0 = cast(int32, 4) * cast(int32, 10 / (1 - iota)); E1 )` reports "division by zero in constant expression"
+at E1 (right), and then `bit_cast(uint32, E1)` reports "bit_cast requires the source and target to be the same size":
+E1, its evaluation failed, is defined as untyped int, not int32.  The bool form (`B0 = 4 > 10 / (1 - iota)`, then `if
+B1`) adds "non-bool condition"; in a generic body the instance's error comes with the same second one.
+checkBareGroupMember keeps untyped int for a failed member on purpose: the initializer's type may be the explicit
+member's untyped-int stamp (attachConstLitVal), not its type.  Fix: give such a member the type the explicit member's
+stamp records (ConstType; a bool stamp is TYP_BOOL even for an untyped member) or the error type, so its uses report
+nothing more; a unit test of the int and bool forms, a `.bni` and a generic, one error each.
 
 ### A bare member of a function-local const group in a generic body whose initializer reads a type parameter loses its type — 🟡 IN PROGRESS (claimed 2026-12-11, work-6) (minor: a valid program rejected; found 2026-12-11, work-6, a review of the float constant change; pre-existing, bnc-0.0.17 alike)
 
