@@ -4087,6 +4087,13 @@ Waiting on it: the checker's restartHeldLayout (binate `f550149b5`) ends and beg
 type change, which starts a new layout generation only when no other query is open; a `types` call giving the open
 queries' depth would let it fail loud instead of reusing stale layouts (review of the memoization stage).
 
+### `pkg/binate/asm/aarch64.bni` is at 946 of its 1000-line cap — move its Advanced SIMD (NEON) wrappers to a sub-package — 🟡 IN PROGRESS (claimed 2026-12-11, work-6; user: "then do a split of aarch64.bni")
+
+The int64 / uint64 to float32 fix (binate `56d185f2f`) took it to 946 lines.  The NEON section (packed integer and
+bitwise, vector loads and stores, lanes, modified immediates, packed floating point: about 160 lines) is the
+candidate, as x64's SSE encoders went to `asm/x64/sse` and arm32's NEON to `asm/arm32/neon`; it moves only if
+nothing else in `asm/aarch64` calls it.
+
 ### `print(42)` and friends: how do primitives implement interfaces? — DESIGN OPEN
 - **Problem**: with the current rules, `int` (and other predeclared
   primitives) can't implement interfaces. Methods can only be
