@@ -1251,7 +1251,7 @@ where prepareLine decides the line-comment characters (`lineCommentChar`), read 
 comment when only blanks, labels (`name:`, `N:`) or a statement separator precede it in its statement, with tests of
 each form beside TestCommentCloseThenLineComment.
 
-### bnas AArch64 Mach-O: no statement separator, where clang's is `%%` — 🔴 OPEN (found 2026-12-08, work-7, the review of the AArch64 `;` change)
+### bnas AArch64 Mach-O: no statement separator, where clang's is `%%` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-08, work-7, the review of the AArch64 `;` change)
 
 On AArch64 in a Mach-O object a `;` starts a comment, and clang separates statements with `%%`: `nop %% nop`
 assembles to two nops (arm64-apple-darwin, -x assembler), while in ELF clang rejects it ("unknown token in
