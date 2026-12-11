@@ -1165,20 +1165,6 @@ Each needs a test (xfail'd) + triage; grouped here so none is lost.
   checker rejects such an impl, checked 2026-12-09).
 - **Spec mismatch:** moved to its own entry, "Spec vs code: a pure forwarder's object defines its package accessor".
 
-### Spec vs code: a pure forwarder's object defines its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` says it emits nothing — 🟡 IN PROGRESS (claimed 2026-12-10, work-1; the user chose option (1), amending `pkg.expose.dep`: "yes (and get the change reviewed, and go ahead and land that when reviewed clean)") (found 2026-09-26, work-1, the forwarder audit; re-checked 2026-12-09 with a bnc built from the self-drive batch)
-
-`package "pkg/fwd"` with only `expose "pkg/home"`, compiled with `--pkg`, defines `bn_..._fwd..__Package` with its
-handle, shims, vtable and function info, `__pkg_info`, `__pkg_funcs`, satisfaction fragments (`__pkg_satfrag`) for
-itself and for pkg/home, the runtime and lang, and `__ifaceid` copies.  The spec pulls two ways: `pkg.expose.dep` says
-"a pure forwarder emits no code, no storage, and no initializer", and `pkg.package-accessor` gives every package a
-`__Package()` accessor returning its reflection descriptor.
-
-Options: (1) amend `pkg.expose.dep`: a forwarder emits no code or storage of its own beyond what every package has --
-its accessor and descriptor -- and check whether the other packages' satisfaction fragments and interface ids it
-copies are needed there (drop them if not); (2) keep the rule: a forwarder emits nothing, and `fwd.__Package()` is
-then either rejected or the home's -- a change to `pkg.package-accessor`.  Recommendation: (1), as the accessor is the
-one thing every package is promised.
-
 ### Compile time is superlinear in function size — iropt mem2reg, the native allocator/liveness passes, and the compiler-wide copy-per-append `slices.Append` — 🟡 IN PROGRESS (claimed 2026-12-03, work-1: binate `531605e4f`, `1a812c190` and `e58e57404`, landed from the declaration-count entry, already fix parts of it) (found 2026-09-27); its native-analysis part and the residual terms work-3 took on are DONE (plan-native-analysis-scaling.md stages 1–4; binate `e3babf99e`, `ba076e293`, `8b7cac1e2` for ir.AddBlock / AddFaultPad's block lists, the assembler's symbol hash, spansClobber and buildSuccs, 2026-10-24); iropt mem2reg and the general slices.Append sweep stay OPEN (unclaimed)
 
 **Severity: major (a single large function compiles in tens of seconds; the cost roughly quadruples per

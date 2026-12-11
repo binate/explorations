@@ -1,3 +1,21 @@
+### Spec vs code: a pure forwarder's object defined its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` said it emits nothing — DONE (docs `cbc21c1`, binate `2442df766`, 2026-12-10, work-1)
+
+Resolution: the user chose option (1), amending `pkg.expose.dep` ("yes (and get the change reviewed, and go ahead
+and land that when reviewed clean)").  Against an empty package, a forwarder's object adds only external
+declarations of the home package's members and the home package as one more dependency of its `__pkg_satfrag` node,
+with the weak fallback every package emits for each dependency; it has no initializer, and its `__pkg_funcs` lists
+only its own `__Package`.  Its `__ifaceid` copies are what any package emits for each interface it reaches (LLVM and
+the VM per module, native only in a module with impls), and its node's edges follow every node's rule (its direct
+dependencies), so nothing was dropped.  An importer of a forwarder lists the exposed packages among its own direct
+dependencies too, so the forwarder's edge is not what lets a program find P's impls.  The rule now says a pure
+forwarder has no initializer and defines none of the members it exposes, and that what it emits is what any package
+emits: its accessor and descriptor, describing none of the exposed members, and its share of the satisfaction
+registry.  Test: spec 16-packages/132_expose_forwarder_reach (main reaches pkg/home only through two forwarders;
+home's initializer runs, and an impl in its .bn answers an interface assertion), the first spec test naming
+pkg.expose.dep or pkg.expose.transitive, passing on LLVM, the VM and native aa64, x64 and arm32.  The review found
+the first wording wrong about the interface markers, and the spec's VM accessor notes stale (filed as their own
+entry).
+
 ### A key of a non-integer type in an array or slice literal got a second, wrong error: `[3]int{true: 1}`, `{1.5: 1}` and `{"x": 1}` were each also "not a constant" — DONE (binate `9dc44633e`, 2026-12-10, work-1's self-drive batch, beside the slice keys)
 
 Resolution: checkIndexedElems (check/check_expr_composite.bn) gives a key of a non-integer type the one error "index
