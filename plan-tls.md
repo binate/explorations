@@ -326,9 +326,13 @@ AArch64, 7c arm32.
     register (`mov r14, x@dtpoff`, the large model) as in a displacement -- and in a data word (`.quad
     x@dtpoff` in .data), as lld writes it: GNU ld keeps the offset in the module there (it converts only
     in code sections), which code adding it to the rewritten sequence's rax (the thread pointer) misreads.
-    The large-model local-dynamic form (lea rdi, x@tlsld; movabs rax, __tls_get_addr@PLTOFF; ...) is an
-    error: lld rejects it ("expected R_X86_64_PLT32 or R_X86_64_GOTPCRELX after R_X86_64_TLSLD"), GNU ld
-    2.46 fails an assertion (elf64-x86-64.c:5070).
+    The large-model local-dynamic form (lea rdi, x@tlsld; movabs rax, __tls_get_addr@PLTOFF; add rax, rbx;
+    call rax, 22 bytes) is GNU ld's: `66 66 66 66 2e 0f 1f 84 00 00 00 00 00` nopw, then mov rax, fs:0; lld
+    rejects it ("expected R_X86_64_PLT32 or R_X86_64_GOTPCRELX after R_X86_64_TLSLD").  (Corrected after the
+    7a1 review: GNU ld 2.46's assertion, elf64-x86-64.c:5070, is on a DTPOFF64 in code -- `movabs rdx,
+    x@dtpoff` -- which lld writes as the offset from the thread pointer, as bnld does.)  Both large-model
+    forms take GNU ld's add rax, rbx or r15 only.  A TLSGD addend other than the field's -4 is an error (lld
+    adds it to the offset or to the slot's address, GNU ld drops it), as initial-exec's is.
   - The call's relocation is dropped, and __tls_get_addr needs no definition and is no import (both
     linkers: a static link with nothing defining it links).
   - TLSDESC: GOTPC32_TLSDESC on `lea r, [rip + x@tlsdesc]` (REX 48 / 4c, or REX2 d5 with
