@@ -2678,6 +2678,18 @@ closed-source `{facade.bni, bundle.a}` whose internal packages the consumer neve
   `main.o` + the consumer's other objects + the library's object, leaving out the consumer's
   module for the package, works today (a shared var reads the library's value).
 
+### Spec: `pkg.package-accessor`'s implementation note and §20 `pkg0.reflect.vm-gap` say the VM cannot reach a user package's `__Package()`, and §20's `reflect.Package` lists 3 of its 6 fields — 🔴 OPEN (minor: stale spec text; found 2026-12-10, work-1, the review of the `pkg.expose.dep` amendment)
+
+docs spec/16-packages-and-program-structure.md (the note under `pkg.package-accessor`) and
+spec/20-intrinsic-tier0-packages.md (`pkg0.reflect.vm-gap`) say a user or standard-library package's `__Package()`
+is unavailable under the bytecode VM -- only built-in packages, through hardcoded externs -- and that the tests
+pinning it are expected to fail on the VM modes.  The VM now builds a bytecode accessor and descriptor (binate
+pkg/binate/vm/lower_pkg_descriptor.bn), and spec test 16-packages/014_package_accessor has no expected-fail marker.
+§20 also gives `reflect.Package` as `struct { Name; Functions; Globals }`, where
+ifaces/core/pkg/builtins/reflect.bni's has Vtables, SatEntries and IfaceIds too.  Fix: rewrite both notes to what
+the VM does (first check what its descriptor fills against the compiled one's), and list and describe the six
+fields.
+
 ### Package descriptors — Phase C (richer metadata) + VM extern auto-enumeration remain
 
 The general per-package `reflect.Package` descriptor incl. the `Functions` table
