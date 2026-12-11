@@ -163,6 +163,21 @@ conformance tests of `@[]T`, `*[]readonly T` and a named slice type's literal.
 
 Also: the "Open / known defects (composite literals)" note in docs spec/13-expressions.md says indexed array literals
 are silently miscompiled; `[5]int{1: 10, 3: 30}` gives `0 10 0 30 0` (main `186a44e56`), so that bullet is stale.
+Two array lines lag the implementation too (binate `da8fc0b35` and `135ea8131`, June; the user chose to implement
+array keys): expr.composite.array.indexed says keyed and positional elements are not mixed, while the checker,
+IR-gen and spec test 044 mix them, an unkeyed element following the previous index + 1 (`[5]int{2: 7, 8}` is
+`0 0 7 8 0`); expr.composite.array.inferred-len says the length is the number of elements, and it is the highest
+index plus one (`[...]int{5: 1}` has length 6, spec test 049).  The same note calls inferred lengths unimplemented.
+
+### An element read out of an array literal with keys is matched to the wrong initializer: `q = [3]*P{1: nil, &P{v: 1}}[2]` compiles — 🔴 OPEN MAJOR (a missed expr.composite.addr-store rejection, which leaves a dangling pointer; found 2026-12-10, work-1, looking at array-literal keys for the slice-key question; pre-existing)
+
+elemInitializes (check/check_lit_addr.bn) decides which of a literal's elements a constant index reads: a keyed
+element by its stamped index (KeyVal), an unkeyed one by its place in the element list.  An unkeyed element after
+a key sits at the previous index + 1, not at its place in the list, so `q = [3]*P{1: nil, &P{v: 1}}[2]` (q a
+package-level `*P`) is accepted: it stores the address of the statement's `P{v: 1}`, and `q.v` then reads released
+storage (it printed 1, with a bnc whose checker is binate main `dd326860b`'s).  `q = [3]*P{1: nil, &P{v: 1}}[1]`,
+which reads the nil, is rejected.  Fix: walk the running index as checkArrayLit does.  Tests: both statements, as
+an error test and a passing one.
 
 ### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
 
