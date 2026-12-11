@@ -398,7 +398,7 @@ whole chain of variable calls above it on the walk's stack for its own name, so 
 Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
 it returns), and ask that, with a deep unit test timed at a size where the scan shows.
 
-### `len` of a variable whose type is an alias of an array, its element reading the constant, is a false cycle: `type A = [3][K]int`, `var V A`, `const K = len(V)` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
+### `len` of a variable whose type is an alias of an array, its element reading the constant, is a false cycle: `type A = [3][K]int`, `var V A`, `const K = len(V)` — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds,
 so K is 3, and bnc reports "invalid recursive type alias A".  A named type being collected has that path
