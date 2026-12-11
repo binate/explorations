@@ -45,7 +45,8 @@ after `offset` is that immediate, as clang takes a constant's name there); 3d2 �
 Stage 4 — landed binate `09981b734` (2026-12-08; the design below, with arm32's PIC operators; a location
 subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after GOTTPOFF).  Stage 5 — landed
 binate `4a0c7ff01` (2026-12-08; the design below).  Stage 6a — landed binate `463a14a3d` (2026-12-08; the design
-below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below).  Next: 7.
+below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below).  Stage 7a1 — landed binate
+`3726bd3e8` (2026-12-10; the design below).  Next: 7a2.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol

@@ -902,7 +902,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b 2026-12-10; stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -926,8 +926,9 @@ design and what lld and GNU ld do are in plan-tls.md).  Stage 6a, initial-exec f
 thread-local storage (which clang writes for every `extern __thread` access, even without -fpic) — landed binate
 `463a14a3d` (2026-12-08).  Stage 6b, initial-exec for a shared library's thread-local storage (a GOT slot the
 loader fills by R_X86_64_TPOFF64 / R_AARCH64_TLS_TPREL64) — landed binate `7e70963b0` (2026-12-10; arm32's
-R_ARM_TLS_TPOFF32 waits for "bnld: no dynamic arm32 link").  Next: 7, general / local-dynamic and TLSDESC in an
-executable.
+R_ARM_TLS_TPOFF32 waits for "bnld: no dynamic arm32 link").  Stage 7a1, x86-64's general- and local-dynamic
+sequences rewritten in an executable as lld and GNU ld rewrite them (GCC's large model as GNU ld does) — landed
+binate `3726bd3e8` (2026-12-10).  Next: 7a2, x86-64 TLSDESC; then 7b (AArch64) and 7c (arm32).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
