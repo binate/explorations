@@ -3704,6 +3704,14 @@ it, and checkArrayLit reports a DEPENDENT key as no constant (see "Language feat
 a type parameter").  Fix: in Step, a POISONED operand beside a DEPENDENT one gives POISONED in either order (the key
 has no value in any instance); a case of each order in TestStep and in check_cascade_test.bn.
 
+### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
+
+`interface Con { M() [3]int8 }` with `func (r R) M() [Kundef]int8` and `impl R : Con` reports "undefined: Kundef" and
+then "type R does not implement Con (method `M` has wrong signature)" at the impl; a result type cycle in M's
+result (`[len(R{}.M())]int8`) cascades the same way.  The impl check compares the method's signature, the error type
+in it, with the interface's.  Fix: the impl check takes a method whose signature holds the error type as matching
+(its error is already reported); a unit test of both forms, one error each.
+
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
 `func G[T Nope](x T) { x.M(); var f = x.M; _ = f }` reports "undefined: Nope" at the constraint and then "undefined: M"
