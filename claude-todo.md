@@ -825,7 +825,7 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A method `len` head on a variable whose declared type is a generic alias's or a generic interface's instance still takes the call's arguments as dependencies — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike)
+### A method `len` head on a variable whose declared type is a generic alias's or a generic interface's instance still takes the call's arguments as dependencies — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike)
 
 With that fix's Box (`type Box[U any] struct { a [sizeof(U)]uint8 }`, `func (b Box[U]) H(x int) [3]int`), `type A[T
 any] = Box[T]`, `var bw A[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))` is still "constant
