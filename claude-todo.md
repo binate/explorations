@@ -3554,6 +3554,13 @@ G" (or F), with a bnc built from binate main before the result-cycle fix and wit
   same through two methods (A's result reads `Q.C(nil)`, C's parameter reads `Q.A()`); the own call inside the head
   call's argument, which the length does not need (`func H[T any]() [len(G(len(H[int]())))]T`; the non-generic form
   compiles); and the function-literal bullet's forms in a generic type's method.
+- Found by a review of the value-receiver result-cycle change (2026-12-11), the same before it: a method's parameter
+  type reading its own call through a value, `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8`, is "undefined:
+  A", where the package-variable form (`len(V.A([3]int8{}))`) and the function form compile; that change resolves
+  A's result alone (no cycle) and still leaves the call undefined.  With that change, a generic type's method called
+  inside a function literal at a `len` head (A's result reading `Bx[X]{}.B()`, B's reading `pick(func() int { _ =
+  Bx[X]{}.A(); return 0 })`) is "undefined: B" at A's result, where it was "undefined: A" at the literal; with the
+  literal calling `Bx[int8]{}.A()`, the message names the instance twice.
 
 Cause, for the generic forms: a generic's signature is checked in full where it is written (lenChecksQueue is false
 there, so lenOperandType runs checkDimOperand), and the full check reaches a call of a function whose own signature
@@ -3574,6 +3581,23 @@ with `var V R`.  The `len` head forms (spec §9.2 decl.var.type-acyclic) name a 
 these operands are checked in full, and the method, its signature being defined, is not bound there.  Fix: type such
 a call by its callee's result alone where the callee's signature is being defined (as definingCallHead does for the
 receivers calleeDefining knows) and report the cycle; a unit test per receiver form.
+
+The change (not landed; review 2026-12-11) makes a generic's method calling itself through a value of a growing
+instance overflow the stack: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` (also `(&Bx[*X]{}).A()`, `mk[X]().A()` with
+`func mk[T any]() Bx[*T]`, and two methods reading each other that way), where it was "undefined: A" and "generic
+instantiation nested too deeply".  That is the growing-instance crash above ("A generic function whose result type's
+length calls its own instance at a growing type crashes bnc", claimed by work-3): the call reaches
+instanceMethodResult, and nothing bounds the nesting of instance results resolved alone (enterResultAlone).  So the
+change waits for that fix, then gets a test of these forms (one error, at the declaration).
+
+### A method named through a method expression in its own result type's length is "undefined", not a result type cycle: `func (r R) M() [len(R.M(R{}))]int8` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-11, work-6, a review of the value-receiver result-cycle change; pre-existing, the same before it)
+
+`func (r R) M() [len(R.M(R{}))]int8` is "undefined: M", and the generic `func (b Bx[X]) A() [len(Bx[X].A(Bx[X]{}))]X`
+"undefined: A"; the result type needs itself (spec func.result.acyclic), so each should be "result type cycle
+involving `M`" (`A`), as a call through a value is with the value-receiver change.  A method value called as
+`(R{}.N)()` is reported as the cycle, and an acyclic method expression (`len(R.B(R{}))`) compiles.  Fix: type a
+method expression's call whose method's signature is being defined by that method's result alone, as a call through
+a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
 
 ### A bare member of a function-local const group in a generic body whose initializer reads a type parameter loses its type — 🟡 IN PROGRESS (claimed 2026-12-11, work-6) (minor: a valid program rejected; found 2026-12-11, work-6, a review of the float constant change; pre-existing, bnc-0.0.17 alike)
 
