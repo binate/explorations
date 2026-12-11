@@ -295,6 +295,18 @@ constant's walk does not define V<i> ahead.  The `.bni` twin compiles: its const
 variable its initializer reads more of than the length.  Fix: the same in the batch constant's walk, with a
 deep unit test.
 
+### A chain of types each reading an element's length of a variable whose element type is the next type overflows the stack: `type T<i> [len(V<i>[0])]int8`, `var V<i> [2]T<i+1>` — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch, with the constant chain above; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a crash on a deep program; found 2026-12-11, temp-5, probing the constant chain's fix; pre-existing, main crashes the same)
+
+In a `.bn`, `type T<i> [len(V<i>[0])]int8` and `var V<i> [2]T<i+1>` for i from 0, then `type T<n> [3]int8`,
+crashes bnc (SIGSEGV, a stack overflow) at 3,000 links on main (1,000 compile).  The `.bni` twin is rejected on
+main even at 3 links (the `.bni` length entry below); with that fixed it crashes the same at 3,000.  Each link
+nests the next: T<i>'s length `len(V<i>[0])` readies the operand's type T<i+1> (checkerEnv.Len →
+readyValueType), which collects T<i+1> on demand (collectTypeOnDemand → collectTypeDecl → byNameRun →
+stepBatchType), whose length is evaluated in turn (evalArrayLen → Len).  The walk defines V<i> ahead when it
+reads an index of it, but nothing reads ahead the element type the length needs: the `len` variable chain
+(lenChainType) follows `len(V)` through V's declared type, not `len(V[0])` through its element.  Fix: read a
+`len` operand indexing a variable along the chain of the variable's element type, with a deep unit test.
+
 ### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
 
 With `func F[E any]() [sizeof(*E)]uint8`, `const C = 16 + len(F[Foo[[C]int]]())` (Foo undefined) is "constant definition
