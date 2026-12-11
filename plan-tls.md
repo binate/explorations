@@ -303,6 +303,49 @@ fixup kind for an operator is 400 + its relocation type.
     program's own (lld 21: "unknown relocation"; GNU ld keeps the object's MOVN).
   - arm32 (R_ARM_TLS_TPOFF32) waits for a dynamic arm32 link.
 
+## Stage 7 design: general / local-dynamic and TLSDESC in an executable (surveyed 2026-12-10, lld 21, GNU ld 2.46, clang 21)
+
+bnld writes only executables, so every general-dynamic, local-dynamic and TLSDESC sequence is rewritten:
+into local-exec for the program's own symbol, into initial-exec (the import's slot, stage 6b) for a shared
+library's.  Staged 7a x86-64, 7b AArch64, 7c arm32.
+
+- 7a, x86-64 -- lld and GNU ld write the same bytes (clang's -fpic output, -fno-plt, -mcmodel=large,
+  -mtls-dialect=gnu2), except where noted:
+  - General-dynamic: `66 48 8d 3d` lea rdi, [rip + x@tlsgd] then `66 66 48 e8` call __tls_get_addr@PLT
+    (PLT32 or PC32), or `66 48 ff 15` call [rip + __tls_get_addr@GOTPCREL] (GOTPCRELX, -fno-plt): the 16
+    bytes become `64 48 8b 04 25 00 00 00 00` mov rax, fs:0, then `48 8d 80` lea rax, [rax + tpoff(x)]
+    (own) or `48 03 05` add rax, [rip + slot] (a library's).  GCC's large-model form (lea rdi without
+    the 66; `48 b8` movabs rax, __tls_get_addr@PLTOFF; `48 01 d8` add rax, rbx; `ff d0` call rax, 22
+    bytes) is GNU ld's: mov rax, fs:0; lea; `66 0f 1f 44 00 00` -- lld 21 writes `48 8b 04 25` (no fs)
+    and leaves stray bytes.
+  - Local-dynamic: `48 8d 3d` lea rdi, [rip + x@tlsld] then `e8` call (12 bytes) or `ff 15` call [rip]
+    (13): `66 66 66` (or four 66) `64 48 8b 04 25 00 00 00 00` mov rax, fs:0; and every DTPOFF32 /
+    DTPOFF64 in an allocated section is the offset from the thread pointer (tpoff(x) + A) -- in a
+    register (`mov r14, x@dtpoff`, the large model) as in a displacement.
+  - The call's relocation is dropped, and __tls_get_addr needs no definition and is no import (both
+    linkers: a static link with nothing defining it links).
+  - TLSDESC: GOTPC32_TLSDESC on `lea r, [rip + x@tlsdesc]` (REX 48 / 4c, or REX2 d5 with
+    CODE_4_GOTPC32_TLSDESC), into any register: own -- `mov r, imm32` (c7 /0, R moved to B: `48 c7 c1`
+    for rcx, `d5 18 c7 c0` for r16); a library's -- `mov r, [rip + slot]` (8b, the lea's REX kept).
+    TLSDESC_CALL on `ff 10` call [rax] becomes `66 90`; a call through another register is an error, as
+    GNU ld makes it ("must be used in indirect CALL with RAX register only"; lld relaxes it, though the
+    descriptor's convention is RAX's).  _TLS_MODULE_BASE_ (clang's local-dynamic with gnu2) is 0, its
+    DTPOFF32s the offsets from the thread pointer, so fs:[rax + DTPOFF] still reaches the variable.
+  - Anything else after a TLSGD / TLSLD (no call, another register, missing prefixes) is an error (GNU
+    ld: "TLS transition from R_X86_64_TLSGD to R_X86_64_GOTTPOFF ... failed").
+- 7b, AArch64 -- clang writes TLSDESC for general- and local-dynamic alike (no -mtls-dialect; a static
+  variable by its own symbol, not _TLS_MODULE_BASE_): ADRP (TLSDESC_ADR_PAGE21) / LDR (TLSDESC_LD64_LO12) /
+  ADD (TLSDESC_ADD_LO12) / BLR (TLSDESC_CALL) become, own, `movz x0, #hi, lsl 16` / `movk x0, #lo` / nop /
+  nop; a library's, `adrp x0, slot` / `ldr x0, [x0, slot lo12]` / nop / nop (lld and GNU ld alike).  Still
+  to probe: the tiny model's TLSDESC_ADR_PREL21 / LD_PREL19, the traditional TLSGD / TLSLD kinds GNU as
+  writes, and what each linker does with an offset past 32 bits.
+- 7c, arm32 -- neither linker rewrites (clang writes general-dynamic: a TLS_GD32 literal, `add r0, pc`,
+  `bl __tls_get_addr`): each symbol gets a GOT pair the linker fills for the program's own -- module 1,
+  then its offset in the template (lld and GNU ld; TLS_LDM32's pair module 1, offset 0, and TLS_LDO32 the
+  offset in the template, to probe) -- and the call stays, so the program defines __tls_get_addr (a
+  static link's runtime).  A library's pair (DTPMOD32 / DTPOFF32 against it) waits for a dynamic arm32
+  link.  clang takes no gnu2 dialect for arm32; GNU as's TLSDESC kinds, to probe.
+
 ## Scope decision
 
 All three arches (user, 2026-10-17: "All three arches (Recommended)"): stages 3 and 4 (the x86-64 and arm32
