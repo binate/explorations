@@ -280,8 +280,25 @@ fixup kind for an operator is 400 + its relocation type.
     (clang and bnas write MOVN for `movz x, :gottprel_g1:`) and so computes a wrong value.  clang's
     tiny code model writes the literal load (the e2e's tiny builds).
   - arm32 TLS_IE32: a slot (neither linker rewrites it), the word slot + A - P.
-- 6b, a shared library's symbol: the slot is filled by a dynamic relocation (R_X86_64_TPOFF64 /
-  R_AARCH64_TLS_TPREL64) against an STT_TLS import, and the instruction keeps its load of the slot.
+- 6b, a shared library's symbol (surveyed 2026-12-10, lld 21, GNU ld 2.46 x86-64 / aarch64): the
+  slot is filled by a dynamic relocation (R_X86_64_TPOFF64 / R_AARCH64_TLS_TPREL64, addend 0) against
+  an STT_TLS import, and the instruction keeps its load of the slot (both linkers, whatever the
+  instruction: an XOR too).  Decided by the rules above, so no question:
+  - A library's definition decides whether a name is thread-local (the first in DT_NEEDED order); a
+    mismatch either way is an error, as GNU ld makes it ("TLS reference in a.o mismatches non-TLS
+    definition in lib.so section .data", "TLS definition in lib.so section .tdata mismatches non-TLS
+    reference in a.o", for a GOT load or a call) -- lld 21 links an initial-exec load of a data
+    symbol through a GLOB_DAT slot, and a GOT load or a call of a thread-local one through a TPREL64
+    slot or a JUMP_SLOT.
+  - A thread-local reference to a name no needed library defines is an error, weak or not (stage
+    5's rule: lld writes a TPOFF64 / TPREL64 against the weak UND symbol, GNU ld x86-64 rewrites
+    the load into `mov $0` and aarch64 writes the TPREL64).
+  - x86-64: an addend other than the field's -4 is an error, as for the program's own (both
+    linkers add it to the slot's address, reading past it).  AArch64: a slot per (symbol, addend),
+    its TPREL64 carrying the addend -- AAELF64's G(GTPREL(S+A)), the GOT's rule here (GNU ld drops
+    the addend, lld reads past the slot).  The literal and move-wide forms reach the slot as for the
+    program's own (lld 21: "unknown relocation"; GNU ld keeps the object's MOVN).
+  - arm32 (R_ARM_TLS_TPOFF32) waits for a dynamic arm32 link.
 
 ## Scope decision
 
