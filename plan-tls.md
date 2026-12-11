@@ -46,7 +46,8 @@ Stage 4 — landed binate `09981b734` (2026-12-08; the design below, with arm32'
 subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after GOTTPOFF).  Stage 5 — landed
 binate `4a0c7ff01` (2026-12-08; the design below).  Stage 6a — landed binate `463a14a3d` (2026-12-08; the design
 below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below).  Stage 7a1 — landed binate
-`3726bd3e8` (2026-12-10; the design below).  Next: 7a2.
+`3726bd3e8` (2026-12-10; the design below).  Stage 7a2 — landed binate `b4e566f68` (2026-12-11; the design
+below).  Next: 7b.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -343,6 +344,15 @@ AArch64, 7c arm32.
     GNU ld makes it ("must be used in indirect CALL with RAX register only"; lld relaxes it, though the
     descriptor's convention is RAX's).  _TLS_MODULE_BASE_ (clang's local-dynamic with gnu2) is 0, its
     DTPOFF32s the offsets from the thread pointer, so fs:[rax + DTPOFF] still reaches the variable.
+    7a2 as landed: _TLS_MODULE_BASE_ is bnld's when neither an object nor a layout defines it (a
+    thread-local symbol at the thread pointer under every model, no import, never undefined; x86-64 only
+    until 7b's probe); an object's own is an ordinary symbol, as in lld.  A REX2 lea into rax .. r15 is
+    rewritten (GNU ld; lld rejects it); a REX2 without W or with M0 is an error (lld; GNU ld writes a
+    32-bit mov or broken bytes); a lea addend other than -4 and any call addend are errors.  A stray B
+    bit in a REX2 or EVEX prefix is dropped -- the RIP-relative operand ignores it, and once R moves to
+    B it names another register (lld and GNU ld keep it in a REX2, lld in an EVEX) -- in initial-exec's
+    rewrite too; a stray X is kept, as both keep it.  A rewrite sees only its field's input section: an
+    instruction cut across two is an error, as GNU ld makes it (lld rewrites the other section's bytes).
   - Anything else after a TLSGD / TLSLD (no call, another register, missing prefixes) is an error (GNU
     ld: "TLS transition from R_X86_64_TLSGD to R_X86_64_GOTTPOFF ... failed").
 - 7b, AArch64 -- clang writes TLSDESC for general- and local-dynamic alike (no -mtls-dialect; a static
