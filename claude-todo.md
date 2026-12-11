@@ -3260,7 +3260,7 @@ W[[B]int8] = 1`, `const B W[[B]int8] = 1`) name B, at B.  Re-checked 2026-12-09:
 and one built before it both report the cycle at A.  Cause not traced.  Fix: report the cycle at the bare member and
 name it, as the separate declarations do; an error test of both orders.
 
-### At the prompt a bare const member's repeat reports "the initializer of constant `Q` is not a constant expression", where a batch reports nothing — 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-09, work-1, testing the self-drive batch's prompt claim; pre-existing)
+### At the prompt a bare const member's repeat reports "the initializer of constant `Q` is not a constant expression", where a batch reports nothing — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: extra diagnostics for an invalid program; found 2026-12-09, work-1, testing the self-drive batch's prompt claim; pre-existing)
 
 With `func two() (int8, int8)` defined, `const ( P int8 = iota + two(); Q; R )` typed at the prompt reports, beside
 P's two errors, "the initializer of constant `Q` is not a constant expression" and the same for R; a batch reports P's
