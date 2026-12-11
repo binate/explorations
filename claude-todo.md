@@ -405,6 +405,15 @@ build that transitive gate; or let a cycle closed through a variable's chain be 
 re-enters (the pinned tests change); or fold this into "Resolve every package-level declaration on demand (a full
 demand-driven resolver)".
 
+### A `.bni` chain of variables whose lengths each read the next takes time quadratic in its length (bniVarVisiting) — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-10, temp-5, timing the `len` variable chain gate; the same on main)
+
+A `.bni` holding `var W [len(V0)]int8`, `const K = len(W)` and `var V<i> [len(V<i + 1>)]int8` for i up to n takes
+0.3 s to check at 3,000 links, 2.3 s at 20,000 and 20 s at 60,000 (main: 0.3 s, 3.4 s, 42 s).  A sample at
+60,000 is all in bniVarVisiting and its CharEq: each `.bni` variable the by-name walk defines (stepBniVar) scans the
+whole chain of variable calls above it on the walk's stack for its own name, so a chain of n calls costs n squared.
+Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
+it returns), and ask that, with a deep unit test timed at a size where the scan shows.
+
 ### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🔴 OPEN (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
