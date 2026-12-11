@@ -47,7 +47,8 @@ subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after G
 binate `4a0c7ff01` (2026-12-08; the design below).  Stage 6a — landed binate `463a14a3d` (2026-12-08; the design
 below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below).  Stage 7a1 — landed binate
 `3726bd3e8` (2026-12-10; the design below).  Stage 7a2 — landed binate `b4e566f68` (2026-12-11; the design
-below).  Next: 7b.
+below).  Stage 7b1 — landed binate `4a74f972f` (2026-12-11; the design below).  Next: the call-less
+descriptor sequence's rejection, then 7b2 and 7b3 (below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -358,9 +359,36 @@ AArch64, 7c arm32.
 - 7b, AArch64 -- clang writes TLSDESC for general- and local-dynamic alike (no -mtls-dialect; a static
   variable by its own symbol, not _TLS_MODULE_BASE_): ADRP (TLSDESC_ADR_PAGE21) / LDR (TLSDESC_LD64_LO12) /
   ADD (TLSDESC_ADD_LO12) / BLR (TLSDESC_CALL) become, own, `movz x0, #hi, lsl 16` / `movk x0, #lo` / nop /
-  nop; a library's, `adrp x0, slot` / `ldr x0, [x0, slot lo12]` / nop / nop (lld and GNU ld alike).  Still
-  to probe: the tiny model's TLSDESC_ADR_PREL21 / LD_PREL19, the traditional TLSGD / TLSLD kinds GNU as
-  writes, and what each linker does with an offset past 32 bits.
+  nop; a library's, `adrp x0, slot` / `ldr x0, [x0, slot lo12]` / nop / nop (lld and GNU ld alike).
+  7b1 as landed: the offset plus the addend outside [0, 2^32) is an error at each of the four
+  relocations, as lld makes it (GNU ld keeps the low 32 bits); an import's addend reaches a (symbol,
+  addend) GOT slot of its own, as initial-exec's does (lld loads the word A bytes past the import's
+  slot, GNU ld drops A); each relocation must sit on the instruction its kind names (ADRP, a 64-bit LDR,
+  a 64-bit unshifted ADD into x0, BLR), where both linkers overwrite whatever is there.
+  Probed 2026-12-11 -- lld 21 links none of these on AArch64 ("unknown relocation"), GNU ld 2.46 all:
+  - The tiny model (GCC -mcmodel=tiny): `ldr x1, :tlsdesc:x` (TLSDESC_LD_PREL19) / `adr x0, :tlsdesc:x`
+    (TLSDESC_ADR_PREL21) / blr: own, `movz x0, #hi, lsl 16` / `movk x0, #lo` / nop; a library's, `ldr
+    x0, slot` (literal) / nop / nop.
+  - The large model's TLSDESC_OFF_G1 / OFF_G0_NC / LDR / ADD (GNU as's :tlsdesc_off_g1: ..; no compiler
+    writes them; clang takes -mcmodel=large only with -fno-pic).  GNU ld's bytes to record in 7b3.
+  - Traditional general-dynamic (GCC -mtls-dialect=trad): `adrp x0, :tlsgd:x` / `add x0, x0,
+    :tlsgd_lo12:x` / `bl __tls_get_addr` / nop: own, `movz x0, #hi, lsl 16` / `movk x0, #lo` / `mrs x1,
+    tpidr_el0` / `add x0, x1, x0`; a library's, `adrp x0, slot` / `ldr x0, [x0, slot lo12]` / mrs /
+    add.  Tiny (`adr x0, :tlsgd:x` / bl / nop): own, `mrs x1, tpidr_el0` / `add x0, x1, #hi, lsl 12` /
+    `add x0, x0, #lo`.  The MOVW forms (:tlsgd_g1: / :tlsgd_g0_nc:) to probe in 7b3.
+  - Local-dynamic (GNU as's :tlsldm: / :tlsldm_lo12_nc:, then bl): `mrs x0, tpidr_el0` / `add x0, x0,
+    #16` (the TLS block's start) / nop / nop, and the DTPREL relocations in code (TLSLD_ADD_DTPREL_HI12 /
+    LO12_NC, TLSLD_LDST*_DTPREL_LO12) the offsets in the block.
+  - _TLS_MODULE_BASE_ through a descriptor: GNU ld's is the block's start (16 past the thread pointer),
+    the DTPREL offsets from it module-relative; lld leaves it undefined.  bnld's (7a2's: at the thread
+    pointer) takes GNU's place on AArch64.
+  - A DTPREL64 data word: both reject it (GNU ld: "dangerous relocation: unsupported relocation").
+  - A descriptor sequence with no TLSDESC_CALL: both link it, leaving the code's own blr through a
+    register nothing loaded (x86-64 alike); bnld is to reject it.
+  Next: 7b2, bnas's GNU-as operators for these (:tlsgd:, :tlsgd_lo12:, :tlsgd_g1: / :tlsgd_g0_nc:,
+  :tlsldm:, :tlsldm_lo12_nc:, :tlsdesc_off_g1: / :tlsdesc_off_g0_nc:, the tiny `ldr Rt, :tlsdesc:` /
+  `adr :tlsdesc:`), which clang lacks (and mis-encodes the tiny ldr); 7b3, bnld's links of them with
+  GNU ld's bytes.
 - 7c, arm32 -- neither linker rewrites (clang writes general-dynamic: a TLS_GD32 literal, `add r0, pc`,
   `bl __tls_get_addr`): each symbol gets a GOT pair the linker fills for the program's own -- module 1,
   then its offset in the template (lld and GNU ld; TLS_LDM32's pair module 1, offset 0, and TLS_LDO32 the

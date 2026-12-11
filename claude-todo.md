@@ -931,7 +931,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2 2026-12-11; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2 and 7b1 2026-12-11; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -959,8 +959,12 @@ R_ARM_TLS_TPOFF32 waits for "bnld: no dynamic arm32 link").  Stage 7a1, x86-64's
 sequences rewritten in an executable as lld and GNU ld rewrite them (GCC's large model as GNU ld does) — landed
 binate `3726bd3e8` (2026-12-10).  Stage 7a2, x86-64's TLS descriptor sequences (-mtls-dialect=gnu2) rewritten
 the same way, with bnld's own _TLS_MODULE_BASE_; initial-exec's rewrite now drops a stray REX2 / EVEX B bit, and
-every rewrite stays inside its input section — landed binate `b4e566f68` (2026-12-11).  Next: 7b, AArch64
-TLSDESC (the tiny model's and the traditional forms probed first); then 7c (arm32).
+every rewrite stays inside its input section — landed binate `b4e566f68` (2026-12-11).  Stage 7b1, AArch64's
+TLS descriptor sequences (ADRP / LDR / ADD / BLR: clang's -fpic code, GCC's default) rewritten with lld's bytes
+— landed binate `4a74f972f` (2026-12-11).  Next: a descriptor sequence with no call marker made an error
+(x86-64 and AArch64; both linkers accept it); 7b2, bnas's GNU-as AArch64 TLS operators, which clang lacks;
+7b3, bnld's links of the AArch64 forms only GNU ld links (the standing rule; plan-tls.md's 7b); then 7c
+(arm32).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
