@@ -3097,7 +3097,7 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
-### bnas x86-64: a call or jmp through the GOT behind a prefix gets REX_GOTPCRELX or GOTPCREL, not clang's GOTPCRELX — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (found 2026-12-10, work-2, assembling TLS stage 7's general-dynamic sequences)
+### bnas x86-64: a call or jmp through the GOT behind a prefix gets REX_GOTPCRELX or GOTPCREL, not clang's GOTPCRELX — 🔴 NEEDS DECISION (2026-12-11, work-1 self-drive batch: GNU as writes what bnas does; see the last paragraph) (found 2026-12-10, work-2, assembling TLS stage 7's general-dynamic sequences)
 
 clang writes R_X86_64_GOTPCRELX for every `call` / `jmp qword ptr [rip + f@GOTPCREL]` (ff 15 / ff 25),
 whatever its prefixes; bnas writes REX_GOTPCRELX when a REX prefix comes first (`rex64 call`, `rex64
@@ -3107,6 +3107,26 @@ clang 21's integrated assembler on the same Intel source.  REX_GOTPCRELX names a
 binary operation a linker may rewrite with the REX; on a call it misleads a linker's relaxation, and
 GOTPCREL forbids the relaxation lld and GNU ld make of a call (both still take GOTPCREL after a TLSGD).
 Fix: write GOTPCRELX for a call or jmp through the GOT whatever its prefixes, as clang does.
+
+Looked at 2026-12-11 (work-1, self-drive batch; claim released, no code written): bnas writes what GNU as
+does, and clang differs.  Probed against GNU as 2.46 (x86_64-linux-gnu) and clang 22 (Homebrew, -target
+x86_64-linux-gnu) on the same Intel source, with bnas's choice beside them:
+- `call` / `jmp qword ptr [rip + f@GOTPCREL]` (ff 15 / ff 25): GOTPCRELX in all three.
+- `rex64 call` / `rex64 jmp` (48 ff 15 / 48 ff 25): GNU as and bnas REX_GOTPCRELX, clang GOTPCRELX.
+- `data16 call` (66 ff 15) and `data16 rex64 call [rip + __tls_get_addr@GOTPCREL]` (66 48 ff 15): GNU as and
+  bnas GOTPCREL, clang GOTPCRELX.
+- `{rex} call` (40 ff 15): REX_GOTPCRELX in all three.
+- `rex64 mov eax, dword ptr [rip + f@GOTPCREL]` (48 8b 05, a 64-bit load): GNU as and bnas REX_GOTPCRELX,
+  clang GOTPCRELX.
+Each links correctly either way: GOTPCREL only forbids a relaxation, both bnld's general-dynamic rewrite
+(tls_gd_x64.bn) and lld / GNU ld take GOTPCREL or GOTPCRELX on the call, and GNU ld 2.46 and lld 22 both
+relax GNU as's `rex64 call` / `rex64 jmp` with REX_GOTPCRELX into `48 67 e8 rel32` (the REX ignored before
+the 67) and `48 e9 rel32 90` (probed, a static link with f local).  So this is a
+difference from clang, not wrong output.  jumpMem's comment (asm/x64/x64_branch.bn) and gotRelax's
+(x64_rip.bn) say clang marks a call after `rex64` REX_GOTPCRELX, which is not so.  Options: (a) keep GNU as's
+kinds and correct the two comments (recommended: both are correct, and GNU as's kind names the REX the bytes
+hold); (b) follow clang: GOTPCRELX for a call or jmp after `rex64` or `data16`, and for `rex64 mov eax`;
+REX_GOTPCRELX only with `{rex}`.
 
 ## bnld (self-hosted linker)
 
