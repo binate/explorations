@@ -677,6 +677,18 @@ The perf workflow has not completed green on main in its last 200 runs (188 canc
 its builder-comp-int-int job is cut at its 30-min cap in every completed run since 2026-11-29 (with no output past
 "mkdir -p perf-out"), and on 2026-12-08 builder-comp_native_aa64-comp_native_aa64 (macOS) ran 1 h 41 min and was
 cancelled.  Shards or a cap there are a CI decision.
+2026-12-11 (work-3): every unit run on main since binate `e17fb7a1d` was cancelled by a newer push; the one that ran
+longest (48736229042, at `add32e6d9`, 5 h) still shows the lanes over their caps, now in check, not format (22 s in
+its shard).  builder-comp-int 5/6 ran check's part for 1,029 s and was cut at 30 min in pkg/binate/vm;
+builder-comp-comp-int 5/6 was cut 13 min into check's part; int-int 2/12 and 3/12 were cut at 60 min inside check
+parts, and 11/12 ended at 60:02.  Over the int-int lane's 15 s line (its skip rule): check's
+TestInstanceArgsReadForGenericOnly 63 s, TestIfaceInstanceCheckedAgainstOneWaitingForALayoutWhole 38,
+TestOnDemandDeclIsItsPackages 32, TestBareMemberRepeatsLiteralInType 23, TestCheckTypeOverMistakeKeepsGenuineErrors
+21, TestGenericInterfaceParentReportedOnce 21, TestGenericIfaceAliasIsItsTarget 15 (213 s of that part's 629);
+link's TestLinkDynMachoHeaderSymbol 213 s, TestLinkDynMachoAbsoluteDuplicate 107,
+TestEmitDynMachoExecLinkeditAbuts 106, TestLinkDynElfX64LargeModel 43, TestLinkArmTarget2 16 (484 s of 943).
+**NEEDS DECISION (a CI change):** add those to the int-int skip lists by the lane's rule, and check's to the
+single-VM lanes' too; or run check in more parts on the single-VM lanes.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
@@ -3963,9 +3975,9 @@ What is left:
    layout, so the change is a layout decision as well as a speed-up.
 2. TestDeepBuiltinsGrowSlowly (acb242aca, no function types) takes about 30 s on the single VM; `e17fb7a1d` does
    not touch it, and whether `1b6d3ed64` slowed it is not checked.
-3. Whether the format part of those shards now fits: read the unit runs after `e17fb7a1d`.  If not, the two tests
-   could join the single-VM lanes' skip lists, as the 14 deep-nest tests did (binate `d1b066aa5`) -- a CI call for
-   the user.
+3. Answered 2026-12-11 (work-3): in unit run 48736229042 (at `add32e6d9`) pkg/binate/format took 22 s in the
+   builder-comp-int shard that took 594 s before; the shards over their caps there are cut in check's part (the
+   slow-lanes entry "CI red: the slow lanes hit their job time limits").
 
 ### bnfmt: a rendering shared by shape can differ from a fresh one -- a cached rendering does not see an override under its node set after it was rendered — 🔴 OPEN (minor: a layout read back can depend on what was rendered before it; found 2026-12-10, work-3, validating the nested-builtins slowdown fix; pre-existing, main has it)
 
