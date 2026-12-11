@@ -3584,7 +3584,7 @@ Also (pre-existing, bnc-0.0.17 the same): when a function literal's chain length
 signature is resolved (funcLitResult), which can add "invalid recursive type alias T" for a cycle running T -> K ->
 T: `type T = [K]int` with `const K = len(func() [Undef]T { ... }())` reports it beside "undefined: Undef".
 
-### Does a generic function's instance called at a `len` head need the type arguments its result does not read? — 🔴 OPEN, DECIDED 2026-12-08 (user: "Not needed", option (a) below); was 🔴 NEEDS DECISION (found 2026-12-07, temp-5, a review of the len head chain change)
+### Does a generic function's instance called at a `len` head need the type arguments its result does not read? — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch"), DECIDED 2026-12-08 (user: "Not needed", option (a) below); was 🔴 NEEDS DECISION (found 2026-12-07, temp-5, a review of the len head chain change)
 
 Decided 2026-12-08: (a), a type argument the result does not read is not needed.  Fix: say so in
 decl.var.type-acyclic, and have the head's walk and the constant's dependencies (lenHeadConstDeps) read only the
