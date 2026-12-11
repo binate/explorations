@@ -102,7 +102,7 @@ levels".  Fix: bound the nesting of instance results resolved alone the same way
 message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
 growing instance's method the same way, and a conformance error test.
 
-### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
+### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
 (genConstExpr / genDeclaredConstExpr, irgen/gen_const_expr.bn) as untyped float64 operations (`fmul double`); the
@@ -412,7 +412,7 @@ reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type defini
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
 spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
 
-### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
+### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED again 2026-12-10 (user: "Let's go with (a)."): a typed float constant's arithmetic is IEEE at its type, as at run time (an overflow is ±Inf, `x / 0.0` ±Inf or NaN, no error); untyped float arithmetic stays checked (an overflow or a division by zero is an error); a literal that rounds to ±Inf is an error, as is an untyped constant past float32's range at a float32 type; a `bit_cast` of an integer constant makes any value, its bits kept; a NaN an operation or conversion makes is the canonical quiet NaN; DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
 the review saw the same on native and the VM).  §6.7 `const.overflow` says assigning a constant to a type that
@@ -4430,6 +4430,15 @@ urgency (no current miscompile; the writable placement is safe, just unhardened)
 ### Standard library design
 - Candidates: growable collections (Vec[T], Map[K,V] post-generics), I/O abstractions, string utilities, formatting
 - CharBuf is implemented (pkg/buf); broader stdlib design should inform future collection APIs
+
+### `std/math` has no infinity or NaN constants: `math.Inf(sign)` and `math.NaN()` are functions — 🔴 OPEN (minor: a library gap; filed 2026-12-10, work-6, at the user's request, with the float constant decision)
+
+`ifaces/stdlib/pkg/std/math.bni` declares `func Inf(sign int) float64` and `func NaN() float64`, so neither can
+initialize a constant.  Once a typed float constant can hold an infinity or a NaN (the float constant change on "A
+float constant past its type's largest finite value": a typed float constant's arithmetic is IEEE at its type, and a
+`bit_cast` of an integer constant makes any value), the package can declare them as constants, for example
+`bit_cast(float64, cast(uint64, 0x7FF0000000000000))`.  Open: their names (`Inf` and `NaN` are the functions'),
+whether float32 forms are wanted, and whether the functions stay.  Needs the float constant change on main first.
 
 ### Expand `pkg/slices` beyond `Append` — opportunistic
 - `pkg/slices.Append[T]` is the only generic helper today.  Natural
