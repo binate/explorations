@@ -3595,7 +3595,7 @@ Decision: (a) accept a read-only-wrapped collection, its element read-only as `c
 (recommended: §15.6's "exactly `c[i]`"), or (b) keep rejecting it and say so in §15.6.  Either way: an error test
 or a conformance test of the three forms.
 
-### In a generic body, a key mixing a mistake and a type-parameter-dependent operand reports by operand order: `sizeof(T) + u` two errors, `u + sizeof(T)` one — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; split from that entry, which binate `67cf3f66c` closed)
+### In a generic body, a key mixing a mistake and a type-parameter-dependent operand reports by operand order: `sizeof(T) + u` two errors, `u + sizeof(T)` one — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; split from that entry, which binate `67cf3f66c` closed)
 
 In `func f[T any]() int { var x [3]int = [3]int{sizeof(T) + u: 5}; ... }`, u undefined, bnc reports "undefined: u" and
 then "array literal index must be a constant"; with `u + sizeof(T)` only the first (checked 2026-12-09 with a bnc
