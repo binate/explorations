@@ -845,7 +845,7 @@ check only that it is not "undefined".  Root cause unknown -- needs investigatio
 while K is resolved, and why J's methods are not in it when J comes later).  Test: the program above in a `.bn` and
 a `.bni`, K = 19.
 
-### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — ⏸ BACK-BURNERED (2026-12-08, work-7 self-drive batch 3: the fix needs a design choice, below); was 🔴 OPEN (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
+### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🔴 OPEN, fix decided 2026-12-10 (the narrow fix, below; back-burnered 2026-12-08 from work-7 self-drive batch 3 for the choice) (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
 
 With `type GB[E any] [sizeof(E)]uint8`, `type T1 = [len(V1)]uint8` and `var V1 = [1][len(GB[T1]{})]int8{}[0]`, V1's
 type depends on itself (decl.var.type-acyclic: GB[T1]'s length is T1's size, and T1's length needs V1's type), but
@@ -880,6 +880,10 @@ the types whose lengths read a deferred variable's stand-in, so its re-check res
 placeholder, which reports the cycle where it is.  (1) needs a way to tell that the re-check read the poisoned type;
 (2) undoes collected types, which instances (GB[T1]) and other declarations may hold.  Probes (session scratch, not
 durable): m32/probes t229, t229a..h.
+
+Decided (2026-12-10, user): (1), the narrow fix -- record each length that read a deferred variable's
+stand-in, and when that variable's re-check reports nothing, report its type cycle (when the re-check read
+the type so poisoned) or else that its type was needed while the package's types are collected.
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
@@ -3296,7 +3300,7 @@ declaration count alike for both (the rule's text, through decl.var.type-acyclic
 reading before changing either side); unit tests of each form.  Probes (session scratch, not durable): the review's
 m32/probes p05, p06, p24, p26, p28, p29.
 
-### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — ⏸ BACK-BURNERED (2026-12-08, work-7 self-drive batch 3: two new queues in subtle code, below; user: "7. yes." to fixing it); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
+### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
 The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
 and a `.bni`, an instance's structure in a `.bn`, and a generic's declaration.  Two places still check the operand at
@@ -3325,6 +3329,9 @@ alias's target on purpose ("resolved in a scope over its own package's"); making
 target in a `.bni` (checked at once instead of typed by its head), and the drained check would not restore the
 target's attribution (AliasScope / AliasUse), so its errors would lose "in A[int], instantiated at ...".  Probes
 (session scratch, not durable): m32/probes i3a (the `.bni` shape), i3b (the alias shape).
+
+Decided (2026-12-10, user): two fixes, as a task of their own outside a batch -- the `.bni` half first, then
+the alias half, each reviewed and landed on its own.
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
@@ -4604,7 +4611,7 @@ ship one that runs).
 
 ## REPL
 
-### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — 🔴 NEEDS DECISION (found 2026-12-07, work-7, review of the REPL constraint-shape change; pre-existing)
+### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — 🔴 OPEN, decided 2026-12-10: (b) (found 2026-12-07, work-7, review of the REPL constraint-shape change; pre-existing)
 
 At the prompt a declaration replaces an older parked one sharing a direct key (dropSupersededPending,
 check/check_pending.bn), and an impl's direct keys include `T:I` (T its receiver's base type), so a parked `impl Box :
@@ -4621,6 +4628,10 @@ first made only the `impl R : I` keys direct (both stay parked) and took that ba
 Options: (a) replace, as now; (b) keep both, with a way out: a declaration waiting on a key two parked declarations
 provide is grouped with whichever resolves, and/or a prompt command that drops a parked declaration; (c) keep both
 and accept a session that sticks.
+
+Decided (2026-12-10, user): (b) -- keep both impls parked, as a package may declare both, and give the
+session a way out: a prompt command that drops a parked declaration, and optionally a declaration waiting on a
+key two parked declarations provide grouped with whichever resolves.
 
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
