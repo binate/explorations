@@ -3445,6 +3445,19 @@ already go into type arguments.  Cause not traced.)
 reads, never what its declared type's lengths read; see "What a constant's declared type's array lengths read is not
 resolved ahead" below.)
 
+### A chain of variables whose types are inferred from initializers reading the next link overflows the stack: `var V<i> = W<i>`, `var W<i> [len(V<i+1>)]int8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the review of the self-drive batch; pre-existing, the same with an older main)
+
+`var V<i> = W<i>` and `var W<i> [len(V<i+1>)]int8` for each i, ending in `var V<n> [3]int8`, crashes bnc (SIGSEGV, a
+stack overflow) at 2,000 links (1,000 compile), and `var V<i> = W<i>[0]` with `var W<i> [2][len(V<i+1>)]int8`, or
+`var V<i> = S<i>{}.a` with `type S<i> struct { a [len(V<i+1>)]int8 }`, at 1,000 (500 compile); checked 2026-12-11
+with a bnc built from the self-drive batch.  The by-name walk reads ahead what a constant's initializer and an array
+length read, an indexed variable and a literal's selected field among them (the self-drive batch's fixes, with which
+`const K<i> = len(W<i>[0])` and `const K<i> = len(S<i>{}.a)` chains compile), but not what an inferred variable's
+initializer reads: each V<i>'s type is found by checking its initializer, which reads W<i>, whose length reads
+V<i+1> on demand, a level of recursion per link.  Not traced.  Fix: read ahead the initializer of a variable whose
+type is inferred as its type is read (collectExprReads on it, in both walks); test: the three shapes at byNameLevels
+links in check's tests, in a `.bn` and a `.bni`.
+
 ### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
 The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
@@ -3644,6 +3657,20 @@ every type argument with it.  Fix: as for a generic type's instance (lenChainIns
 the result's length forms first, bind them, and follow the result with the others standing for themselves; read
 ahead only those (instanceCallConstDeps, collectFormedArgReads).  Test: the program above in check's tests (K =
 20), in a `.bn` and in a `.bni`.
+
+### A length that takes a type parameter's layout through a generic declared as its type parameter is not bound at a `len` head: `type GL3[E any, F any] GI[[sizeof(F)]E]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the review of the self-drive batch; pre-existing, the same with an older main)
+
+With `type GI[E any] E` and `type GL3[E any, F any] GI[[sizeof(F)]E]`, `const K = 16 + len(GL3[[K]int8, int32]{})`
+is "constant definition cycle involving `K`"; spec decl.var.type-acyclic makes K 20, as with `GI[GA[[K]int8,
+int32]]` (`type GA[E any, F any] [sizeof(F)]E`) at the head, or the alias `type GL2[E any, F any] = [sizeof(F)]E`,
+which the self-drive batch's fix of "A `len` head's instance of a generic type whose length takes one type
+parameter's layout" makes 20.  So is `type GL5[E any, F any] GI[GA[E, F]]`, and the generic function `func G[T any,
+U any]() GI[[sizeof(U)]T]` at the head (beside the GZ2 entry above).  genericLenParams stops at GI, whose declared
+type is no array and no instance, with no answer, so headLenTakesLayout(GL3) is false, nothing is bound, and
+lenChainGeneric gives the dependent length back: the instance is resolved in full (read, not traced).  Fix: in
+genericLenParams, go on through a generic declared as its type parameter (genericChainParam) along the type argument
+at that index, as lenChainInstance's chain does; test: the programs above in check's tests (K 20), in a `.bn` and a
+`.bni`.
 
 ### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
 
