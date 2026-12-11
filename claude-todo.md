@@ -3097,7 +3097,7 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
-### bnas x86-64: a call or jmp through the GOT behind a prefix gets REX_GOTPCRELX or GOTPCREL, not clang's GOTPCRELX — 🔴 OPEN (found 2026-12-10, work-2, assembling TLS stage 7's general-dynamic sequences)
+### bnas x86-64: a call or jmp through the GOT behind a prefix gets REX_GOTPCRELX or GOTPCREL, not clang's GOTPCRELX — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (found 2026-12-10, work-2, assembling TLS stage 7's general-dynamic sequences)
 
 clang writes R_X86_64_GOTPCRELX for every `call` / `jmp qword ptr [rip + f@GOTPCREL]` (ff 15 / ff 25),
 whatever its prefixes; bnas writes REX_GOTPCRELX when a REX prefix comes first (`rex64 call`, `rex64
