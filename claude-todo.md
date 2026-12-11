@@ -148,7 +148,7 @@ slower, so about 2.6 min more, near 42 min.  Options: (a) drop the markers and r
 modes with markers outside it (builder-comp_arm32_linux_int, the native aa64 Linux and x64 Darwin modes, native arm32
 bare metal) are never swept; and neither xpass workflow runs unless dispatched.
 
-### A slice literal's keys are ignored, and not even checked: `@[]int{2: 5}` is a one-element slice holding 5 — 🔴 OPEN MAJOR, NEEDS DECISION (silent wrong code; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk; pre-existing, the same with a bnc built from binate main `186a44e56`)
+### A slice literal's keys are ignored, and not even checked: `@[]int{2: 5}` is a one-element slice holding 5 — 🟡 IN PROGRESS (claimed 2026-12-10, work-1; user: "yes, we should do that for slice keys. go ahead and fix the array bug first, and then do the slice key implementation. you can do all of this as one big batch (in self-drive mode)") 🔴 MAJOR (silent wrong code; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk; pre-existing, the same with a bnc built from binate main `186a44e56`)
 
 checkSliceLit (check/check_expr_composite.bn) never looks at an element's key, and IR-gen lays a slice literal's
 values out in order, so a key is dropped: `s := @[]int{2: 5}` gives `len(s) == 1, s[0] == 5`; `@[]int{u: 6,
@@ -157,9 +157,10 @@ named slice type's literal (`type SL @[]int`, `SL{K1: 7}`) is the same.  The spe
 only (expr.composite.array.indexed); expr.composite.slice says nothing of keys, while the grammar's ElementList allows
 one in a slice literal.
 
-Decision needed: reject a key in a slice literal, or define keyed slice literals (their length, the positions not
-named) and implement them.  Either way a name in a key that is undefined must be reported.  Tests, once decided:
-conformance tests of `@[]T`, `*[]readonly T` and a named slice type's literal.
+Decided 2026-12-10 (the user, on being shown the array rules): a slice literal's keys take `[...]T`'s rule -- an
+element `k: v` at constant index k, an unkeyed element at the previous index + 1, the length the highest index plus
+one, positions not named zero.  A name in a key that is undefined must be reported.  Tests: conformance tests of
+`@[]T`, `*[]readonly T` and a named slice type's literal.
 
 Also: the "Open / known defects (composite literals)" note in docs spec/13-expressions.md says indexed array literals
 are silently miscompiled; `[5]int{1: 10, 3: 30}` gives `0 10 0 30 0` (main `186a44e56`), so that bullet is stale.
@@ -169,7 +170,7 @@ IR-gen and spec test 044 mix them, an unkeyed element following the previous ind
 `0 0 7 8 0`); expr.composite.array.inferred-len says the length is the number of elements, and it is the highest
 index plus one (`[...]int{5: 1}` has length 6, spec test 049).  The same note calls inferred lengths unimplemented.
 
-### An element read out of an array literal with keys is matched to the wrong initializer: `q = [3]*P{1: nil, &P{v: 1}}[2]` compiles — 🔴 OPEN MAJOR (a missed expr.composite.addr-store rejection, which leaves a dangling pointer; found 2026-12-10, work-1, looking at array-literal keys for the slice-key question; pre-existing)
+### An element read out of an array literal with keys is matched to the wrong initializer: `q = [3]*P{1: nil, &P{v: 1}}[2]` compiles — 🟡 IN PROGRESS (claimed 2026-12-10, work-1; user: "yes, we should do that for slice keys. go ahead and fix the array bug first, and then do the slice key implementation. you can do all of this as one big batch (in self-drive mode)") 🔴 MAJOR (a missed expr.composite.addr-store rejection, which leaves a dangling pointer; found 2026-12-10, work-1, looking at array-literal keys for the slice-key question; pre-existing)
 
 elemInitializes (check/check_lit_addr.bn) decides which of a literal's elements a constant index reads: a keyed
 element by its stamped index (KeyVal), an unkeyed one by its place in the element list.  An unkeyed element after
