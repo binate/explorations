@@ -119,7 +119,7 @@ conformance regressions/const-expr/float32-typed (binate `f775d7d3a`): those thr
 declared in an imported package's `.bni`.  It is expected to fail in every mode (`.xfail.all`), which normal
 runs skip, so the fix must drop the marker.
 
-### Native aa64 and x64 convert an `int64` or `uint64` to `float32` by way of `float64`: the value is rounded twice — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-11, work-6, a review of the float constant change; pre-existing: that change does not touch the native conversions)
+### Native aa64 and x64 convert an `int64` or `uint64` to `float32` by way of `float64`: the value is rounded twice — 🟡 IN PROGRESS (claimed 2026-12-11, work-6) MAJOR (silent wrong code; found 2026-12-11, work-6, a review of the float constant change; pre-existing: that change does not touch the native conversions)
 
 `var a int64 = 1152921573326323713` and `bit_cast(uint32, cast(float32, a))` print 1568669696 on native aa64 and
 native x64 (Rosetta), and 1568669697 on LLVM -- the integer rounded once, to nearest even, the right value; the same
