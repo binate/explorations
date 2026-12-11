@@ -140,7 +140,7 @@ Recommendation: (b).  A constant's operator then means what it does at run time,
 the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
 IR-gen change) while the same operator on variables stays target-dependent.
 
-### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — 🔴 OPEN; DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an error (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
+### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an error (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
 
 With the float constant change, IR-gen takes every scalar constant's value from the checker; `const k =
 bit_cast(bool, cast(uint8, 2))` has no bool value to take (a bool constant is true or false), so it reaches IR-gen's
@@ -407,7 +407,7 @@ reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type defini
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
 spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
 
-### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🔴 OPEN; DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
+### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
 
 The spec's `bit_cast` (§8.6 conv.bit-cast) says nothing of an untyped operand.  The checker gives an untyped int its
 default type, `int` (`bit_cast(uint64, 1)` is 1 and `bit_cast(uint32, 1)` a size error on a 64-bit target), and an
@@ -3534,7 +3534,7 @@ length calls its own instance at a growing type crashes bnc", claimed by work-3)
 instanceMethodResult, and nothing bounds the nesting of instance results resolved alone (enterResultAlone).  So the
 change waits for that fix, then gets a test of these forms (one error, at the declaration).
 
-### A method named through a method expression in its own result type's length is "undefined", not a result type cycle: `func (r R) M() [len(R.M(R{}))]int8` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-11, work-6, a review of the value-receiver result-cycle change; pre-existing, the same before it)
+### A method named through a method expression in its own result type's length is "undefined", not a result type cycle: `func (r R) M() [len(R.M(R{}))]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its fix builds on the held value-receiver result cycle change and lands with it); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-11, work-6, a review of the value-receiver result-cycle change; pre-existing, the same before it)
 
 `func (r R) M() [len(R.M(R{}))]int8` is "undefined: M", and the generic `func (b Bx[X]) A() [len(Bx[X].A(Bx[X]{}))]X`
 "undefined: A"; the result type needs itself (spec func.result.acyclic), so each should be "result type cycle
@@ -3543,7 +3543,7 @@ involving `M`" (`A`), as a call through a value is with the value-receiver chang
 method expression's call whose method's signature is being defined by that method's result alone, as a call through
 a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
 
-### A bare const member whose initializer fails only at its own iota is untyped int: each use of it reports a second error — 🔴 OPEN (minor: a spurious error after a real one; found 2026-12-11, work-6, a review of the dependent bare member fix; pre-existing, the same with bnc-0.0.17)
+### A bare const member whose initializer fails only at its own iota is untyped int: each use of it reports a second error — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a spurious error after a real one; found 2026-12-11, work-6, a review of the dependent bare member fix; pre-existing, the same with bnc-0.0.17)
 
 `const ( E0 = cast(int32, 4) * cast(int32, 10 / (1 - iota)); E1 )` reports "division by zero in constant expression"
 at E1 (right), and then `bit_cast(uint32, E1)` reports "bit_cast requires the source and target to be the same size":
@@ -3630,7 +3630,7 @@ it, and checkArrayLit reports a DEPENDENT key as no constant (see "Language feat
 a type parameter").  Fix: in Step, a POISONED operand beside a DEPENDENT one gives POISONED in either order (the key
 has no value in any instance); a case of each order in TestStep and in check_cascade_test.bn.
 
-### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
+### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
 
 `interface Con { M() [3]int8 }` with `func (r R) M() [Kundef]int8` and `impl R : Con` reports "undefined: Kundef" and
 then "type R does not implement Con (method `M` has wrong signature)" at the impl; a result type cycle in M's
