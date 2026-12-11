@@ -3348,6 +3348,19 @@ declaration count alike for both (the rule's text, through decl.var.type-acyclic
 reading before changing either side); unit tests of each form.  Probes (session scratch, not durable): the review's
 m32/probes p05, p06, p24, p26, p28, p29.
 
+### A constant read during collection before its declared type, over an instance, is collected is rejected: `var x [A]int8`, `const A R = 3`, `type R W[[2]int8]` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; found 2026-12-11 by work-6 while fixing the named-type constant cycle) (minor: a valid program rejected; pre-existing, a path the batch's changes do not touch)
+
+With `type W[T any] int8`, `var x [A]int8` declared before `const A R = 3` and `type R W[[2]int8]` is "cannot
+assign untyped int to R" and "const `A` requires a scalar type, got `R`"; so is a struct field `[A]int8` before
+them, and `type R Q` with `type Q W[[2]int8]`, and with `const B = A + 1` read in A's place also "arithmetic op
+requires numeric operands".  With R declared before x, or `type R int8` (a chain ending at a builtin scalar, which
+resolveBuiltinScalarTypeDecls fills in before collection), it compiles; a `.bni` resolves all of them.  A is
+resolved by name during collection, where x's type is, and its declared type R is still its placeholder, with no
+underlying type: the by-name walk collects the types a constant's initializer reads (collectExprReads), not its
+declared type.  The named-type constant cycle's `var v [A]int` order (`const A R = 3`, `type R W[[M]int8]`,
+`const M = len(v)`) goes the same way.  Fix: collect a constant's declared type on demand, along its chain of named
+underlying types, before the constant is checked; unit tests of each form.
+
 ### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
 The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
