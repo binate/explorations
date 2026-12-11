@@ -119,6 +119,61 @@ conformance regressions/const-expr/float32-typed (binate `f775d7d3a`): those thr
 declared in an imported package's `.bni`.  It is expected to fail in every mode (`.xfail.all`), which normal
 runs skip, so the fix must drop the marker.
 
+### Native aa64 and x64 convert an `int64` or `uint64` to `float32` by way of `float64`: the value is rounded twice — 🔴 OPEN MAJOR (silent wrong code; found 2026-12-11, work-6, a review of the float constant change; pre-existing: that change does not touch the native conversions)
+
+`var a int64 = 1152921573326323713` and `bit_cast(uint32, cast(float32, a))` print 1568669696 on native aa64 and
+native x64 (Rosetta), and 1568669697 on LLVM -- the integer rounded once, to nearest even, the right value; the same
+for a `uint64` of that value.  aarch64 converts with `SCVTF (D, X)` then `FCVT (S, D)` (aarch64_float.bn), x64 with
+CVTSI2SD (emitUint64ToDouble for a `uint64`) and then narrows: rounding to float64 first loses the bits that decide
+the float32 rounding.  arm32 calls `__aeabi_l2f` / `__aeabi_ul2f`, softfloat's I64ToF32 / U64ToF32 (magToF32), which
+round once (read, not run).  It reaches constants too: constval's intToFloat (pkg/binate/constval/float.bn) converts
+with the host's `cast(float32, i)`, so a bnc that a native backend built (gen2 in the native conformance modes) folds
+`cast(float32, cast(int64, 1152921573326323713))` to the wrong value.  Fix: convert directly -- aarch64 `SCVTF (S,
+X)` / `UCVTF (S, X)`; x64 CVTSI2SS with REX.W for an `int64`, and for a `uint64` the halve-and-keep-the-low-bit
+sequence at float32.  Test: a conformance test of values whose double rounding differs, `int64` and `uint64`, run on
+every backend.
+
+### LLVM backend: a `bit_cast` between `bool` and `uint8` emits invalid IR (`'%v1' defined with type 'i8' but expected 'i1'`) — 🔴 OPEN (a crash on a valid program; found 2026-12-11, work-6, checking a review's finding on the float constant change; pre-existing, bnc-0.0.17 alike)
+
+`var u uint8 = 1` and `var j = bit_cast(bool, u)` (or `bit_cast(bool, cast(uint8, 1))`) fail to compile on LLVM:
+clang rejects the module, `'%v2' defined with type 'i8' but expected 'i1'`; `var b bool = true` and `bit_cast(uint8,
+b)` the other way, `'%v2' defined with type 'i1' but expected 'i8'`.  Native aa64 prints `true`.  A `bool` is an i1 in
+the emitted IR and a byte of 0 or 1 in memory, so the cast needs a `trunc` to i1 one way and a `zext` the other.
+Test: a conformance test of both directions, through variables and constants, on every backend.
+
+### A typed floating-point constant expression written inline is lowered as operations at run time: its NaNs differ from the same expression's as a named constant — 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
+
+The float constant change (decided 2026-12-10, "(a)") gives a typed floating-point constant the canonical NaN where an
+operator or a `float32` / `float64` cast makes a NaN (spec const.float.typed, as drafted for it).  IR-gen reads the
+checker's value only for a named constant (and an integer switch case); an inline constant expression is lowered as
+operations at run time, where the hardware's NaN rules apply.  With `Q = bit_cast(float64, cast(uint64,
+0xFFF4000000000123))`, `bit_cast(uint32, cast(float32, Q))` is 0xFFE00000 inline (sign and the payload's top bits
+kept, quieted) and 0x7FC00000 as a named constant; `S + 1.0`, S a signaling NaN, keeps S's payload inline; and
+`cast(float64, 0.0) / 0.0` inline is 0xFFF8000000000000 on native x64 (x86's default NaN is negative).  Integer
+constants cannot show this: an operator on typed integer constants is evaluated exactly as at run time
+(const.expr.typed).  Options:
+- (a) IR-gen emits the checker's value for every constant expression of a floating-point type (the checker records
+  one per expression, or IR-gen folds them with constval), so a constant follows const.float.typed wherever written.
+- (b) The spec leaves the sign and payload of a NaN that an operator or a `float32` / `float64` cast makes
+  unspecified, for a constant as at run time (IEEE 754 leaves NaN propagation open too); bnc gives a constant the
+  canonical NaN, and an inline expression may give the target's.  A NaN's exact bits stay available through
+  `bit_cast`, which keeps them.
+Recommendation: (b).  A constant's operator then means what it does at run time, as for integers, which is what
+the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
+IR-gen change) while the same operator on variables stays target-dependent.
+
+### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
+
+With the float constant change, IR-gen takes every scalar constant's value from the checker; `const k =
+bit_cast(bool, cast(uint8, 2))` has no bool value to take (a bool constant is true or false), so it reaches IR-gen's
+internal error ("IR generation cannot evaluate a constant the type checker accepted"); bnc-0.0.17 emitted invalid
+LLVM IR for it (see the entry on `bit_cast` between `bool` and `uint8`).  The spec makes the `unsafe_cast` form an
+error (§8.7: "A constant operand outside {0, 1} (`unsafe_cast(bool, 2)`) is a compile-time error") and says of the
+rest only that using a `bool` whose byte is anything else is undefined.  Options:
+- (a) The same error for a constant `bit_cast` to `bool`.
+- (b) Accept it and fold `n != 0`, which the undefined behavior allows, silently.
+Recommendation: (a): the constant is as visible to the checker as `unsafe_cast`'s, which the spec rejects already.
+
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
@@ -3487,6 +3542,22 @@ with `var V R`.  The `len` head forms (spec §9.2 decl.var.type-acyclic) name a 
 these operands are checked in full, and the method, its signature being defined, is not bound there.  Fix: type such
 a call by its callee's result alone where the callee's signature is being defined (as definingCallHead does for the
 receivers calleeDefining knows) and report the cycle; a unit test per receiver form.
+
+### A bare member of a function-local const group in a generic body whose initializer reads a type parameter loses its type — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-6, a review of the float constant change; pre-existing, bnc-0.0.17 alike)
+
+```
+func loc4[T any](x T) uint32 {
+	const (
+		D0 = cast(int32, sizeof(T)) * cast(int32, iota)
+		D1
+	)
+	return bit_cast(uint32, D1)
+}
+```
+with `loc4[int64](1)` called is "bit_cast requires the source and target to be the same size" at the `bit_cast`:
+D1 repeats D0's initializer, so it is an `int32` (spec decl.const.iota).  The review saw the same for a `float32`
+group.  Cause not investigated.  Test: a check unit test and a conformance test, the group typed by a cast and by a
+declared type.
 
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
