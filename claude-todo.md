@@ -162,7 +162,7 @@ Recommendation: (b).  A constant's operator then means what it does at run time,
 the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
 IR-gen change) while the same operator on variables stays target-dependent.
 
-### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
+### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — 🔴 OPEN; DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an error (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
 
 With the float constant change, IR-gen takes every scalar constant's value from the checker; `const k =
 bit_cast(bool, cast(uint8, 2))` has no bool value to take (a bool constant is true or false), so it reaches IR-gen's
@@ -429,7 +429,7 @@ reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type defini
 TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
 spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
 
-### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
+### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🔴 OPEN; DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
 
 The spec's `bit_cast` (§8.6 conv.bit-cast) says nothing of an untyped operand.  The checker gives an untyped int its
 default type, `int` (`bit_cast(uint64, 1)` is 1 and `bit_cast(uint32, 1)` a size error on a 64-bit target), and an
