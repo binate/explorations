@@ -1363,7 +1363,7 @@ the architecture is known `.arch aarch64 %% nop` (bnas with no -arch, the format
 token after the directive's operands".  clang, whose target always has an architecture, takes two.  Fix: split at a
 `%%` after an `.arch` statement naming AArch64 where the format is or would be Mach-O, as the `;` handling decides.
 
-### bnas AArch64 / arm32: `lbl: /*` on one line and `*/ # c` on the next is a label and a comment to clang, and bnas rejects the `#` — 🔴 OPEN 🟢 LOW (found 2026-12-10, work-1, the self-drive batch's leading-`#` change)
+### bnas AArch64 / arm32: `lbl: /*` on one line and `*/ # c` on the next is a label and a comment to clang, and bnas rejects the `#` — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") 🟢 LOW (found 2026-12-10, work-1, the self-drive batch's leading-`#` change)
 
 clang's parser discards a statement from a `#` that follows only its labels, and a `/* */` comment spanning lines
 between them does not end the statement, so `lbl: /*` / `*/ # c` is the label lbl and a comment (aarch64-linux-gnu,
