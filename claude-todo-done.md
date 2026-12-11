@@ -1,3 +1,146 @@
+### `unsafe_index` rejects a read-only array or slice that `c[i]` takes; the spec names only a named-distinct collection as not peeled — DONE (binate `39b2be519`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land"); DECIDED 2026-12-10 (user: "For 8: (a).": accept a read-only-wrapped collection, its element read-only as `c[i]`'s is, and say so in §15.6); was 🔴 NEEDS DECISION (found 2026-12-08, work-6, review of batch 2's over-a-mistake index change; pre-existing)
+
+Resolution: checkUncheckedIndex peels `readonly` wrappers as well as an alias (never a named-distinct type): a
+read-only array's element is `readonly T`, as c[i]'s is, and a read-only slice or pointer keeps its elements' type.
+A collection read-only over a mistake is quiet.  Spec §15.6 builtin.unsafe-index says so (docs, landed with it).
+Tests: conformance spec/15-builtins 170 and 171, and a case in TestCheckUnsafeIndexOverMistake.
+
+`func g(x readonly [3]int) int { return unsafe_index(x, 1) }`, a value of `type RA = readonly [3]int`, and a
+`readonly *[]int` each report "unsafe_index collection must be slice, array, or pointer", where `x[1]` is accepted
+(a `*[]readonly int` is accepted by both).  checkUncheckedIndex (check_expr_index.bn) peels only an alias, on
+purpose: its doc says "never a named-distinct or read-only-wrapped one, which `c[i]` would accept".  The spec's
+builtin.unsafe-index (§15.6) says it "is exactly `c[i]` without the bounds check" and "does not peel a
+named-distinct collection type -- only an alias", and says nothing of `readonly`; type.readonly.surface makes
+`readonly` a type modifier, and type.array.index-slice gives a read-only array's `arr[i]` the type `readonly T`.
+Decision: (a) accept a read-only-wrapped collection, its element read-only as `c[i]`'s is, and say so in §15.6
+(recommended: §15.6's "exactly `c[i]`"), or (b) keep rejecting it and say so in §15.6.  Either way: an error test
+or a conformance test of the three forms.
+
+### A function named in its own result type by a `len` head is "undefined", not a cycle: `func F() [len(F())]int` — DONE (binate `0593b241f`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land"; the new spec rule func.result.acyclic approved 2026-12-10, user: "For 4: Go ahead."); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the len head chain change's head forms; pre-existing, the same with a bnc built before that change)
+
+Resolution: the new spec rule func.result.acyclic (§10.1); a `len` head calling a function or method not defined yet
+resolves its result type alone (enterResultAlone, BniBuild.ResultsAlone, genericState.EntryResults), and reaching
+the same result again at the layout depth that resolution began at is reported once, at the declaration, as "result
+type cycle involving `F`" -- for a function, a generic function's instance, a method read through a variable or an
+instance, and the same in a `.bni`.  A signature checked in full types such a call by its head first
+(definingCallHead).  The helpers are in check_result_cycle.bn.  Tests: check_result_cycle_test.bn; conformance
+spec/10-functions 229 and 230.  A method read through any other receiver (`R{}.M()`) is the open entry "A method
+whose result type's length calls it through a receiver other than a package variable", whose fix waits on the
+growing-instance crash.
+
+`func F() [len(F())]int { var r [1]int; return r }` is "undefined: F", and the generic `func G[T any]()
+[len(G[int]())]T { var r [1]T; return r }` is "undefined: G" and "int is a type, not a value" (`G[int]` read as an
+index of the undefined G).  Each is invalid -- the head of `len(F())` is F's result, whose length is that `len`
+(spec decl.var.type-acyclic) -- but the diagnostic should name the cycle once, as `func F() [K]int` with `const K =
+len(F())` does ("constant definition cycle involving `K`").  F is not bound while its own signature is resolved.
+The `.bni` counterpart is the first bullet of "A `.bni` constant reading a variable whose type names the constant
+is reported otherwise than in a `.bn`".  Fix: report a function whose signature's length reads its own call as a
+cycle involving it; a unit test for the plain and the generic form.
+
+So is a method named in its own result type through a variable: `func (r R) M() [len(V.M())]int8` with `var V R` is
+"undefined: M", in a `.bn` and in a `.bni` alike (found 2026-12-07, temp-5, a review of the `.bni` method-head walk;
+the same on main).
+
+The generic form, read from the type's own field (found 2026-12-08, work-6, a review of batch 2's head naming; the
+same on main at 50e43076d, where bnc-0.0.17 reports only the cycle): `type Box[X any] struct { x X; y
+[len(B.A())]uint8 }`, `func (b Box[X]) A() [len(B.A())]X` and `var B Box[int8]` report both "undefined: A" and
+"cyclic type definition involving `Box` (in Box[int8], instantiated at ...)" at A's head.  The fix above should
+leave one error; its unit test takes this form too.
+
+Back-burnered 2026-12-07 (work-6, self-drive batch): the functions a fix changes (definingFuncResult,
+definingInstanceResult and instanceMethodResult in check_var_head.bn, the callers of enterResultAlone) are being
+reworked by temp-5's in-progress len head chain work, which also adds a `.bni` path (bniChainResult) that gives
+such a call no head the same way; fix it once that lands, on both paths.  The approach drafted: where
+enterResultAlone reports the result already being resolved, report "result type cycle involving `F`" at the
+declaration (addKeptError, counting a standing error) and give the head the error type, so its `len` reports
+nothing more; a call of F in the body of a function literal passed at the head stays valid.  The spec has no rule
+for it: decl.const.acyclic and decl.var.type-acyclic cover constants and variables; a new func.result.acyclic in
+§10.1, after func.sig.identity, would say a function's or method's result type may not depend on itself.
+
+### `bniLaterMethodEntry`'s early returns: a test runs each path — DONE (binate `932b00f87`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land"; DECIDED 2026-12-10, user: "For 12: (a) is fine, as long as we have complete test coverage of the code paths.")
+
+Resolution: TestBniLenChainMethodMissing runs the three paths no test ran (a method missing on a basic type's
+variable, on a type's, and on an instance of a `.bni` generic); the two conditions no program reaches (`named ==
+nil`, `!instanceTakesMethodsLater(...)`) were removed.
+
+bniLaterMethodEntry (bni_len_chain.bn, binate `494463d8c`) returns nil early on guards that only narrow its
+scope or save work: outside a `.bni` build (inBniBuild), when the instance has the method already
+(LookupMethod), and while the instance's methods are being copied (MethodsCopying, which keeps a 1,000-link
+`.bni` chain at 0.35 s, not 6.7 s).  No test fails without any of them.  Decided: no test of what a guard saves
+(option (b), a test-only counter, was not chosen), but a test runs every path through the function.  To do:
+find which tests reach each early return and the entry lookup, and add tests for the paths none reaches.
+
+### A bare const member's `len` operand is not checked at its own iota: `const ( A = iota + len(f8(cast(uint8, 255 + iota))); B )` compiles — DONE (binate `4b9a41227`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land"); was 🔴 OPEN (minor: a missed rejection of an invalid program; found 2026-12-10, work-6, while folding float constants; pre-existing, the same with a bnc built before that change)
+
+Resolution: a bare member whose `len` operand mentions iota gets its own copy of the initializer, checked at its
+iota, its errors the member's (iotaInLenOperand), as one whose iota shapes a type already did; a package's own
+`.bni` group too.  Test: TestLenHeadConstBareLenOperandIota.
+
+B repeats A's expression at iota 1 (spec decl.const.iota), so its `len` operand holds `cast(uint8, 256)`, a
+constant that does not fit the cast's type: an error when written out (`B = 1 + len(f8(cast(uint8, 256)))`), none
+as a bare member (with `func f8(x uint8) [3]int`).  checkBareGroupMember evaluates a bare member's repeat without
+checking it, and the evaluation reads a `len` operand's head type, not the operand; a copy is checked at the
+member's iota only when iota shapes a type (iotaShapesType) or the value is no constant and mentions iota
+(NOT_CONST, a float, whose expression IR-gen lowered).  The float form (`A = 0.5 * cast(float64, iota + len(...))`)
+was rejected only through that second copy, and folding float constants ("A float constant past its type's
+largest finite value is accepted as an infinity") evaluates it, so it would compile as well
+(TestLenHeadConstBareFloatCopy fails).  Fix: check a copy at the member's iota when iota occurs in a `len` operand;
+a unit test for the integer and the float form.
+
+### Native aa64 and x64 convert an `int64` or `uint64` to `float32` by way of `float64`: the value is rounded twice — DONE (binate `56d185f2f`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land") MAJOR (silent wrong code; found 2026-12-11, work-6, a review of the float constant change; pre-existing: that change does not touch the native conversions)
+
+Resolution: aarch64 converts straight to an S register (SCVTF / UCVTF Sd, Xn: the new asm/aarch64 Scvtf_s /
+Ucvtf_s); x86-64 with CVTSI2SS (new in asm/x64/sse), and a uint64 past int64's range with the round-to-odd halving
+at float32, then ADDSS.  arm32 already called __aeabi_l2f / __aeabi_ul2f, which round once.  Tests: asm/aarch64
+TestScvtfS, TestUcvtfS; asm/x64/sse TestCvtsi2ss; native/aarch64 and native/x64 TestEmitFloatCast* (the S form, a
+uint64, a named and a readonly uint64); conformance spec/08-conversions 035.
+
+`var a int64 = 1152921573326323713` and `bit_cast(uint32, cast(float32, a))` print 1568669696 on native aa64 and
+native x64 (Rosetta), and 1568669697 on LLVM -- the integer rounded once, to nearest even, the right value; the same
+for a `uint64` of that value.  aarch64 converts with `SCVTF (D, X)` then `FCVT (S, D)` (aarch64_float.bn), x64 with
+CVTSI2SD (emitUint64ToDouble for a `uint64`) and then narrows: rounding to float64 first loses the bits that decide
+the float32 rounding.  arm32 calls `__aeabi_l2f` / `__aeabi_ul2f`, softfloat's I64ToF32 / U64ToF32 (magToF32), which
+round once (read, not run).  It reaches constants too: constval's intToFloat (pkg/binate/constval/float.bn) converts
+with the host's `cast(float32, i)`, so a bnc that a native backend built (gen2 in the native conformance modes) folds
+`cast(float32, cast(int64, 1152921573326323713))` to the wrong value.  Fix: convert directly -- aarch64 `SCVTF (S,
+X)` / `UCVTF (S, X)`; x64 CVTSI2SS with REX.W for an `int64`, and for a `uint64` the halve-and-keep-the-low-bit
+sequence at float32.  Test: a conformance test of values whose double rounding differs, `int64` and `uint64`, run on
+every backend.
+
+### LLVM backend: a `bit_cast` between `bool` and `uint8` emits invalid IR (`'%v1' defined with type 'i8' but expected 'i1'`) — DONE (binate `85e48d43e`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land") (a crash on a valid program; found 2026-12-11, work-6, checking a review's finding on the float constant change; pre-existing, bnc-0.0.17 alike)
+
+Resolution: the LLVM backend emits a bit_cast from a byte to a bool as a trunc and from a bool to a byte as a zext
+(a bool is an i1 in the IR); bool to bool stays an identity.  Tests: codegen TestEmitBitCastBoolByte; conformance
+spec/08-conversions 036.  An untyped bool operand (`bit_cast(uint8, x == y)`) is still rejected: the entry "An
+untyped bool operand of `bit_cast` is rejected", decided 2026-12-11.
+
+`var u uint8 = 1` and `var j = bit_cast(bool, u)` (or `bit_cast(bool, cast(uint8, 1))`) fail to compile on LLVM:
+clang rejects the module, `'%v2' defined with type 'i8' but expected 'i1'`; `var b bool = true` and `bit_cast(uint8,
+b)` the other way, `'%v2' defined with type 'i1' but expected 'i8'`.  Native aa64 prints `true`.  A `bool` is an i1 in
+the emitted IR and a byte of 0 or 1 in memory, so the cast needs a `trunc` to i1 one way and a `zext` the other.
+Test: a conformance test of both directions, through variables and constants, on every backend.
+
+### A bare member of a function-local const group in a generic body whose initializer reads a type parameter loses its type — DONE (binate `2883d9e9f`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land") (minor: a valid program rejected; found 2026-12-11, work-6, a review of the float constant change; pre-existing, bnc-0.0.17 alike)
+
+Resolution: a DEPENDENT bare member with no declared type is of its initializer's type, as its explicit member is
+(decl.const.iota); a POISONED one keeps the untyped int, since its initializer's type may be the explicit member's
+value stamp (that cascade is the open entry "A bare const member whose initializer fails only at its own iota is
+untyped int").  Tests: TestBareMemberDependentTakesInitializerType; conformance spec/09-declarations-and-scope 261.
+
+```
+func loc4[T any](x T) uint32 {
+	const (
+		D0 = cast(int32, sizeof(T)) * cast(int32, iota)
+		D1
+	)
+	return bit_cast(uint32, D1)
+}
+```
+with `loc4[int64](1)` called is "bit_cast requires the source and target to be the same size" at the `bit_cast`:
+D1 repeats D0's initializer, so it is an `int32` (spec decl.const.iota).  The review saw the same for a `float32`
+group.  Cause not investigated.  Test: a check unit test and a conformance test, the group typed by a cast and by a
+declared type.
+
 ### A `len` operand that is a variable whose type holds an alias reading the length was a false cycle — DONE (binate `0357f7b5b`, `add32e6d9`, 2026-12-10, temp-5)
 
 Resolution: `len(V)`, for a variable of the batch or of a `.bni` not bound yet, types V along the chain its length is
