@@ -3477,7 +3477,7 @@ error already reported; a head that resolves still falls to the full check.  A l
 signature is defined (lenChecksQueue / drainLenChecks) -- for a generic's signature too.  Tests: each form above
 compiles, in a `.bn` and in a `.bni`.
 
-### A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle: `func (r R) M() [len(R{}.M())]int8` — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: "undefined" before that fix too)
+### A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle: `func (r R) M() [len(R{}.M())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: "undefined" before that fix too)
 
 `func (r R) M() [len(R{}.M())]int8` and `func (b Bx[X]) A() [len(Bx[int8]{}.A())]X` (a composite literal's method),
 and `len(H.b.A())` / `len(H2.r.M())` (a method through a package variable's field), are "undefined: M" / "undefined:
