@@ -757,7 +757,7 @@ binate main `b95356b0c`, where such a call has a head (binate `b05fbd053`): in a
 crash, as before it.  The by-name walk should read the head ahead, as it reads a declared method's (methodHeadMaybe,
 pushMethodHeadFrom, pushBniMethodHeadFrom); a deep unit test of both.
 
-### An instance first built while a generic function's signature is derived judges what its array lengths' literals form as derived: a too-large interface instance is accepted — 🔴 OPEN (minor: ill-typed code that is never compiled accepted; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 1's stage (b); reproduced on binate main `cc76b7a07`; pre-existing)
+### An instance first built while a generic function's signature is derived judges what its array lengths' literals form as derived: a too-large interface instance is accepted — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: ill-typed code that is never compiled accepted; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 1's stage (b); reproduced on binate main `cc76b7a07`; pre-existing)
 
 With `interface I[T any] { m() (T, T) }`, `type G[T any] struct { a [len(pick(func() int { var i @I[[1 << 62]T];
 _ = i; return 0 }))]int; t T }`, `func mk[T any]() G[T] { var g G[T]; return g }` and `var V = mk[uint8]()`, the
