@@ -1240,7 +1240,7 @@ of an SBREL32 to an absolute symbol build their object through the assembler API
 - clang takes `bl foo@GOT` (ELF and Mach-O) as a plain call to foo, dropping the specifier; bnas rejects it
   ("unsupported symbol specifier").  Recommended: keep rejecting.
 
-### bnas: a `#` that starts a statement is a line comment to clang on AArch64 and arm32, and bnas rejects it — 🔴 OPEN (found 2026-12-08, work-7, the review of the AArch64 `;` change)
+### bnas: a `#` that starts a statement is a line comment to clang on AArch64 and arm32, and bnas rejects it — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-08, work-7, the review of the AArch64 `;` change)
 
 clang reads a `#` that starts a statement as a line comment on AArch64 (ELF and Mach-O) and on arm32: `# c`, `  # c`,
 `lbl: # c` and, in ELF, `nop; # c` all assemble (clang -x assembler; aarch64-linux-gnu, arm64-apple-darwin,
