@@ -3511,13 +3511,21 @@ With `type GX[E any] struct { a E }`, `const K<i> = 1 + sizeof(GX[T<i>])` and `t
 for each i, ending in `const K<n> = 1`, crashes bnc (SIGSEGV, a stack overflow) on main at 700 links in a `.bn` (400
 compile) and 1,000 in a `.bni` (700 compile).  The same chain read through a bound `len` head, `const K<i> = 1 +
 len(GC[GX[T<i>]]{})` with `type GC[F any] [sizeof(F)]uint8`, is rejected on main past about 128 links (60 compile)
-with a false "generic instantiation nested too deeply" (main resolves the instance in full); with the self-drive
-batch's bound follow it compiles at 700 links and crashes the same way at 1,000 in a `.bn` (1,500 in a `.bni`).  The
+with a false "generic instantiation nested too deeply" (main resolves the instance in full, a build per link), and so
+it is with the self-drive batch, whose follow of the instance in its build's place counts toward the same bound.  The
 by-name walks read ahead the layouts of the types a `sizeof` operand or a bound type argument holds by value
 (addValueNames; collectTypeExprNames and headLayoutNames in a `.bni`), but stop at an instance -- an instance may hold
 its type argument behind a pointer (`type GP[E any] struct { p *E }`), so reading that argument's layout ahead could
 make a false cycle -- and the layout is then readied where it is read, a level of recursion per link: readyBoundTypes,
 or the instance's build, collects T<i> on demand, whose length evaluates K<i+1>.
+
+The same false error, on main and with the batch, ends chains whose first link's instance is built where the batch
+reaches a declaration naming it in turn -- `type H<i> = GC[T<i>]` with `len(H<i>{})`, `type N<i> GC[T<i>]` with
+`len(N<i>{})`, `func Id<i>() GC[T<i>]` with `len(Id<i>())` -- past about 128 links (100 compile), in a `.bn` and a
+`.bni`: the build collects T0 on demand, nothing is read ahead inside a build (headChainsKept), and each later link
+nests a level inside it (main builds the link's instance; the batch follows it in the build's place).  Reading ahead,
+on the walk of the declaration that names the instance, the layouts its build takes -- through the instance, the type
+arguments its length takes the layout of -- would resolve these flat too.
 
 Fix: read ahead through an instance the type arguments its generic holds by value, decided from the declarations
 (typeHoldsParam, which today stops at an instance, extended through generics declared with instances, with a guard for
@@ -3526,6 +3534,37 @@ a `.bn` and a `.bni`, and a test that `GP[T]` (a pointer) reads nothing ahead.  
 take a layout through an instance: `type GV[E any, T any] GA[E, GX[T]]` with `type GA[E any, F any] [sizeof(F)]E`
 makes `const K = 16 + len(GV[[K]uint8, int16]{})` a false constant cycle (K is 24), on main too, and so does `type
 GA2[E any, F any] [sizeof(GX[F])]E`.
+
+### MAX_BUILD_NESTING does not keep the checker off the end of the stack at -O0: 84 nested builds of a constant chain overflow it — 🔴 OPEN (minor: a crash on a deep program, in a debug bnc or a unit-test binary; found 2026-12-11, temp-5, testing the self-drive batch's nesting bound for `len` heads' follows; pre-existing)
+
+MAX_BUILD_NESTING (128, check_generic_build.bn) stops nested instance builds "well below the native stack budget".  A
+chain whose levels each run through a constant's check and a type's collection -- `type GC[F any] [sizeof(F)]uint8`,
+then for each i `type H<i> = GC[T<i>]`, `const C<i> = 1 + len(H<i>{})` and `type T<i> struct { a [C<i+1>]int8 }`: the
+alias resolved in turn builds GC[T0], whose build collects T0, whose length checks C1, whose head builds GC[T1] inside
+it, and so on -- takes about 56 frames and 100 KB of stack per level in check's unit-test binary (-O0), which
+overflows its 8 MB at 84 nested builds, before the bound; the -O2 bnc reports the bound at 128.  Checked 2026-12-11
+with check's test binary built from main's checker and a test checking that chain at 2,000 links.  The self-drive
+batch's follows of `len` heads' instances count toward the same bound and overflow the same way (at 122 nested follows
+of `func Id<i>() GC[T<i>]` chains), so no unit test can check the bound on such chains; a debug bnc (build-bnc.sh
+--debug) crashes on them too, and a bnc built by a native backend was not checked.
+
+Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about 6 MB there), a count weighted by what
+a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
+bound.
+
+### A chain of constants laying out each link's type through an alias of it overflows the stack: `type AT<i> = T<i>`, `const K<i> = 1 + sizeof(AT<i>)` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
+
+With `type AT<i> = T<i>`, `const K<i> = 1 + sizeof(AT<i>)` and `type T<i> struct { a [K<i+1>]int8 }` for each i,
+ending in `const K<n> = 1`, bnc crashes (SIGSEGV, a stack overflow) at 1,500 links in a `.bn` (300 compile), on main
+and with the self-drive batch; the `.bni` twin compiles at 1,500.  The same through a bound `len` head, `const K<i> =
+1 + len(GC[AT<i>]{})` with `type GC[F any] [sizeof(F)]uint8`, is rejected on main past about 128 links with a false
+"generic instantiation nested too deeply", and so it is with the batch (its follows count toward that bound).  The
+batch's walk reads the layout of a `sizeof` operand, or of a bound type argument, by name (addValueNames, readLayout),
+and pushReadFrom leaves a read of a pending alias where it is (byNameReadStop), so T<i> is collected where K<i>'s
+check reads its layout, a level of recursion per link; a `.bni`'s walk resolves the alias's target ahead.
+
+Fix: read a pending alias's layout ahead -- resolve the alias on the walk (pushAliasReadFrom) and read its target's
+layout -- with deep unit tests of both chains in a `.bn`.
 
 ### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
