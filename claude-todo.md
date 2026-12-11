@@ -3575,7 +3575,7 @@ these operands are checked in full, and the method, its signature being defined,
 a call by its callee's result alone where the callee's signature is being defined (as definingCallHead does for the
 receivers calleeDefining knows) and report the cycle; a unit test per receiver form.
 
-### A bare member of a function-local const group in a generic body whose initializer reads a type parameter loses its type — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-6, a review of the float constant change; pre-existing, bnc-0.0.17 alike)
+### A bare member of a function-local const group in a generic body whose initializer reads a type parameter loses its type — 🟡 IN PROGRESS (claimed 2026-12-11, work-6) (minor: a valid program rejected; found 2026-12-11, work-6, a review of the float constant change; pre-existing, bnc-0.0.17 alike)
 
 ```
 func loc4[T any](x T) uint32 {
