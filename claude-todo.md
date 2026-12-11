@@ -2664,7 +2664,7 @@ closed-source `{facade.bni, bundle.a}` whose internal packages the consumer neve
   `main.o` + the consumer's other objects + the library's object, leaving out the consumer's
   module for the package, works today (a shared var reads the library's value).
 
-### Spec: `pkg.package-accessor`'s implementation note and §20 `pkg0.reflect.vm-gap` say the VM cannot reach a user package's `__Package()`, and §20's `reflect.Package` lists 3 of its 6 fields — 🔴 OPEN (minor: stale spec text; found 2026-12-10, work-1, the review of the `pkg.expose.dep` amendment)
+### Spec: `pkg.package-accessor`'s implementation note and §20 `pkg0.reflect.vm-gap` say the VM cannot reach a user package's `__Package()`, and §20's `reflect.Package` lists 3 of its 6 fields — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: stale spec text; found 2026-12-10, work-1, the review of the `pkg.expose.dep` amendment)
 
 docs spec/16-packages-and-program-structure.md (the note under `pkg.package-accessor`) and
 spec/20-intrinsic-tier0-packages.md (`pkg0.reflect.vm-gap`) say a user or standard-library package's `__Package()`
