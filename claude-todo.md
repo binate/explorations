@@ -3271,7 +3271,7 @@ of its own (checkGroupDeclTentative), so decl is the repeat.  Before the batch t
 the AST has no mark for a repeat, so a record of the repeats checkGroupDeclTentative makes, kept while they are
 parked; a test at the prompt.
 
-### At the prompt, a parked bare const member checked again by the retry sweep reports its iota-only errors at the explicit member's text — 🔴 OPEN (minor: a diagnostic at the wrong place; found 2026-12-09, work-1, a review of the self-drive batch's prompt claim; by reading, not run)
+### At the prompt, a parked bare const member checked again by the retry sweep reports its iota-only errors at the explicit member's text — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a diagnostic at the wrong place; found 2026-12-09, work-1, a review of the self-drive batch's prompt claim; by reading, not run)
 
 `const ( A W[[1 - iota]int8] = 1 + k; B; C )` typed before `const k = 0` parks on k.  When the retry sweep checks the
 group again (retryGroup -> checkDeclsTentative), C's negative length would be reported at A's type, as before the
