@@ -223,7 +223,7 @@ chain and at a generic function's result, with its forms read as a generic type'
 spec/09-declarations-and-scope/254_len_head_generic_alias_length_free_of_param and
 255_err_len_head_forms_through_generic_alias, expected to fail.
 
-### A pointer to an alias of a generic type's instance is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+### A pointer to an alias of a generic type's instance is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
 T9".  T9 is the instance GB[int], a defined type, which writes no array within `*T9`: `sizeof(*GB[int])` in its
