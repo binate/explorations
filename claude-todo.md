@@ -271,6 +271,18 @@ The same through a generic's instance, `type Si struct { a GA[[len(S(i+1){}.a)]u
 operand that selects a field of a literal is likely not read ahead by the by-name walk, so each link nests.  Fix:
 read such an operand's chain ahead (the literal's type, then the field's), with a deep unit test.
 
+### A chain of constants each reading an element's length of a variable whose element length is the next constant overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-10, temp-5, testing the `len` variable chain's review fixes; pre-existing, main crashes the same)
+
+In a `.bn`, `const K<i> = len(V<i>[0])` and `var V<i> [2][K<i+1>]int8` for i from 0, then `const K<n> = 3`,
+crashes bnc (SIGSEGV, a stack overflow) at 1,000 links on main (600 compile); the `len` variable chain change does
+not change it.  Each constant's check nests the next link: checkConstDecl checks `len(V<i>[0])`, whose index
+expression asks whether V<i> is a generic function (checkInstantiateOrIndex → genericFuncNamed →
+lookupDeclOnDemand), which defines V<i> on demand, and V<i>'s type reads K<i+1> on a new walk
+(resolveBatchVarType → byNameRun → stepConstByName → finishConstByName → checkConstDecl).  The batch
+constant's walk does not define V<i> ahead.  The `.bni` twin compiles: its constant step defines on the walk a
+variable its initializer reads more of than the length.  Fix: the same in the batch constant's walk, with a
+deep unit test.
+
 ### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
 
 With `func F[E any]() [sizeof(*E)]uint8`, `const C = 16 + len(F[Foo[[C]int]]())` (Foo undefined) is "constant definition
