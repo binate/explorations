@@ -1,3 +1,29 @@
+### bnld arm32: an empty section's static base in three scripted layouts — DONE (binate `686942349`, 2026-12-10, work-2's self-drive batch; landed on "wait 3 minutes, then land") (found 2026-12-09, work-2, reviewing the SBREL32 follow-up)
+
+Resolution: items 1-3 of "seven cases where R_ARM_SBREL32's static base or an array bound differs
+from lld's" (the other four stay open in the todo, renumbered 1-4).  LayoutBuilder.emptyBases
+(builder_empty.bn) models how lld 21 (--no-rosegment, probed) forms a scripted layout's PT_LOADs
+-- the sections it drops (empty, with no inputs, no symbol and no LOADADDR), the flags of one with
+no inputs (the last kept section's; one whose inputs are all empty has theirs), the ELF headers'
+PT_LOAD first, a new PT_LOAD at a change of writability, of VMA or LMA region or at an explicit
+load address -- and gives an empty section the base of the nearest non-empty section in its
+PT_LOAD, before it or else after it; the first segment's in the headers'; in a PT_LOAD of empty
+sections that spans memory, its first section's address; none in one lld drops; and a dropped
+section the base of the last section kept before it (elfPlan.EmptyBase).  So empty writable
+inputs right after `.text` start a PT_LOAD lld drops (an SBREL32 to their bounds is an error, as
+in lld), an empty section after a dropped `.mid` chains to `.text`'s PT_LOAD, and an empty first
+section takes the headers'.  Tests: builder_empty_test.bn (Regions, Explicit, Inputs, Dropped),
+builder_empty_base_test.bn (PastGap, ScriptOrder, First, Ahead).  The items as they stood:
+1. lld gives an output section whose input sections are all empty their flags (only one with no
+   inputs takes the previous section's), so empty RW inputs right after `.text` (`.bss : {
+   __bss_start = .; *(.bss*) }` with an object's empty .bss) start a PT_LOAD lld drops as empty,
+   and an SBREL32 to the bounds is an error; bnld measures them from `.text`'s segment.
+2. lld discards an empty section with no inputs and no symbol, so the section after it chains to
+   the one before: `.text`, an empty `.mid` with AT() or in another region, then an empty `.e1 {
+   sym = .; }` puts `.e1` in `.text`'s PT_LOAD; bnld's chain stops at `.mid`, an error.
+3. An empty first section joins the ELF headers' PT_LOAD in lld (`.e0 0x7800 : { sym = .; }`
+   before `.text`); bnld gives it no static base, an error.
+
 ### Checking is quadratic in a package's number of declarations — DONE (binate `88c88a095`, 2026-12-10, work-1 self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-05, work-1, deep-nesting memoization stage)
 
 Resolution of the last item: lint's nameHash, the lexer's kwHash and the assembler's symHash, the last copies of
