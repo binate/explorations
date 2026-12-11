@@ -1,3 +1,63 @@
+### Checking is quadratic in a package's number of declarations — DONE (binate `88c88a095`, 2026-12-10, work-1 self-drive batch; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-05, work-1, deep-nesting memoization stage)
+
+Resolution of the last item: lint's nameHash, the lexer's kwHash and the assembler's symHash, the last copies of
+djb2, hash through buf.HashName (`88c88a095`).  lint's had no final mix, so names differing only in a suffix filled
+runs of its linearly probed sets; none of the three tables is iterated for output (lint's one walk over a name set
+fills a worklist whose closure does not depend on its order), so only the hash changed.  Tests: TestNameHash,
+TestSymHashSpreadsNumberedLabels.  The entry as it stood:
+
+The front end's per-declaration lists and scans are linear since binate `84fcd9281` / `3f5ed5e34`; a package's
+descriptor, `.bni` export marks, init body, globals and function-value triples since `191656e51`..`2bf8681b9`; the
+variables' initialization order since `57682da11`; Module.Globals and IR-gen's lookups of a package variable's
+global since `438f0e242` / `6e9074441`; IR-gen's line stamping since `e82486ca6`; the hidden globals' names since
+`138221910`; irbuild's pending-dtor lists since `281dff253`; LLVM codegen's return-type table since `4e8613a31`;
+ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface and `.bni` lists and lookups since
+`2b9f00809`, `ca2b940a7`, `f1cc83359`, `1171cc92e`, `d10469049`, `38bc19280`, `bf7609b18` and `7fa539f6d`; IR-gen's
+fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`; the parser's
+error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`; every
+backend's package descriptor since `0f50a7857`; the name tables' hash since `b3cca6f72`; the batch's method lookup
+since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtables and method sets since `275352dcb`
+/ `d4d9481b7`; the module's interface registry since `244c56ecb`; irgather's type-info and satisfaction sets since
+`663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
+generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`; a function's
+CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f`; its dominance at -O1 (semi-NCA)
+since `1a812c190`; a wide phi at -O1 since `e58e57404`; mem2reg's per-alloca walk since `295d047e7`; the
+checker's and IR-gen's generic declarations since `16a0b8c51`; LLVM codegen's vtable slot counts and declared
+symbols since `17a321aad`; a receiver's impl rows and the minted generic impl instances since `c7551dd76`
+(claude-todo-done.md).  The shapes that grow with a function's size (N loops, N locals) continue in "Compile time is
+superlinear in function size" in claude-todo.md.
+
+### Compile time is superlinear in function size: PlanFrame's alloca sharing — DONE (binate `751444e13`, 2026-12-10, work-1 self-drive batch; landed on "yes, go ahead"; the entry stays open for its other terms)
+
+Resolution: the native frame planner gives a scoped alloca bytes shared with the slots whose scopes it never meets
+(planSharedAllocas), and found them with bitsets over every slot for every block, an interference row per slot and
+a first fit scanning every slot -- time and memory growing with blocks times slots, and with the square of the
+slots; at -O0 it was 71% of compiling a function of 32,000 loops.  planSharedAllocasWithin now tries walks first
+(common_alloca_share_walk.bn): forward from each slot's accesses to the reachable blocks it is live into, a scan of
+each block's events, and a memoized walk back from each load its block does not decide, to find whether the slot
+may be read unwritten; then a first fit against only the slots each interferes with, in offset order
+(common_alloca_share_fit.bn).  Both give the dataflows' solutions, so the plans are the same; the walks give way to
+the bitsets once they pass a sixteenth of the words the bitsets would take (defaultShareBudget).  Native aarch64
+-O0, user CPU: 64,000 loops 18.4-20.9 s to 3.2-4.1 s and 6.6 GB to 1.5 GB peak; 32,000 5.6-5.8 s to 1.6-2.0 s;
+16,000 1.8-2.2 s to 0.8-0.9 s; 4,000 or 8,000 locals each live through the whole function (the bitsets' case)
+unchanged in time, 14-25% more peak memory.  With every plan made by the walks, the conformance corpus's and
+cmd/bnc's objects match main's on native aarch64, x86-64 and arm32 at -O0 and aarch64 at -O1.  Tests:
+planBothWays (every plan of common_alloca_share_test.bn made both ways), TestSharedAllocasWalksMatchBitsets (500
+generated functions), TestSharedAllocasEveryBudgetPlansAlike, TestSharedAllocasLongWalkBackGivesWay and the other
+TestSharedAllocas* tests in common_alloca_share_walk_test.bn and common_alloca_share_fit_test.bn.
+
+### IR-level optimizations for large-aggregate copies: a managed-slice loaded only for its raw view — DONE (binate `dd326860b`, 2026-12-10, work-1 self-drive batch; landed on "yes, go ahead"; the entry stays open)
+
+Resolution: AggLoadElision's S-adjacent rule reads a load from an unknown source in place only up to 16 bytes or
+for a whole use, and a managed-slice is 32 bytes on a 64-bit target, so one passed on as a raw slice (`f(p.items)`
+to a `*[]T` parameter, kept in one or returned as one) was copied first, though its view (OP_MANAGED_TO_RAW) passes
+on a pointer to its first two words.  viewedOnly (native/inplace/aggload_whole.bn) admits a load whose every use
+takes its raw view; the views' consumers are inside the range checked for writes and read the view's 16 bytes as
+every backend reads such a value.  cmd/bnc at native aarch64 -O2: 3,630 such copies to 423, 49,552 bytes smaller;
+a loop passing a managed-slice field as a raw slice 50 million times, 12.8% fewer instructions retired (A/A
+0.01%); compiling cmd/bnc, within that workload's A/A spread.  32-bit targets read it in place already (16 bytes).
+Tests: TestAggLoadViewedReadInPlace; conformance 1801_raw_view_read_in_place.
+
 ### bnld arm32: SBREL32 targets lld links and bnld rejects — DONE (binate `941ab7f1e`, 2026-12-10, work-2's self-drive batch; landed on "yes, go ahead and land; then continue"; decided 2026-12-09, user: "wait 3 minutes, then land (you can do the follow-up next)") (found 2026-12-09, work-2, linking R_ARM_SBREL32, binate `912322406`)
 
 Resolution: bnld links the three R_ARM_SBREL32 targets it rejected, as lld 21 does (--no-rosegment,

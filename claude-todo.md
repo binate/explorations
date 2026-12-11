@@ -1190,15 +1190,19 @@ fault pads matched by an interned live-set id, its releases walking the releasin
 native allocator's positions in a loop-depth order, so a loop stays together, and its tie partners ranked by loop
 weight (`a4839eb61`); dead-phi elimination's worklist and LICM per loop (`764d5c5b8`); loop bounds-check
 elimination's per-function context (`b3737f3e6`); the native allocator's block live sets by a walk back from each
-value's uses, the bitsets kept where the walk would cost more (`c6ed2bf63`).  Open, measured with N loops
-`for i := 0; i < x; i++ { s = s + i }` and N locals declared at the top, each used in its own loop:
-- at -O1, native aarch64 0.97-1.15 / 2.15-2.33 s at 16,000 / 32,000 loops since `c6ed2bf63` (1.16-1.23 /
-  2.96-3.28 s before it; at 32,000, 0.75 GB peak against 2.2 GB), about 2.1x per doubling: profile it for the
-  next term;
-- at -O0, native 0.82 / 2.33 s at 8,000 / 16,000 loops: PlanFrame's alloca sharing (placeSharedAllocas ->
-  planSharedAllocas: allocaShare.interference and blockIns, then firstFitOffset) compares the allocas pairwise;
-  slot assignment by live interval would be linear-ish but lays the frame out differently, so the output
-  differs: a design question as much as a fix;
+value's uses, the bitsets kept where the walk would cost more (`c6ed2bf63`); PlanFrame's alloca sharing by walks
+from each slot's accesses, the bitsets kept where the walks would cost more (`751444e13`).  Open, measured on
+native aarch64 with N loops `for i := 0; i < x; i++ { s = s + i }` (the loop shape) and with N locals declared at
+the top, each used in its own loop (the dense shape: every local is live in every block):
+- at -O1, the loop shape 1.24 / 2.24 / 4.67 s at 16,000 / 32,000 / 64,000 loops (about 2x per doubling; the
+  profile is flat, nothing above about 4% at the top of the stack).  The dense shape 2.49 / 9.66 / 38.8 s at
+  4,000 / 8,000 / 16,000 locals, 3.8 / 4.6 / 6.0 GB peak (4x per doubling), 82% of it in BuildIntervals:
+  collectBlockRanges makes a range for each value live in each block, N x N here, as every block's live set
+  holds every local.  Any per-block liveness is quadratic in this shape; a configurable limit that fails early
+  is the user's suggestion for degenerate inputs (2026-12-10, on the clang -g ring);
+- at -O0, the loop shape 0.8-0.9 / 1.6-2.0 / 3.2-4.1 s at 16,000 / 32,000 / 64,000 loops since `751444e13`
+  (1.8-2.2 / 5.6-5.8 / 18.4-20.9 s before it).  The dense shape about 0.6 / 1.9 s at 4,000 / 8,000 locals,
+  unchanged by `751444e13` (the sharing gives way to the bitsets there); not profiled;
 - IR-gen's VM fault pads: each new binding, an `int` too, still makes a new (empty) pad at the next faulting op
   or call, since a pad's live set covers every binding's slot (kept so the output stayed byte-identical);
   keying it on the releasing bindings alone would share those pads (fewer pads and instruction ids, VM-only
@@ -1638,6 +1642,13 @@ claude-todo-done.md and plan-aggregate-copy-opts.md); still open:
   the load copied) and then copy propagation for `var y = x` (copyThen) come after the CRITICAL 32-bit-host
   entry and the MAJORs.  `var x Big = *p` is done (binate `c97a72eb7`, plan D5); copy propagation for `var y =
   x` is done (binate `25c8a5f6d`, plan D6: copyThen 1c -> 0).
+  Re-measured 2026-12-10 (native aa64 -O2): the "one other use" loads were 3,630 managed-slices passed on as raw
+  slices, read in place since binate `dd326860b`; 423 are left (a call or a store before a view's last
+  consumer).  A diagnostic build counted why the copied loads read only by extracts stay copied: 1,654 have a
+  use in another block, and the rest stop at an op between the load and a use -- a store 853, OP_REFINC 583, an
+  aggregate OP_CONST_NIL 250, OP_REFDEC 35, a call 34, OP_FUNC_HANDLE 31, 10 others.  Next lead, to check: an
+  OP_REFINC writes only its allocation's reference count, which no load of a value reads, so inplace's own check
+  could let one through (iropt.OpWritesNothing, which other passes share, stays a strict list).
 - plan-aggregate-copy-opts.md D1-D4 are done (D1 `dfde1e73a` / `e62af60cf` / `dfce07941` / `35a7a4f3b` /
   `2e5cec867`; D2 `9fe09deb6` / `3c18f42d4`; D3 `69d6dcf57`, its native follow-up `d304bed5f`; D4
   `11375988e`; managed results' moves `d7f5734a2`; fault pads left out of NoZeroInit and every emit-time
@@ -3165,35 +3176,6 @@ unwind sections), so this stays parked until a real clang/LLVM object needs a
 section-relative reloc in a KEPT section.
 
 ## bnfmt (self-hosted formatter)
-
-### Checking is quadratic in a package's number of declarations — 🟡 IN PROGRESS (claimed 2026-11-21, work-1; user: "can you take on the low-priority work") 🟢 LOW (found 2026-11-05, work-1, deep-nesting memoization stage)
-
-The front end's per-declaration lists and scans are linear since binate `84fcd9281` / `3f5ed5e34`; a package's
-descriptor, `.bni` export marks, init body, globals and function-value triples since `191656e51`..`2bf8681b9`; the
-variables' initialization order since `57682da11`; Module.Globals and IR-gen's lookups of a package variable's
-global since `438f0e242` / `6e9074441`; IR-gen's line stamping since `e82486ca6`; the hidden globals' names since
-`138221910`; irbuild's pending-dtor lists since `281dff253`; LLVM codegen's return-type table since `4e8613a31`;
-ir.LookupModuleFunc since `061119420`; the checker's constant, batch, interface and `.bni` lists and lookups since
-`2b9f00809`, `ca2b940a7`, `f1cc83359`, `1171cc92e`, `d10469049`, `38bc19280`, `bf7609b18` and `7fa539f6d`; IR-gen's
-fileHasBni since `e1cec734a`; the native backends' function-value collection since `69058c254`; the parser's
-error list, statement lists and other loop-built lists since `8d414cea5`, `29706ffd5` and `ffdfb9f9d`; every
-backend's package descriptor since `0f50a7857`; the name tables' hash since `b3cca6f72`; the batch's method lookup
-since `d8d1b017a`; types.Type's methods since `3fcad9b54`; an interface's vtables and method sets since `275352dcb`
-/ `d4d9481b7`; the module's interface registry since `244c56ecb`; irgather's type-info and satisfaction sets since
-`663249af7`; the module's impl rows and type infos since `194fede92`; IR-gen's name registries since `c168d3fe4`;
-generic instances since `ac9094a9c` / `3de6e7375`; a struct's fields since `fbd5789c3` / `3a42e4f75`; a function's
-CFG at -O0 (dominance, loop depths, the register allocator's sort) since `531605e4f`; its dominance at -O1 (semi-NCA)
-since `1a812c190`; a wide phi at -O1 since `e58e57404`; mem2reg's per-alloca walk since `295d047e7`; the
-checker's and IR-gen's generic declarations since `16a0b8c51`; LLVM codegen's vtable slot counts and declared
-symbols since `17a321aad`; a receiver's impl rows and the minted generic impl instances since `c7551dd76`
-(claude-todo-done.md).  What is left grows with a package's number of declarations, or a function's size,
-elsewhere:
-- djb2 copies outside the five name tables buf.HashName now serves (binate `b3cca6f72`): lint's nameHash
-  (pkg/binate/lint/namekey.bn, lint's sets and maps over identifier names; reach.bn iterates one, so a new hash
-  changes its order), the lexer's kwHash (token.bn, the fixed keyword set: small, low priority) and asm's symHash
-  (asm_symbols.bn, djb2 with its own mix already: a copy, not a defect).  Whether to move them is open.
-- the shapes that grow with a function's size (N loops, N locals) continue in "Compile time is superlinear in
-  function size" (in the MAJOR section), which work-1 holds too.
 
 ### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report -- 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
 
