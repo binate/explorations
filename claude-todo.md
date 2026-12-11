@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A generic function whose result type's length calls its own instance at a growing type crashes bnc (stack overflow): `func G[T any]() [len(G[*T]())]T` — 🔴 OPEN MAJOR (a compiler crash on a three-line program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: the same with a bnc built from main before that fix)
+### A generic function whose result type's length calls its own instance at a growing type crashes bnc (stack overflow): `func G[T any]() [len(G[*T]())]T` — 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 5) MAJOR (a compiler crash on a three-line program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: the same with a bnc built from main before that fix)
 
 `func G[T any]() [len(G[*T]())]T { var r [1]T; return r }` with `_ = G[int]()` in main crashes bnc (SIGSEGV after
 about 2.6 s, no diagnostic), with a bnc built from main before the func.result.acyclic fix and with one built with it.
