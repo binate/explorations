@@ -3633,7 +3633,7 @@ the instance is resolved in full.  Fix: at a type parameter, go on along the mat
 instance's scope; test in a `.bn` and a `.bni`.  (The call form, `len(G[[3][K]int8]())` with `func G[T any]()
 GI[T]`, rests on the decision above.)
 
-### A `len` head's instance of a generic type whose length takes one type parameter's layout needs its other type arguments: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
+### A `len` head's instance of a generic type whose length takes one type parameter's layout needs its other type arguments: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
 `type GA[E any, F any] [sizeof(F)]E` with `const K = 16 + len(GA[[K]uint8, int32]{})` is "constant definition cycle
 involving `K`"; spec decl.var.type-acyclic makes K 20: `len(e)` needs only the array its length is read from, not
