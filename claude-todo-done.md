@@ -1,3 +1,44 @@
+### A key of a non-integer type in an array or slice literal got a second, wrong error: `[3]int{true: 1}`, `{1.5: 1}` and `{"x": 1}` were each also "not a constant" — DONE (binate `9dc44633e`, 2026-12-10, work-1's self-drive batch, beside the slice keys)
+
+Resolution: checkIndexedElems (check/check_expr_composite.bn) gives a key of a non-integer type the one error "index
+must be an integer"; "out of bounds" and "must be a constant" are left to a key of an integer type.  A key whose
+type is a mistake, or a type built over one, is not "not an integer" (its mistake was reported), so it is still
+"must be a constant" when it is none, as check's cascade tests TestCheckKeyOverMistakeNotConstant and
+TestCheckMistakenKeyStillNotConstant pin (a first version dropped that, and they caught it).  Test: check's
+TestNonIntegerConstKeyOneError (a bool, a float and a string key, in an array and a slice literal: one error each),
+which fails with the change taken out.
+
+### A slice literal's keys were ignored, and not even checked: `@[]int{2: 5}` was a one-element slice holding 5 — DONE (binate `25c0213f9`, docs `ac8fa37`, 2026-12-10, work-1's self-drive batch)
+
+Resolution: as the user decided (2026-12-10, on being shown the array rules: "yes, we should do that for slice
+keys"), a slice literal's keys take `[...]T`'s rule.  checkSliceLit and checkArrayLit share one key walk,
+checkIndexedElems (check/check_expr_composite.bn): a key is checked like any expression (an undefined name is
+reported), must be a constant integer index not taken twice, and is stamped on the element (KeyVal / KeyKnown); an
+unkeyed element takes the previous index + 1.  A slice literal's length is the highest index plus one, below the
+target's int maximum, and its backing must fit type.layout.max-size as `[n]T` does, so `@[]int{1 << 40: 1}` is "type
+is too large" -- a review found the first version crashing there.  IR-gen (irgen/gen_slice_lit.bn, sliceLitIndices)
+stores each element at its stamped index in a backing of that length, raw and managed; a keyed literal of constant
+bytes leaves the read-only data path (collectConstByteElems), which would build every byte up to the highest key --
+the review found the compiler running out of memory on a huge one.  The constant-dependency walk
+(check_const_deps.bn, indexedLitType) reads a slice type's keys as an array type's, so a deep chain of constants
+through slice keys does not recurse, and the addr-store check finds a slice literal's element by its index as an
+array literal's.  Spec (docs `ac8fa37`): expr.composite.slice.indexed (new), with the backing's limit;
+expr.composite.array.indexed says keyed and unkeyed elements mix, and array.inferred-len that the length is the
+highest index plus one; the stale "known defects" notes of §13.10 and §21 are gone.  Tests: spec 13-expressions
+072_slice_lit_indexed and 073_err_slice_lit_index; conformance 1805_slice_lit_keyed_forms and
+1806_err_slice_lit_keyed_elem_addr_store; check's TestDeepConstChainSliceKeys and TestTooLargeSliceLiteral.  Taking
+out each changed site (the walk's two cases, the backing check, the raw and managed stores, the byte path's guard)
+made a committed test fail.
+
+### An element read out of an array literal with keys was matched to the wrong initializer: `q = [3]*P{1: nil, &P{v: 1}}[2]` compiled — DONE (binate `b943838e5`, 2026-12-10, work-1's self-drive batch)
+
+Resolution: elemInitializes (check/check_lit_addr.bn) now takes the element's index from a running index its caller
+walks, as checkArrayLit does: a key with a known value sets it, and each element moves it on by one; a key whose
+value is not known matches nothing.  So `q = [3]*P{1: nil, &P{v: 1}}[2]` is rejected (expr.composite.addr-store),
+and `q = [3]*P{1: nil, &P{v: 1}}[1]`, which reads the nil and was wrongly rejected, compiles.  Tests: conformance
+1803_err_array_lit_keyed_elem_addr_store (four stores, from an array of structs and a nested array among them) and
+1804_array_lit_keyed_elem_read (reads that hold no literal's address, printing `true 7 8 9`).
+
 ### A `switch` on a float32 tag compared each untyped float case at float64: native and the VM took the wrong case, LLVM failed to compile — DONE (binate `bfe11ef8c`, 2026-12-10, work-3's self-drive batch 4; landed on "yes") (was MAJOR: silent wrong code; found 2026-12-10, work-6, a conformance test of the float constant change)
 
 Resolution: genSwitch (irgen/gen_flow.bn) gave a constant integer case the tag's type and generated every other

@@ -148,38 +148,6 @@ slower, so about 2.6 min more, near 42 min.  Options: (a) drop the markers and r
 modes with markers outside it (builder-comp_arm32_linux_int, the native aa64 Linux and x64 Darwin modes, native arm32
 bare metal) are never swept; and neither xpass workflow runs unless dispatched.
 
-### A slice literal's keys are ignored, and not even checked: `@[]int{2: 5}` is a one-element slice holding 5 — 🟡 IN PROGRESS (claimed 2026-12-10, work-1; user: "yes, we should do that for slice keys. go ahead and fix the array bug first, and then do the slice key implementation. you can do all of this as one big batch (in self-drive mode)") 🔴 MAJOR (silent wrong code; found 2026-12-09, work-1, a review of the self-drive batch's named-array-key walk; pre-existing, the same with a bnc built from binate main `186a44e56`)
-
-checkSliceLit (check/check_expr_composite.bn) never looks at an element's key, and IR-gen lays a slice literal's
-values out in order, so a key is dropped: `s := @[]int{2: 5}` gives `len(s) == 1, s[0] == 5`; `@[]int{u: 6,
-undefinedName: 7}` compiles, no "undefined" reported, with length 2; `*[]readonly int{3: 5, nosuch: 6}` is `5 6`; a
-named slice type's literal (`type SL @[]int`, `SL{K1: 7}`) is the same.  The spec gives index keys to array literals
-only (expr.composite.array.indexed); expr.composite.slice says nothing of keys, while the grammar's ElementList allows
-one in a slice literal.
-
-Decided 2026-12-10 (the user, on being shown the array rules): a slice literal's keys take `[...]T`'s rule -- an
-element `k: v` at constant index k, an unkeyed element at the previous index + 1, the length the highest index plus
-one, positions not named zero.  A name in a key that is undefined must be reported.  Tests: conformance tests of
-`@[]T`, `*[]readonly T` and a named slice type's literal.
-
-Also: the "Open / known defects (composite literals)" note in docs spec/13-expressions.md says indexed array literals
-are silently miscompiled; `[5]int{1: 10, 3: 30}` gives `0 10 0 30 0` (main `186a44e56`), so that bullet is stale.
-Two array lines lag the implementation too (binate `da8fc0b35` and `135ea8131`, June; the user chose to implement
-array keys): expr.composite.array.indexed says keyed and positional elements are not mixed, while the checker,
-IR-gen and spec test 044 mix them, an unkeyed element following the previous index + 1 (`[5]int{2: 7, 8}` is
-`0 0 7 8 0`); expr.composite.array.inferred-len says the length is the number of elements, and it is the highest
-index plus one (`[...]int{5: 1}` has length 6, spec test 049).  The same note calls inferred lengths unimplemented.
-
-### An element read out of an array literal with keys is matched to the wrong initializer: `q = [3]*P{1: nil, &P{v: 1}}[2]` compiles — 🟡 IN PROGRESS (claimed 2026-12-10, work-1; user: "yes, we should do that for slice keys. go ahead and fix the array bug first, and then do the slice key implementation. you can do all of this as one big batch (in self-drive mode)") 🔴 MAJOR (a missed expr.composite.addr-store rejection, which leaves a dangling pointer; found 2026-12-10, work-1, looking at array-literal keys for the slice-key question; pre-existing)
-
-elemInitializes (check/check_lit_addr.bn) decides which of a literal's elements a constant index reads: a keyed
-element by its stamped index (KeyVal), an unkeyed one by its place in the element list.  An unkeyed element after
-a key sits at the previous index + 1, not at its place in the list, so `q = [3]*P{1: nil, &P{v: 1}}[2]` (q a
-package-level `*P`) is accepted: it stores the address of the statement's `P{v: 1}`, and `q.v` then reads released
-storage (it printed 1, with a bnc whose checker is binate main `dd326860b`'s).  `q = [3]*P{1: nil, &P{v: 1}}[1]`,
-which reads the nil, is rejected.  Fix: walk the running index as checkArrayLit does.  Tests: both statements, as
-an error test and a passing one.
-
 ### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
 
 With `.type f, %gnu_indirect_function`, `f: nop`, `g: nop` and `.uint32 f - .` in f's section, bnas and clang write the
@@ -3635,16 +3603,6 @@ POISONED one beside one that is no constant gives NOT_CONST; a DEPENDENT operand
 it, and checkArrayLit reports a DEPENDENT key as no constant (see "Language feature: array-literal keys that depend on
 a type parameter").  Fix: in Step, a POISONED operand beside a DEPENDENT one gives POISONED in either order (the key
 has no value in any instance); a case of each order in TestStep and in check_cascade_test.bn.
-
-### A key of a non-integer type in an array or slice literal gets a second, wrong error: `[3]int{true: 1}`, `{1.5: 1}` and `{"x": 1}` are each also "not a constant" — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch, beside the slice keys; user: "yes, we should do that for slice keys. go ahead and fix the array bug first, and then do the slice key implementation. you can do all of this as one big batch (in self-drive mode)") 🟢 LOW (an extra diagnostic for an invalid program; found 2026-12-10, work-1, writing the slice-key error test; pre-existing for arrays)
-
-checkArrayLit's key walk (checkIndexedElems since the slice keys, check/check_expr_composite.bn) reports a key whose
-type is not an integer ("index must be an integer"); then, the key giving no usable index, it reports "index out of
-bounds" for a constant that is not a bool and "index must be a constant" for anything else.  The constant folder
-folds only integers and bools, so a float or string key is no constant to it: a bool constant, a float and a string
-each got "must be a constant" too.  Fix: a key of a non-integer type gets that error alone.  Test: a unit test that
-each such key gives one error, in an array and a slice literal.  (Corrected 2026-12-10: the entry first said a float
-or string key got "out of bounds", from reading the branch, not the folder; a review found it.)
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
