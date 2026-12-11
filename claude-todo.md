@@ -1046,6 +1046,17 @@ the `len(nosuch)` change; reproduced): `type T [N]int` before `const N = 3` in `
 before `var V [3]int`, is "array length must be a constant integer" at q.bni, though the same in a `.bn`
 compiles (a `.bn` constant or variable is resolved on demand): buildScopeFromFile's pass 2 resolves T, and so
 evaluates its length, before it reaches N.
+Those two compile on main now (rechecked 2026-12-10).  What still fails (found 2026-12-10, temp-5, the deep
+probes of the `len` variable chain gate; the same on main): a `.bni` variable whose array length is the length of a
+variable typed by a named type declared after both -- `var V [len(W)]int8`, `var W A1`, `type A1 [3]int8` in q.bni
+-- is "array length must be a constant integer" at V's length, where the `.bn` twin, or A1 declared first, compiles.
+V's walk (stepBniVar) defines W first, typed by A1 not resolved yet, and then `len(W)` reads W as bound.  So does
+an instance's field length built in the `.bni` (`var X G[int]`, `type G[T any] struct { a [len(V0)]T }`, `var V0
+A1`, `type A1 [3]int8`), where a variable's chain is not read while an instance is built.  A type's or a struct's
+length reading such a variable (`type T [len(V0)]int8`) is rejected the same on main, and compiles with the `len`
+variable chain change (not landed yet), which reads V0 along its chain.  Likely fix: read a variable dependency of a
+`.bni` variable along its chain, as a constant's does (pushHeadVarFrom), or resolve the head of a `.bni` variable's
+declared type where it is defined.
 
 ### aa64 text assembler: clang-valid instruction families still rejected (completeness) — 🟡 IN PROGRESS (listed 2026-09-26; claimed 2026-09-27, work-2/session; a rejected line's bytes in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "Next, after this lands", then "yes"; landing family by family)
 
