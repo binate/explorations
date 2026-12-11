@@ -1162,7 +1162,7 @@ Each needs a test (xfail'd) + triage; grouped here so none is lost.
   checker rejects such an impl, checked 2026-12-09).
 - **Spec mismatch:** moved to its own entry, "Spec vs code: a pure forwarder's object defines its package accessor".
 
-### Spec vs code: a pure forwarder's object defines its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` says it emits nothing — 🔴 NEEDS DECISION (found 2026-09-26, work-1, the forwarder audit; re-checked 2026-12-09 with a bnc built from the self-drive batch)
+### Spec vs code: a pure forwarder's object defines its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` says it emits nothing — 🟡 IN PROGRESS (claimed 2026-12-10, work-1; the user chose option (1), amending `pkg.expose.dep`: "yes (and get the change reviewed, and go ahead and land that when reviewed clean)") (found 2026-09-26, work-1, the forwarder audit; re-checked 2026-12-09 with a bnc built from the self-drive batch)
 
 `package "pkg/fwd"` with only `expose "pkg/home"`, compiled with `--pkg`, defines `bn_..._fwd..__Package` with its
 handle, shims, vtable and function info, `__pkg_info`, `__pkg_funcs`, satisfaction fragments (`__pkg_satfrag`) for
