@@ -401,6 +401,36 @@ AArch64, 7c arm32.
   static link's runtime).  A library's pair (DTPMOD32 / DTPOFF32 against it) waits for a dynamic arm32
   link.  clang takes no gnu2 dialect for arm32; GNU as's TLSDESC kinds, to probe.
 
+## Stage 7b2 design: bnas's GNU-as AArch64 TLS operators (probed 2026-12-11, GNU as 2.46, clang 21)
+
+clang 21 has none of these but the tiny model's `ldr Rt, :tlsdesc:sym`, which it writes with the
+generic LD_PREL_LO19 (a mis-encoding), so bnas follows GNU as, rejecting what GNU as rejects, with
+two rules of bnas's own that already cover the existing operators: no addend on a GOT-slot or
+descriptor reference (GNU as takes one; user 2026-10-14, plan-aa64-asm-symbols.md 3d (2a): keep
+rejecting GOT addends), and a marker directive checks the instruction it marks, as `.tlsdesccall`
+does (GNU as marks anything).  New isa kinds, numbered as the others (R_AARCH64_<name> = kind + 312):
+200 .. 204 TLSGD, 205 .. 207 TLSLD, 248 / 249 TLSDESC_LD_PREL19 / ADR_PREL21, 253 .. 256
+TLSDESC_OFF_G1 .. TLSDESC_ADD.  Any case, as the others.  Mach-O has none.
+- General-dynamic: `adrp Xd, :tlsgd:sym` (TLSGD_ADR_PAGE21), `adr Xd, :tlsgd:sym` (TLSGD_ADR_PREL21;
+  W rejected), `add Rd, Rn, :tlsgd_lo12:sym` (TLSGD_ADD_LO12_NC: W or X, SP allowed, `lsl #12` taken,
+  as GNU as takes them; SUB, ADDS and a load / store rejected), `movz` / `movn Rd, :tlsgd_g1:sym`
+  (TLSGD_MOVW_G1; MOVK rejected, as GNU as rejects it) and `movz` / `movn` / `movk Rd,
+  :tlsgd_g0_nc:sym` (TLSGD_MOVW_G0_NC), W or X, the written opcode kept (clang's MOVZ-to-MOVN is
+  for its own checked kinds; GNU as writes what it is given).
+- Local-dynamic: `adrp` / `adr Xd, :tlsldm:sym` (TLSLD_ADR_PAGE21 / PREL21) and `add Rd, Rn,
+  :tlsldm_lo12_nc:sym` (TLSLD_ADD_LO12_NC), as `:tlsgd_lo12:`.  Neither assembler has syntax for
+  TLSLD_MOVW_G1 / G0_NC or TLSLD_LD_PREL19 (`:tlsldm_g1:`, `ldr Rt, :tlsldm:sym` rejected), so
+  bnas has none.
+- The tiny model's descriptor: `ldr Rt, :tlsdesc:sym` (TLSDESC_LD_PREL19; any literal load, PRFM
+  and LDRSW too, as `:gottprel:`'s and GNU as) and `adr Xd, :tlsdesc:sym` (TLSDESC_ADR_PREL21).
+- The large model's: `movz` / `movn` / `movk Rd, :tlsdesc_off_g1:sym` (TLSDESC_OFF_G1, MOVK too, as
+  GNU as takes it) and `:tlsdesc_off_g0_nc:` (TLSDESC_OFF_G0_NC), W or X; `.tlsdescldr sym` and
+  `.tlsdescadd sym` mark the next instruction (TLSDESC_LDR / TLSDESC_ADD), which must be an `ldr` /
+  an `add`, as `.tlsdesccall`'s a call; one symbol name, as `.tlsdesccall` (GNU as also takes an
+  addend, and silently drops a number's relocation).
+- `mov` with any of the new MOVW operators is an error, as in GNU as ("bad expression"); an
+  explicit `lsl` beside one is too, as beside the others.
+
 ## Scope decision
 
 All three arches (user, 2026-10-17: "All three arches (Recommended)"): stages 3 and 4 (the x86-64 and arm32
