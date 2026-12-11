@@ -3423,7 +3423,7 @@ frames per link.  Fix (needs investigation): resolve such a chain without recurs
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
 
-### A variable's or a type's length read through generic functions' results that each read two instances of the next takes time exponential in the chain — 🔴 OPEN (found 2026-12-07, temp-5, testing the len head chain change's review fixes; pre-existing, the same with a bnc built before that change)
+### A variable's or a type's length read through generic functions' results that each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its keeping of generic results, not landed, takes the chain of 30 from over 60 s to 0.13 s for a variable and for a type; their tests land with it); was 🔴 OPEN (found 2026-12-07, temp-5, testing the len head chain change's review fixes; pre-existing, the same with a bnc built before that change)
 
 `var V [len(G0[int8]())]int` or `type A [len(G0[int8]())]int`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
 len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in 2.1 s at 20 generics and
@@ -3433,6 +3433,19 @@ undefinedInstanceChain in check_len_chain.bn), which evaluates the result's leng
 generic, each again: nothing keeps a generic's result resolved with its type parameters bound to themselves, as
 resultKept keeps a plain function's (check_by_name_results.bn).  Fix: keep that result per generic declaration once
 its resolution completes; test: the chain of 30 for a variable and for a type, as for the constant.
+
+### A generic type's field length read through generic functions' or methods' results that each read two of the next takes time exponential in the chain — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
+
+`type Bx[X any] struct { a [len(G0[int8]())]X }` and `var P Bx[int]`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
+len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in about 4 s of user time at
+20 generics, doubling per level, with a bnc built from main before batch 3 and with one built from it; with batch 3
+the same chain read by a variable's or a non-generic type's length takes 0.13 s at 30 (the entry "A variable's or a
+type's length read through generic functions' results").  The same with a generic type's methods each reading two
+calls of the next through `var B Bx[int8]`.  Read while an instance is built, a result resolved alone is not kept
+(resultKeepable in check_by_name_results.bn refuses under buildingInstances), so each level's two reads resolve the
+next level again.  Fix: find what makes a result read while an instance is built unsafe to keep (what it may read of
+the instance being built) and keep those that read none of it; test: the chain at 30 for a generic type's field
+length, of functions and of methods.
 
 ### A constant read through generic types whose lengths each read two instances of the next takes time exponential in the chain — 🔴 OPEN (found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
@@ -3803,6 +3816,23 @@ genericLenParams, go on through a generic declared as its type parameter (generi
 at that index, as lenChainInstance's chain does; test: the programs above in check's tests (K 20), in a `.bn` and a
 `.bni`.
 
+### A dependent array length whose `len` operand is a variable of a named type still being collected is "array length must be a constant integer": `type N [3]Gt[int]`, `type Gt[T any] struct { a [sizeof(T) + len(V)]int8 }`, `var V N` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its fix goes into the batch's `len` change, which made the struct form below report two errors); was pre-existing (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; the same with a bnc built from main before it)
+
+The program is valid -- `len(V)` needs only the array its length is read from, N's `[3]...` (spec
+decl.var.type-acyclic, whose own example is `type S struct { x [len(V)]int }` with `var V [3]S`) -- and its
+non-generic twin (`type Gt struct { a [8 + len(V)]int8 }`) compiles.  With V's type a struct being collected (`type
+N struct { g Gt[int] }`), the length is "array length must be a constant integer" with a bnc built from main, and
+with batch 3 also "len argument must be slice or array"; only the latter is right.  With a cycle through a struct
+generic (`type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B`), batch 3 adds "len
+argument must be slice or array" to main's "array length must be a constant integer" and the cycle.
+
+Cause: a length depending on a type parameter types its `len` operands at the generic's declaration
+(checkDimLenOperands, eval_const_int.bn), where a variable whose named type is being collected has no underlying
+type yet.  checkerEnv.Len reads such a variable's length along the type's declaration (lenOnwardBeingBuilt) and
+leaves a type being built to valueTypeNotBuilt; this path does neither.  Likely fix: the same there -- the length
+along the declaration when that reaches an array, else the operand left to the evaluations that see the type built.
+Tests: each form, in a `.bn` and in a `.bni`.
+
 ### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
 
 With `type GA[E any, F any] [sizeof(F)]E`, `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }`, `type A
@@ -3823,6 +3853,16 @@ then "type R does not implement Con (method `M` has wrong signature)" at the imp
 result (`[len(R{}.M())]int8`) cascades the same way.  The impl check compares the method's signature, the error type
 in it, with the interface's.  Fix: the impl check takes a method whose signature holds the error type as matching
 (its error is already reported); a unit test of both forms, one error each.
+
+### An importer's use of a `.bni` bool constant whose value fails is "cannot assign untyped int to bool" — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
+
+With `var V int8` and `const K3 = len(V) > 0` in a package's `.bni`, an importer's `var z3 bool = q.K3` reports the
+package's "len argument must be slice or array" and then "cannot assign untyped int to bool" at its own line; so
+does `var d bool = q.D` with `const D = A == 3` and A on a constant definition cycle through its declared type
+(`type W[T any] int8`, `type R W[[A]int8]`, `const A R = 3`).  The failed constant is read as an untyped int,
+whatever its initializer's type.  Fix: give a `.bni` constant whose value fails its initializer's type where that is
+known, else the error type (defineBniConst); test: both forms through an importer, expecting the package's error
+alone.
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
