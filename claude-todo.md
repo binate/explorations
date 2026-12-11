@@ -90,18 +90,6 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A generic function whose result type's length calls its own instance at a growing type crashes bnc (stack overflow): `func G[T any]() [len(G[*T]())]T` — 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 5) MAJOR (a compiler crash on a three-line program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: the same with a bnc built from main before that fix)
-
-`func G[T any]() [len(G[*T]())]T { var r [1]T; return r }` with `_ = G[int]()` in main crashes bnc (SIGSEGV after
-about 2.6 s, no diagnostic), with a bnc built from main before the func.result.acyclic fix and with one built with it.
-G[int]'s result type needs G[*int]'s, which needs G[**int]'s, without end: the fix finds a result type reached again
-only with the same type arguments (resultReentered), and nothing bounds the nesting of instances whose results are
-resolved alone (enterResultAlone).  The same growth in a body (`func G[T any]() int { return G[*T]() }`) is reported:
-"generic instantiation nested too deeply (polymorphic recursion?): G[int] names G[*int], and so on through 128
-levels".  Fix: bound the nesting of instance results resolved alone the same way (the 128-level limit and its
-message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
-growing instance's method the same way, and a conformance error test.
-
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
@@ -765,6 +753,19 @@ at 6000 links, in a `.bn` and in a `.bni`.  Rechecked 2026-12-07 (work-1) with a
 binate main `b95356b0c`, where such a call has a head (binate `b05fbd053`): in a `.bn`, 1,000 links compile and 3,000
 crash, as before it.  The by-name walk should read the head ahead, as it reads a declared method's (methodHeadMaybe,
 pushMethodHeadFrom, pushBniMethodHeadFrom); a deep unit test of both.
+
+### A 128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are heavy — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, work-3, validating the gen.mono.nesting bound)
+
+The nesting bound (MAX_INSTANCE_DEPTH for signatures and results resolved alone, MAX_BUILD_NESTING for type builds;
+spec gen.mono.nesting; binate `9abda284c`) bounds the levels, not the stack each level takes.  A chain begun by a
+generic type's method whose result reads two growing instances (conformance 247_err_generic_method_result_nesting)
+takes 3.8 MB of bnc's 8 MB stack at the 128-level cut (7,337 frames); the unoptimized unit-test build's frames are
+three to ten times larger, and it overflowed there at 70 levels, so that case is a conformance test only.  A level
+whose array length nests deeper expressions (pkg.source.nesting allows 512) takes more, so a 128-level chain of such
+levels could overflow bnc before the bound reports.  The same class as "A long chain of interfaces whose methods'
+result lengths each call the next variable's method crashes bnc" and "A chain of a generic type's methods whose
+result lengths each call the next through a variable crashes the checker".  Options: run the checker on a larger
+stack, a guard on the stack used that reports, or cheaper levels; no decision yet.
 
 ### Does populateInstantiatedInterface's speculative (`userFacing` false) path still have a valid-program case? — 🔴 OPEN (cleanup question; found 2026-10-16, work-5, review of the generic-type method-signature sizing)
 

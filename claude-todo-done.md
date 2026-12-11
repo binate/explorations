@@ -1,3 +1,30 @@
+### A generic function whose result type's length calls its own instance at a growing type crashes bnc (stack overflow): `func G[T any]() [len(G[*T]())]T` — DONE (binate `9abda284c`, 2026-12-11, work-3, landed on "wait 7 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 5) MAJOR (a compiler crash on a three-line program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: the same with a bnc built from main before that fix)
+
+`func G[T any]() [len(G[*T]())]T { var r [1]T; return r }` with `_ = G[int]()` in main crashes bnc (SIGSEGV after
+about 2.6 s, no diagnostic), with a bnc built from main before the func.result.acyclic fix and with one built with it.
+G[int]'s result type needs G[*int]'s, which needs G[**int]'s, without end: the fix finds a result type reached again
+only with the same type arguments (resultReentered), and nothing bounds the nesting of instances whose results are
+resolved alone (enterResultAlone).  The same growth in a body (`func G[T any]() int { return G[*T]() }`) is reported:
+"generic instantiation nested too deeply (polymorphic recursion?): G[int] names G[*int], and so on through 128
+levels".  Fix: bound the nesting of instance results resolved alone the same way (the 128-level limit and its
+message), so the declaration reports that error once; a unit test, a check of a generic type's method reading a
+growing instance's method the same way, and a conformance error test.
+
+Resolution: instance signatures (resolveFuncInstanceSig) and results resolved alone (enterResultAlone), worked out
+one inside another, are bounded at MAX_INSTANCE_DEPTH (128), as spec gen.mono.nesting allows (docs `7cc2586`,
+`794b6b0`; user, on making in-progress nesting an implementation limit rather than deferring to the drain's
+shortest-chain search: "A is fine").  The bound is not on the shortest chain, so a program can be rejected in one
+order and accepted in another; the type build's MAX_BUILD_NESTING was already such a bound, and the rule covers it.
+Only the first chain cut is reported, kept, and the check stops there (firstNestCut sets Overflowed, as the drain does
+for a body chain): growth in both body and signature took 33-82 s with 2-4 reports, and now reports once.  The stop
+ends with the work it discards (discardInstWork), and the report stands through a variable's deferred check
+(DeclBatch.NestCuts) -- both from the review.  The bound on results resolved alone is reached on main by a chain of
+129 generics read before their declarations (user: "Keep it, add a test"), and the chain counts through a variable,
+constant, type or function worked out in between (user: "Spec counts the links").  Tests: the TestGrowing* check
+tests and conformance spec/12-generics 244-247; the VM and arm32 unit lanes skip TestGrowing (12-22 s each under
+the VM).  Left: the stack each level takes (the entry "A 128-level chain of instantiations worked out one inside
+another can still overflow the stack").
+
 ### bnld: arm32 and aarch64 ELF segments are aligned to 4 KiB; lld and GNU ld align them to 64 KiB — DONE (binate `422be9536`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (found 2026-12-09, work-2, validating the linux-arm32 target)
 
 Resolution: a link's own layout (Link, LinkDynElf) uses elfPageSize -- 64 KiB on AArch64 and arm32, 4 KiB elsewhere
