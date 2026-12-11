@@ -221,6 +221,11 @@ generic type's instance or a generic function's call -- the type arguments it pa
 length forms (genericLenParams, funcResultForms) -- in the generic's own scope (lookupGenericDeclScope,
 genericHomeOf), with a guard for generics whose lengths read each other.  Test: conformance
 spec/09-declarations-and-scope/256_err_len_head_forms_through_generic_len, expected to fail.
+The same gap gives a false cycle where a length takes a type parameter's layout through such a `len`: with `type
+GA[E any, F any] [sizeof(F)]E` and `type GY[T any, U any] [len(GA[U, T]{})]uint8`, `const K = 16 + len(GY[int16,
+[K]uint8]{})` is "constant definition cycle involving `K`" where K is 18 -- GY's length is not seen to take T's
+layout (lenTakesLayoutOf), so the head chain does not bind its type arguments and the instance is resolved in
+full; the fix looks through `len` in lenTakesLayoutOf as well (found 2026-12-11, temp-5, self-drive batch).
 
 ### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
 
@@ -3644,6 +3649,18 @@ is resolved in full, every type argument with it, and the by-name walk reads eve
 length that takes some type parameters' layouts, have the head need only those type arguments (resolve the chain
 with only those parameters bound, or the element left unresolved), and read ahead only those; test: the two programs
 above in check's tests (K = 20).
+
+### A `len` head's call of a generic function whose result's length takes one type parameter's layout needs its other type arguments: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, self-drive batch, probing the fix of the generic type's twin)
+
+`func GZ2[U any, T any]() [sizeof(T)]U` with `const K = 16 + len(GZ2[[K]int8, int32]())` is "constant definition
+cycle involving `K`"; spec decl.var.type-acyclic makes K 20, as with `type GA[E any, F any] [sizeof(F)]E` and
+`len(GA[[K]int8, int32]{})`, which the self-drive batch's fix of "A `len` head's instance of a generic type whose
+length takes one type parameter's layout" (not landed yet) makes 20.  The head chain resolves a generic function's
+instance in full when its result's length depends on a type parameter (instanceHeadChain, definedInstanceChain),
+every type argument with it.  Fix: as for a generic type's instance (lenChainInstance), resolve the type arguments
+the result's length forms first, bind them, and follow the result with the others standing for themselves; read
+ahead only those (instanceCallConstDeps, collectFormedArgReads).  Test: the program above in check's tests (K =
+20), in a `.bn` and in a `.bni`.
 
 ### In a generic body, a key mixing a mistake and a type-parameter-dependent operand reports by operand order: `sizeof(T) + u` two errors, `u + sizeof(T)` one — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; split from that entry, which binate `67cf3f66c` closed)
 
