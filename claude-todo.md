@@ -3333,6 +3333,32 @@ declared type.  The named-type constant cycle's `var v [A]int` order (`const A R
 `const M = len(v)`) goes the same way.  Fix: collect a constant's declared type on demand, along its chain of named
 underlying types, before the constant is checked; unit tests of each form.
 
+### Which member a const group's named-type cycle is reported at depends on declaration order — 🔴 OPEN (minor: the cycle is reported once, at one member or the other; found 2026-12-11, work-6, a review of self-drive batch 3's constant-type cycle change, which has not landed)
+
+With `type W[T any] int8`, `const ( E R = 1; A )` and `type R W[[A]int8]` (A repeats `R = 1`, so its type is
+R, whose definition reads A), the cycle is "constant definition cycle involving `E`" when the group or R is
+declared first: R's build reads A, whose resolution checks E first while R is being built
+(constTypeBeingBuilt reports it at the explicit member).  When something read during collection reads the
+group first -- `var x [E]int8`, `var x [A]int8` or `type X [E]int8` before the group, or the group, then `var
+x [E]int8`, then R -- it is "... involving `A`", and so it is at the prompt (the group, then R on a later
+line).  A is on the cycle; E is not (its value needs R, which does not read E).  Fix: name one member
+whatever the order -- A, the member R's definition reads, would need E's check, while R is being built, to
+wait for R rather than report.  Test: none yet; a unit test over the orders above, in
+check_const_type_built_test.bn, with the fix.
+
+### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
+
+With `type W[T any] int8`, `type H struct { arr [2]int }` and `func h(f *func() int) H { var x H; return x
+}`, `type R W[[len(h(func() int { const L R = 1; return 0 }).arr)]int8]` reports "constant definition cycle
+involving `L`" (before batch 3's constant-type change, other errors).  The length
+is h's result's `.arr`, by its head alone (spec decl.var.type-acyclic): it needs nothing in the literal's
+body, and L is named nowhere, so L is on no cycle; `var l R` in its place compiles and runs.  Suspected
+cause: the literal's body, part of a `len` operand checked in full later (lenChecksQueue), is checked while
+R is still being built, and a constant of type R needs R's underlying type -- constTypeBeingBuilt takes
+that for the cycle of a constant R's definition reads.  Fix: check such an operand once the type it is
+written in is built, or let a constant no definition reads wait for its type.  Test: none yet; a unit test
+with the program above, expecting no error, with the fix.
+
 ### `len` of an operand that is no array nor slice, in an array length, is "array length must be a constant integer", not "len argument must be slice or array": `var v int8`, `type T [len(v)]uint8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; found 2026-12-11 by work-6 while fixing the named-type constant cycle) (minor: a wrong diagnostic for an invalid program; pre-existing)
 
 With `var v int8`, `type T [len(v)]uint8` and `var a [len(v)]int` report only "array length must be a constant
