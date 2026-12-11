@@ -1,3 +1,72 @@
+### bnld: arm32 and aarch64 ELF segments are aligned to 4 KiB; lld and GNU ld align them to 64 KiB — DONE (binate `422be9536`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (found 2026-12-09, work-2, validating the linux-arm32 target)
+
+Resolution: a link's own layout (Link, LinkDynElf) uses elfPageSize -- 64 KiB on AArch64 and arm32, 4 KiB elsewhere
+-- for its writable group and each PT_LOAD's p_align and offset congruence; a driver's (a linker script's) keeps 4
+KiB and Mach-O its 16 KiB.  Laid out as lld and GNU ld lay it out, with no fill: the writable group starts a page
+past the read-only group's end at the same offset in its page (layoutElf), the dynamic writer's writable group
+follows the read-only bytes in the file (dynElfFileOff), the headers go at the first offset congruent to the first
+section's address (elfDataStart, dynElfPrefix: on 64 KiB the old rule mapped arm32's 0x11000 headers at address 0),
+and the aarch64 base is 0x401000 in bnld and bnc's `--linker bnld` (a plain 64 KiB layout made a tiny aarch64
+program 131,080 bytes; it is 5,320, lld's 2,360).  A review found PT_TLS of an all-`.tbss` template past the file's
+end, the template now below the writable segment; it is placed just before that segment's bytes, as lld does
+(segFileOffset).  Tests: elf_page_test.bn, TestPlanSegments, TestSegFileOffset, cmd/bnld's and cmd/bnc's bases.
+
+### An instance first built while a generic function's signature is derived judges what its array lengths' literals form as derived: a too-large interface instance is accepted — DONE (binate `ae26dee23`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: ill-typed code that is never compiled accepted; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 1's stage (b); reproduced on binate main `cc76b7a07`; pre-existing)
+
+Resolution: newLenCheck records an operand of an instance's structure (lenRootBuild) outside any derivation (the
+build state's DerivingInstanceSig cleared), so what it forms is judged as a use, an interface instance's methods
+sized, wherever the instance is first built.  Test: spec test
+12-generics/232_err_derived_build_literal_iface_too_large, its expected-fail marker dropped.
+
+### `len` of a variable whose type is an alias of an array, its element reading the constant, is a false cycle: `type A = [3][K]int`, `var V A`, `const K = len(V)` — DONE (binate `c9c8b53e3`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
+
+Resolution: the `len` variable chain's gate no longer counts an alias's own resolution in full as blocking a read
+along its chain (readHeadAlias), which goes on through the alias's declaration (chainReadResolving, and
+bniDeclReadResolving in a `.bni`): K is 3 in each declaration order, through an alias of an alias, in a `.bn`, a
+`.bni` an importer reads and a `.bni`-only package.  A false cycle TestDeepLenVarGateBlockedChain pinned
+(`type J = [3]E`, E's length the first variable's) is gone (TestDeepLenVarGateAliasChainClear).  Tests:
+TestLenOfVarReadsAliasOuterArrayOnly, TestDeepLenVarGateAliasChainClear, TestLenVarChainAliasResolvedFirst, spec
+test 09-declarations-and-scope/262_len_var_chain_alias_resolved_first.  A composite literal of the alias at the
+initializer's head (`var V = A{}`) is still a false cycle: its own entry.
+
+### In a generic body an array length adding a variable to a size of a type parameter is reported by operand order: `[cast(int, sizeof(T)) + v]int` only in its instances, `[v + cast(int, sizeof(T))]int` at the generic — DONE (binate `6c4155a19`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: where an error is reported, and none for a generic never instantiated; found 2026-12-11, work-1, a review of the self-drive batch's constval.Step change)
+
+Resolution: constval.Eval lets a DEPENDENT operand give way to a later one no instantiation makes a constant, as
+Step does, so both orders are reported at the generic, once (an unbound name among the later operands is reported by
+their evaluation, the result POISONED, so checkDimLenOperands does not report it again).  Tests: constval's
+TestStatuses, check's TestDependentBesideVariableDimAtGeneric.
+
+### bnas: `.arch aarch64 %% nop` before the architecture is known is one statement, where `.arch aarch64; nop` is two — DONE (binate `9d5b9311a`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") 🟢 LOW (found 2026-12-11, work-1, a review of the self-drive batch's `%%` separator)
+
+Resolution: statementEnd splits at a `%%` after an `.arch` naming AArch64 (aarch64, arm64; labels before it
+included) where AArch64's objects would not be ELF (percentAfterArch); with the format not known the statement after
+it is the format error, its message now naming a `%%` before the statement too.  Test:
+TestPercentAfterArchBeforeArchitecture.
+
+### bnas AArch64 / arm32: `lbl: /*` on one line and `*/ # c` on the next is a label and a comment to clang, and bnas rejects the `#` — DONE (binate `dfe9d49ec`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") 🟢 LOW (found 2026-12-10, work-1, the self-drive batch's leading-`#` change)
+
+Resolution: parseLine records that only labels came before a comment left open (Parser.LabelsBeforeComment),
+prepareLine carries it over a line the comment fills or closes and opens again, and on the line that closes it a `#`
+starting what is left of the statement discards it (hashStatementComment).  With no label before the comment the `#`
+is still an immediate's prefix, as clang has it.  Checked against clang 21.  Test:
+TestHashAfterLabelsAcrossCommentLines (parse_hash_comment_test.bn, where the `#` tests moved).
+
+### A method `len` head on a variable whose declared type is a generic alias's instance, or a generic interface's whose method it declares, took the call's arguments as dependencies — DONE (binate `88c9fe37c`, 2026-12-11, work-1, landed on "yes, go ahead"); split from the entry on such a head (found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike)
+
+Resolution: resolvingVarMethod finds the generic through varTypeGenericDecl, which follows a generic alias of the
+package to the generic its target is an instance of, through further aliases, the target named in the alias's file,
+and gives a generic interface's declaration, whose own declared method is looked for with a head a call through a
+value has (declHeadShaped): `var bw A[X]` with `type A[T any] = Box[T]`, and `var bw *Ifc[X]` with H declared by
+Ifc, give K = 19.  Tests: TestResolvingVarMethodHeadAliasAndIface, TestResolvingVarMethodHeadAliasAndIfaceCycle,
+TestResolvingVarMethodHeadAliasTargetInItsFile.
+
+### False cycles the `len` variable chain leaves: an alias on the chain that another length resolves in full first — DONE (binate `c9c8b53e3`, 2026-12-11, work-1, landed on "yes, go ahead"); split from the entry on the false cycles the `len` variable chain still leaves
+
+`type J = [3]E; type E = [len(V1)]int8; type K2 = J; var V1 K2; var V0 [cast(int, sizeof(J)) + len(V1)]int8`
+compiles (V0's length 12): the chain's read of J, being resolved in full for its size, goes on through J's
+declaration (the batch's alias chain change).  Tests: TestLenVarChainAliasResolvedFirst, spec test
+09-declarations-and-scope/262_len_var_chain_alias_resolved_first.
+
 ### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — DONE (binate `712f18277`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
 
 Resolution: lenOnwardBeingBuilt gives a `len` operand that is a variable's name, its type a named type still being

@@ -401,9 +401,6 @@ declaration being resolved; otherwise V's read is the ordinary one, V typed in f
   [len(V)]int8` (and with `const K = len(V)` first, `type J = [K]int8`) compiles in a `.bn`; in a `.bni` stepBniVar
   defines every variable a variable's length names in full (`byNameBniVar`), not along its chain.  Declaring J
   first compiles.
-- An alias on the chain that another length resolves in full first: `type J = [3]E; type E = [len(V1)]int8; type
-  K2 = J; var V1 K2; var V0 [len(V1) + cast(int, sizeof(J))]int8` -- with V0 declared first and its `len` read
-  before its `sizeof` it compiles; `[cast(int, sizeof(J)) + len(V1)]int8` does not.
 Each needs the chain read where the gate now gives up -- an alias instance's arguments along their chains, a
 `.bni` variable's length along its chain, a declaration started in full by another read -- or the declarations
 resolved on demand (see "Resolve every package-level declaration on demand").  Tests to add with a fix: each
@@ -417,14 +414,6 @@ A `.bni` holding `var W [len(V0)]int8`, `const K = len(W)` and `var V<i> [len(V<
 whole chain of variable calls above it on the walk's stack for its own name, so a chain of n calls costs n squared.
 Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
 it returns), and ask that, with a deep unit test timed at a size where the scan shows.
-
-### `len` of a variable whose type is an alias of an array, its element reading the constant, is a false cycle: `type A = [3][K]int`, `var V A`, `const K = len(V)` — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
-
-Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds,
-so K is 3, and bnc reports "invalid recursive type alias A".  A named type being collected has that path
-(lenOnwardBeingBuilt), and a variable's own declared array and a generic's instance compile; an alias does not.
-Fix: to work out -- read the alias's declaration along the `len` head chain when `len` of a variable's name is what
-is needed; a unit test in a `.bn` and a `.bni`.
 
 ### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
 
@@ -777,22 +766,6 @@ binate main `b95356b0c`, where such a call has a head (binate `b05fbd053`): in a
 crash, as before it.  The by-name walk should read the head ahead, as it reads a declared method's (methodHeadMaybe,
 pushMethodHeadFrom, pushBniMethodHeadFrom); a deep unit test of both.
 
-### An instance first built while a generic function's signature is derived judges what its array lengths' literals form as derived: a too-large interface instance is accepted — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: ill-typed code that is never compiled accepted; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 1's stage (b); reproduced on binate main `cc76b7a07`; pre-existing)
-
-With `interface I[T any] { m() (T, T) }`, `type G[T any] struct { a [len(pick(func() int { var i @I[[1 << 62]T];
-_ = i; return 0 }))]int; t T }`, `func mk[T any]() G[T] { var g G[T]; return g }` and `var V = mk[uint8]()`, the
-program compiles.  With `var V G[uint8]` (G[uint8] built directly), or G[uint8] built in a function body, it is
-"the results are too large together" for I[[1 << 62]uint8]'s m, as it should be.  Here G[uint8] is first built
-while mk[uint8]'s signature is derived for V's head (Generics.DerivingInstanceSig), so the instantiations the
-literal forms are not user-facing (instantiateGenericDeclWithArgs): resolveIfaceInstanceMethods and
-requireInstantiatedIfaceMethodsSized never size I[[1 << 62]uint8]'s methods, and no later check of the instance
-does.  The literal is code the program writes: what it forms is a use wherever the instance holding it was first
-built.  Constraint misses in it are reported, and so are the instance's own errors; only the sizing is lost.  Fix:
-judge what such a literal forms as a use -- e.g. the check of a `len` operand of a build made in a derivation runs
-with DerivingInstanceSig cleared (check_len_head_build.bn sets it again for that check), or the interface
-instances it names are sized when that check is made -- with conformance tests of the program above and of the
-direct build.
-
 ### Does populateInstantiatedInterface's speculative (`userFacing` false) path still have a valid-program case? — 🔴 OPEN (cleanup question; found 2026-10-16, work-5, review of the generic-type method-signature sizing)
 
 The split exists so an impl-match probe that instantiates an interface (`Consumer[Wrap[Op]]` probing `Wrap[Op]`'s
@@ -845,19 +818,16 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A method `len` head on a variable whose declared type is a generic alias's or a generic interface's instance still takes the call's arguments as dependencies — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike)
+### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
-With that fix's Box (`type Box[U any] struct { a [sizeof(U)]uint8 }`, `func (b Box[U]) H(x int) [3]int`), `type A[T
-any] = Box[T]`, `var bw A[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))` is still "constant
-definition cycle involving `K`", while `len(bw.H(0))` gives 19; A[X] is Box[X] (type.alias.transparency), so K is
-19.  The same with a generic interface: `interface Ifc[U any] { H(x int) [3]int; G(u [sizeof(U)]uint8) int }` and
-`var bw *Ifc[X]`.  The fix's resolvingVarMethod (check/check_var_resolving_head.bn) finds the generic through
-headGenericTypeDecl, which gives nil for an alias and for an interface, so these forms keep the old path.  Fix:
-follow a generic alias's target to the instance it names (through further aliases), and for a generic interface
-find the method among its declared members and its parents' (as ifaceHeadSource does for a defined variable); unit
-tests of both forms.  (A non-generic alias, `type BA = Box[X]` with `var bw BA`, also reports "invalid recursive
-type alias BA" beside the cycle, likewise pre-existing.)  Probes (session scratch, not durable): m32/review9, q2l
-the interface form.
+With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
+`var bw *Ifc[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))` is "constant definition cycle
+involving `K`" (also with `: PG[int]`, and with a non-generic parent the batch declares); K is 19.  Without G it
+compiles, on main before the batch too; with H declared by Ifc itself it compiles since that commit.  Looking for
+the method among the parents' declarations in resolvingVarMethod (tried in the batch) changed nothing: the cycle
+closes elsewhere, not traced -- likely where Ifc[X]'s instance takes its parents' methods while X is laid out.  (A
+non-generic alias, `type BA = Box[X]` with `var bw BA`, reported "invalid recursive type alias BA" beside the cycle;
+not rechecked.)  Fix: to trace; a unit test of the form beside TestResolvingVarMethodHeadAliasAndIface.
 
 ### A generic interface's instance whose argument's size reads a constant lacks a parent's method declared after that constant — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-6, a revert check of batch 2's parent-method change; pre-existing, the same on main at 50e43076d)
 
@@ -1045,18 +1015,6 @@ one) as an operand before a later operand that contains a call (any call can rea
 - Every instance error is reported as a user error (no ICE classification of a divergence between the
   abstract check and an instance's).
 Plan (done): `done/plan-generic-instance-check.md`.
-
-### In a generic body an array length adding a variable to a size of a type parameter is reported by operand order: `[cast(int, sizeof(T)) + v]int` only in its instances, `[v + cast(int, sizeof(T))]int` at the generic — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: where an error is reported, and none for a generic never instantiated; found 2026-12-11, work-1, a review of the self-drive batch's constval.Step change)
-
-constval.Eval stops at the first failing operand, so with `sizeof(T)` first the length is DEPENDENT and is
-evaluated in each instance, where the variable is reported ("... (in g[int], instantiated at ...)"), and a generic
-never instantiated reports nothing; with the variable first it is no constant, reported at the generic.  The
-checker's bottom-up Step lets a DEPENDENT operand give way to a later one no instantiation makes a constant (the
-batch's constval change); Eval, which array lengths use (evalDimConst), does not.  Fix: let Eval go on past a
-DEPENDENT operand to such a later one, as Step does -- minding evalDimConst's reportUnbound, which reports an unbound
-name as it evaluates it, while checkDimLenOperands reports those after a DEPENDENT stop itself, so that none is
-reported twice.  Probe: `func g[T any](v int) int { var a [cast(int, sizeof(T)) + v]int; return len(a) }` is
-accepted, `[v + cast(int, sizeof(T))]int` rejected.
 
 ### Language feature: array-literal keys that depend on a type parameter — 🔴 OPEN (raised 2026-09-28, work-4)
 `[sizeof(T)]uint8{sizeof(T) - 1: 7}` (a key whose value depends on a type parameter) is rejected today
@@ -1364,25 +1322,6 @@ on arm32 and x86-64 both, changing the x86-64 record and its test.
   mapping as a superset.
 - clang takes `bl foo@GOT` (ELF and Mach-O) as a plain call to foo, dropping the specifier; bnas rejects it
   ("unsupported symbol specifier").  Recommended: keep rejecting.
-
-### bnas: `.arch aarch64 %% nop` before the architecture is known is one statement, where `.arch aarch64; nop` is two — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") 🟢 LOW (found 2026-12-11, work-1, a review of the self-drive batch's `%%` separator)
-
-A `;` after an `.arch` that is the line's first statement is read by the architecture it names (archStatement,
-semicolonNeedsArch).  A `%%` separates statements only on AArch64 in a Mach-O object (percentMaySeparate), so before
-the architecture is known `.arch aarch64 %% nop` (bnas with no -arch, the format Mach-O) is one statement: "unexpected
-token after the directive's operands".  clang, whose target always has an architecture, takes two.  Fix: split at a
-`%%` after an `.arch` statement naming AArch64 where the format is or would be Mach-O, as the `;` handling decides.
-
-### bnas AArch64 / arm32: `lbl: /*` on one line and `*/ # c` on the next is a label and a comment to clang, and bnas rejects the `#` — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") 🟢 LOW (found 2026-12-10, work-1, the self-drive batch's leading-`#` change)
-
-clang's parser discards a statement from a `#` that follows only its labels, and a `/* */` comment spanning lines
-between them does not end the statement, so `lbl: /*` / `*/ # c` is the label lbl and a comment (aarch64-linux-gnu,
-arm64-apple-darwin, armv7a-linux-gnueabihf).  bnas reads a leading `#` per statement (hashStatementComment, carrying
-a discard across lines in Parser.HashDiscard), and the line that closes the comment does not know that the text
-before the comment was only a label, so it reads the `#` as an immediate's prefix and rejects the line.  (`nop /*` /
-`*/ # c` and `/* x */ # c` are rejected by clang too, and by bnas.)  Fix: carry across a comment spanning lines
-whether its statement so far holds only labels, as HashDiscard carries the discard, with a case in
-TestHashStartsStatementCommentAarch64Arm32.
 
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
@@ -3191,18 +3130,6 @@ images at 0x200000, sections from 0x201000; (b) GNU ld's: images at 0x400000, se
 0x401000; (c) keep 0x3FF000.  (a) and (b) move every hosted ELF link's addresses
 (e2e/bnld-staticelf.sh's entry check pins 0x400000).  Recommendation: (a) -- bnld follows lld where
 lld has the form.
-
-### bnld: arm32 and aarch64 ELF segments are aligned to 4 KiB; lld and GNU ld align them to 64 KiB — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (found 2026-12-09, work-2, validating the linux-arm32 target)
-
-bnld lays out and maps every ELF target's segments by linkPageSize (link's layout.bn, 0x1000): the
-writable group starts on a 4 KiB boundary, and each PT_LOAD's p_offset is congruent to its p_vaddr
-modulo 4 KiB only.  Probed 2026-12-09: lld 21 and GNU ld 2.46 align arm32's and aarch64's segments to
-0x10000 (p_align 0x10000, each segment's p_offset congruent to its p_vaddr modulo 64 KiB; lld's x86-64
-ones to 0x1000), so their images map under a kernel with 16 KiB or 64 KiB pages, which aarch64 Linux
-may run with; a kernel maps a segment only when its p_offset and p_vaddr agree modulo its page size,
-so bnld's arm32 and aarch64 images may not.  Fix: lay out and write arm32's and aarch64's segments on
-64 KiB, the two linkers' maximum page size there, as LayoutPaged already takes 16 KiB for the Mach-O
-target.
 
 ### bnld: a gap of 4 KiB between sections starts a new ELF segment; lld never splits there, GNU ld past 64 KiB — 🔴 NEEDS DECISION (found 2026-12-09, work-2, probing lld's R_ARM_SBREL32 static bases)
 
