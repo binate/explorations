@@ -3616,6 +3616,29 @@ involving `M`" (`A`), as a call through a value is with the value-receiver chang
 method expression's call whose method's signature is being defined by that method's result alone, as a call through
 a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
 
+### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
+
+With `type Box[X any] struct { a [2]X }`, `var B Box[int]`, `func (b Box[X]) A() [len(B.C())]X { ... }`
+and `func (b Box[X]) C() [len(B.A())]X { ... }`, a `.bn` names the cycle where two plain functions' is (with
+batch 3): `C` when a constant reads `B.A()` or nothing reads them, `A` when a variable's length reads it.  A
+`.bni` (an importer loading it) names `A` in all three; a `.bni`'s plain and generic functions name `C`, `A`,
+`C`.  Its methods go through the `.bni`'s method entries (instanceEntryResult, entryReentered in
+check_instance_method_head.bn), which report the member read again.  Fix: report the member functions' cycles
+name, as the `.bn` path does.  Test: TestMethodCopyDemandDuringCopy's `back, .bni` case pins `A` at line 5; it
+would move to `C` at line 6.
+
+### Two functions whose result types read each other's calls are reported at both when first read in a generic type's field length — 🔴 OPEN (minor: one cycle reported twice; found 2026-12-11, work-6, validating self-drive batch 3; pre-existing: main at fc34c015b does the same)
+
+`type Bx[T any] struct { a [len(F())]T }`, `var p Bx[int]`, `var q Bx[int16]`, `var r [len(H())]int`, `func
+F() [len(H())]int { ... }` and `func H() [len(F())]int { ... }` report "result type cycle involving `F`" and
+"... `H`".  Read while an instance is built, a function's result resolved alone is not kept (resultKeepable),
+so it is resolved again from the other member and the cycle found again.  Batch 3 gives generic functions and
+methods the check that stops this (resultCycled, check_result_cycle.bn: a reported cycle's member resolves to
+the error type); plain functions do not have it.  Fix: ask resultCycled for a plain function too
+(definingFuncResult, check_var_head.bn), recording plain functions' reported cycles in Batch.ResultsCycled as
+generics' are.  Test: the program above in TestGenericResultCycleReportedOnce (or a plain-function twin),
+expecting one error.
+
 ### A bare const member whose initializer fails only at its own iota is untyped int: each use of it reports a second error — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a spurious error after a real one; found 2026-12-11, work-6, a review of the dependent bare member fix; pre-existing, the same with bnc-0.0.17)
 
 `const ( E0 = cast(int32, 4) * cast(int32, 10 / (1 - iota)); E1 )` reports "division by zero in constant expression"
