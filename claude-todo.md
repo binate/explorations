@@ -114,8 +114,10 @@ true (`==` reconciles both operands' widths; a switch narrows only its case).  `
 store narrows it).  Fix: give an expression constant's read its declared type (a conversion to the constant's Typ
 where emitModuleConstAt, gen_expr.bn, and the package-qualified read in gen_selector.bn lower a CONST_EXPR), or
 fold it: work-6's in-progress decision (b) on "A float constant past its type's largest finite value" folds float
-constant arithmetic in constval, which may settle this -- check with that work before starting.  Test: the three
-reads above (`==`, a conversion to float64, a switch tag) as a conformance test, on every mode.
+constant arithmetic in constval, which may settle this -- check with that work before starting.  Test:
+conformance regressions/const-expr/float32-typed (binate `f775d7d3a`): those three reads, and the same constant
+declared in an imported package's `.bni`.  It is expected to fail in every mode (`.xfail.all`), which normal
+runs skip, so the fix must drop the marker.
 
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
