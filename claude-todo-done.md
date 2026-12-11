@@ -1,3 +1,94 @@
+### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — DONE (binate `712f18277`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
+
+Resolution: lenOnwardBeingBuilt gives a `len` operand that is a variable's name, its type a named type still being
+collected, the chain along the type's declaration (lenChainOnward) when that reaches an array -- in the constant
+evaluation of a `len` (check_constval_len.bn) and, for a `len` that is a constant's value, in the checked `len`
+(check_builtin.bn).  An operand naming a variable within it (`len(P[1])`, `len(S.a)`, `len(*V)`) needs the
+variable's whole type and is still a cycle, as is a chain that reads the operand again (`var V S`,
+`type S [len(V)]int`).  binate `add32e6d9`, which landed while the batch waited, reads a `len` operand naming a
+variable along its chain but stops at one whose named type is being built -- this case -- so the two work together:
+on its base each of the two sites, taken out, fails TestLenOfVarTypedBeforeItsTypeCollected (five declaration
+orders, K = 19 in each).  Tests: that test, TestLenOfVarReadsOuterArrayOnly, TestLenOfVarPartIsItsTypesCycle (the
+element, field and dereference forms, in a `.bn` and a `.bni`; it fails with the constant evaluation's variable-name
+condition taken out), and spec test 09-declarations-and-scope/257_len_var_typed_before_its_type_collected, its
+expected-fail marker dropped.  The checked `len`'s variable-name condition matches the constant evaluation's, and no
+test tells it apart.  binate `fc34c015b`, landed with it, moved the unsafe builtins' checks out of check_builtin.bn
+(493 of its 500 lines) into check_builtin_unsafe.bn.
+
+### bnas: a `#` that starts a statement is a line comment to clang on AArch64 and arm32, and bnas rejects it — DONE (binate `9cbfdedec`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-08, work-7, the review of the AArch64 `;` change)
+
+Resolution: on AArch64 (ELF and Mach-O) and arm32, a `#` with only blanks before it in its statement (`# c`,
+`nop; # c`) is a line comment (hashLineComment).  After the statement's labels (`lbl: # c`, `1: # c`, a `/* */`
+comment among the blanks) it discards the rest of the statement, as clang's parser does (hashStatementComment): the
+text is still scanned, so a string or a character literal in it holds a separator, a `/*` opens a comment that may
+span lines and carries the discard on (Parser.HashDiscard), and a statement separator ends the discard
+(`lbl: # c; nop` is a nop).  A `#` later in a statement is still an immediate's prefix, as in clang.  Checked
+against clang 21 (aarch64-linux-gnu, arm64-apple-darwin, armv7a-linux-gnueabihf).  Test:
+TestHashStartsStatementCommentAarch64Arm32.  One form clang takes and bnas rejects, `lbl: /*` / `*/ # c`, is its own
+entry.
+
+### bnas AArch64 Mach-O: no statement separator, where clang's is `%%` — DONE (binate `9cbfdedec`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-08, work-7, the review of the AArch64 `;` change)
+
+Resolution: in an AArch64 Mach-O object statementEnd splits at a `%%` outside strings, character literals and
+comments (percentMaySeparate), ParseLine steps over its two characters (separatorLen), and prepareLine starts a new
+statement after it.  With the object format not known yet a `%%` is an error, with a message of its own, before
+anything of its line is assembled, as a `;` is; in ELF it is no separator, as in clang.  Test:
+TestAarch64PercentSeparatorByObjectFormat.  `.arch aarch64 %% nop` before the architecture is known is its own
+entry.
+
+### Spec: `pkg.package-accessor`'s implementation note and §20 `pkg0.reflect.vm-gap` say the VM cannot reach a user package's `__Package()`, and §20's `reflect.Package` lists 3 of its 6 fields — DONE (docs `e6658c4`, binate `f9461cc91`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: stale spec text; found 2026-12-10, work-1, the review of the `pkg.expose.dep` amendment)
+
+Resolution: spec §20.3 now gives `Package`'s six tables, with VtableInfo, SatEntryInfo and IfaceIdInfo, and which
+functions `Functions` lists; the `TypeOf` and `DataOf` intrinsics and the TypeInfo / FieldInfo views and KIND
+constants; what is introspectable (`pkg0.reflect.scope`); and the VM's descriptor (`pkg0.reflect.vm-gap`): a
+bytecode accessor, laid out as the compiled modes', in memory the VM owns, its vtable rows without addresses and its
+satisfaction and interface-identity tables empty.  §16's `pkg.package-accessor` note and §21's list of interpreter
+gaps no longer say the VM cannot reach the accessor.  binate's spec tests 020 and 022 have their comments corrected
+to match.
+
+### A cycle only a bare const member's repeated declared type has is reported at the explicit member: `const ( A W[[B]int8] = 1; B )` names `A` — DONE (binate `61c44e71b`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a diagnostic at the wrong place; found 2026-12-08, work-7, probing for the decl.const.acyclic wording; split 2026-12-09 from the entry on a bare member's iota-only type errors, which binate `52421a67a` fixed)
+
+Cause: the by-name walk resolves a bare member's explicit member first, so B's walk read A again while A was being
+resolved, and the cycle closed there.  Resolution: cycleReportName names the bare member atop the resolution stack
+when the constant read again is the member it repeats -- in a declaration batch (startConstByName) and in a `.bni`'s
+build (startBniConst) -- and only that member is marked on the cycle and resolved, so a cycle running through the
+explicit member, closed later, is reported too.  binate `0357f7b5b`, which landed while the batch waited, moved
+startConstByName into check_by_name_const.bn; the change went there unaltered.  Tests:
+TestBareMemberRepeatedTypeCycleAtMember (both orders, one error at the bare member),
+TestBniBareMemberRepeatedTypeCycleAtMember and TestBareMemberCycleLeavesExplicitMembersCycle.
+
+### At the prompt a bare const member's repeat reports "the initializer of constant `Q` is not a constant expression", where a batch reports nothing — DONE (binate `d055d4804`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: extra diagnostics for an invalid program; found 2026-12-09, work-1, testing the self-drive batch's prompt claim; pre-existing)
+
+Resolution: defineCheckedConst skips the initializer's constant check for a repeat being checked, at its first check
+and when it parked and a retry checks it again.  One whose explicit member failed, and did not resolve in that pass,
+fails with it (repeatOfFailed) -- else it would resolve and be loaded with a value that is no constant -- and the
+check is left to the explicit member only while that member is parked to make it (repeatsParkedMember): a repeat
+whose explicit member is gone (resolved, or dropped by a redefinition at the prompt) is checked as a declaration of
+its own.  Test: TestBareMemberRepeatNotConstantAtPrompt.
+
+### At the prompt, a parked bare const member checked again by the retry sweep reports its iota-only errors at the explicit member's text — DONE (binate `d055d4804`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a diagnostic at the wrong place; found 2026-12-09, work-1, a review of the self-drive batch's prompt claim; by reading, not run)
+
+Resolution: a parked repeat keeps the initializer it repeats (PendingDecl.Repeats), and a retry that checks it alone
+claims its errors as its first check does (claimRetriedRepeat), dropping those its explicit member, failed and not
+resolved in that pass, reports too.  In a group of several -- a cycle -- no claim is made: a claim goes by position,
+and a repeat's copies keep the explicit member's positions.  Test: TestBareMemberIotaErrorsAtMemberOnRetry (C's
+negative length at C, C not resolved, B resolved).
+
+### In a generic body, a key mixing a mistake and a type-parameter-dependent operand reports by operand order: `sizeof(T) + u` two errors, `u + sizeof(T)` one — DONE (binate `5ebde8907`, 2026-12-11, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; split from that entry, which binate `67cf3f66c` closed)
+
+Resolution: in constval.Step a DEPENDENT operand gives way to a later one whose status no instantiation changes --
+no constant, poisoned, or an error -- so the result does not depend on the operands' order; a POISONED one beside a
+NOT_CONST one still gives NOT_CONST.  Eval, by which an array length is evaluated, is unchanged; its order
+dependence is its own entry.  Tests: constval's TestStep and check's TestDependentBesidePoisonedKeyOneError (both
+orders, one error each).
+
+### `len` of a variable whose type is an array written in place or a generic's instance, its element reading the constant, is a false cycle — DONE (both forms compile, checked 2026-12-11, work-1; most likely binate `add32e6d9`, not bisected); was 🔴 OPEN (minor: valid programs rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
+
+`var V [3][K]int`, `const K = len(V)` and `type G[E any] [3]E`, `var V G[[K]int]`, `const K = len(V)` print K = 3
+with a bnc built from the self-drive batch on binate main `add32e6d9` (a `len` operand naming a variable reads the
+chain its length is read through), which landed after the bnc the entry was filed with.  The alias form,
+`type A = [3][K]int`, is still "invalid recursive type alias A" and stays open.
+
 ### `unsafe_index` rejects a read-only array or slice that `c[i]` takes; the spec names only a named-distinct collection as not peeled — DONE (binate `39b2be519`, 2026-12-11, work-6, landed on "wait 7 minutes, then go ahead and land"); DECIDED 2026-12-10 (user: "For 8: (a).": accept a read-only-wrapped collection, its element read-only as `c[i]`'s is, and say so in §15.6); was 🔴 NEEDS DECISION (found 2026-12-08, work-6, review of batch 2's over-a-mistake index change; pre-existing)
 
 Resolution: checkUncheckedIndex peels `readonly` wrappers as well as an alias (never a named-distinct type): a

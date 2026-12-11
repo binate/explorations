@@ -398,31 +398,13 @@ whole chain of variable calls above it on the walk's stack for its own name, so 
 Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
 it returns), and ask that, with a deep unit test timed at a size where the scan shows.
 
-### `len` of a variable whose type is an array written in place, an alias of one or a generic's instance, its element reading the constant, is a false cycle — 🔴 OPEN (minor: valid programs rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
+### `len` of a variable whose type is an alias of an array, its element reading the constant, is a false cycle: `type A = [3][K]int`, `var V A`, `const K = len(V)` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's len change)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds,
-so K is 3 in each of these, and each is rejected (a bnc built from the batch that makes `var V A`, `type A
-[3][K]int`, `const K = len(V)` compile, by reading A's declaration along the `len` head chain):
-- `var V [3][K]int`, `const K = len(V)`: "variable type cycle involving `V`";
-- `type A = [3][K]int`, `var V A`, `const K = len(V)`: "invalid recursive type alias A";
-- `type G[E any] [3]E`, `var V G[[K]int]`, `const K = len(V)`: "variable type cycle involving `V`".
-A named type being collected has that path (lenOnwardBeingBuilt); a variable's own declared array, an alias and a
-generic's instance do not.  Fix: to work out -- read a variable's declared type along its chain (lenChainType) when
-`len` of the variable's name is what is needed; a unit test of each form, in a `.bn` and a `.bni`.
-
-### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
-
-Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
-`var V A`, `type A [3]T2` and `type T2 = [K]uint8` is "cyclic type definition involving `A`" when V is declared
-before A (K first or after V); K is 19.  Reproduced with binate main 463a14a3d plus the len head forms
-change, which does not touch this path; with T2, A, V, K in that order the len-variable chain attempts (not landed)
-make it compile.  V, with a declared type, is typed during collection before A is collected, so it is bound to A;
-A's collection then resolves T2, then K, and `len(V)` reads V's type A while A is being collected
-(valueTypeNotBuilt), not along A's chain.  Fix: `len` of a value whose type is a named type being collected reads
-the length along that type's chain (lenChainNamed) when it reaches an array, a cycle still reported where the chain
-reads the value itself (`var V S` with `type S [len(V)]int`: "cyclic type definition involving `S`",
-TestLenOfTypeBeingBuiltIsItsCycle).  Test: conformance
-spec/09-declarations-and-scope/257_len_var_typed_before_its_type_collected, expected to fail.
+so K is 3, and bnc reports "invalid recursive type alias A".  A named type being collected has that path
+(lenOnwardBeingBuilt), and a variable's own declared array and a generic's instance compile; an alias does not.
+Fix: to work out -- read the alias's declaration along the `len` head chain when `len` of a variable's name is what
+is needed; a unit test in a `.bn` and a `.bni`.
 
 ### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
 
@@ -1362,26 +1344,6 @@ on arm32 and x86-64 both, changing the x86-64 record and its test.
 - clang takes `bl foo@GOT` (ELF and Mach-O) as a plain call to foo, dropping the specifier; bnas rejects it
   ("unsupported symbol specifier").  Recommended: keep rejecting.
 
-### bnas: a `#` that starts a statement is a line comment to clang on AArch64 and arm32, and bnas rejects it — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-08, work-7, the review of the AArch64 `;` change)
-
-clang reads a `#` that starts a statement as a line comment on AArch64 (ELF and Mach-O) and on arm32: `# c`, `  # c`,
-`lbl: # c` and, in ELF, `nop; # c` all assemble (clang -x assembler; aarch64-linux-gnu, arm64-apple-darwin,
-armv7a-linux-gnueabihf).  bnas rejects each with "unexpected token".  (x86-64, where `#` is bnas's line comment,
-is not affected.)  A `#` later in a statement is no comment to clang, which reads it as an immediate's prefix:
-`nop # c` is "invalid operand for instruction" on AArch64 and "too many operands for instruction" on arm32.  Fix:
-where prepareLine decides the line-comment characters (`lineCommentChar`), read a `#` on AArch64 and arm32 as a line
-comment when only blanks, labels (`name:`, `N:`) or a statement separator precede it in its statement, with tests of
-each form beside TestCommentCloseThenLineComment.
-
-### bnas AArch64 Mach-O: no statement separator, where clang's is `%%` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-08, work-7, the review of the AArch64 `;` change)
-
-On AArch64 in a Mach-O object a `;` starts a comment, and clang separates statements with `%%`: `nop %% nop`
-assembles to two nops (arm64-apple-darwin, -x assembler), while in ELF clang rejects it ("unknown token in
-expression").  bnas rejects it in Mach-O ("expected an operand"), so a Mach-O AArch64 source cannot put two
-statements on one line.  Fix: in statementEnd, split at a `%%` outside strings, character literals and comments on
-AArch64 in Mach-O, failing loud with the format not yet known as a `;` does (semicolonNeedsFormat), with tests
-beside TestAarch64SemicolonByObjectFormat.
-
 ### bnas: `.arch aarch64 %% nop` before the architecture is known is one statement, where `.arch aarch64; nop` is two — 🔴 OPEN 🟢 LOW (found 2026-12-11, work-1, a review of the self-drive batch's `%%` separator)
 
 A `;` after an `.arch` that is the line's first statement is read by the architecture it names (archStatement,
@@ -1389,6 +1351,17 @@ semicolonNeedsArch).  A `%%` separates statements only on AArch64 in a Mach-O ob
 the architecture is known `.arch aarch64 %% nop` (bnas with no -arch, the format Mach-O) is one statement: "unexpected
 token after the directive's operands".  clang, whose target always has an architecture, takes two.  Fix: split at a
 `%%` after an `.arch` statement naming AArch64 where the format is or would be Mach-O, as the `;` handling decides.
+
+### bnas AArch64 / arm32: `lbl: /*` on one line and `*/ # c` on the next is a label and a comment to clang, and bnas rejects the `#` — 🔴 OPEN 🟢 LOW (found 2026-12-10, work-1, the self-drive batch's leading-`#` change)
+
+clang's parser discards a statement from a `#` that follows only its labels, and a `/* */` comment spanning lines
+between them does not end the statement, so `lbl: /*` / `*/ # c` is the label lbl and a comment (aarch64-linux-gnu,
+arm64-apple-darwin, armv7a-linux-gnueabihf).  bnas reads a leading `#` per statement (hashStatementComment, carrying
+a discard across lines in Parser.HashDiscard), and the line that closes the comment does not know that the text
+before the comment was only a label, so it reads the `#` as an immediate's prefix and rejects the line.  (`nop /*` /
+`*/ # c` and `/* x */ # c` are rejected by clang too, and by bnas.)  Fix: carry across a comment spanning lines
+whether its statement so far holds only labels, as HashDiscard carries the discard, with a case in
+TestHashStartsStatementCommentAarch64Arm32.
 
 ### asm text: string escapes and directive-name case differ from clang — 🔴 OPEN, unclaimed (found 2026-10-26, work-2, review of the `.ARM.attributes` change)
 
@@ -2738,18 +2711,6 @@ closed-source `{facade.bni, bundle.a}` whose internal packages the consumer neve
   `main.o` + the consumer's other objects + the library's object, leaving out the consumer's
   module for the package, works today (a shared var reads the library's value).
 
-### Spec: `pkg.package-accessor`'s implementation note and §20 `pkg0.reflect.vm-gap` say the VM cannot reach a user package's `__Package()`, and §20's `reflect.Package` lists 3 of its 6 fields — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: stale spec text; found 2026-12-10, work-1, the review of the `pkg.expose.dep` amendment)
-
-docs spec/16-packages-and-program-structure.md (the note under `pkg.package-accessor`) and
-spec/20-intrinsic-tier0-packages.md (`pkg0.reflect.vm-gap`) say a user or standard-library package's `__Package()`
-is unavailable under the bytecode VM -- only built-in packages, through hardcoded externs -- and that the tests
-pinning it are expected to fail on the VM modes.  The VM now builds a bytecode accessor and descriptor (binate
-pkg/binate/vm/lower_pkg_descriptor.bn), and spec test 16-packages/014_package_accessor has no expected-fail marker.
-§20 also gives `reflect.Package` as `struct { Name; Functions; Globals }`, where
-ifaces/core/pkg/builtins/reflect.bni's has Vtables, SatEntries and IfaceIds too.  Fix: rewrite both notes to what
-the VM does (first check what its descriptor fills against the compiled one's), and list and describe the six
-fields.
-
 ### Package descriptors — Phase C (richer metadata) + VM extern auto-enumeration remain
 
 The general per-package `reflect.Package` descriptor incl. the `Functions` table
@@ -3312,35 +3273,6 @@ ancestor's, generic parents included) and its result is resolved alone with the 
 written arguments -- with aliases of the instance and `.bni` variables to cover.  The code it changes
 (calleeResult, ifaceHeadSource) is where several sessions' `len` head work is in flight (3419, 3482, 3491).
 
-### A cycle only a bare const member's repeated declared type has is reported at the explicit member: `const ( A W[[B]int8] = 1; B )` names `A` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a diagnostic at the wrong place; found 2026-12-08, work-7, probing for the decl.const.acyclic wording; split 2026-12-09 from the entry on a bare member's iota-only type errors, which binate `52421a67a` fixed)
-
-With `type W[T any] int8`, in `const ( A W[[B]int8] = 1; B )` B repeats `W[[B]int8]`, so B's value depends on itself
-(a bare member's declared type is the one it repeats), and the checker reports "constant definition cycle involving
-`A`" at A, which only reads B; `const ( B W[[A]int8] = 1; A )` names B.  Two separate declarations (`const A
-W[[B]int8] = 1`, `const B W[[B]int8] = 1`) name B, at B.  Re-checked 2026-12-09: a bnc built from the self-drive batch
-and one built before it both report the cycle at A.  Cause not traced.  Fix: report the cycle at the bare member and
-name it, as the separate declarations do; an error test of both orders.
-
-### At the prompt a bare const member's repeat reports "the initializer of constant `Q` is not a constant expression", where a batch reports nothing — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: extra diagnostics for an invalid program; found 2026-12-09, work-1, testing the self-drive batch's prompt claim; pre-existing)
-
-With `func two() (int8, int8)` defined, `const ( P int8 = iota + two(); Q; R )` typed at the prompt reports, beside
-P's two errors, "the initializer of constant `Q` is not a constant expression" and the same for R; a batch reports P's
-two alone.  defineCheckedConst checks that the initializer is constant only when decl == d (a bare member's is its
-explicit member's, checked there), and the prompt checks a bare member through a synthesized repeat as a declaration
-of its own (checkGroupDeclTentative), so decl is the repeat.  Before the batch these errors were reported at P's text
-(the repeat's copy keeps its positions).  Fix: the prompt's repeat skips that check as a batch's bare member does --
-the AST has no mark for a repeat, so a record of the repeats checkGroupDeclTentative makes, kept while they are
-parked; a test at the prompt.
-
-### At the prompt, a parked bare const member checked again by the retry sweep reports its iota-only errors at the explicit member's text — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a diagnostic at the wrong place; found 2026-12-09, work-1, a review of the self-drive batch's prompt claim; by reading, not run)
-
-`const ( A W[[1 - iota]int8] = 1 + k; B; C )` typed before `const k = 0` parks on k.  When the retry sweep checks the
-group again (retryGroup -> checkDeclsTentative), C's negative length would be reported at A's type, as before the
-batch: its change claims such an error for the member on the first check only (claimRepeatErrors, called from
-checkGroupDeclTentative), and the parked repeat is checked again as a declaration of its own.  Fix: claim in
-retryGroup too, which needs the repeat recognized (see the entry on the prompt's "not a constant expression" for a
-repeat); a test at the prompt with a retry.
-
 ### A constant declared with a distinct named type whose declaration reads the constant gets "cannot assign" and "requires a scalar type", not a cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
 
 `type W[T any] int8`, `type R W[[A]int8]` and `const A R = 3` is "cannot assign untyped int to R" and "const `A`
@@ -3675,16 +3607,6 @@ every type argument with it.  Fix: as for a generic type's instance (lenChainIns
 the result's length forms first, bind them, and follow the result with the others standing for themselves; read
 ahead only those (instanceCallConstDeps, collectFormedArgReads).  Test: the program above in check's tests (K =
 20), in a `.bn` and in a `.bni`.
-
-### In a generic body, a key mixing a mistake and a type-parameter-dependent operand reports by operand order: `sizeof(T) + u` two errors, `u + sizeof(T)` one — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: an extra diagnostic for an invalid program; found 2026-12-09, work-1, a review of the self-drive batch's mistaken-key change; split from that entry, which binate `67cf3f66c` closed)
-
-In `func f[T any]() int { var x [3]int = [3]int{sizeof(T) + u: 5}; ... }`, u undefined, bnc reports "undefined: u" and
-then "array literal index must be a constant"; with `u + sizeof(T)` only the first (checked 2026-12-09 with a bnc
-built from the self-drive batch).  constval.Step returns the first operand status that is not OK, except that a
-POISONED one beside one that is no constant gives NOT_CONST; a DEPENDENT operand first wins over a POISONED one after
-it, and checkArrayLit reports a DEPENDENT key as no constant (see "Language feature: array-literal keys that depend on
-a type parameter").  Fix: in Step, a POISONED operand beside a DEPENDENT one gives POISONED in either order (the key
-has no value in any instance); a case of each order in TestStep and in check_cascade_test.bn.
 
 ### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
 
