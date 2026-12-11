@@ -1207,7 +1207,7 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
-### bnas arm32: a relocation operator on an assembler constant is rejected — 🔴 OPEN (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
+### bnas arm32: a relocation operator on an assembler constant is rejected — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
 
 `.global a` / `a = 0x1234` (or `.set a, 0x1234`) then `.uint32 a(SBREL)` fails in bnas with
 "unexpected token after the directive's operands": a constant's use is its value, so the operator
