@@ -1207,7 +1207,7 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
-### bnas arm32: a relocation operator on an assembler constant is rejected — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
+### bnas arm32: a relocation operator on an assembler constant is rejected — 🔴 NEEDS DECISION (2026-12-10, work-1: GNU as rejects it, see the last paragraph; claim released) (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
 
 `.global a` / `a = 0x1234` (or `.set a, 0x1234`) then `.uint32 a(SBREL)` fails in bnas with
 "unexpected token after the directive's operands": a constant's use is its value, so the operator
@@ -1219,6 +1219,23 @@ the constant's absolute symbol (`R_ARM_SBREL32 asym`, `R_ARM_TARGET1 asym`, `R_A
 (asm.Symbol.Abs) in a relocation, listing a local one; check the other arches' operators on a
 constant (x86-64 `@GOTPCREL`, AArch64 `:got:`) against clang the same way.  Until then bnld's tests
 of an SBREL32 to an absolute symbol build their object through the assembler API.
+
+Checked 2026-12-10 (work-1, self-drive batch), before any fix: GNU as 2.42 (binate-ci's
+arm-linux-gnueabihf-as) rejects every one of these ("junk at end of line"), as it rejects an
+absolute symbol before x86-64's `@GOTPCREL` -- which bnas keeps an error, "as GNU as rejects it"
+(the close of plan-asm-x64-isa.md's findings, 2026-12-07, claude-todo-done.md).  Against clang 21
+for the other arches: on x86-64, `k@GOTPCREL` (in data and `[rip + k@GOTPCREL]`), `k@GOT` and
+`call k@PLT` on a constant are relocations against its absolute symbol, ELF and Mach-O (Mach-O
+rejects `call k@PLT`, as for any symbol), and bnas rejects each; TestX64PltGotForms pins `x = 16`
+before `@PLT` / `@GOT` as an error.  On AArch64 clang relocates `adrp x0, :got:k` against
+`*ABS*+0x88` (no symbol), folds `:got_lo12:k` and `:lo12:k` into the instruction (`ldr x0, [x0,
+#0x88]`), and Mach-O rejects `k@GOTPAGE`; bnas rejects each, a recorded deliberate difference
+(plan-aa64-asm-symbols.md, TestConstDeliberateRejects).  Decision needed: (1) follow clang on
+arm32, as this entry's fix says -- drafted, not applied: parseTerminal reads a number constant's
+name followed by a data operator as the constant's absolute symbol, which listConstants lists --
+leaving x86-64 the GNU as way; (2) keep rejecting, as GNU as and x86-64 do, and move this to done
+(bnld's SBREL32 tests keep building their object through the assembler API); or (3) follow clang
+on arm32 and x86-64 both, changing the x86-64 record and its test.
 
 ### bnas takes some AArch64 forms clang rejects: ELF relocation operators and `@PLT` on Mach-O, and `bl foo@GOT` the other way — 🔴 NEEDS DECISION (found 2026-12-07, temp-4, a review of the memory-offset change; re-probed 2026-12-07, work-7, which found the label-difference parts decided; pre-existing)
 
