@@ -307,7 +307,8 @@ fixup kind for an operator is 400 + its relocation type.
 
 bnld writes only executables, so every general-dynamic, local-dynamic and TLSDESC sequence is rewritten:
 into local-exec for the program's own symbol, into initial-exec (the import's slot, stage 6b) for a shared
-library's.  Staged 7a x86-64, 7b AArch64, 7c arm32.
+library's.  Staged 7a x86-64 (7a1 general- and local-dynamic through __tls_get_addr, 7a2 TLSDESC), 7b
+AArch64, 7c arm32.
 
 - 7a, x86-64 -- lld and GNU ld write the same bytes (clang's -fpic output, -fno-plt, -mcmodel=large,
   -mtls-dialect=gnu2), except where noted:
@@ -317,11 +318,17 @@ library's.  Staged 7a x86-64, 7b AArch64, 7c arm32.
     (own) or `48 03 05` add rax, [rip + slot] (a library's).  GCC's large-model form (lea rdi without
     the 66; `48 b8` movabs rax, __tls_get_addr@PLTOFF; `48 01 d8` add rax, rbx; `ff d0` call rax, 22
     bytes) is GNU ld's: mov rax, fs:0; lea; `66 0f 1f 44 00 00` -- lld 21 writes `48 8b 04 25` (no fs)
-    and leaves stray bytes.
+    and leaves stray bytes.  For a library's x the same: GNU ld's mov rax, fs:0; add rax, [rip + slot];
+    nopw -- lld writes the same broken bytes and a TPOFF64 with a garbage addend (0x6400000000000000).
   - Local-dynamic: `48 8d 3d` lea rdi, [rip + x@tlsld] then `e8` call (12 bytes) or `ff 15` call [rip]
     (13): `66 66 66` (or four 66) `64 48 8b 04 25 00 00 00 00` mov rax, fs:0; and every DTPOFF32 /
     DTPOFF64 in an allocated section is the offset from the thread pointer (tpoff(x) + A) -- in a
-    register (`mov r14, x@dtpoff`, the large model) as in a displacement.
+    register (`mov r14, x@dtpoff`, the large model) as in a displacement -- and in a data word (`.quad
+    x@dtpoff` in .data), as lld writes it: GNU ld keeps the offset in the module there (it converts only
+    in code sections), which code adding it to the rewritten sequence's rax (the thread pointer) misreads.
+    The large-model local-dynamic form (lea rdi, x@tlsld; movabs rax, __tls_get_addr@PLTOFF; ...) is an
+    error: lld rejects it ("expected R_X86_64_PLT32 or R_X86_64_GOTPCRELX after R_X86_64_TLSLD"), GNU ld
+    2.46 fails an assertion (elf64-x86-64.c:5070).
   - The call's relocation is dropped, and __tls_get_addr needs no definition and is no import (both
     linkers: a static link with nothing defining it links).
   - TLSDESC: GOTPC32_TLSDESC on `lea r, [rip + x@tlsdesc]` (REX 48 / 4c, or REX2 d5 with
