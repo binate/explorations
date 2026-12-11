@@ -1,3 +1,120 @@
+### A `len` operand that is a variable whose type holds an alias reading the length was a false cycle — DONE (binate `0357f7b5b`, `add32e6d9`, 2026-12-10, temp-5)
+
+Resolution: `len(V)`, for a variable of the batch or of a `.bni` not bound yet, types V along the chain its length is
+read through, as a `len` head is (lenChainType), its full type left to its own turn, so `type J = [len(V)]int8` with
+`var V [3]J` or `var V = [3]J{}` compiles in a `.bn` and a `.bni`, and K = 19 through a named type.  The chain is
+read only where a transitive gate (check_len_var_gate.bn; user decision 2026-12-10, "Transitive gate") finds that
+reading it cannot re-enter a declaration being resolved -- an iterative walk over the head chains it would follow
+(aliases, named types, other variables' chains, function results, a method's result on a variable of a batch named
+type, generic declarations), which also counts the length of a bound variable whose named type is being built -- and
+otherwise V's read is the ordinary one, so a cycle the chain closes is named as main named it (2026-12-08 decision,
+"Keep current naming").  A real cycle the chain does not close is named by a declaration on it where main also named
+V's type cycle (V0 declared first: `type E = [len(V1) + C]int8; const C = len(V0)` is V0's cycle, main V1's); the
+user accepted that ("Accept", 2026-12-10).  The chain runs on the by-name walk, so long chains (also off the walk,
+also blocked ones, also ones ending in an error) resolve with no recursion (Scope.Undefine's scan and the `.bni`
+VarsDefining list, quadratic, were made linear; bniVarVisiting's scan is its own entry).  Binate `0357f7b5b` first
+moved the batch constant's by-name call to check_by_name_const.bn to make room.  Reviews found five problems in the
+first version (an exponential chain ending in an error, two stack overflows, a memo answering differently from a
+fresh gate, method and generic heads not followed) and one in the second (a bound variable whose type is being
+built); the memo's is the naming accepted above, the rest were fixed and revert-checked.  A gated-frame rule meant
+for the memo's difference changed nothing in 11,520 generated declaration orders and was removed; it is kept on
+`archive/20261210-len-var-gate-gated-frames`.  The false cycles that remain, where the gate gives up and main's
+behavior holds, are their own entry ("False cycles the `len` variable chain still leaves").  Tests:
+check_len_var_chain_test.bn, check_len_var_gate_test.bn; conformance
+09-declarations-and-scope/259_len_var_chain_element_length and 260_len_var_chain_element_length_bni.
+
+The entry as it stood:
+
+Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from, not the types that array holds.
+`type J = [len(V)]int8` with `var V = [3]J{}` or `var V [3]J` is "invalid recursive type alias J", and with `var V
+[3]J` declared first "variable type cycle involving `V`"; J is a `[3]int8`.  With `type J [len(V)]int8`, a named
+type, or a struct holding the length (`type S struct { x [len(V)]int8 }`, `var V = [3]S{}`), the length is 3.
+Likely cause (not traced): V's type -- declared, or its initializer's head type -- is resolved in full, J included,
+while J's length reads V.  Fix: type a variable read as a `len` operand along the chain its length reads, as a head
+is (lenChainType): its declared type, or its initializer's head type, along that chain, its full type left to its
+own turn.  Test: the three programs as unit tests and a conformance test.
+
+Through a named type too (found 2026-12-07, temp-5, a review of the len head chain change; the same before it): with
+`type T2 = [K]uint8` and `type A [3]T2`, `var V A` and `const K = 16 + len(V)` is "invalid recursive type alias T2"
+(K is 19), and a long chain of named array types whose lengths read the next type's variable (`type A0
+[len(V0)]int8` with `var V0 A1`, ...) overflows the stack at 5000 links.
+
+And a variable typed by its initializer's head through a generic (found 2026-12-07, temp-5, a review of the len head
+chain change; the same before it): `var V = [len(GA[int]{})]int{}` with `type GA[E any] [3][len(V)]E` is "cyclic type
+definition involving `GA`", whichever is declared first, and the same with a call's head; V is a `[3]int`.  With a
+named type for GA (`type S [3][len(V)]int`), or V declared `[len(GA[int]{})]int`, it is accepted.
+
+Attempt (2026-12-07, temp-5; not landed): `checkerEnv.Len` and a constant's `lenArgType` type a variable of the
+batch or of a `.bni` not bound yet by its declared type's chain (lenChainType) or its initializer's head's
+(initHeadType with chain), kept per declaration; the by-name walks read `len(V)` as V's chain (a new readHeadVar /
+byNameHeadVar), and the `.bni` constant step pushes a variable's chain instead of defining it.  That makes every
+form above compile (the `.bn` and `.bni` element forms, K = 19 through a named type, a call's and a cast's head),
+and a 6000-link chain `type A<i> [len(V<i>)]int8` / `var V<i> A<i+1>` resolves with no recursion.  What is
+open: a variable named again inside its own chain.  Falling back to the ordinary read there resolves V in full
+nested inside the chain, which changes what other declarations see (`func f() [len(W)]int` with `var W
+[len(f())]int` reports "undefined: f"; `var t = mk()` with `func mk() [len(t)]int` reports the "declare its
+type" error, not t's cycle).  Reporting V's cycle there directly bypasses the layout waits (declReadWaits,
+demand frames: the TestLayoutWaitVar* programs get a false "variable type cycle involving `Q`") and names V where
+the tests pin the type (`var V S` with `type S [len(V)]int`: "cyclic type definition involving `S`").  A likely
+design: compute the chain in the framing defineVarOnDemand gives a head (enterDeclResolution, a demand frame,
+VarsHeadTyping), so a self-read takes the established branch and its waits; and a decision on which member a
+cycle through a variable and a type is named by when the chain closes it.
+
+Second attempt (2026-12-08, temp-5; not landed, on `archive/20261208-len-var-chain-framing`): the chain is resolved
+in the framing an on-demand definition gives (enterVarChain: enterPackageDecl, enterDeclResolution, a demand frame,
+V marked VarsResolving or VarsHeadTyping, its binding restored after), and a read of V inside its own chain (the
+set Following) is the ordinary read -- a placeholder, its cycle, or a wait.  The element forms above then compile
+whichever is declared first, but 11 check tests fail, nine of them on which declaration a real cycle is named by.
+Reading V's chain while V's own type is being resolved -- needed for `var V [3]J` declared before `type J =
+[len(V)]int8` -- re-enters whatever the chain reads, and the cycle is named by that: a variable typed `[K]int` with
+`const K = len(V)` gets K's constant cycle (TestVarTypeCycleThroughConst, which pins V's;
+TestConstValueReadingPlaceholderIsVarCycle gets L's, TestConstThroughInitializerIsVarCycle W's); `type J =
+[len(V)]int8` with `var V J` gets V's cycle (pinned: J's recursive alias); `type Arr[T any] [len(V)]T` with `var V
+[len(Arr[int]{})]int` gets Arr's (pinned: V's); a named type reading a variable of its own type fails
+TestLenOfTypeBeingBuiltIsItsCycle (V's cycle where the type's is pinned), TestDeclaredVarCycleNoBniMismatch and
+TestBniLenOfTypeBeingResolved; and `var A [len(B)]int` with `var B [len(A)]int` is not reported at A as
+TestBatchVarAndFuncCycles pins.  Two are not naming: `var f = func(a [len(f)]int) {}` gets "array length must be a
+constant integer" instead of f's cycle (TestVarTypeCycleFuncLitSignature), and `const K = 16 + len(V)` with `var V
+A`, `type A [3]T2`, `type T2 = [K]uint8` is still "cyclic type definition involving `A`" (K is 19; not traced --
+perhaps the walk's ahead read resolves A in full).  The base names these as it does, as read (not traced), because
+a variable with a declared type is typed during collection, before the constant, so the cycle closes at its
+placeholder.  Decision needed: may a cycle through a variable's chain be named by the declaration the chain
+re-enters (and the pinned tests change), or must the base's naming stay?  If it must, a candidate design: read V's
+chain only when none of the chain's own reads is being resolved (a constant resolving, an alias or named type being
+followed or collected, a variable being typed), and otherwise take the ordinary read, whose placeholder names the
+cycle as the base does.
+
+Third attempt (2026-12-08, temp-5; not landed, on `archive/20261208-len-var-chain-gate`): the second attempt's chain
+with that candidate gate (varChainBlocked): V's chain is not read, its read the ordinary one, while an instance is
+being built, while a generic's head chain is followed, or when one of the chain's first-level reads names a
+declaration being resolved; a variable typed by a function literal has no chain.  The forms above compile in the
+entry's orders (K = 19 in the order given; with `var V A` before `type A` it is a separate path, filed as "`len` of a
+variable typed before its named type is collected"), two conformance tests for them pass (on the archive), and the
+check tests pass.  A review found it not ready:
+- Crashes: off the by-name walk (a `.bni` type's length, an interface method's or a generic function's signature, a
+  generic method, a generic alias's instance) lenVarHead recurses once per link -- `var V<i> [len(V<i+1>)]int8`
+  segfaults at 1500-3000 links where main takes 20000 -- and the `.bni` constant step, which now skips a variable
+  whose chain is not pushed instead of defining it, crashes a constant chain inside an instance build at 3000 links.
+- Time quadratic in the chain's length: finishVarChain's restoreBinding (Scope.Undefine scans the package scope for
+  each variable: 60000 links take 24.7 s against main's 2.4 s), and likely the `.bni` VarsDefining list.
+- Naming: the gate asks only the chain's first-level reads, so a declaration being resolved one read further down
+  gets V's cycle: `type J = [len(V)]int8; type K2 = J; var V K2` (main "invalid recursive type alias J"), `type A
+  [len(V)]int8; type B A; var V B` (main A's), `type GA[T any] = [len(V)]T; var V GA[int]` (main V's, the attempt
+  GA's alias), the `.bni` `const K = len(V); var V [K]int` (main K's); and `type J = [len(V)]int8; type L = @[]J;
+  var V L` adds an "array length must be a constant integer" to main's one error.
+- False cycles the gate's coarse conditions leave (main the same): a named type holding the element declared first
+  (`type A [3]J; type J = [len(V)]int8; var V A`), an instance built before V is typed (`var X G[int8]` with `type
+  G[T any] struct { a [len(V)]T }`), a generic's head chain reading V.
+Revert checks, stopped with the review partway: the walk hooks, both `len` sites, the build and generic conditions
+and the alias-resolving test each needed by a test; the alias, named-type and variable Following tests needed by none
+(the cycle reaches those only one read down); the rest not reached.
+Keeping main's naming needs the gate to ask what the chain reads transitively -- an iterative walk over the head
+chains lenChainType would follow, which could also replace the build and generic conditions -- and the chain itself
+run through the by-name walk on demand, not recursion, with linear restore and `.bni` bookkeeping.  Decision needed:
+build that transitive gate; or let a cycle closed through a variable's chain be named by the declaration the chain
+re-enters (the pinned tests change); or fold this into "Resolve every package-level declaration on demand (a full
+demand-driven resolver)".
+
 ### Spec vs code: a pure forwarder's object defined its package accessor, descriptor and other packages' satisfaction fragments, where `pkg.expose.dep` said it emits nothing — DONE (docs `cbc21c1`, binate `2442df766`, 2026-12-10, work-1)
 
 Resolution: the user chose option (1), amending `pkg.expose.dep` ("yes (and get the change reviewed, and go ahead
