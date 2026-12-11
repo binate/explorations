@@ -261,7 +261,7 @@ chain and at a generic function's result, with its forms read as a generic type'
 spec/09-declarations-and-scope/254_len_head_generic_alias_length_free_of_param and
 255_err_len_head_forms_through_generic_alias, expected to fail.
 
-### A pointer to an alias of a generic type's instance is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+### A pointer to an alias of a generic type's instance is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
 T9".  T9 is the instance GB[int], a defined type, which writes no array within `*T9`: `sizeof(*GB[int])` in its
@@ -279,6 +279,16 @@ T9 ALIAS_RESOLVING.  K's walk resolves T9 ahead as an alias (stepAlias, check_by
 whose call collects its target's reads -- GB's length reads K, which K's own walk is resolving --
 while `*GB[int]` written in place has no such call; how T9 is still resolving when named again was
 not traced, and needs an instrumented build.
+
+Looked at again 2026-12-11 (work-1, a self-drive batch; claim released, not fixed).  Probes with a bnc built
+from binate main fc34c015b plus that batch's checker changes: `type T9 = GB[int]` with `sizeof(*T9)` fails
+declared before or after K, and so do `sizeof(@[]T9)` and `type T9 = *GB[int]` with `sizeof(T9)` -- an alias of
+the pointer itself -- while `sizeof(*GB[int])` in K and `type T9 GB[int]` (a defined type) with `sizeof(*T9)`
+give 24.  So it is the alias's resolution, not the pointer around its use.  Keeping the by-name walk from reading
+a pending alias ahead when it is behind a pointer, a slice or a function value (collectTypeExprReads not adding
+readAlias there) changed none of these: T9 is reached again while resolving when it is resolved where K is
+evaluated too.  Next step: an instrumented build to see what resolves T9 a second time -- a guess is the layout
+wait's undo-and-redo of a resolution reading K, which K being resolved makes.
 
 ### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
