@@ -133,7 +133,7 @@ X)` / `UCVTF (S, X)`; x64 CVTSI2SS with REX.W for an `int64`, and for a `uint64`
 sequence at float32.  Test: a conformance test of values whose double rounding differs, `int64` and `uint64`, run on
 every backend.
 
-### LLVM backend: a `bit_cast` between `bool` and `uint8` emits invalid IR (`'%v1' defined with type 'i8' but expected 'i1'`) — 🔴 OPEN (a crash on a valid program; found 2026-12-11, work-6, checking a review's finding on the float constant change; pre-existing, bnc-0.0.17 alike)
+### LLVM backend: a `bit_cast` between `bool` and `uint8` emits invalid IR (`'%v1' defined with type 'i8' but expected 'i1'`) — 🟡 IN PROGRESS (claimed 2026-12-11, work-6) (a crash on a valid program; found 2026-12-11, work-6, checking a review's finding on the float constant change; pre-existing, bnc-0.0.17 alike)
 
 `var u uint8 = 1` and `var j = bit_cast(bool, u)` (or `bit_cast(bool, cast(uint8, 1))`) fail to compile on LLVM:
 clang rejects the module, `'%v2' defined with type 'i8' but expected 'i1'`; `var b bool = true` and `bit_cast(uint8,
