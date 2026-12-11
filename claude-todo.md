@@ -873,7 +873,7 @@ check only that it is not "undefined".  Root cause unknown -- needs investigatio
 while K is resolved, and why J's methods are not in it when J comes later).  Test: the program above in a `.bn` and
 a `.bni`, K = 19.
 
-### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🔴 OPEN, fix decided 2026-12-10 (the narrow fix, below; back-burnered 2026-12-08 from work-7 self-drive batch 3 for the choice) (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
+### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🟡 IN PROGRESS (claimed 2026-12-11, work-7/session ff6d76c5; user: "yes, go ahead"); fix decided 2026-12-10 (the narrow fix, below; back-burnered 2026-12-08 from work-7 self-drive batch 3 for the choice) (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
 
 With `type GB[E any] [sizeof(E)]uint8`, `type T1 = [len(V1)]uint8` and `var V1 = [1][len(GB[T1]{})]int8{}[0]`, V1's
 type depends on itself (decl.var.type-acyclic: GB[T1]'s length is T1's size, and T1's length needs V1's type), but
