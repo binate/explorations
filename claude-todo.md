@@ -275,7 +275,7 @@ whose call collects its target's reads -- GB's length reads K, which K's own wal
 while `*GB[int]` written in place has no such call; how T9 is still resolving when named again was
 not traced, and needs an instrumented build.
 
-### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type S0 struct { a [len(S1{}.a)]uint8 }`, `type S1 struct { a [len(S2{}.a)]uint8 }`, ..., `type S3000 struct { a
 [3]uint8 }` crashes bnc (SIGSEGV, a stack overflow) on main before that change and after it; three links compile.
@@ -328,7 +328,7 @@ spells its type at its head), so C depends on nothing.  So the fix is wider: len
 call's type arguments as instanceHeadChain resolves them -- those the result's length forms (funcResultForms),
 each in full where its resolution resolves its own (exprInstanceArgsResolved) -- not every one written.
 
-### A chain through a generic alias's instance at a `len` head nests a level per link and overflows the stack — 🔴 OPEN (crash on a valid program; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main crashes the same)
+### A chain through a generic alias's instance at a `len` head nests a level per link and overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (crash on a valid program; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main crashes the same)
 
 With `type AA[E any] = [3]E` and `func Id[E any]() E`, a chain of variables whose lengths each read the next
 through an alias's instance at a `len` operand's head crashes with a stack overflow at 1,000 links (fine at 3):
