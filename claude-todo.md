@@ -3505,6 +3505,28 @@ V<i+1> on demand, a level of recursion per link.  Not traced.  Fix: read ahead t
 type is inferred as its type is read (collectExprReads on it, in both walks); test: the three shapes at byNameLevels
 links in check's tests, in a `.bn` and a `.bni`.
 
+### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
+
+With `type GX[E any] struct { a E }`, `const K<i> = 1 + sizeof(GX[T<i>])` and `type T<i> struct { a [K<i+1>]int8 }`
+for each i, ending in `const K<n> = 1`, crashes bnc (SIGSEGV, a stack overflow) on main at 700 links in a `.bn` (400
+compile) and 1,000 in a `.bni` (700 compile).  The same chain read through a bound `len` head, `const K<i> = 1 +
+len(GC[GX[T<i>]]{})` with `type GC[F any] [sizeof(F)]uint8`, is rejected on main past about 128 links (60 compile)
+with a false "generic instantiation nested too deeply" (main resolves the instance in full); with the self-drive
+batch's bound follow it compiles at 700 links and crashes the same way at 1,000 in a `.bn` (1,500 in a `.bni`).  The
+by-name walks read ahead the layouts of the types a `sizeof` operand or a bound type argument holds by value
+(addValueNames; collectTypeExprNames and headLayoutNames in a `.bni`), but stop at an instance -- an instance may hold
+its type argument behind a pointer (`type GP[E any] struct { p *E }`), so reading that argument's layout ahead could
+make a false cycle -- and the layout is then readied where it is read, a level of recursion per link: readyBoundTypes,
+or the instance's build, collects T<i> on demand, whose length evaluates K<i+1>.
+
+Fix: read ahead through an instance the type arguments its generic holds by value, decided from the declarations
+(typeHoldsParam, which today stops at an instance, extended through generics declared with instances, with a guard for
+generics holding each other), in both walks; deep unit tests of `sizeof(GX[T<i>])` and `len(GC[GX[T<i>]]{})` chains in
+a `.bn` and a `.bni`, and a test that `GP[T]` (a pointer) reads nothing ahead.  The same extension would let a length
+take a layout through an instance: `type GV[E any, T any] GA[E, GX[T]]` with `type GA[E any, F any] [sizeof(F)]E`
+makes `const K = 16 + len(GV[[K]uint8, int16]{})` a false constant cycle (K is 24), on main too, and so does `type
+GA2[E any, F any] [sizeof(GX[F])]E`.
+
 ### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
 The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
@@ -3741,6 +3763,19 @@ lenChainGeneric gives the dependent length back: the instance is resolved in ful
 genericLenParams, go on through a generic declared as its type parameter (genericChainParam) along the type argument
 at that index, as lenChainInstance's chain does; test: the programs above in check's tests (K 20), in a `.bn` and a
 `.bni`.
+
+### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
+
+With `type GA[E any, F any] [sizeof(F)]E`, `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }`, `type A
+struct { y GY[int32] }` and `const K = 16 + len(GA[[K]uint8, GY[int32]]{})`, K is 16 + sizeof(GY[int32]) = 24 -- b's
+length is sizeof(int32), which reads no K -- but bnc reports "constant definition cycle involving `K`", on main and
+with the self-drive batch.  K's head chain follows GA with GY[int32] bound (lenChainInstance), whose layout needs
+GY[int32] built, and the instance's build is likely to evaluate b's length by checking the operand `GA[[K]uint8,
+int32]{}` in full -- the literal's type resolved, `[K]uint8` with it -- which reads K, being found; the head chain
+alone, as a constant's length reads it, would not.  Not traced: confirm where the build reads K (an instrumented bnc
+on the program above).  Fix, if so: evaluate a field length's `len` operand along its head chain in an instance's
+build as a constant's is (lenChainType), resolving it in full only where the chain does not reach the length; test:
+this program (K 24) in check's tests, in a `.bn` and a `.bni`.
 
 ### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
 
