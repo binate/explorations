@@ -340,7 +340,7 @@ whole chain of variable calls above it on the walk's stack for its own name, so 
 Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
 it returns), and ask that, with a deep unit test timed at a size where the scan shows.
 
-### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🔴 OPEN (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
+### `len` of a variable typed before its named type is collected is a false cycle: `var V A` before `type A [3]T2` — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; pre-existing; found 2026-12-08, temp-5, by the len-variable chain fix, which does not reach it)
 
 Spec decl.var.type-acyclic: `len(e)` needs only the array its length is read from.  `const K = 16 + len(V)` with
 `var V A`, `type A [3]T2` and `type T2 = [K]uint8` is "cyclic type definition involving `A`" when V is declared
