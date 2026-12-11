@@ -3397,6 +3397,23 @@ instances are cached by their type arguments, so the time likely goes to work do
 traced.  The generic functions' form is the entry above.  Fix: trace where the time goes (`sample` at 20 generics);
 test: the chain at 30 in check's tests.
 
+### A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential in the chain to declare — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, temp-5, self-drive batch, testing the fix of "A `len` head's instance of a generic type whose length takes one type parameter's layout"; pre-existing, slower with a bnc built before that fix)
+
+With `type GA[E any, F any] [sizeof(F)]E` and, for each i, `type GVi[T any] [len(GV(i+1)[T]{}) + len(GA[uint8,
+T]{})]uint8`, the last generic `[len(GA[uint8, T]{})]uint8` and `const K = 16 + len(GV0[int8]{})`, bnc takes 6.3 s
+of user time at 16 generics and 78 s at 20 (built from the self-drive batch; built before it, 8.0 s at 16 and over
+120 s at 20).  Where each generic is declared, its length's `len` head follows the next generic's instance along
+its chain (lenChainGeneric) with the type parameter standing for itself, and when the length comes out depending
+on it, resolves the instance in full, which takes the next length's `len` head the same way: likely both do the
+rest of the chain, so the work doubles at each level (not traced for this shape).  With `sizeof(T)` in place of
+`len(GA[uint8, T]{})` (`type GQi[T any] [len(GQ(i+1)[T]{}) + sizeof(T)]uint8`) it took 3.3 s at 16 and 55 s at 20
+before the fix above and 0.3 s at 24 with it: the fix does not follow an instance whose bound type arguments name a
+type parameter, and taking that out timed its 40-generic unit test out.  But it binds only where a generic's
+length is seen to take a layout (lenTakesLayoutOf), and `len` of an instance is not ("A `len` head's type argument
+formed through another generic's length is not resolved" above).  Fix: keep, while a declaration is checked, what
+following a generic with its type parameters standing for themselves gave (it depends on the generic alone), or
+do not follow an instance that names a type parameter; test: the GV chain at 30 in check's tests.
+
 ### A chain of types or variables whose lengths read a generic type's instance before the next link overflows the stack: `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
 With `type GB[E any] [sizeof(E)]uint8` and, for each i, `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8`, bnc
