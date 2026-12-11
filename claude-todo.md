@@ -3366,6 +3366,16 @@ declared type.  The named-type constant cycle's `var v [A]int` order (`const A R
 `const M = len(v)`) goes the same way.  Fix: collect a constant's declared type on demand, along its chain of named
 underlying types, before the constant is checked; unit tests of each form.
 
+### `len` of an operand that is no array nor slice, in an array length, is "array length must be a constant integer", not "len argument must be slice or array": `var v int8`, `type T [len(v)]uint8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; found 2026-12-11 by work-6 while fixing the named-type constant cycle) (minor: a wrong diagnostic for an invalid program; pre-existing)
+
+With `var v int8`, `type T [len(v)]uint8` and `var a [len(v)]int` report only "array length must be a constant
+integer", where `const K = len(v)` reports "len argument must be slice or array" (check_builtin.bn's check of the
+call).  An array length's evaluation reads its `len` operand's type (checkerEnv.Len, check_constval_len.bn) and
+gives NOT_CONST for anything but an array, and evalArrayLen reports what NOT_CONST means for a length.  That is right
+for a slice, whose `len` is valid and not constant; an operand that is no slice is not valid for `len` at all.  Fix:
+Len reports "len argument must be slice or array" at the operand when its type is neither (check_builtin's rule), the
+length poisoned with its error reported; unit tests, and a conformance error test.
+
 ### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
 The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
