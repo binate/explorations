@@ -3171,7 +3171,7 @@ images at 0x200000, sections from 0x201000; (b) GNU ld's: images at 0x400000, se
 (e2e/bnld-staticelf.sh's entry check pins 0x400000).  Recommendation: (a) -- bnld follows lld where
 lld has the form.
 
-### bnld: arm32 and aarch64 ELF segments are aligned to 4 KiB; lld and GNU ld align them to 64 KiB — 🔴 OPEN (found 2026-12-09, work-2, validating the linux-arm32 target)
+### bnld: arm32 and aarch64 ELF segments are aligned to 4 KiB; lld and GNU ld align them to 64 KiB — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (found 2026-12-09, work-2, validating the linux-arm32 target)
 
 bnld lays out and maps every ELF target's segments by linkPageSize (link's layout.bn, 0x1000): the
 writable group starts on a 4 KiB boundary, and each PT_LOAD's p_offset is congruent to its p_vaddr
