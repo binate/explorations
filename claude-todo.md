@@ -1466,21 +1466,18 @@ making a file's imports available to the prompt "feels less like loading a file 
 warning), and the file keeps its import; in a program's files `pkg.import.conflict` rejects that pairing, and the
 spec says nothing of the REPL.  Keep it accepted, or reject it at the prompt too?
 
-### An alias whose array length reads a composite of a type pointing back at the alias is a "recursive alias" in one declaration order — 🟡 IN PROGRESS (claimed 2026-12-10, temp-5; user: "Fix it now (Recommended)": the first form's xfail is stale on main, the interface-alias form gets a test); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-09, work-1, review of the deep-nesting dependencies-first stage; on main at binate `f55523b7e`; pre-existing)
+### An interface alias whose target's length reads a variable typed through the alias is a "recursive alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-6, a review's probe; on main at binate `c5da26d17`; pre-existing)
 
-`type A = [len([2]U{})]uint8` declared before `type U struct { p *A }` is "invalid recursive type alias A" at U's `*A`;
-with U declared first the program compiles (`len(a)` is 2).  Spec `type.alias.acyclic` forbids an alias's target
-reaching the alias "directly or through other aliases"; here it goes through the distinct type U, behind a pointer, so
-the program is valid.  The composite `[2]U{}` in A's length collects U on demand while A is being resolved
-(ALIAS_RESOLVING), and U's field type `*A` names A, which resolvePendingAliasNamed reports as recursive.  Fix: needs
-design -- an alias being resolved, reached through a distinct type behind a pointer, is not a cycle.  Test: conformance
-regressions/alias-through-distinct-type-in-length, xfailed (binate `a384b3777`) until binate `594039d04` dropped the
-marker (the stale-xfail sweep found the test passing in all 14 modes).
-
-The same through an interface alias (found 2026-12-07, work-6, a review's probe): `interface I[T any] { M() [3]int; N(p
-*([sizeof(T)]uint8)) }`, `interface IA = I[X]`, `var iv *IA`, `type X struct { b [K]uint8 }` and `const K = 16 +
-len(iv.M())` is "invalid recursive type alias IA", then "cannot access field on this type" at the `iv.M()`: IA's
-target reads X, whose length reads iv's type, IA, while IA is resolved.
+`interface I[T any] { M() [3]int; N(p *([sizeof(T)]uint8)) }`, `interface IA = I[X]`, `var iv *IA`, `type X
+struct { b [K]uint8 }` and `const K = 16 + len(iv.M())` is "invalid recursive type alias IA" at IA's declaration;
+with the declarations in the reverse order it is "cyclic type definition involving `I`" (both rechecked 2026-12-10
+on binate `c5da26d17`).  IA's target, I[X], takes X's size in N's parameter; X's length reads K, and K reads iv,
+typed IA, while IA is resolved.  M's result is a [3]int whatever I's type argument is, so K is 19 and X's size 19.
+IA reaches itself only through the struct X, the constant K and the variable iv, never through aliases alone, so
+the program is valid (spec `type.alias.acyclic`).  The same through a distinct type (`type A = [len([2]U{})]uint8`
+before `type U struct { p *A }`) compiles on main (claude-todo-done.md).  Fix: needs design -- an alias being
+resolved, reached through a distinct type, a constant or a variable, is not a cycle.  Test: conformance
+regressions/alias-through-interface-alias-in-length, expected to fail since binate `c480b4288`.
 
 ### A generic method copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle in a `.bn` in some declaration orders — 🔴 OPEN (minor: valid programs rejected; found 2026-11-01, work-7, review of the `.bni` generic-instance method fix; on main at binate `e8fd48049`; pre-existing)
 

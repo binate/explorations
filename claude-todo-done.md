@@ -1,3 +1,13 @@
+### An alias whose array length reads a composite of a type pointing back at the alias is a "recursive alias" in one declaration order (the distinct-type form) — DONE (2026-12-10; its stale xfail dropped by binate `594039d04`; the interface-alias form's test added by binate `c480b4288`, temp-5, landed on "wait 11 minutes, then land"); was 🔴 OPEN (minor: a valid program rejected; found 2026-11-09, work-1, review of the deep-nesting dependencies-first stage)
+
+Resolution: `type A = [len([2]U{})]uint8` declared before `type U struct { p *A }` was "invalid recursive type
+alias A" at U's `*A`; on main it prints 2.  The upstream commit that made it compile was not traced.  binate
+`594039d04` (the stale-xfail sweep) dropped the `.xfail.all` of its test, regressions/alias-through-distinct-type-
+in-length, and a `--check-xpass` run in builder-comp and builder-comp-int on binate `c5da26d17` showed it passing.
+The same through an interface alias had no test; it stays open in the todo ("An interface alias whose target's
+length reads a variable typed through the alias is a "recursive alias""), with conformance
+regressions/alias-through-interface-alias-in-length expected to fail (binate `c480b4288`).
+
 ### bnfmt: layouts read back above a function type were rendered afresh, never shared by shape — DONE (binate `e17fb7a1d`, 2026-12-10, work-3's self-drive batch 4; landed on "wait 7 minutes, then land") (the main part of "bnfmt formats a statement of nested builtins ~8x slower since binate `1b6d3ed64`"; the rest stays open in the todo)
 
 Resolution: a function type gave its expression a shape of its own (print_reread_shape.bn), as its printer finds its
