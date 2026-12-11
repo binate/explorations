@@ -3092,6 +3092,17 @@ after it lands; interim runner is a from-tree `bni`).
 
 ## bnas (self-hosted assembler)
 
+### bnas x86-64: a call or jmp through the GOT behind a prefix gets REX_GOTPCRELX or GOTPCREL, not clang's GOTPCRELX — 🔴 OPEN (found 2026-12-10, work-2, assembling TLS stage 7's general-dynamic sequences)
+
+clang writes R_X86_64_GOTPCRELX for every `call` / `jmp qword ptr [rip + f@GOTPCREL]` (ff 15 / ff 25),
+whatever its prefixes; bnas writes REX_GOTPCRELX when a REX prefix comes first (`rex64 call`, `rex64
+jmp`: 48 ff 15 / 48 ff 25) and plain GOTPCREL when a 66 does (`data16 call`, and the general-dynamic
+sequence's `data16 rex64 call [rip + __tls_get_addr@GOTPCREL]`, 66 48 ff 15).  Probed 2026-12-10 against
+clang 21's integrated assembler on the same Intel source.  REX_GOTPCRELX names a REX-prefixed MOV, TEST or
+binary operation a linker may rewrite with the REX; on a call it misleads a linker's relaxation, and
+GOTPCREL forbids the relaxation lld and GNU ld make of a call (both still take GOTPCREL after a TLSGD).
+Fix: write GOTPCRELX for a call or jmp through the GOT whatever its prefixes, as clang does.
+
 ## bnld (self-hosted linker)
 
 ### bnld: no dynamic arm32 link — 🔴 OPEN (split 2026-12-09 from "no arm32 Linux target on the command line, and no dynamic arm32 link", whose (a), a static linux-arm32 target, landed as binate `cf64daca5`; decided 2026-12-08, user: "go with your recs, I guess": (b) as its own work, open once (a) lands) (found 2026-12-08, work-2, TLS stage 5)
