@@ -1025,7 +1025,7 @@ one) as an operand before a later operand that contains a call (any call can rea
   abstract check and an instance's).
 Plan (done): `done/plan-generic-instance-check.md`.
 
-### In a generic body an array length adding a variable to a size of a type parameter is reported by operand order: `[cast(int, sizeof(T)) + v]int` only in its instances, `[v + cast(int, sizeof(T))]int` at the generic — 🔴 OPEN (minor: where an error is reported, and none for a generic never instantiated; found 2026-12-11, work-1, a review of the self-drive batch's constval.Step change)
+### In a generic body an array length adding a variable to a size of a type parameter is reported by operand order: `[cast(int, sizeof(T)) + v]int` only in its instances, `[v + cast(int, sizeof(T))]int` at the generic — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "go ahead and work on another self-drive batch, of up to 15 bugs, after what you're currently doing") (minor: where an error is reported, and none for a generic never instantiated; found 2026-12-11, work-1, a review of the self-drive batch's constval.Step change)
 
 constval.Eval stops at the first failing operand, so with `sizeof(T)` first the length is DEPENDENT and is
 evaluated in each instance, where the variable is reported ("... (in g[int], instantiated at ...)"), and a generic
