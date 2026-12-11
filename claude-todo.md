@@ -223,7 +223,7 @@ chain and at a generic function's result, with its forms read as a generic type'
 spec/09-declarations-and-scope/254_len_head_generic_alias_length_free_of_param and
 255_err_len_head_forms_through_generic_alias, expected to fail.
 
-### A pointer to an alias of a generic type's instance is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-10, work-1, self-drive batch; user: "after that, take on a self-drive batch of 10 bugs") (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+### A pointer to an alias of a generic type's instance is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
 T9".  T9 is the instance GB[int], a defined type, which writes no array within `*T9`: `sizeof(*GB[int])` in its
@@ -233,6 +233,14 @@ len(G[T9]{})` is the same false cycle once the `sizeof(*E)` rejection resolves G
 (accepted before it; `len(G[GB[int]]{})` is accepted).  The cause is not traced.  Fix: resolve the alias without
 laying out the instance it names, as a pointer to the instance written in place does.  Test: conformance
 spec/09-declarations-and-scope/253_sizeof_ptr_to_alias_of_instance, expected to fail.
+
+Looked at 2026-12-10 (work-1, a self-drive batch; claim released, not traced): still the same with a
+bnc built from that batch (both forms of spec test 253, "invalid recursive type alias T9" and "...
+T10").  The only site that reports it is resolvePendingAliasNamed (check_pending_alias.bn), finding
+T9 ALIAS_RESOLVING.  K's walk resolves T9 ahead as an alias (stepAlias, check_by_name_alias.bn),
+whose call collects its target's reads -- GB's length reads K, which K's own walk is resolving --
+while `*GB[int]` written in place has no such call; how T9 is still resolving when named again was
+not traced, and needs an instrumented build.
 
 ### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
