@@ -943,8 +943,9 @@ binate `3726bd3e8` (2026-12-10).  Stage 7a2, x86-64's TLS descriptor sequences (
 the same way, with bnld's own _TLS_MODULE_BASE_; initial-exec's rewrite now drops a stray REX2 / EVEX B bit, and
 every rewrite stays inside its input section — landed binate `b4e566f68` (2026-12-11).  Stage 7b1, AArch64's
 TLS descriptor sequences (ADRP / LDR / ADD / BLR: clang's -fpic code, GCC's default) rewritten with lld's bytes
-— landed binate `4a74f972f` (2026-12-11).  Next: a descriptor sequence with no call marker made an error
-(x86-64 and AArch64; both linkers accept it); 7b2, bnas's GNU-as AArch64 TLS operators, which clang lacks;
+— landed binate `4a74f972f` (2026-12-11).  TLS descriptor sequences that are not whole (x86-64 and AArch64;
+both linkers accept them) rejected — landed binate `8870a1011` (2026-12-11).  Next: 7b2, bnas's GNU-as
+AArch64 TLS operators, which clang lacks;
 7b3, bnld's links of the AArch64 forms only GNU ld links (the standing rule; plan-tls.md's 7b); then 7c
 (arm32).
 

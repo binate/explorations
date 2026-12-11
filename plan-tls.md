@@ -47,8 +47,8 @@ subtracted after TLSGD, TLSLDM or TLSDESC, which clang rejects, reads as after G
 binate `4a0c7ff01` (2026-12-08; the design below).  Stage 6a — landed binate `463a14a3d` (2026-12-08; the design
 below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below).  Stage 7a1 — landed binate
 `3726bd3e8` (2026-12-10; the design below).  Stage 7a2 — landed binate `b4e566f68` (2026-12-11; the design
-below).  Stage 7b1 — landed binate `4a74f972f` (2026-12-11; the design below).  Next: the call-less
-descriptor sequence's rejection, then 7b2 and 7b3 (below).
+below).  Stage 7b1 — landed binate `4a74f972f` (2026-12-11; the design below).  The rejection of descriptor
+sequences that are not whole — landed binate `8870a1011` (2026-12-11; below).  Next: 7b2 and 7b3 (below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -384,7 +384,12 @@ AArch64, 7c arm32.
     pointer) takes GNU's place on AArch64.
   - A DTPREL64 data word: both reject it (GNU ld: "dangerous relocation: unsupported relocation").
   - A descriptor sequence with no TLSDESC_CALL: both link it, leaving the code's own blr through a
-    register nothing loaded (x86-64 alike); bnld is to reject it.
+    register nothing loaded (x86-64 alike).  bnld rejects, when reading an object, a symbol whose
+    descriptor relocations cannot all belong to whole sequences: on AArch64 unless the four kinds
+    are equally many (clang and GCC write them as one unit), on x86-64 leas with no call or calls
+    with no lea (GCC 16 -Os hoists one lea into r12 for several calls, so not equal counts); a
+    symbol with a descriptor kind bnld does not link (tiny, large, PAuth; x86-64 CODE_5 / CODE_6)
+    is left to the link's error naming that kind.  Landed binate `8870a1011`.
   Next: 7b2, bnas's GNU-as operators for these (:tlsgd:, :tlsgd_lo12:, :tlsgd_g1: / :tlsgd_g0_nc:,
   :tlsldm:, :tlsldm_lo12_nc:, :tlsdesc_off_g1: / :tlsdesc_off_g0_nc:, the tiny `ldr Rt, :tlsdesc:` /
   `adr :tlsdesc:`), which clang lacks (and mis-encodes the tiny ldr); 7b3, bnld's links of them with
