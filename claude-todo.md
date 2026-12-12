@@ -249,7 +249,7 @@ chain and at a generic function's result, with its forms read as a generic type'
 spec/09-declarations-and-scope/254_len_head_generic_alias_length_free_of_param and
 255_err_len_head_forms_through_generic_alias, expected to fail.
 
-### A pointer to an alias of a generic type's instance is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
+### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
 T9".  T9 is the instance GB[int], a defined type, which writes no array within `*T9`: `sizeof(*GB[int])` in its
@@ -277,6 +277,25 @@ a pending alias ahead when it is behind a pointer, a slice or a function value (
 readAlias there) changed none of these: T9 is reached again while resolving when it is resolved where K is
 evaluated too.  Next step: an instrumented build to see what resolves T9 a second time -- a guess is the layout
 wait's undo-and-redo of a resolution reading K, which K being resolved makes.
+
+Traced 2026-12-11 (work-3, with lldb: a breakpoint on errRecursiveAlias, in a bnc built from main that day): not
+a second resolution, the first one's own nesting.  collectBatchTypeDecl -> resolvePendingAliasNamed(T9) -> stepAlias
+-> finishAlias -> collectTypeDecl(T9), whose alias branch binds T9 only after `resolveTypeExpr(d.TypeRef)` returns;
+that resolution builds GB[int] in place (resolveTypeInstantiation -> buildNewInstance: a concrete instance is never
+postponed, postponeHere), the build's abstract declaration evaluates `[K]int8` (evalArrayLen -> constval -> K on
+demand, batchConstOnDemand), and K's `16 + sizeof(*T9)` resolves the type `*T9`, whose name T9 is still
+ALIAS_RESOLVING.  `sizeof(*GB[int])` written in place works because the instance cache hands back GB[int]'s shell,
+registered before its build.  So T9's identity is known (GB[int]'s shell) long before it is bound.  Two designs:
+(1) bind an alias whose target is an instantiation to the shell as soon as it is registered (before
+buildNewInstance), reusing that alias type when collectTypeDecl binds it -- narrow, and it leaves `type T9 =
+*GB[int]` (an alias of the pointer) failing; (2) resolve an alias's target identity first: postpone, at the target's
+own level (not inside an array length or a type argument, which enterByValue already clears), the builds of the
+concrete instances it names, as abstract instances behind a pointer are (postponeInstance), bind the alias, then
+build them.  Building them right after binding gives the second form (K2, T10) a false constant cycle -- K2's walk
+resolves T10 ahead, and GB2[int]'s build needs K2 -- so they would have to be built when the batch's collection is
+done, or on use (then an instance only an alias names, never used, would not be checked: a missed error).  That
+extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
+REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
 ### A chain of struct types whose field lengths read the next type's field through a selector overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a crash on a deep program; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
