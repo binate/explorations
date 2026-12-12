@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
+### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — 🟡 IN PROGRESS (claimed 2026-12-12, work-6: no type's instance is built over a stand-in, the fix of a review finding in batch 3's `len` head change, already drafted when this entry was found); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `type GT3[T any] struct { x T; arr [3]int8 }`, `var V
 [len(G0[A]())]int8` and, declared after V, `func G0[T Arr]() [len(GT3[T]{}.arr)]int8 { var g GT3[T]; _ =
