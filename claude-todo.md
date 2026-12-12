@@ -3588,6 +3588,27 @@ check reads its layout, a level of recursion per link; a `.bni`'s walk resolves 
 Fix: read a pending alias's layout ahead -- resolve the alias on the walk (pushAliasReadFrom) and read its target's
 layout -- with deep unit tests of both chains in a `.bn`.
 
+### A `len` head's follow of a partly bound instance built already counts toward MAX_BUILD_NESTING, where main counts nothing: a false "nested too deeply" past 127 nested links — 🔴 OPEN (minor: a false error on a deep program; found 2026-12-11, temp-5, the self-drive batch's third review; from the batch's bound `len` follow)
+
+With `type GA[E any, F any] [sizeof(F)]E` (a length taking F's layout only), `type PRE GA[int8, S]` building GA[int8,
+S] first, and a chain of 128 links `type H<i> = GC[T<i>]`, `const K<i> = 1 + len(H<i>{})`, `type T<i> struct { a
+[K<i+1>]int8 }` (`type GC[F any] [sizeof(F)]uint8`) ending in `const K128 = 1 + len(GA[int8, S]{})`, main prints 131
+and the self-drive batch rejects the program ("generic instantiation nested too deeply" at GA's declaration); at 127
+links both print 130.  The batch's bound `len` follow (followBound) reads an instance built already as built
+(boundInstanceBuilt) only when all its type arguments are bound, the only case in which it can name the instance.  A
+partly bound one is followed, its other type arguments standing for themselves -- they are not resolved, as they may
+read the constant being found (`len(GA[[K]uint8, int32]{})`) -- and the follow counts toward MAX_BUILD_NESTING, where
+main, resolving every type argument, finds GA[int8, S] built and counts nothing.  With every type argument bound
+(`len(GC[S]{})`) the batch matches main.
+
+Fix (a choice): (a) count no partly bound follow when an instance of the generic with the same type arguments in the
+bound places is built -- its length is the follow's -- and follow it uncounted: such follows nest only through
+distinct generics' declarations (headGenericFollowed), so the count no longer bounds the stack, but the number of
+generics declared does; or (b) do not follow such an instance at all: take the built instance's length, and the rest
+of the array type the follow would give (the unbound type parameters standing for themselves).  Either with a unit
+test of a chain whose deepest constant reads a partly bound instance built already, the count started near the bound
+(as TestBoundFollowReadsBuiltInstance does for a fully bound one).
+
 ### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
 The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
