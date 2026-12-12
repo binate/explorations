@@ -309,6 +309,19 @@ instantiation whose type arguments mention a type parameter standing for itself:
 judgment is made again where the generic's declaration is checked and for the instance's type arguments; tests: both
 forms, in a `.bn` and a `.bni`.
 
+### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
+
+With `interface Arr { Items() [3]int }`, A implementing it and `func zero[U any]() U`, `func G1[U Arr]()
+[len(zero[U]().Items()) + len(G0[U]())]int8 { var r [3]int8; return r }` declared before `func G0[T any]()
+[len(G1[T]())]int8 { var r [3]int8; return r }` is "undefined: Items (in G1[T], instantiated at <G0's `G1[T]`>)"
+alone, at G1's `Items`.  The program has two errors: T does not satisfy Arr at G0's `G1[T]`, and the result types
+read each other (spec func.result.acyclic).  With G0 declared first, bnc reports both ("result type cycle involving
+`G0` (in G0[U], ...)" and "type argument T does not satisfy constraint Arr"); with `T Arr5` (`Items() [5]int`),
+where both calls fail their constraints, it reports the cycle and one of the two in either order.  The `.bni` form,
+read by an importer, is "undefined: Items (in G1[T], ...)" and the constraint error, the cycle unreported.  Not
+traced: G1[T] is likely resolved for T, whose own constraint has no Items, before the call is judged against G1's
+constraints.  Fix: find where; tests: both orders, in a `.bn` and in a `.bni`.
+
 ### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8` and
@@ -3587,6 +3600,28 @@ agree).  Each length takes its type parameter's layout, so each head's instance 
 instances are cached by their type arguments, so the time likely goes to work done per head and not kept -- not
 traced.  The generic functions' form is the entry above.  Fix: trace where the time goes (`sample` at 20 generics);
 test: the chain at 30 in check's tests.
+
+With no layout (found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes): `var V [len(G0[A]{})]int8`
+with, for each i, `type Gi[T any] [len(G(i+1)[T]{}) + len(G(i+1)[T]{}) - 3]int8` and the last generic `[3]int8`
+takes 2.7 s of user time at 18 generics and 10.7 s at 20 with a bnc built before batch 3's `len` head commits, and
+about three times that with them (8.5 s and 33.8 s).  No length here depends on a type parameter, so each head
+follows the next generic with its type parameters standing for themselves (lenChainGeneric,
+check_len_chain_named.bn), and nothing keeps what that gives, as keepInstanceChain keeps a generic function's
+result: likely each read follows the rest of the chain again (not traced), and batch 3 follows it more times.  With
+batch 3, a generic type whose length needs a constraint is resolved for its type arguments and that is kept
+(lenChainGenericFor): linear at 30 (TestNeedChainsAreLinear).
+
+### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
+
+In a `.bni` read by an importer (`var z [q.K]int`), `const K = len(G0[A]())` with, for each i, `func Gi[T any]()
+[len(G(i+1)[T]()) + len(G(i+1)[T]()) - 3]int8 { var r [3]int8; return r }` and the last generic's result `[3]int8`
+takes 0.6 s of user time at 16 generics and 7.6 s at 20 (built before batch 3's `len` head commits; 8.4 s with
+them).  The `.bn` form, a variable's length, takes 0.14 s at 20 with batch 3 (the entry "A variable's or a type's
+length read through generic functions' results").  bniInstanceResult (bni_len_chain.bn) resolves an instance's
+result with the type parameters standing for themselves, then for the type arguments (bniResultBound), and keeps
+neither, as keepInstanceChain keeps the batch's: likely each read resolves the rest of the chain again (not traced).
+Fix: keep them for the `.bni`'s build (BniBuild), as keepInstanceChain does for the batch; test: the chain at 30 in
+check's tests, as for the `.bn`.
 
 ### A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential in the chain to declare — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, temp-5, self-drive batch, testing the fix of "A `len` head's instance of a generic type whose length takes one type parameter's layout"; pre-existing, slower with a bnc built before that fix)
 
