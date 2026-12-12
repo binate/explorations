@@ -275,6 +275,21 @@ gives it Items.  A `len` head reads a generic not defined yet with its type para
 made unconstrained.  Fix: resolve each one's constraint from a copy, as an instance's is (check_instances.bn), in
 the declaration's context; tests: the three forms in check's tests.
 
+### A generic read at a `len` head with its type parameters standing for themselves judges them against constraints: "type argument T does not satisfy constraint Arr" for a valid program — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected, and a second error beside a real one; found 2026-12-11 by a review of batch 3; pre-existing)
+
+With `interface Arr { Items() [3]int }`, A implementing it, `type GT[T Arr] struct { x T }`, `func (g GT[T]) M()
+[3]int8`, `func mk[T Arr]() GT[T]`, `func G0[T Arr]() [len(mk[T]().M())]int8` and `var V [len(G0[A]())]int8`
+declared before G0, bnc reports "type argument T does not satisfy constraint Arr" at mk's `T` (main `3bd84f131`
+too); without V the program compiles.  And in a chain of 130 generics, each `func Gi[U Arr]() [3 - 3 +
+len(Gi+1[U]())]int8`, read by `var V [len(G0[A]())]int8`, batch 3 adds "type argument U does not satisfy constraint
+Arr" at G127's `G128[U]` beside the nesting error, which main reports alone.  Cause: a `len` head resolves a generic
+not defined yet with its type parameters standing for themselves, unconstrained (typeParamsAsThemselves), and an
+instantiation formed meanwhile from them is judged against its constraints (check_generic.bn, check_generic_type.bn)
+-- at the cut, an operand whose head is nil is checked in full with them.  Fix: judge against no constraint an
+instantiation whose type arguments mention a type parameter standing for itself: no program names it, and every such
+judgment is made again where the generic's declaration is checked and for the instance's type arguments; tests: both
+forms, in a `.bn` and a `.bni`.
+
 ### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: main rejects both forms now -- the constant's since binate `6c4155a19`, the caller's since `9abda284c`, each "result type cycle involving `G`", the caller's with the nesting bound too -- and the batch adds their tests) (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
 With `const K = len(G[int8]())`, or `func H[T any]() int { var r [len(G[T]())]int8; return len(r) }` called as
