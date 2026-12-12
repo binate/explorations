@@ -90,6 +90,28 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main (3bd84f131) and bnc-0.0.17 for a method of a composite literal or of a call's result; batch 3's `len` head change, not landed, makes main's imported-generic form fail the same way)
+
+`const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
+Items(k [K]int) [3]int { ... }`, is "undefined: Items" (main; bnc-0.0.17 the same).  Through a type parameter's
+constraint: `interface Arr { Items(k [3]int) [3]int }`, `func zero[U any]() U`, `type GA[U Arr]
+[len(zero[U]().Items(zero[[3]int]()))]int8`, `const K = len(GA[A]{})` and, after it, A with that Items method and
+`impl A : Arr`, is "undefined: Items" at GA's length and "cyclic type definition involving `GA`" at Items' `[K]int`
+(main; bnc-0.0.17 rejects it otherwise).  With Arr, zero and GA in an imported `.bni` (`q.GA[A]`), main compiles it
+-- its head reads Arr's Items, the constraint's -- and batch 3's `len` head change, which resolves the head for the
+type arguments (A's own Items) and defines A's Items on demand from q's code, rejects it the same way.
+
+Each is valid, K = 3: a `len` operand with no head form needs the variables and constants it names and the types
+written in it (spec §9.2 decl.var.type-acyclic), never the parameter types of the methods it calls -- at most their
+results (what it needs of them is the open question of "A function or method called in its own signature through a
+`len` operand with no head").  Cause: a method of a composite literal or of a call's result is no head form, so the
+operand is checked in full, and a method of the batch not defined yet is defined on demand (batchMethodOnDemand ->
+defineBatchMethod), its whole signature resolved, `[K]int` included, while K is.  Fix: type such a call by the
+method's result alone (definingFuncResult, instanceMethodResult, bniChainResult, as a head's `V.M()` is) and check
+the operand in full once the method is defined (lenChecksQueue) -- the mechanism the held change of "A method whose
+result type's length calls it through a receiver other than a package variable" gives a method being defined.
+Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
+
 ### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — 🟡 IN PROGRESS (claimed 2026-12-12, work-6: no type's instance is built over a stand-in, the fix of a review finding in batch 3's `len` head change, already drafted when this entry was found); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `type GT3[T any] struct { x T; arr [3]int8 }`, `var V
