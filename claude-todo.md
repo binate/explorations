@@ -1684,6 +1684,17 @@ fixes): in a `.bni`, `type W[X any] [len(F[T2](nil))]uint8`, `func F[E any](x *(
 T2 = [K]uint8` and `const K = 16 + len(W[int]{})` is the cycle and then "array length must be a constant integer"
 at T2's `[K]`, where the `.bn` reports the cycle alone (conformance 258).
 
+Through a generic type's length read in a generic's result, at a `len` head that needs a constraint (found
+2026-12-11, work-6, self-drive batch 3, whose `len`-head changes are not landed yet): in a `.bni` with `interface
+Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8` and `func G0[T Arr]()
+[len(GA[T]{})]int8 { ... }`, `type GA[U Arr] [len(zero[U]().Items()) + len(G0[A]())]int8` (or `G0[U]`) is
+"undefined: G0" alone with batch 3, the cycle not reported, where the `.bn` reports "result type cycle involving
+`G0`" (main `3bd84f131` says "undefined: Items", which batch 3 fixes).  `type GA[U Arr] [3 + len(G0[A]())]int8` is
+the cycle and "undefined: G0", as in the first bullet (main adds "array length must be a constant integer"); with no
+V, the first form is "cyclic type definition involving `GA`" and a length error, as in the paragraph on cycles with
+no constant.  TestCycleThroughGenericTypeNeedingConstraintIsACycle (check) pins only that the `.bni` form is
+rejected.
+
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
 Used with no type arguments as a value, a generic the program itself declares (`x := Box`), or one of a package
