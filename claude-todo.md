@@ -245,7 +245,7 @@ as the direct form shows.  Fix: resolve in full only the type arguments the leng
 forms), as formedTypeArgsResolve does for the formed ones, and bind them where the chain follows the generic, the rest
 left unresolved.
 
-### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
+### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
 
 With `var Z [3]int`, `func F[E any](x [K]int) [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 +
 len(F[T2](Z))`, the `sizeof(*E)` rejection reports "constant definition cycle involving `K`", and K is then 24
