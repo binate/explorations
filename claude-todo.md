@@ -329,7 +329,7 @@ reads an index of it, but nothing reads ahead the element type the length needs:
 (lenChainType) follows `len(V)` through V's declared type, not `len(V[0])` through its element.  Fix: read a
 `len` operand indexing a variable along the chain of the variable's element type, with a deep unit test.
 
-### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
+### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
 
 With `func F[E any]() [sizeof(*E)]uint8`, `const C = 16 + len(F[Foo[[C]int]]())` (Foo undefined) is "constant definition
 cycle involving `C`" and "undefined: Foo", on main before that change too; only the second is right, as Foo's type
