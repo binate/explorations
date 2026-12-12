@@ -109,6 +109,17 @@ signature and body later read that instance, whose field x has the unconstrained
 stand-ins an identity of their own, or keep no instance formed over them, so the generic's own type parameter forms
 its instance afresh; tests: the four forms, in both orders, in a `.bn` and a `.bni`.
 
+Forms with a generic type whose own length needs the constraint (found 2026-12-11, work-6, self-drive batch 3,
+review 8's revert checks): `type GA[U Arr] [len(zero[U]().Items())]GE[U]`, `type GE[X Arr] struct { x X }` and `func
+G0[T Arr]() [len(GA[T]{})]int8 { var h GE[T]; _ = h.x.Items(); var r [3]int8; return r }`, read by `var V
+[len(G0[A]())]int8` or `const K = len(G0[A]())` declared first, or with `len(zero[GA[T]]())` at G0's head, are
+"undefined: Items" at `h.x.Items()` with a bnc built before batch 3's `len` head commits.  Batch 3 compiles them:
+"check: a len head that needs a constraint takes the type arguments" makes a generic type's instance over a
+stand-in, whose length needs a constraint, the error type, noted as a need (standInsIn in lenChainGenericFor), and
+forms no instance.  An instance whose length needs none is still formed and kept: `type S2[W Arr] struct { a
+[3]int8; b GE[W] }` read as `len(S2[T]{}.a)` is "undefined: Items" with batch 3 too.  The fix's tests should take
+both kinds.
+
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
