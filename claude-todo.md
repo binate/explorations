@@ -374,7 +374,7 @@ AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to 
 lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
 type arguments out in its label" is time exponential in one alias's depth, a different shape.
 
-### `len` of a variable whose initializer is a composite literal of an alias being resolved is a false cycle: `type A = [3][K]int`, `var V = A{}`, `const K = len(V)` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's alias chain change; pre-existing)
+### `len` of a variable whose initializer is a composite literal of an alias being resolved is a false cycle: `type A = [3][K]int`, `var V = A{}`, `const K = len(V)` — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's alias chain change; pre-existing)
 
 `A{}` spells V's type at its head (spec decl.var.type-acyclic), so K is 3, and bnc reports "invalid recursive
 type alias A"; so does `type A = [3][len(V)]int` with `var V = A{}`.  With V declared of type A (`var V A`) the
