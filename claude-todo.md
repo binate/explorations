@@ -195,7 +195,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
+### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: the fix works, but a long chain of generic types takes minutes, see the last paragraph); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
 
 The `sizeof(*E)` rejection resolves a `len` head's type argument in full when the generic's length forms it: takes
 its size or alignment, a pointer's target included (`type G[E any] [sizeof(*E)]uint8`, `len(G[T1]{})` with `type T1
@@ -214,6 +214,36 @@ GA[E any, F any] [sizeof(F)]E` and `type GY[T any, U any] [len(GA[U, T]{})]uint8
 [K]uint8]{})` is "constant definition cycle involving `K`" where K is 18 -- GY's length is not seen to take T's
 layout (lenTakesLayoutOf), so the head chain does not bind its type arguments and the instance is resolved in
 full; the fix looks through `len` in lenTakesLayoutOf as well (found 2026-12-11, temp-5, self-drive batch).
+That second gap is not this one: `type GZ[T any, U any] [sizeof(T)]U` with `const K = 16 + len(GZ[int16,
+[K]uint8]{})`, with no `len` in between, is the same false cycle; it is the entry "A `len` head's generic whose
+length takes one type argument's layout resolves them all".
+Back-burnered 2026-12-11 (work-3), the work not landed but kept (an archive branch of that date in the binate
+repository): a new check_len_params.bn gives lenFormsParam / typeFormsParam the declaration whose length they read (genericScope:
+nextChainGeneric's lookups for a generic type, funcDeclArgsFormed's context for a function) and looks through `len`
+of a generic's instance or call to the parameters that generic's length forms (genericLenParams, funcResultForms),
+only where a type argument mentions the parameter.  The look-through must not nest a level per generic (a
+6,000-link chain of functions, TestDeepReverseGenericResultChain, overflowed the stack), so a walk reads the generics
+a length goes through first, from a stack (a collect pass lists them, then each is read with the others found),
+generics read each other once (the cycle `type M1[E any] [len(M2[E]{})]uint8`, M2 the same, ends).  The six forms
+above then report "invalid recursive type alias T1" and check's 2,765 tests pass; the unit tests are on the branch.
+What stops it: the walk is per call (kept through a head chain, as HeadChainFormed), and every nested build of
+`G<i>[T1]` asks for G<i+1>'s forms (lenChainType -> headInstanceArgsFormed), which now walks the rest of the chain,
+so a chain of 1,000 generic types `type G<i>[E any] [len(G<i+1>[E]{})]uint8` (main rejects it at the build nesting
+bound) takes 124-185 s against 2-4 s.  It needs the walk's answers kept across calls, per declaration, with a rule
+for when they go stale (the generic stash is rebuilt when its lists are replaced; a batch's and a REPL input's
+declarations come and go) -- a design to settle first.
+
+### A `len` head's generic whose length takes one type argument's layout resolves them all: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-3, self-drive batch 5, fixing "A `len` head's type argument formed through another generic's length"; pre-existing)
+
+`type GZ[T any, U any] [sizeof(T)]U` with `const K = 16 + len(GZ[int16, [K]uint8]{})` is "constant definition
+cycle involving `K`"; K is 18, GZ's length taking T's layout, not U's.  A head whose generic's length takes a type
+parameter's layout (genericLenDepends) is resolved in full (headInstanceArgsRead), every type argument with it, so
+U's `[K]uint8` reads K.  The same through another generic's length, which the entry above listed:
+`type GA[E any, F any] [sizeof(F)]E`, `type GY[T any, U any] [len(GA[U, T]{})]uint8`, `const K = 16 +
+len(GY[int16, [K]uint8]{})`; looking through `len` in lenTakesLayoutOf, as that entry proposed, does not change it,
+as the direct form shows.  Fix: resolve in full only the type arguments the length takes the layout of (and those it
+forms), as formedTypeArgsResolve does for the formed ones, and bind them where the chain follows the generic, the rest
+left unresolved.
 
 ### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
 
