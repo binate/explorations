@@ -48,7 +48,9 @@ binate `4a0c7ff01` (2026-12-08; the design below).  Stage 6a — landed binate `
 below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below).  Stage 7a1 — landed binate
 `3726bd3e8` (2026-12-10; the design below).  Stage 7a2 — landed binate `b4e566f68` (2026-12-11; the design
 below).  Stage 7b1 — landed binate `4a74f972f` (2026-12-11; the design below).  The rejection of descriptor
-sequences that are not whole — landed binate `8870a1011` (2026-12-11; below).  Next: 7b2 and 7b3 (below).
+sequences that are not whole — landed binate `8870a1011` (2026-12-11; below).  Stage 7b2 — landed binate
+`3bd84f131` (2026-12-11; the design below), after the scalar FP encoders' move to asm/aarch64/isa/fp
+(binate `b024de531`), which made room in isa.bni.  Next: 7b3 (below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -110,7 +112,8 @@ What clang accepts (each its own fixup kind; never resolved at assembly time):
 Deliberate rejects (clang accepts): a number after any TLS operator (clang folds the lo12 forms, `add x0, x0,
 :tprel_lo12:5`, and errors on the MOVW ones); a TLS operator naming a symbol defined in a section that is not
 thread-local (clang retypes the `.data` label STT_TLS — nonsense either way); `ldr Rt, :tlsdesc:sym` (clang
-emits a plain R_AARCH64_LD_PREL_LO19, dropping the descriptor); any TLS operator on Mach-O (ELF-only, as the
+emits a plain R_AARCH64_LD_PREL_LO19, dropping the descriptor; taken since 7b2 as GNU as's
+TLSDESC_LD_PREL19, the rule's "GNU as where clang mis-encodes"); any TLS operator on Mach-O (ELF-only, as the
 MOVW group).
 
 ## Stage 3 design: the x86-64 TLS operators (surveyed 2026-11-09, clang 22, Intel syntax)
@@ -366,7 +369,8 @@ AArch64, 7c arm32.
   slot, GNU ld drops A); each relocation must sit on the instruction its kind names (ADRP, a 64-bit LDR,
   a 64-bit unshifted ADD into x0, BLR), where both linkers overwrite whatever is there.
   Probed 2026-12-11 -- lld 21 links none of these on AArch64 ("unknown relocation"), GNU ld 2.46 all:
-  - The tiny model (GCC -mcmodel=tiny): `ldr x1, :tlsdesc:x` (TLSDESC_LD_PREL19) / `adr x0, :tlsdesc:x`
+  - The tiny model (GNU as's; GCC 16's -mcmodel=tiny writes the small model's sequences): `ldr x1,
+    :tlsdesc:x` (TLSDESC_LD_PREL19) / `adr x0, :tlsdesc:x`
     (TLSDESC_ADR_PREL21) / blr: own, `movz x0, #hi, lsl 16` / `movk x0, #lo` / nop; a library's, `ldr
     x0, slot` (literal) / nop / nop.
   - The large model's TLSDESC_OFF_G1 / OFF_G0_NC / LDR / ADD (GNU as's :tlsdesc_off_g1: ..; no compiler
@@ -430,6 +434,9 @@ TLSDESC_OFF_G1 .. TLSDESC_ADD.  Any case, as the others.  Mach-O has none.
   addend, and silently drops a number's relocation).
 - `mov` with any of the new MOVW operators is an error, as in GNU as ("bad expression"); an
   explicit `lsl` beside one is too, as beside the others.
+- 7b2 as landed (binate `3bd84f131`): as designed.  The markers refuse a constant's name, as
+  `.tlsdesccall` does, and an alias with an addend is refused where a new operator uses it.  GCC 16
+  writes only `:tlsgd:` / `:tlsgd_lo12:` of these (-mtls-dialect=trad); the rest are hand-written GNU as.
 
 ## Scope decision
 
