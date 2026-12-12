@@ -250,6 +250,19 @@ expression; use `*GI` or `@GI`" (the interface as a bare type argument); with th
 argument in full reports "cyclic type definition involving `T`", and the interface error is no longer reported.
 Both are mistakes in the program, and the checker should report both.
 
+### A method a type parameter's constraint inherits is undefined in a signature: `func H[T ArrX]() [len(zero[T]().Items())]int8` with `interface ArrX : Arr` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3) (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+With `interface Arr { Items() [3]int }`, `interface ArrX : Arr { Other() int }`, A implementing ArrX and `func
+zero[U any]() U`, `func H[T ArrX]() [len(zero[T]().Items())]int8` is "undefined: Items", without batch 3's
+`len`-head change too; in H's body the same call is accepted.  A signature is resolved while the package's types are
+collected, before the batch's extension clauses are (resolvePendingIfaceParents), so ArrX has no parents yet.  A
+member read on an interface value readies its interface first (readyMemberBase -> readyIfaceMembers, which resolves
+its parents early), but one read on a type parameter does not: memberBaseOf gives no base for a type parameter.
+Batch 3's `len`-head change makes this reach `func G0[T ArrX]() [len(G1[T]())]int8` with `func G1[U Arr]()
+[len(zero[U]().Items())]int8` too, which main accepts.  Fix: memberBaseOf gives a type parameter (or a pointer to
+one) its constraint interface, so its parents are readied; tests: the forms in check's tests, in a `.bn` and a
+`.bni`.
+
 ### A `len` head that reads a generic declared later drops its type parameters' constraints: "undefined: Items" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its generic-signature change, not landed, makes the head reach a generic's own signature too) (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing for a variable's and a type's length)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U` and `func G1[U Arr]()
