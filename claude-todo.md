@@ -195,7 +195,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
+### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
 
 The `sizeof(*E)` rejection resolves a `len` head's type argument in full when the generic's length forms it: takes
 its size or alignment, a pointer's target included (`type G[E any] [sizeof(*E)]uint8`, `len(G[T1]{})` with `type T1
@@ -924,6 +924,9 @@ The program is rejected either way.  The REPL undoes such caches (`markInstCache
 signature naming a dropped instance type, so the fix needs care.  Also noted by that review, with no concrete case:
 a lookup made from an imported generic's instance-signature scope (which sets `c.curPkgPath` to the generic's home)
 could define a same-named local function on demand, and `enterPackageDecl` does not reset `curPkgPath`.
+2026-12-11 (work-3): the first case no longer reproduces on main at binate `9abda284c`: `type B [len(tbl)]uint8`,
+`var tbl = gf[int]()`, `func gf[T any]() [sizeof(T) - 9]T` reports gf[int]'s signature and body errors ("array
+length is too large (in gf[int], instantiated at ...)"), and no "declare its type".  The second has no case.
 
 ### asm Mach-O writer: init / fini / preinit arrays are rejected — map them to `__mod_init_func` / `__mod_term_func`? — 🔴 NEEDS DECISION (found 2026-10-15, work-2, review of the section-flags change)
 
