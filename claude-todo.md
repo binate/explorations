@@ -215,8 +215,8 @@ GA[E any, F any] [sizeof(F)]E` and `type GY[T any, U any] [len(GA[U, T]{})]uint8
 layout (lenTakesLayoutOf), so the head chain does not bind its type arguments and the instance is resolved in
 full; the fix looks through `len` in lenTakesLayoutOf as well (found 2026-12-11, temp-5, self-drive batch).
 That second gap is not this one: `type GZ[T any, U any] [sizeof(T)]U` with `const K = 16 + len(GZ[int16,
-[K]uint8]{})`, with no `len` in between, is the same false cycle; it is the entry "A `len` head's generic whose
-length takes one type argument's layout resolves them all".
+[K]uint8]{})`, with no `len` in between, is the same false cycle; it is the entry "A `len` head's instance of a
+generic type whose length takes one type parameter's layout needs its other type arguments".
 Back-burnered 2026-12-11 (work-3), the work not landed but kept (an archive branch of that date in the binate
 repository): a new check_len_params.bn gives lenFormsParam / typeFormsParam the declaration whose length they read (genericScope:
 nextChainGeneric's lookups for a generic type, funcDeclArgsFormed's context for a function) and looks through `len`
@@ -232,18 +232,6 @@ so a chain of 1,000 generic types `type G<i>[E any] [len(G<i+1>[E]{})]uint8` (ma
 bound) takes 124-185 s against 2-4 s.  It needs the walk's answers kept across calls, per declaration, with a rule
 for when they go stale (the generic stash is rebuilt when its lists are replaced; a batch's and a REPL input's
 declarations come and go) -- a design to settle first.
-
-### A `len` head's generic whose length takes one type argument's layout resolves them all: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-3, self-drive batch 5, fixing "A `len` head's type argument formed through another generic's length"; pre-existing)
-
-`type GZ[T any, U any] [sizeof(T)]U` with `const K = 16 + len(GZ[int16, [K]uint8]{})` is "constant definition
-cycle involving `K`"; K is 18, GZ's length taking T's layout, not U's.  A head whose generic's length takes a type
-parameter's layout (genericLenDepends) is resolved in full (headInstanceArgsRead), every type argument with it, so
-U's `[K]uint8` reads K.  The same through another generic's length, which the entry above listed:
-`type GA[E any, F any] [sizeof(F)]E`, `type GY[T any, U any] [len(GA[U, T]{})]uint8`, `const K = 16 +
-len(GY[int16, [K]uint8]{})`; looking through `len` in lenTakesLayoutOf, as that entry proposed, does not change it,
-as the direct form shows.  Fix: resolve in full only the type arguments the length takes the layout of (and those it
-forms), as formedTypeArgsResolve does for the formed ones, and bind them where the chain follows the generic, the rest
-left unresolved.
 
 ### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
 
