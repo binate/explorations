@@ -3863,7 +3863,7 @@ result (`[len(R{}.M())]int8`) cascades the same way.  The impl check compares th
 in it, with the interface's.  Fix: the impl check takes a method whose signature holds the error type as matching
 (its error is already reported); a unit test of both forms, one error each.
 
-### An importer's use of a `.bni` bool constant whose value fails is "cannot assign untyped int to bool" — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
+### An importer's use of a `.bni` bool constant whose value fails is "cannot assign untyped int to bool" — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
 
 With `var V int8` and `const K3 = len(V) > 0` in a package's `.bni`, an importer's `var z3 bool = q.K3` reports the
 package's "len argument must be slice or array" and then "cannot assign untyped int to bool" at its own line; so
