@@ -274,7 +274,7 @@ gives it Items.  A `len` head reads a generic not defined yet with its type para
 made unconstrained.  Fix: resolve each one's constraint from a copy, as an instance's is (check_instances.bn), in
 the declaration's context; tests: the three forms in check's tests.
 
-### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🔴 OPEN (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: main rejects both forms now -- the constant's since binate `6c4155a19`, the caller's since `9abda284c`, each "result type cycle involving `G`", the caller's with the nesting bound too -- and the batch adds their tests) (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
 With `const K = len(G[int8]())`, or `func H[T any]() int { var r [len(G[T]())]int8; return len(r) }` called as
 `H[int8]()`, a bnc built from main runs past 30 s; with batch 3's generic-signature change ("check: a generic called
@@ -285,6 +285,18 @@ len(GA[[1]T]{})]int8`, `var V GA[int8]`) is reported ("the fields of generic typ
 ever-growing type arguments").  Fix: find the growth along a `len` head's chain through a generic function's result
 as the field walk does for a generic type, or bound the chain's instances (§21.4); tests: both forms in check's
 tests.
+
+### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+With `interface I[X any] { Get() [3]int }`, A implementing `I[[3]int]` and `var V [len(G1[A]())]int8`, or with
+`len(G1[A]())` in main's body and no V, bnc crashes (SIGSEGV) -- with batch 3, and on main (`9abda284c`; the first
+form through check's unit-test harness) -- and so it does when two generics' constraints read each other's instance
+(G1's reads `G2[A]`, G2's `G1[A]`).  Naming G1[A] checks that A satisfies U's constraint, whose type argument's
+length reads G1[A]'s result.  The spec does not say whether that is valid -- G1[A]'s result type, `[3]int8`, reads
+no constraint -- or a cycle (gen.constraint and gen.typeparams.scope say nothing of it; func.result.acyclic speaks
+of results only): a question for the user before the fix.  Likely cause (not traced): the constraint check forms
+G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
+the constraint once the result is known; tests: the three forms in check's tests.
 
 ### A dependent array length whose `len` operand selects a field of a variable whose type is still being collected is "array length must be a constant integer": `len(V.a)` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
