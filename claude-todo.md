@@ -1666,6 +1666,17 @@ TestMethodCopyDemandWaitingInstance failed too.  A shape still to try: hold the 
 and drop it when the instance's last build reports a cycle -- the held report keeping the read's holding context
 (heldReports) and instance naming, as errCyclicType at the read uses them.
 
+Through a generic type's method read at a `len` head (found 2026-12-12, work-6, a review of the `len` head change
+that resolves a head needing a constraint for its type arguments, not yet landed): `type GA[U Arr]
+[len(zero[U]().Items()) + len(GS[U]{}.M())]int8`, `type GS[W Arr] struct { x int }` and `func (s GS[W]) M()
+[len(GA[W]{}) - 3]int8 { … }`, read by `type TV [len(GA[A]{})]int8` declared after them, report "cyclic type
+definition involving `GA`" at M's `GA[W]{}`, at GA's declaration and at TV's `GA[A]{}` with that change (at M's and
+TV's on main); with TV declared first, at M's and GA's (on main at M's and TV's, beside a false `undefined:
+Items`).  The change reports a generic type's head cycle at its declaration (resultCycle, from
+headGenericReentered), and M's signature reports it at the instance it builds, neither knowing of the other.  With
+a generic function in M's place (`func G1[W Arr]() [len(GA[W]{}) - 3]int8`) the cycle is reported once, at GA's
+declaration.
+
 ### REPL: the wait for a forward-declared type's parked definition is too wide for an instance argument and too narrow for an instance body — 🔴 OPEN 🟢 LOW (found 2026-12-07, work-7, review of the self-drive batch's by-value wait; by reading, not run in a REPL)
 
 The by-value wait (awaitsParkedDefinition, asked by embedsOpaqueStep: `var v F` waits while `type F struct { u U
