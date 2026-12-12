@@ -90,6 +90,25 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
+
+With `interface Arr { Items() [3]int }`, A implementing it, `type GT3[T any] struct { x T; arr [3]int8 }`, `var V
+[len(G0[A]())]int8` and, declared after V, `func G0[T Arr]() [len(GT3[T]{}.arr)]int8 { var g GT3[T]; _ =
+g.x.Items(); var r [3]int8; return r }`, bnc reports "undefined: Items" at `g.x.Items()` in G0's body (main at
+9abda284c, and batch 3).  With V declared after G0 the program compiles and prints 3, and bnc-0.0.17 compiles it in
+either order.  The same: a generic type's method through its receiver binder (`type GA[E Arr]
+[len(GT3[E]{}.arr)]int8` and `func (g GA[E]) M() int { var h GT3[E]; return len(h.x.Items()) }`, read by `var V
+[len(GA[A]{})]int8` declared first: "undefined: Items" in M); a `lang.Orderable` constraint (`g.x.Compare(g.x)`:
+"undefined: Compare"); and the `.bni` form, read by an importer.  Another generic `H[T Arr]` naming `GT3[T]` is not
+affected: only the generic whose result the head resolves.
+
+Likely cause (the review's reading, not traced): V's `len` head resolves G0's result with its type parameters
+standing for themselves, unconstrained (typeParamsAsThemselves, check_len_chain_generic.bn), and the instance GT3[T]
+formed there is kept in the instance cache; G0's own T is the same type parameter (its owner and index), so G0's
+signature and body later read that instance, whose field x has the unconstrained stand-in's type.  Fix: give the
+stand-ins an identity of their own, or keep no instance formed over them, so the generic's own type parameter forms
+its instance afresh; tests: the four forms, in both orders, in a `.bn` and a `.bni`.
+
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
@@ -299,6 +318,46 @@ reports "generic instantiation nested too deeply ... through 128 levels" and "re
 nesting error and "undefined: G128 (in G127[A], ...)" (main: "undefined: Items" and the nesting error).  One
 mistake, the cycle, which is also as deep as the nesting bound.  Fix: report one of the two -- the nesting error
 once the chain is cut, nothing more along it; tests: both forms, generated in the test.
+
+A later review of batch 3 (2026-12-11) found the same with no constraint, where main reports the cycle alone, so in
+these forms the second error is batch 3's: with `const K = len(G0[int8]())` and 130 generics `func Gi[U any]()
+[len(Gi+1[U]())]int8`, the last reading `len(G0[int8]())`, batch 3 reports the nesting error ("G1[U] names G2[U],
+and so on through 128 levels") and "undefined: G0" at the last generic's `G0[int8]`, in a `.bn` and a `.bni`, where
+main (9abda284c) reports "result type cycle involving `G0`" alone in a `.bn` (in a `.bni`, the cycle at G1 and at
+G129, and the nesting error).  G0, its signature being defined, is not defined again for the last link's call
+(batchFuncOnDemand), which reports it undefined once the nesting error has cut the chain.  With 10 generics both
+report the cycle alone.  And with a ring of exactly 128 generics, each `func Gi[U any]() [len(Gi+1[U]())]int8`, the
+last reading `G0[U]`, read by `const K = len(G0[int8]())`, batch 3 reports both the nesting error and "result type
+cycle involving `G1`" -- in a `.bn` the nesting error first, in a `.bni` the cycle (a `.bn` checks the nesting bound
+before a re-entry, enterResultAlone; a `.bni` a re-entry first, bniInstanceResult) -- where main reports the cycle
+alone in both.
+
+### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
+
+With `interface Arr { Items() [3]int }`, `func zero[U any]() U`, A implementing Arr, `const K = len(G1[A]())`, `func
+G1[U Arr]() [len(zero[U]().Items())]int8` and `func (a A) Items() [len(G1[A]())]int`, G1[A]'s result type needs A's
+Items's, which needs G1[A]'s (spec func.result.acyclic), yet the program compiles and prints 3, in a `.bn` and in a
+`.bni` read by an importer; so does a cycle through two instances (A's Items reading `G1[B]`, B's reading `G1[A]`).
+With A's Items's length `len(G1[A]()) + 1`, or G1's `len(zero[U]().Items()) + 1`, which no lengths satisfy, bnc
+panics: "internal error: a len operand's type differs from its head's".  Declared in the other order (Items, then
+G1, then K), a `.bn` reports "undefined: Items (in G1[A], ...)" and a `.bni` is accepted.  bnc-0.0.17 reported
+"undefined: Items" and "type A does not implement Arr (method `Items` has wrong signature)".  Likely cause (not
+traced): G1[A]'s result, resolved for A, calls A's Items through the constraint (findMethod), and Items's signature,
+reading G1[A] again, is not taken for a re-entry of the result being resolved.  Fix: report "result type cycle" for
+each form; tests: both orders, the two `+ 1` forms and the two-instance form, in a `.bn` and a `.bni`.
+
+### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
+
+With `type A struct { x int }`, `const K = len(G0[A]())` and, for each i, `func Gi[U any]() [len(fi())]int8` and
+`func fi() [len(Gi+1[A]())]int8`, the last generic's result `[3]int8`: with 130 generics batch 3's `.bn` reports
+"generic instantiation nested too deeply ...: G1[U] names G2[U], and so on through 128 levels", while the same
+declarations in a `.bni`, read by an importer, are accepted even with 200 (q.K is 3).  The spec lets either stand
+(gen.mono.nesting: a function worked out between two instantiations counts as nothing, and an implementation may
+bound the chain), but a package's `.bn` and `.bni` should agree.  A `.bni`'s plain functions' results go through the
+by-name work list (bni_by_name_func.bn), so the generic results resolved alone (BniBuild.ResultsAlone) never nest.
+And the `.bn`'s message names `G1[U]` and `G2[U]` where the program writes `G2[A]`: the label of a type parameter
+standing for itself.  Fix: count a `.bni` chain through plain functions as a `.bn`'s is, and name the instances the
+program writes; tests: the chain at 129 and 130 links, in a `.bn` and a `.bni`.
 
 ### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: main rejects both forms now -- the constant's since binate `6c4155a19`, the caller's since `9abda284c`, each "result type cycle involving `G`", the caller's with the nesting bound too -- and the batch adds their tests) (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
@@ -3773,6 +3832,12 @@ instantiation nested too deeply".  That is the growing-instance crash above ("A 
 length calls its own instance at a growing type crashes bnc", claimed by work-3): the call reaches
 instanceMethodResult, and nothing bounds the nesting of instance results resolved alone (enterResultAlone).  So the
 change waits for that fix, then gets a test of these forms (one error, at the declaration).
+
+A review of batch 3 (2026-12-11) found the same through two declarations, on main (9abda284c) and with batch 3, in a
+`.bn` and a `.bni`: `func (a A) Items() [len(B{}.Items())]int` and `func (b B) Items() [len(A{}.Items())]int`, read
+by `const K = len(A{}.Items())`, are "undefined: Items" at B's; and with `func zero[U any]() U`, `func G1()
+[len(zero[A]().Items())]int8` and `func (a A) Items() [len(G1())]int` (or the generic `G1[U any]` read as `G1[A]`),
+read by `const K = len(G1())`, "undefined: Items" at G1's.  Each is a result type cycle.
 
 ### A method named through a method expression in its own result type's length is "undefined", not a result type cycle: `func (r R) M() [len(R.M(R{}))]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its fix builds on the held value-receiver result cycle change and lands with it); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-11, work-6, a review of the value-receiver result-cycle change; pre-existing, the same before it)
 
