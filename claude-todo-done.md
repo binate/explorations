@@ -1,3 +1,31 @@
+### `len` of a variable whose initializer is a composite literal of an alias being resolved is a false cycle: `type A = [3][K]int`, `var V = A{}`, `const K = len(V)` — DONE (binate `93165fbde`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's alias chain change; pre-existing)
+
+Resolution: collectLenHeadReads read a composite literal's type both along its chain (readHeadAlias) and as a head
+type (addHeadTypeName, readHeadType), and the gate blocked on the head-type read of an alias being resolved; an
+alias the chain goes on through (lenChainAlias) now gets no head-type read.  K is 3 in each declaration order, and
+with the element's length V's own.  A `.bni` variable carries no initializer, so the form is a `.bn` one only.
+Test: TestLenOfVarLiteralOfAliasOuterArrayOnly.
+
+### An importer's use of a `.bni` bool constant whose value fails is "cannot assign untyped int to bool" — DONE (binate `a4cdf74b4`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
+
+Resolution: bniConstType gives a `.bni` constant with no value untyped bool when its initializer is boolean
+(bniExprIsBool: a comparison, `&&` / `||`, `!`, or a bool constant's name), as it gave untyped float for a
+floating-point one.  The entry's other suggestion, the error type for any failed constant, was left out: it would
+also hide an importer's misuse of a failed integer constant (`var b bool = q.N`, N's initializer `A + 1`).  Test:
+TestBniFailedConstantTypedByInitializer.
+
+### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — DONE for a generic of the batch or a `.bni` (binate `47b56ba4c`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
+
+Resolution: headCallArgsTaken makes a constant reading a generic call at a `len` head depend on none of its type
+arguments when the generic, the batch's or a `.bni`'s, has an array result whose length mentions no type parameter
+(headGenericResultLen: `const C = len(H[[C]int]())` with `func H[E any]() [4]uint8` is 4), and on every other one
+but those that are, or point to, an instance whose resolution does not resolve its own type arguments
+(headArgUnresolved: `F[Foo[[C]int]]`, `F[F[[C]int]]`, `F[*GI[[C]int, int]]` report their own error alone).  A first
+version took only the arguments funcResultForms says the length forms, and a review found it missing real cycles (a
+generic alias's instance as the result, a length forming the argument through another generic's call); every other
+argument stays a dependency.  Tests: TestHeadCallTypeArgDeps, TestDeepConstChainThroughGenericCallArgs
+(check_len_head_call_args_test.bn).  An imported generic's call stays as it was: its own entry.
+
 ### A generic function whose result type's length calls its own instance at a growing type crashes bnc (stack overflow): `func G[T any]() [len(G[*T]())]T` — DONE (binate `9abda284c`, 2026-12-11, work-3, landed on "wait 7 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-10, work-3, self-drive batch 5) MAJOR (a compiler crash on a three-line program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: the same with a bnc built from main before that fix)
 
 `func G[T any]() [len(G[*T]())]T { var r [1]T; return r }` with `_ = G[int]()` in main crashes bnc (SIGSEGV after

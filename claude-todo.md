@@ -406,26 +406,14 @@ reads an index of it, but nothing reads ahead the element type the length needs:
 (lenChainType) follows `len(V)` through V's declared type, not `len(V[0])` through its element.  Fix: read a
 `len` operand indexing a variable along the chain of the variable's element type, with a deep unit test.
 
-### A constant reading a generic function's call whose type argument names no generic gets a false cycle beside "undefined" — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: an extra diagnostic for an invalid program; found 2026-12-08, temp-5, checking the `sizeof(*E)` rejection's review fixes; pre-existing)
+### A constant reading an imported generic function's call at a `len` head depends on every type argument: `const C = len(q2.H[[C]int]())` is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's fix of the entry on such a call's type arguments, which binate `47b56ba4c` fixed for the batch's and a `.bni`'s generics; that entry found 2026-12-08, temp-5)
 
-With `func F[E any]() [sizeof(*E)]uint8`, `const C = 16 + len(F[Foo[[C]int]]())` (Foo undefined) is "constant definition
-cycle involving `C`" and "undefined: Foo", on main before that change too; only the second is right, as Foo's type
-arguments are never resolved (resolveTypeInstantiation reports Foo first).  The constant's dependencies take each
-type argument written in a generic function's instance in full (lenHeadConstDeps: constDepsAt of `e.X.Args`), and
-through `Foo[[C]int]` read C.  A type's instance naming no generic no longer does (typeConstDeps checks
-instanceArgsResolved, part of the `sizeof(*E)` change).  Fix: take an expression type argument's dependencies only
-where resolving it resolves them, as instanceArgsResolved does for a type -- with care, as `a[C]` may be an index.
-
-More forms (found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; the same on main before it): the
-false cycle also comes with a call's type argument whose instance has another number of type arguments
-(`F[G[[C]int, int]]`, `F[AL[[C]int, int]]` for a generic alias AL, `F[*GI[[C]int, int]]` for a generic
-interface), names no generic (`F[NS[[C]int]]`) or names a generic function (`F[F[[C]int]]`).  And a type argument
-the result's length does not form: `const C = len(H[[C]int]())` with `func H[E any]() [4]uint8` is "constant
-definition cycle involving `C`", while its `var` and `type` forms are accepted.  By decl.const.acyclic, `len(e)`
-needs e's head type, here H's result `[4]uint8` (decl.var.type-acyclic: a generic function's instance's call
-spells its type at its head), so C depends on nothing.  So the fix is wider: lenHeadConstDeps takes a generic
-call's type arguments as instanceHeadChain resolves them -- those the result's length forms (funcResultForms),
-each in full where its resolution resolves its own (exprInstanceArgsResolved) -- not every one written.
+With pkg/q2's `func H[E any]() [4]uint8`, `const C = len(q2.H[[C]int]())` is "constant definition cycle involving
+`C`", where C is 4; `var V [len(q2.H[[len(V)]int]())]int8` compiles (length 4).  headCallArgsTaken finds the generic
+through headInstanceDecl (the batch's or a `.bni`'s), so an imported generic's call keeps every type argument as a
+dependency, as do arguments of no generic type (`q2.H[Foo[[C]int]]`).  Fix: find an imported or package-qualified
+generic as walkGenericFuncDecl / genericResultParam do, for headGenericResultLen and the instance filter; a unit
+test with an importer.
 
 ### A chain through a generic alias's instance at a `len` head nests a level per link and overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (crash on a valid program; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main crashes the same)
 
@@ -450,16 +438,6 @@ AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to 
 6,000 of a generic type's (`G[G[G[G[...]]]]`) take 2.0 s.  Not traced: profile it (the alias-instance cache,
 lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
 type arguments out in its label" is time exponential in one alias's depth, a different shape.
-
-### `len` of a variable whose initializer is a composite literal of an alias being resolved is a false cycle: `type A = [3][K]int`, `var V = A{}`, `const K = len(V)` — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's alias chain change; pre-existing)
-
-`A{}` spells V's type at its head (spec decl.var.type-acyclic), so K is 3, and bnc reports "invalid recursive
-type alias A"; so does `type A = [3][len(V)]int` with `var V = A{}`.  With V declared of type A (`var V A`) the
-batch's change -- a variable's chain read along an alias being resolved follows the alias's declaration
-(chainReadResolving) -- makes the program compile, and `var V = cast(A, W)`, `var V = [3][len(V)]int{}` and
-`type N [3][len(V)]int` with `var V = N{}` compile too.  The literal's head is read some other way, and the gate
-still blocks on A; not traced.  Fix: to work out, likely the same exemption for the read the literal's head makes
-of the alias; tests of both forms in a `.bn` and a `.bni`.
 
 ### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🔴 OPEN (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
 
@@ -3913,16 +3891,6 @@ then "type R does not implement Con (method `M` has wrong signature)" at the imp
 result (`[len(R{}.M())]int8`) cascades the same way.  The impl check compares the method's signature, the error type
 in it, with the interface's.  Fix: the impl check takes a method whose signature holds the error type as matching
 (its error is already reported); a unit test of both forms, one error each.
-
-### An importer's use of a `.bni` bool constant whose value fails is "cannot assign untyped int to bool" — 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
-
-With `var V int8` and `const K3 = len(V) > 0` in a package's `.bni`, an importer's `var z3 bool = q.K3` reports the
-package's "len argument must be slice or array" and then "cannot assign untyped int to bool" at its own line; so
-does `var d bool = q.D` with `const D = A == 3` and A on a constant definition cycle through its declared type
-(`type W[T any] int8`, `type R W[[A]int8]`, `const A R = 3`).  The failed constant is read as an untyped int,
-whatever its initializer's type.  Fix: give a `.bni` constant whose value fails its initializer's type where that is
-known, else the error type (defineBniConst); test: both forms through an importer, expecting the package's error
-alone.
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
