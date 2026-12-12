@@ -438,6 +438,42 @@ TLSDESC_OFF_G1 .. TLSDESC_ADD.  Any case, as the others.  Mach-O has none.
   `.tlsdesccall` does, and an alias with an addend is refused where a new operator uses it.  GCC 16
   writes only `:tlsgd:` / `:tlsgd_lo12:` of these (-mtls-dialect=trad); the rest are hand-written GNU as.
 
+## Stage 7b3 design: bnld's links of AArch64's GNU-ld-only TLS forms (probed 2026-12-11, GNU ld 2.46)
+
+lld 21 links none of these ("unknown relocation"); bnld follows GNU ld's bytes (probes: the 7b section
+above, and p7b3), with its own shape checks as in 7b1 (each relocation on the instruction its kind
+names) and a call of __tls_get_addr checked the way x86-64's is (x64TlsCalls: the call's relocation
+dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 past the thread pointer.
+- 7b3a, local-dynamic.  `adrp x0, :tlsldm:x` / `add x0, x0, :tlsldm_lo12_nc:x` / `bl __tls_get_addr` /
+  nop becomes `mrs x0, tpidr_el0` / `add x0, x0, #16` / nop / nop; the tiny `adr x0, :tlsldm:x` / bl /
+  nop the same mrs / add / nop -- x0 the block's start.  Every DTPREL relocation in code (TLSLD_MOVW_DTPREL
+  G2 .. G0_NC, TLSLD_ADD_DTPREL HI12 / LO12 / LO12_NC, TLSLD_LDST8..128_DTPREL_LO12 / _NC) is the
+  variable's offset in the block (GNU ld writes a checked MOVW chunk's MOVZ as MOVZ: the offset is never
+  negative), with the range and alignment checks of the TPREL ones.  _TLS_MODULE_BASE_ on AArch64 is the
+  block's start (a descriptor against it gives 16; GNU ld's model, lld has none), not 7a2's thread pointer.
+  Errors: a TLSLD or DTPREL against a shared library's symbol (GNU ld: undefined __tls_get_addr,
+  "unresolvable"), a TLSLD sequence whose call is missing (GNU ld 2.46 aborts on an assertion) or is not of
+  __tls_get_addr (GNU ld rewrites it anyway).
+- 7b3b, general-dynamic.  Own x: `adrp x0, :tlsgd:x` / `add x0, x0, :tlsgd_lo12:x` / bl / nop becomes
+  `movz x0, #hi, lsl 16` / `movk x0, #lo` / `mrs x1, tpidr_el0` / `add x0, x1, x0`; the tiny `adr x0,
+  :tlsgd:x` / bl / nop `mrs x1, tpidr_el0` / `add x0, x1, #hi12, lsl 12` / `add x0, x0, #lo12` (the offset
+  under 2^24); the MOVW `movz x0, :tlsgd_g1:x` / `movk x0, :tlsgd_g0_nc:x` / `add x0, x0, x1` (the GOT
+  base) / bl / nop `movz x0, #g2, lsl 32` / `movk x0, #g1, lsl 16` / `movk x0, #g0` / mrs x1 / add.  A
+  library's x: the small form `adrp x0, slot` / `ldr x0, [x0, slot lo12]` / mrs / add, the tiny `ldr x0,
+  slot` (literal) / mrs / add, through 6b's slot (an addend: a (sym, A) slot, as 7b1).  The MOVW form against
+  a library's x: GNU ld writes `ldr x0, <itself>` (a literal load of offset 0) -- broken, lld has none:
+  proposed an error (decision pending).  The ADRP's register is free (GNU ld ignores it), the ADD must be
+  64-bit into x0.
+- 7b3c, the tiny and large models' descriptors.  Tiny `ldr Xt, :tlsdesc:x` (LD_PREL19) / `adr Xd,
+  :tlsdesc:x` (ADR_PREL21) / blr: own movz x0 / movk x0 / nop (registers ignored, as GNU ld); a library's
+  `ldr x0, slot` / nop / nop.  Large `movz x1, :tlsdesc_off_g1:x` / `movk x1, :tlsdesc_off_g0_nc:x` /
+  `ldr x2, [x0, x1]` (TLSDESC_LDR) / `add x0, x0, x1` (TLSDESC_ADD) / blr: own `movz x0, #g2, lsl 32` /
+  `movk x0, #g1, lsl 16` / `movk x0, #g0` / nop / nop; a library's `movz x1, #(slot - GOT)[31:16], lsl 16`
+  / `movk x1, #[15:0]` / `ldr x0, [x0, x1]` (x0 the GOT's address, as the large model has it) / nop /
+  nop.  tlsDescSequences counts each model's parts (tiny: LDR, ADR, call; large: the five), and its
+  "unlinked" set (isUnlinkedTlsDescReloc) drops them.  GNU ld takes a 32-bit literal LDR (`ldr w1,
+  :tlsdesc:x`); bnld's shape check asks for the 64-bit one, as 7b1's for LD64_LO12.
+
 ## Scope decision
 
 All three arches (user, 2026-10-17: "All three arches (Recommended)"): stages 3 and 4 (the x86-64 and arm32
