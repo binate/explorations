@@ -3634,6 +3634,16 @@ neither, as keepInstanceChain keeps the batch's: likely each read resolves the r
 Fix: keep them for the `.bni`'s build (BniBuild), as keepInstanceChain does for the batch; test: the chain at 30 in
 check's tests, as for the `.bn`.
 
+The same holds for a `.bni` chain of generic types whose last length needs its type parameter's constraint, read
+by an importer: `type Gi[T Arr] [len(G(i+1)[T]{}) + len(G(i+1)[T]{}) - 3]int8`, the last `[len(zero[T]().Items())]
+int8`, and `const K = len(G0[A]{})` take 0.64 s of user time at 16 generics, 2.2 s at 18 and 8.8 s at 20 with the
+`len` head change that resolves a head needing a constraint for its type arguments (found 2026-12-12, work-6, a
+review of that change, not yet landed; main rejects the program with a false `undefined: Items`).  The `.bn` form
+takes 0.15 s at 30.  lenChainGenericFor keeps an instance's type along the chain for a batch alone
+(keepInstanceChain, keptInstanceChain read `c.Batch`), so in a `.bni` each read of an instance resolves the rest of
+the chain again.  Fix: keep those for the `.bni`'s build too (BniBuild, as keepChainNeed keeps the needs); test: the
+chain at 30 in check's tests.
+
 ### A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential in the chain to declare — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, temp-5, self-drive batch, testing the fix of "A `len` head's instance of a generic type whose length takes one type parameter's layout"; pre-existing, slower with a bnc built before that fix)
 
 With `type GA[E any, F any] [sizeof(F)]E` and, for each i, `type GVi[T any] [len(GV(i+1)[T]{}) + len(GA[uint8,
