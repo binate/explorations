@@ -232,6 +232,53 @@ expression; use `*GI` or `@GI`" (the interface as a bare type argument); with th
 argument in full reports "cyclic type definition involving `T`", and the interface error is no longer reported.
 Both are mistakes in the program, and the checker should report both.
 
+### A `len` head that reads a generic declared later drops its type parameters' constraints: "undefined: Items" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its generic-signature change, not landed, makes the head reach a generic's own signature too) (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing for a variable's and a type's length)
+
+With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U` and `func G1[U Arr]()
+[len(zero[U]().Items())]int8` declared after `var V [len(G1[A]())]int8`, bnc reports "undefined: Items" at G1's
+result; so it does for a generic type `type GA[U Arr] [len(zero[U]().Items())]int8` read by `var V
+[len(GA[A]{})]int8`, and with batch 3 for a generic's own signature reading G1 (`func G0[T Arr]()
+[len(G1[T]())]int8`, which main compiles: its operand is checked at once).  The program is valid: U's constraint
+gives it Items.  A `len` head reads a generic not defined yet with its type parameters standing for themselves
+(typeParamsAsThemselves in check_len_chain.bn; lenChainGeneric in check_len_chain_named.bn for a generic type), each
+made unconstrained.  Fix: resolve each one's constraint from a copy, as an instance's is (check_instances.bn), in
+the declaration's context; tests: the three forms in check's tests.
+
+### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🔴 OPEN (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+With `const K = len(G[int8]())`, or `func H[T any]() int { var r [len(G[T]())]int8; return len(r) }` called as
+`H[int8]()`, a bnc built from main runs past 30 s; with batch 3's generic-signature change ("check: a generic called
+in its own signature waits for it, as a function does", not landed yet) it overflows the stack (SIGSEGV) in under a
+second, and without K reports "result type cycle involving `G`". The instantiations the program names are infinitely
+many, a compile-time error (spec gen.mono.instances). A generic type's twin (`type GA[T any] [sizeof(T) +
+len(GA[[1]T]{})]int8`, `var V GA[int8]`) is reported ("the fields of generic type GA name instances with
+ever-growing type arguments").  Fix: find the growth along a `len` head's chain through a generic function's result
+as the field walk does for a generic type, or bound the chain's instances (§21.4); tests: both forms in check's
+tests.
+
+### A dependent array length whose `len` operand selects a field of a variable whose type is still being collected is "array length must be a constant integer": `len(V.a)` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+With `type N struct { a M; g Gt[int] }`, `type M [4]int8`, `type Gt[T any] [sizeof(T) + len(V.a)]int8` and `var V
+N`, bnc reports "array length must be a constant integer" at Gt's length; the non-generic twin (`type Gt [8 +
+len(V.a)]int8`) compiles.  With M a struct it reports that and "len argument must be slice or array", the twin the
+latter alone.  Batch 3's fix of the identifier form (`len(V)`, the entry "A dependent array length whose `len`
+operand is a variable of a named type still being collected"; not landed yet) covers an identifier only.  Likely
+cause (not traced): checkDimLenOperands (eval_const_int.bn) types the selector at Gt's declaration, with N still
+being collected.  Fix: leave such a selector operand to the instances' evaluations too, read along the declaration
+as checkerEnv.Len reads the twin's; tests: both forms in a `.bn` and a `.bni`.
+
+### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
+
+bnc reports the cycle ("cyclic type definition involving `GA` (in GA[int], ...)") and "len argument must be slice or
+array" at the operand; the non-generic twin (`type S struct { a [8 + len(V)]int8 }`, `var V S`) reports the cycle
+alone.  A bnc built from main reports "array length must be a constant integer" in place of `len`'s error (batch 3's
+`len` change, not landed yet, replaces it).  The same with V read through a generic function's result (`type N
+struct { a [len(F[int8]())]int8 }`, `func F[T any]() [sizeof(T) + len(V)]int8`, `var V N`): with batch 3, the cycle
+at the operand and `len`'s error; main reports "array length must be a constant integer" alone.  Both also in a
+`.bni` package an importer builds.  Likely cause (not traced): an instance's build reports the cycle, and the
+generic's check in full, once B is built, reads V's type as B's struct.  Fix: report nothing more for an operand
+whose type's definition is a reported cycle; tests: both forms in a `.bn` and a `.bni`.
+
 ### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
 
 A `len` head's chain follows a generic type's declared type with its type parameters standing for themselves
