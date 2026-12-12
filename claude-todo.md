@@ -112,6 +112,20 @@ the operand in full once the method is defined (lenChecksQueue) -- the mechanism
 result type's length calls it through a receiver other than a package variable" gives a method being defined.
 Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
 
+### check's unit tests that read a main's declarations check it as a REPL session, not as bnc does — 🔴 OPEN (test accuracy: a checker difference under bnc can pass them; found 2026-12-12, work-6, a review of self-drive batch 3)
+
+checkSrcResolved, checkSrcImportingResolved and checkBniPkgThenMain (about 170 uses in pkg/binate/check's tests) and
+the tests calling CheckMainPersistent directly check the main file with checkMainPersistent, which marks a REPL
+session (markReplSession) -- the form the REPL keeps its scope with -- where bnc checks it with CheckProgram
+(checkMain, no session).  So a program that checks differently as a session is not tested as bnc checks it.  It hid
+one: with batch 3's `len` head change before its fix (batchMethodOnDemand looking a generic type up by name in the
+package whose code selects the method), `const K = len(q.GA[q.Box[int]]{})` with the importer's own `type Box[T
+any]` and `func (b Box[T]) Items() [K]int` reported a false "cyclic type definition involving `GA`" under bnc and
+none through these helpers; TestBatchMethodNotOfImportedSameNamedGeneric now uses checkSrcImporting (checkMain).
+Why the session made the difference is not traced.  Fix: give the helpers a form that checks main as bnc does and
+keeps its package scope readable afterwards (the tests read K), move the tests to it -- keeping the session form
+only where a test is about the REPL -- and trace the difference this one showed.
+
 ### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — 🟡 IN PROGRESS (claimed 2026-12-12, work-6: no type's instance is built over a stand-in, the fix of a review finding in batch 3's `len` head change, already drafted when this entry was found); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `type GT3[T any] struct { x T; arr [3]int8 }`, `var V
