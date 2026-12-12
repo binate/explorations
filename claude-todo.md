@@ -290,6 +290,16 @@ instantiation whose type arguments mention a type parameter standing for itself:
 judgment is made again where the generic's declaration is checked and for the instance's type arguments; tests: both
 forms, in a `.bn` and a `.bni`.
 
+### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
+
+With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8` and
+128 generics `func Gi[U Arr]() [len(zero[U]().Items()) - 3 + len(Gi+1[A]())]int8`, the last reading `G0[A]`, batch 3
+reports "generic instantiation nested too deeply ... through 128 levels" and "result type cycle involving `G0`"
+(main `3bd84f131`: "undefined: Items" alone); with 129 of them, each reading the next over its own `[U]`, the
+nesting error and "undefined: G128 (in G127[A], ...)" (main: "undefined: Items" and the nesting error).  One
+mistake, the cycle, which is also as deep as the nesting bound.  Fix: report one of the two -- the nesting error
+once the chain is cut, nothing more along it; tests: both forms, generated in the test.
+
 ### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: main rejects both forms now -- the constant's since binate `6c4155a19`, the caller's since `9abda284c`, each "result type cycle involving `G`", the caller's with the nesting bound too -- and the batch adds their tests) (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
 With `const K = len(G[int8]())`, or `func H[T any]() int { var r [len(G[T]())]int8; return len(r) }` called as
@@ -1709,6 +1719,12 @@ the cycle and "undefined: G0", as in the first bullet (main adds "array length m
 V, the first form is "cyclic type definition involving `GA`" and a length error, as in the paragraph on cycles with
 no constant.  TestCycleThroughGenericTypeNeedingConstraintIsACycle (check) pins only that the `.bni` form is
 rejected.
+
+And a cycle through two or three generics' results (found 2026-12-11, a review of work-6's batch 3): in a `.bni`,
+`var V [len(G0[A]())]int8`, `func G0[T Arr]() [len(G1[T]())]int8 { ... }` and `func G1[U Arr]()
+[len(zero[U]().Items()) + len(G0[A]())]int8 { ... }` report "result type cycle involving `G0` (in G0[A], ...)" and
+"... `G1` (in G1[T], ...)", where the `.bn` reports the first alone (main: "undefined: Items"); so does the
+three-generic form through `G2[W Arr]`.
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
