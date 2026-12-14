@@ -1005,6 +1005,17 @@ has none of L's; instanceParentMethod searches such a parent's own parents, but 
 instance (instanceParentSource).  Fix: search an instance parent's parents the same way from a non-generic
 interface; a unit test beside TestLenHeadIfaceInstanceLateParent, the `.bn` and the `.bni`.
 
+### Outside a `len` head, a `.bn` reads no member a generic interface's instance inherits from an interface declared later: `len(IV.P().a)` is "undefined: P" — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, revert-checking the `.bni` interface own-method entry's fix; on main at binate `194bd0f05`)
+
+`interface I[T any] : J { N(p *T) }`, `var IV *I[X]`, `type X struct { b [K]uint8 }`,
+`const K = 16 + len(IV.P().a)`, `interface J { P() S }` and `type S struct { a [3]int }` is "undefined: P" in a
+`.bn`; the `.bni` compiles (K is 19), and `len(IV.P())` compiles in both (the head finds P through the parents'
+declarations, instanceParentSource).  A field of the call's result is no head, so the selection is checked in full,
+and readyMemberBase readies nothing for an instance (readyIfaceMembers takes only the batch's own interfaces): I[X],
+formed before J is collected, has none of J's methods.  The `.bni` readies the instance's parents for a member it
+does not hold (readyBniInstanceParents).  Fix: the same in readyIfaceMembers for an instance, through its parents
+that are the batch's and those of its instance parents; a `.bn` twin beside TestBniInstanceLateParentFieldRead.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
