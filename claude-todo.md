@@ -966,7 +966,7 @@ closes elsewhere, not traced -- likely where Ifc[X]'s instance takes its parents
 non-generic alias, `type BA = Box[X]` with `var bw BA`, reported "invalid recursive type alias BA" beside the cycle;
 not rechecked.)  Fix: to trace; a unit test of the form beside TestResolvingVarMethodHeadAliasAndIface.
 
-### A generic interface's instance whose argument's size reads a constant lacks a parent's method declared after that constant — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-6, a revert check of batch 2's parent-method change; pre-existing, the same on main at 50e43076d)
+### A generic interface's instance whose argument's size reads a constant lacks a parent's method declared after that constant — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-6, a revert check of batch 2's parent-method change; pre-existing, the same on main at 50e43076d)
 
 With `interface I[T any] : J { N(p *T) }`, `var IV *I[X]`, `type X struct { b [K]uint8 }`, `const K = 16 +
 len(IV.P())` and then `interface J { P() [3]int }`, the read is "undefined: P", in a `.bn` and in a `.bni` alike.
