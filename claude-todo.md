@@ -261,7 +261,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: the fix works, but a long chain of generic types takes minutes, see the last paragraph); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
+### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🟡 IN PROGRESS (claimed again 2026-12-13, work-3, self-drive batch 5; user: "Do the back-burnered 198", the cache across calls included); was ⏸ BACK-BURNERED (2026-12-11, work-3: the fix works, but a long chain of generic types takes minutes, see the last paragraph); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
 
 The `sizeof(*E)` rejection resolves a `len` head's type argument in full when the generic's length forms it: takes
 its size or alignment, a pointer's target included (`type G[E any] [sizeof(*E)]uint8`, `len(G[T1]{})` with `type T1
