@@ -287,6 +287,19 @@ read by an importer, is "undefined: Items (in G1[T], ...)" and the constraint er
 traced: G1[T] is likely resolved for T, whose own constraint has no Items, before the call is judged against G1's
 constraints.  Fix: find where; tests: both orders, in a `.bn` and in a `.bni`.
 
+### A cycle of 128 generics needing a constraint is reported twice in a `.bni` — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-14, work-3, self-drive batch 5, validating the change "check: a chain cut at the nesting bound reports the cut alone", not landed yet)
+
+With that change, a `.bni`-only package (checked as bnc checks one with no `.bn` files, checkBniPkgThenMain) holding
+Arr, A and zero (check's constraintHeadDecls), `var V [len(G0[A]())]int8` and 128 generics `func Gi[U Arr]()
+[len(zero[U]().Items()) - 3 + len(Gi+1[A]())]int8`, the last reading `G0[A]`, reports "result type cycle involving
+`G0` (in G0[A], instantiated at ...)" and then "result type cycle involving `G1` (in G1[A], ...)".  The `.bn` reports
+G0's alone, and a package with `.bn` files reading the chain in `const K = len(G0[A]())` reports G1's alone (main
+reports the nesting error, "undefined: G0" and a cycle for that one).  Not traced: G1's report likely comes as G0's
+unwinds -- a `.bni` probes each result with the type parameters standing for themselves before its type arguments,
+and does not keep a found need as the `.bn` does (chainNeedKept), though checking it there did not change this.  The
+test: TestDeepChainCutReportsOnce's "constraint, .bni" case, a TODO naming this entry.  Fix: find where G1's cycle is
+reported after G0's, and report one.
+
 ### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8` and
