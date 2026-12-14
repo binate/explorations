@@ -1017,6 +1017,29 @@ Decided (2026-12-10, user): (1), the narrow fix -- record each length that read 
 stand-in, and when that variable's re-check reports nothing, report its type cycle (when the re-check read
 the type so poisoned) or else that its type was needed while the package's types are collected.
 
+### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
+
+The program: `type G[E any] [sizeof(*E)]uint8`, then for i = 0 .. N-1 `type A<i>[E any]
+[len(G[[len(A<i+1>[E]{})]uint8]{})]uint8`, `type A<N>[E any] [3]uint8`, `type T1 = [K1]uint8` and `const K1 = 16 +
+len(A0[T1]{})` (G forms its argument, so each head resolves the next generic's instance in full; past 128 levels
+it is rejected at the build nesting bound, one error per later generic).  User CPU of `bnc --emit-llvm` on it:
+- a compiler from main at binate `c23f8164d` (2026-12-12): N = 100 1.53 s, N = 200 10.78 s, N = 400 75.13 s;
+- a compiler from main at binate `3bd84f131` with an unlanded checker change (`len` heads looking through other
+  generics' lengths, which reads this chain the same way): N = 400 1.77 s; one built from the change landed as
+  binate `9abda284c` on an older main: 1.56 s.
+So it grows about as N cubed, from a commit in `3bd84f131..c23f8164d`.  A sample of the N = 400 run shows the
+time under the head's recursion (lenChainType -> formedTypeArgsResolve -> resolveTypeExpr -> evalArrayLen ->
+lenOperandType -> initHeadType -> lenChainType -> lenChainGeneric -> lenChainGenericDecl -> ...), its top frames
+allocation (rt MemZero, Refcount, free, malloc), lenChainGenericDecl itself, `slices.Append` of `@types.Type` and
+`@ast.Decl`, a typeIdentity table's Get, enterAsThemselves and a destructor of a `[][]@types.Type`.  Candidates:
+binate `70ff35cf9`
+(a len head that needs a constraint takes the type arguments; it adds enterAsThemselves, whose three stacks grow by
+`slices.Append`, a copy of the whole stack per level), `28a4ad321` and `c23f8164d` (a type parameter standing for
+itself).  The appends alone are about depth squared per chain, far too little for 75 s, so the cause is not found.
+Fix: build the compiler at each candidate to find the commit, sample it, and remove whatever repeats per level (the
+stacks into `vec`s in any case).  The probe's generator: the session scratchpad's rv5/gen_d.py `nest` (not durable;
+the program above is the whole of it).
+
 ### An instance over a generic's own stand-ins can be taken for the generic's declared structure (abstractInstanceOf) — 🔴 OPEN (found 2026-12-13, work-7, checking the stand-in watch change after rebasing it onto binate `c23f8164d`; on main)
 
 Since binate `c23f8164d` a type parameter standing for itself (typeParamsAsThemselves, a `len` head resolving a
