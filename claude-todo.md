@@ -469,7 +469,7 @@ reads an index of it, but nothing reads ahead the element type the length needs:
 (lenChainType) follows `len(V)` through V's declared type, not `len(V[0])` through its element.  Fix: read a
 `len` operand indexing a variable along the chain of the variable's element type, with a deep unit test.
 
-### A constant reading an imported generic function's call at a `len` head depends on every type argument: `const C = len(q2.H[[C]int]())` is a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's fix of the entry on such a call's type arguments, which binate `47b56ba4c` fixed for the batch's and a `.bni`'s generics; that entry found 2026-12-08, temp-5)
+### A constant reading an imported generic function's call at a `len` head depends on every type argument: `const C = len(q2.H[[C]int]())` is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-13, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's fix of the entry on such a call's type arguments, which binate `47b56ba4c` fixed for the batch's and a `.bni`'s generics; that entry found 2026-12-08, temp-5)
 
 With pkg/q2's `func H[E any]() [4]uint8`, `const C = len(q2.H[[C]int]())` is "constant definition cycle involving
 `C`", where C is 4; `var V [len(q2.H[[len(V)]int]())]int8` compiles (length 4).  headCallArgsTaken finds the generic
