@@ -995,6 +995,16 @@ readying J reads K -- not traced yet.  Fix: once traced, ready no parents for a 
 declaration declares; test beside TestLenHeadIfaceInstanceLateParent (check_len_head_iface_test.bn), the `.bn` and
 the `.bni`.
 
+### A `len` head on a non-generic interface misses a method its instance parent inherits from an interface declared later: "undefined" — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, probing the fix of the `.bni` interface own-method entry; on main at binate `194bd0f05`)
+
+`interface I : J[int] { N() [3]int }`, `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.Q())`,
+`interface J[T any] : L { R(p *T) }` and `interface L { Q() [3]int }` is "undefined: Q", in a `.bn` and in a `.bni`;
+with L and J declared first it compiles (K is 19).  The head's method search (ifaceMethodSource, and the `.bni`'s)
+takes an instance parent's methods as it has them (LookupInterfaceMethod), and J[int], formed before L is collected,
+has none of L's; instanceParentMethod searches such a parent's own parents, but only for a base that is itself an
+instance (instanceParentSource).  Fix: search an instance parent's parents the same way from a non-generic
+interface; a unit test beside TestLenHeadIfaceInstanceLateParent, the `.bn` and the `.bni`.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
