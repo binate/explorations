@@ -984,6 +984,42 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
+### The `len` head's method search walks an interface's ancestors once per path: exponential on a ladder of diamonds — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change, whose copy of the search had it too; on main at binate `194bd0f05`)
+
+`interface I : La0, QI { N() [3]int }`, `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.M())`, a
+ladder `interface La<i> : La<i+1>, Lb<i+1> { Fa<i>() int }` (Lb<i> alike) of depth D, and
+`interface QI { M() [3]int }`: the head's search (ifaceMethodSource) goes depth first through La0's ladder before it
+reaches QI, resolving and searching each ancestor once per path, 2^D times -- 15 s at D = 22 in a `.bn`, against 1 s
+for the same declarations with `const K = 16 + 3`.  Its visiting list holds only the path; the ancestor walks binate
+`b6953590d` made linear keep a set of the ancestors searched.  Fix: one set of the interfaces entered per head
+search (one met again was searched without finding the method, or is being searched) and one of the instances
+searched, threaded through instanceParentMethod; a unit test at a depth the exponential search cannot finish.
+
+### A `.bni` interface whose parent clause's type argument reads a `len` head through the interface itself crashes bnc (stack overflow) — 🔴 OPEN (a crash on a small invalid program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change; on main at binate `194bd0f05` too)
+
+A `.bni` (its `.bn` defining IV) with `var IV *I`, `const K = 16 + len(IV.Q())`,
+`interface I : J, G[[len(IV.R())]int] { N() [3]int }`, `interface J { Q() [3]int }` and
+`interface G[T any] { R() [3]int }` crashes bnc (segfault, stack overflow), on main and with the batch's change; the
+`.bn` twin reports "undefined: R" (how it stops is not traced).  Resolving I's parents for the head on IV.Q() builds
+G[[len(IV.R())]int], whose length is a head on IV.R(), which resolves I's parents again, without end: on main
+through readyBniIface, with the change through bniIfaceHeadResult -> bniIfaceMethodSource -> resolveInterfaceParents
+-> ... -> bniLenHead -> initHeadType.  Each nested search starts afresh, and nothing marks I's parents as being
+resolved.  (Two smaller forms, `interface I : G[[len(IV.Q())]int]` alone and beside J with I first, crashed on main
+and report "undefined: Q" with the change.)  Fix: mark an interface whose parents a head search or readyBniIface is
+resolving, take it with the parents it has when met again, and report what the `.bn` reports; a unit test of the
+form.
+
+### A member read outside a `len` head readies every parent of its interface: a parent's other method reading the constant makes a false cycle, and a missing member reports the cycle besides — 🔴 OPEN (minor: a valid program rejected, and a second error for one mistake; found 2026-12-14, work-1, a review of the self-drive batch's instance-parent readying; on main for a non-generic interface)
+
+`interface I : J, L { N() [3]int }` (or `I[T any] : J, L`), `var IV *I` (`*I[X]`), `type X struct { b [K]uint8 }`,
+`const K = 16 + len(IV.P().a)`, `interface J { M() [K]int }`, `interface L { P() S }` and
+`type S struct { a [3]int }` is a constant cycle, where reading P needs only L: a field of the call's result is no
+head, so the selection is checked in full, and readyMemberBase readies every parent (readyIfaceMembers ->
+readyIfaceParents, readyInstanceParents, the `.bni`'s readyBniIface and readyBniInstanceParents), J among them,
+whose M reads K.  A missing member (`len(IV.Missing().a)`) reports the cycle beside "undefined: Missing".  Fix:
+ready only the parents that declare the member or have an ancestor that does (ifaceDeclMethod, ifaceParentsHave), in
+the `.bn` and the `.bni`; unit tests of both forms against their twins.
+
 ### A `.bni` interface's own method at a `len` head is a false cycle when a parent declared later has a method reading the constant — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, the review of the self-drive batch's fix for a generic interface instance's later parent, binate `194bd0f05`; pre-existing: that fix left the non-generic path as it was)
 
 In a `.bni`, `interface I : J { N() [3]int }`, `var IV *I`, `type X struct { b [K]uint8 }`,
