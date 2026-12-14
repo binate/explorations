@@ -310,7 +310,7 @@ cycle involving `G1`" -- in a `.bn` the nesting error first, in a `.bni` the cyc
 before a re-entry, enterResultAlone; a `.bni` a re-entry first, bniInstanceResult) -- where main reports the cycle
 alone in both.
 
-### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
+### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: traced as far as the last paragraph, the fix not yet found); was 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
 
 With `interface Arr { Items() [3]int }`, `func zero[U any]() U`, A implementing Arr, `const K = len(G1[A]())`, `func
 G1[U Arr]() [len(zero[U]().Items())]int8` and `func (a A) Items() [len(G1[A]())]int`, G1[A]'s result type needs A's
@@ -323,6 +323,18 @@ G1, then K), a `.bn` reports "undefined: Items (in G1[A], ...)" and a `.bni` is 
 traced): G1[A]'s result, resolved for A, calls A's Items through the constraint (findMethod), and Items's signature,
 reading G1[A] again, is not taken for a re-entry of the result being resolved.  Fix: report "result type cycle" for
 each form; tests: both orders, the two `+ 1` forms and the two-instance form, in a `.bn` and a `.bni`.
+Traced (2026-12-14, work-3, main `c23f8164d`; the first form compiles and prints 3, the declared-later form reports
+"undefined: Items (in G1[A], ...)"): none of the results-alone machinery runs (enterResultAlone, definingInstanceResult
+and undefinedInstanceChain are never called).  On the by-name walk G1 is defined first (collectFuncDecl), then A's
+Items (collectMethodDecl, defineBatchMethod), whose result's `len(G1[A]())` head (initHeadType) instantiates G1[A]'s
+signature (resolveFuncInstanceSig) while Items is being defined; findMethod finds Items on A already
+(batchMethodOnDemand is never called), so G1[A]'s length reads whatever Items' signature holds mid-definition, and
+no re-entry is seen; K then reads G1[A] kept.  The three constraintCallMethod calls all come later, from the bodies'
+`var r` lengths and the instance check.  Next: find what LookupMethod returns for a method whose signature is being
+defined (and what length its result has then), and report the result type cycle where an instance's signature reads
+it.  The `+ 1` panic did not reproduce with bodies declaring `var r` of the result's type: that form is "type A does
+not implement Arr (method `Items` has wrong signature)" and "cannot assign [5]int to [4]int".  Probes: the session
+scratchpad's a5/e313 (f1 .. f3; not durable).
 
 ### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — ⏸ BACK-BURNERED, NEEDS DECISION (2026-12-14, work-3, self-drive batch 5: the options are in the last paragraph); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
 
