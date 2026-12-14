@@ -1017,6 +1017,29 @@ Decided (2026-12-10, user): (1), the narrow fix -- record each length that read 
 stand-in, and when that variable's re-check reports nothing, report its type cycle (when the re-check read
 the type so poisoned) or else that its type was needed while the package's types are collected.
 
+### An instance over a generic's own stand-ins can be taken for the generic's declared structure (abstractInstanceOf) — 🔴 OPEN (found 2026-12-13, work-7, checking the stand-in watch change after rebasing it onto binate `c23f8164d`; on main)
+
+Since binate `c23f8164d` a type parameter standing for itself (typeParamsAsThemselves, a `len` head resolving a
+generic not defined yet) is a type of its own (TpStandIn) that keeps its generic's owner and index, and an instance
+formed over stand-ins is cached apart from the one over the generic's own type parameters.  abstractInstanceOf
+(check_opaque_inst.bn), which looks for a generic's abstract instance among `c.Generics.Instantiations`, and
+abstractAliasTarget (among AliasInstantiations) take the first entry whose arguments pass argsAreOwnParams
+(impl_private.bn), which checks the owner and index only.  So an instance over the generic's OWN stand-ins, formed
+while its head was resolved, is taken for its declared structure when it was cached first -- and it can hold the
+error type, nothing reported, where a length needed a stand-in's constraint.  A probe listing the cached instances
+shows it: with `type G[E any, U Arr] [0*sizeof(*G[E, U]) + sizeof(E) + len(zero[U]().Items())]uint8` declared after
+`type T1 [len(V)]uint8` and `var V = [1][len(G[T1, A]{})]int8{}[0]` (Arr, A and zero as in
+check_member_read_iface_test.bn's constraintHeadDecls), entry 0 is G over its own stand-ins, its structure in error,
+and entry 1 G over its own type parameters.
+- With the stand-in watch (item 7 above, not on main yet), that program reports that V's type was needed while the
+  package's types were collected, where without the `*G[E, U]` term it reports V's type cycle.
+- The opaque checks (instanceStructure and the other abstractInstanceOf callers) are not probed: they would walk the
+  stand-in instance's structure, the error type where the generic's has a part, and could miss what that part holds.
+- Fix: skip an entry whose arguments are stand-ins in those two searches, or make argsAreOwnParams reject stand-ins
+  -- it has a dozen other callers (generic expansion, alias targets, postponement, impl binding), each to check.
+  Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
+  probe of the opaque checks over such an instance.
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
