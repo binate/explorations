@@ -349,7 +349,7 @@ of results only): a question for the user before the fix.  Likely cause (not tra
 G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
 the constraint once the result is known; tests: the three forms in check's tests.
 
-### A dependent array length whose `len` operand selects a field of a variable whose type is still being collected is "array length must be a constant integer": `len(V.a)` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+### A dependent array length whose `len` operand selects a field of a variable whose type is still being collected is "array length must be a constant integer": `len(V.a)` — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch: both forms already right on main, a test to add; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
 With `type N struct { a M; g Gt[int] }`, `type M [4]int8`, `type Gt[T any] [sizeof(T) + len(V.a)]int8` and `var V
 N`, bnc reports "array length must be a constant integer" at Gt's length; the non-generic twin (`type Gt [8 +
