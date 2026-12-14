@@ -324,7 +324,7 @@ traced): G1[A]'s result, resolved for A, calls A's Items through the constraint 
 reading G1[A] again, is not taken for a re-entry of the result being resolved.  Fix: report "result type cycle" for
 each form; tests: both orders, the two `+ 1` forms and the two-instance form, in a `.bn` and a `.bni`.
 
-### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
+### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
 
 With `type A struct { x int }`, `const K = len(G0[A]())` and, for each i, `func Gi[U any]() [len(fi())]int8` and
 `func fi() [len(Gi+1[A]())]int8`, the last generic's result `[3]int8`: with 130 generics batch 3's `.bn` reports
