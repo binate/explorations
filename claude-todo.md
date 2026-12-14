@@ -287,7 +287,7 @@ read by an importer, is "undefined: Items (in G1[T], ...)" and the constraint er
 traced: G1[T] is likely resolved for T, whose own constraint has no Items, before the call is judged against G1's
 constraints.  Fix: find where; tests: both orders, in a `.bn` and in a `.bni`.
 
-### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
+### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
 
 With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8` and
 128 generics `func Gi[U Arr]() [len(zero[U]().Items()) - 3 + len(Gi+1[A]())]int8`, the last reading `G0[A]`, batch 3
