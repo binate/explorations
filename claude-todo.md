@@ -310,7 +310,7 @@ cycle involving `G1`" -- in a `.bn` the nesting error first, in a `.bni` the cyc
 before a re-entry, enterResultAlone; a `.bni` a re-entry first, bniInstanceResult) -- where main reports the cycle
 alone in both.
 
-### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
+### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
 
 With `interface Arr { Items() [3]int }`, `func zero[U any]() U`, A implementing Arr, `const K = len(G1[A]())`, `func
 G1[U Arr]() [len(zero[U]().Items())]int8` and `func (a A) Items() [len(G1[A]())]int`, G1[A]'s result type needs A's
