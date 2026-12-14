@@ -376,7 +376,7 @@ cause (not traced): checkDimLenOperands (eval_const_int.bn) types the selector a
 being collected.  Fix: leave such a selector operand to the instances' evaluations too, read along the declaration
 as checkerEnv.Len reads the twin's; tests: both forms in a `.bn` and a `.bni`.
 
-### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
+### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
 
 bnc reports the cycle ("cyclic type definition involving `GA` (in GA[int], ...)") and "len argument must be slice or
 array" at the operand; the non-generic twin (`type S struct { a [8 + len(V)]int8 }`, `var V S`) reports the cycle
