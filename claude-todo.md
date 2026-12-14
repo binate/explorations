@@ -1017,7 +1017,7 @@ Decided (2026-12-10, user): (1), the narrow fix -- record each length that read 
 stand-in, and when that variable's re-check reports nothing, report its type cycle (when the re-check read
 the type so poisoned) or else that its type was needed while the package's types are collected.
 
-### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
+### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
 
 The program: `type G[E any] [sizeof(*E)]uint8`, then for i = 0 .. N-1 `type A<i>[E any]
 [len(G[[len(A<i+1>[E]{})]uint8]{})]uint8`, `type A<N>[E any] [3]uint8`, `type T1 = [K1]uint8` and `const K1 = 16 +
