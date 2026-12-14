@@ -1,3 +1,395 @@
+### `pkg/binate/asm/aarch64.bni` is at 946 of its 1000-line cap — move its Advanced SIMD (NEON) wrappers to a sub-package — DONE (binate `27c2459ab`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards")
+
+Resolution: the Advanced SIMD (NEON) wrappers -- packed integer and bitwise operations, vector loads and stores,
+lane operations, modified immediates and packed floating point, 39 functions -- move into the new sub-package
+pkg/binate/asm/aarch64/neon (neon.bni, 172 lines; aarch64.bni 805).  neon imports aarch64, never the reverse:
+aarch64 exports the register mappings and the scratch-address helper the wrappers use (aarch64_export.bn), and the
+arrangement, lane and register constants stay in aarch64.  native/aarch64 names neon for its 22 uses.  The tests
+moved with them (neon_helpers_test.bn, neon_regs_test.bn); new: aarch64_export_test.bn.
+
+The int64 / uint64 to float32 fix (binate `56d185f2f`) took it to 946 lines.  The NEON section (packed integer and
+bitwise, vector loads and stores, lanes, modified immediates, packed floating point: about 160 lines) is the
+candidate, as x64's SSE encoders went to `asm/x64/sse` and arm32's NEON to `asm/arm32/neon`; it moves only if
+nothing else in `asm/aarch64` calls it.
+
+### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — DONE (binate `eb6aa5aa9`, `180c62427`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
+
+Resolution: (a).  An untyped operand of `bit_cast` takes its default type (const.default): a bool constant, a
+comparison's result and a logical operator's are a `bool` of one byte (check_bit_cast.bn, split out of
+check_builtin.bn).  The same rule for the one untyped kind left, a string literal (the second commit):
+`bit_cast(uint64, "abc")` compiled and gave the literal's address; a literal is now a `@[]readonly char`, so that is
+a size error, and IR-gen builds the literal's managed-slice view before reinterpreting it as the four-word struct.
+Spec §8.6 conv.bit-cast says so for each untyped kind (docs, landed with it).  Tests: check
+TestBitCastUntypedBoolIsBool and TestBitCastStringLiteralIsManagedSlice; conformance spec/08-conversions 037 (LLVM,
+the VM and native aa64) and 039.
+
+The spec's `bit_cast` (§8.6 conv.bit-cast) says nothing of an untyped operand.  The checker gives an untyped int its
+default type, `int` (`bit_cast(uint64, 1)` is 1 and `bit_cast(uint32, 1)` a size error on a 64-bit target), and an
+untyped float `float64` (`bit_cast(uint64, 1.5)` is 0x3FF8000000000000), but an untyped bool none:
+`bit_cast(uint8, x == y)`, `bit_cast(uint8, !b)` and `bit_cast(uint8, b && c)` (even with b and c of a named bool
+type, the result of `&&` being an untyped bool) are each "bit_cast requires the source and target to be the same
+size", while `var d bool = b && c` is accepted.  Options: (a) an untyped operand takes its default type, a bool
+`bool` (size 1) as an int takes `int` and a float `float64`, and the spec says so in conv.bit-cast; (b) keep the
+rejection, with its own message ("an untyped bool has no size; give it a type") and a spec sentence, as for `nil`.
+Recommendation: (a), the same rule for all three kinds.  With (a), the LLVM backend's bit_cast of a bool
+(emitBitCast, which holds a bool as i1) must take an untyped bool's type as `bool`; a test on each backend.
+
+### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — DONE (binate `368f729d0`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an error (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
+
+Resolution: (a).  The check of a constant `unsafe_cast(bool, n)` (renamed checkBoolConstOperand, its message naming
+the builtin) runs for a `bit_cast` to `bool` or a named bool type whose operand is a one-byte integer; an operand of
+another size keeps its size error, and 0, 1 and a variable are accepted.  Spec §8.6 conv.bit-cast and §21's
+undefined-behavior table say so (docs, landed with it).  Tests: check TestBitCastBoolConstOutsideZeroOne;
+conformance spec/08-conversions 038.
+
+With the float constant change, IR-gen takes every scalar constant's value from the checker; `const k =
+bit_cast(bool, cast(uint8, 2))` has no bool value to take (a bool constant is true or false), so it reaches IR-gen's
+internal error ("IR generation cannot evaluate a constant the type checker accepted"); bnc-0.0.17 emitted invalid
+LLVM IR for it (see the entry on `bit_cast` between `bool` and `uint8`).  The spec makes the `unsafe_cast` form an
+error (§8.7: "A constant operand outside {0, 1} (`unsafe_cast(bool, 2)`) is a compile-time error") and says of the
+rest only that using a `bool` whose byte is anything else is undefined.  Options:
+- (a) The same error for a constant `bit_cast` to `bool`.
+- (b) Accept it and fold `n != 0`, which the undefined behavior allows, silently.
+Recommendation: (a): the constant is as visible to the checker as `unsafe_cast`'s, which the spec rejects already.
+
+### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — DONE (binate `6e71fc0ca`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
+
+Resolution: each parameter and result position of an impl's method matches the interface's when it is identical or
+when either side mentions the error type (sigPartMatches): its mistake is reported where it is written.  A
+difference elsewhere -- another position, the number of parameters or results, variadic-ness -- is still reported.
+Tests: check TestImplSigWithErrTypeReportsOnce and TestImplSigWithErrTypeStillMismatches.
+
+`interface Con { M() [3]int8 }` with `func (r R) M() [Kundef]int8` and `impl R : Con` reports "undefined: Kundef" and
+then "type R does not implement Con (method `M` has wrong signature)" at the impl; a result type cycle in M's
+result (`[len(R{}.M())]int8`) cascades the same way.  The impl check compares the method's signature, the error type
+in it, with the interface's.  Fix: the impl check takes a method whose signature holds the error type as matching
+(its error is already reported); a unit test of both forms, one error each.
+
+### A bare const member whose initializer fails only at its own iota is untyped int: each use of it reports a second error — DONE (binate `b60600307`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (minor: a spurious error after a real one; found 2026-12-11, work-6, a review of the dependent bare member fix; pre-existing, the same with bnc-0.0.17)
+
+Resolution: a bare member whose value fails and which declares no type takes its explicit member's type: the type of
+the explicit member's recorded value (explicitValueType), or, when the explicit member has no value either, the type
+its initializer was checked to have (failedBareMemberType); a `.bni` member through defineBniConst's failType.  Its
+uses report nothing more.  Tests: check TestFailedBareMemberTakesExplicitType and
+TestFailedBniBareMemberTakesExplicitType.
+
+`const ( E0 = cast(int32, 4) * cast(int32, 10 / (1 - iota)); E1 )` reports "division by zero in constant expression"
+at E1 (right), and then `bit_cast(uint32, E1)` reports "bit_cast requires the source and target to be the same size":
+E1, its evaluation failed, is defined as untyped int, not int32.  The bool form (`B0 = 4 > 10 / (1 - iota)`, then `if
+B1`) adds "non-bool condition"; in a generic body the instance's error comes with the same second one.
+checkBareGroupMember keeps untyped int for a failed member on purpose: the initializer's type may be the explicit
+member's untyped-int stamp (attachConstLitVal), not its type.  Fix: give such a member the type the explicit member's
+stamp records (ConstType; a bool stamp is TYP_BOOL even for an untyped member) or the error type, so its uses report
+nothing more; a unit test of the int and bool forms, a `.bni` and a generic, one error each.
+
+### A constant read during collection before its declared type, over an instance, is collected is rejected: `var x [A]int8`, `const A R = 3`, `type R W[[2]int8]` — DONE (binate `d9f131f09`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards") (minor: a valid program rejected; pre-existing, a path the batch's changes do not touch)
+
+Resolution: read during collection, a constant is checked against its declared type's underlying type, and the types
+along that chain the batch's collection has not reached are collected first, on demand (collectHeadChain in
+defineCheckedConst).  Tests: check TestConstReadBeforeItsTypeCollected (six forms); conformance
+spec/09-declarations-and-scope 263.
+
+With `type W[T any] int8`, `var x [A]int8` declared before `const A R = 3` and `type R W[[2]int8]` is "cannot
+assign untyped int to R" and "const `A` requires a scalar type, got `R`"; so is a struct field `[A]int8` before
+them, and `type R Q` with `type Q W[[2]int8]`, and with `const B = A + 1` read in A's place also "arithmetic op
+requires numeric operands".  With R declared before x, or `type R int8` (a chain ending at a builtin scalar, which
+resolveBuiltinScalarTypeDecls fills in before collection), it compiles; a `.bni` resolves all of them.  A is
+resolved by name during collection, where x's type is, and its declared type R is still its placeholder, with no
+underlying type: the by-name walk collects the types a constant's initializer reads (collectExprReads), not its
+declared type.  The named-type constant cycle's `var v [A]int` order (`const A R = 3`, `type R W[[M]int8]`,
+`const M = len(v)`) goes the same way.  Fix: collect a constant's declared type on demand, along its chain of named
+underlying types, before the constant is checked; unit tests of each form.
+
+### A constant declared with a distinct named type whose declaration reads the constant gets "cannot assign" and "requires a scalar type", not a cycle — DONE (binate `9c2a60b7e`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
+
+Resolution: a constant whose declared type is being built, or is declared over one being built along its chain of
+named underlying types, is the cycle (constTypeBeingBuilt / typeOverBeingBuilt, check_const_type_built.bn), reported
+once at the constant as "constant definition cycle involving `A`", with the error type, so a reader on the cycle
+reports nothing more; an instance being built that waits for the constant is no cycle.  The "named type ARGUMENT"
+difference does not hold: the variable form takes `len` of W[T], over int8, an error by itself (now "len argument
+must be slice or array"); with W over an array (`type W[T any] [2]int8`), `var v W[T]` with `type T [len(v)]uint8`
+compiles in either order, as the constant form does -- `len` needs only the array its length is read from
+(decl.var.type-acyclic).  Tests: check TestConstTypeBeingBuiltIsACycle, TestBniConstTypeBeingBuiltIsACycle,
+TestConstTypeNotBeingBuiltCompiles, TestConstReadInInstanceItsTypeNamesCompiles and
+TestConstTypeBeingBuiltReaderReportsNothingMore; conformance spec/09-declarations-and-scope 264.
+
+`type W[T any] int8`, `type R W[[A]int8]` and `const A R = 3` is "cannot assign untyped int to R" and "const `A`
+requires a scalar type, got `R`"; R is a scalar type (over int8), so both are false.  The same with `var v [A]int`,
+`const A R = 3`, `type R W[[M]int8]` and `const M = len(v)`, and with `type V[T any] T`, `const K V[R] = 1` and
+`type R W[[K]int8]`.  Without the cycle (`type R W[[M]int8]`, `const M = 2`) A is 3.  A's declared type R is
+resolved while A is, and R's declaration reads A, so R is left in error: a cycle, as decl.var.type-acyclic counts
+one through a named type's declaration (`type S [len(V)]int` with `var V S`) and decl.const.acyclic one through a
+constant's declared type, which should be reported as one ("constant definition cycle involving `A`") with
+nothing cascading.  A named type ARGUMENT differs between a variable and a constant: `var v W[T]` with `type T
+[len(v)]uint8` is rejected ("array length must be a constant integer", itself a poor message for the cycle), while
+`const K W[T] = 1` with `type T [K]uint8` compiles.  Fix: report the cycle once; make a named type argument's
+declaration count alike for both (the rule's text, through decl.var.type-acyclic, counts it -- check that
+reading before changing either side); unit tests of each form.  Probes (session scratch, not durable): the review's
+m32/probes p05, p06, p24, p26, p28, p29.
+
+### `pkg/binate/types.bni` is at ~990 of its 1000-line cap — move a coherent group of declarations to a subpackage — DONE (binate `7557abcce`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (found 2026-11-04, work-1, deep-nesting stage types/abi)
+
+Resolution: the runtime representation of a raw slice, a managed-slice, a managed allocation's header, a func-value
+and an interface value -- their field indices and byte offsets -- moves, with types/layout_offsets.bn and its tests,
+into the new package pkg/binate/types/repr (it imports types for the target's pointer size, never the reverse);
+types.bni is 897 lines after the move.
+
+A package has one `.bni`, so making room means moving declarations out, as `check` and `types/abi` were.  The
+deep-nesting stage types/abi added `BeginLayoutQuery` / `EndLayoutQuery` (980 -> 990 lines); user (2026-11-04):
+"Add now, file a split todo".  Candidate: the ~160-line checker-support section at the end (`RetriedDecl` and the
+other types the checker keeps in `types`) -- find what it holds and why it lives in `types` before moving it.
+Later deep-nesting stages may need more `types` API, so do this before the next addition.
+Waiting on it: the checker's restartHeldLayout (binate `f550149b5`) ends and begins the layout query it holds on each
+type change, which starts a new layout generation only when no other query is open; a `types` call giving the open
+queries' depth would let it fail loud instead of reusing stale layouts (review of the memoization stage).
+
+### A variable's or a type's length read through generic functions' results that each read two instances of the next takes time exponential in the chain — DONE (binate `8ee13ec96`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (found 2026-12-07, temp-5, testing the len head chain change's review fixes; pre-existing, the same with a bnc built before that change)
+
+Resolution: a generic's result resolved alone along a `len` head's chain is kept (keepInstanceChain,
+check_len_chain_generic.bn) -- with its type parameters standing for themselves, or for an instance's type arguments
+when its length depends on them -- so each level is resolved once: the chain of 30 is checked in 0.13 s for a
+variable and for a type (over 60 s before).  A generic type's field length read through such a chain, where a result
+read while an instance is built is not kept, is the open entry "A generic type's field length read through generic
+functions' or methods' results".  Test: check TestGenericResultsReadTwiceForVarAndType.
+
+`var V [len(G0[int8]())]int` or `type A [len(G0[int8]())]int`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
+len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in 2.1 s at 20 generics and
+over 100 s at 30 (`const K = len(G0[int8]())` in 0.16 s at 30).  Each length's `len` head resolves the instance's
+result along its chain while the instance is not defined yet (initHeadType, calleeResult, definingInstanceResult,
+undefinedInstanceChain in check_len_chain.bn), which evaluates the result's length, and so both instances of the next
+generic, each again: nothing keeps a generic's result resolved with its type parameters bound to themselves, as
+resultKept keeps a plain function's (check_by_name_results.bn).  Fix: keep that result per generic declaration once
+its resolution completes; test: the chain of 30 for a variable and for a type, as for the constant.
+
+### `len` of an operand that is no array nor slice, in an array length, is "array length must be a constant integer", not "len argument must be slice or array": `var v int8`, `type T [len(v)]uint8` — DONE (binate `3e7e0728a`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards") (minor: a wrong diagnostic for an invalid program; pre-existing)
+
+Resolution: an array length's `len` of an operand that is no slice nor array is reported as the call's check reports
+it ("len argument must be slice or array", at the operand), and the length is poisoned; a constant's initializer (a
+`.bni`'s too) loses its second error.  A call with several results or none is its call's error alone, a named type
+with no underlying type yet is not taken for such an operand, and a length depending on a type parameter reports it
+at its declaration (checkDimLenOperands) -- not an operand whose type is declared over the error type, nor one whose
+named type is still being built (the entry "A dependent array length whose `len` operand is a variable of a named
+type still being collected").  Tests: check TestLenOfNoSliceInArrayLength, TestBniLenOfNoSliceInArrayLength,
+TestBniLenOfNoSliceInConstant, TestLenOfTupleOrVoidCallReportsCallOnly, TestLenOfNoSliceInDependentLength and
+TestLenOfCycledVarInDependentLength; conformance spec/15-builtins 172.
+
+With `var v int8`, `type T [len(v)]uint8` and `var a [len(v)]int` report only "array length must be a constant
+integer", where `const K = len(v)` reports "len argument must be slice or array" (check_builtin.bn's check of the
+call).  An array length's evaluation reads its `len` operand's type (checkerEnv.Len, check_constval_len.bn) and
+gives NOT_CONST for anything but an array, and evalArrayLen reports what NOT_CONST means for a length.  That is right
+for a slice, whose `len` is valid and not constant; an operand that is no slice is not valid for `len` at all.  Fix:
+Len reports "len argument must be slice or array" at the operand when its type is neither (check_builtin's rule), the
+length poisoned with its error reported; unit tests, and a conformance error test.
+
+### A dependent array length whose `len` operand is a variable of a named type still being collected is "array length must be a constant integer": `type N [3]Gt[int]`, `type Gt[T any] struct { a [sizeof(T) + len(V)]int8 }`, `var V N` — DONE (binate `3e7e0728a`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was pre-existing (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; the same with a bnc built from main before it)
+
+Resolution: at the generic's declaration, a `len` operand whose named type is still being built (typeBeingBuilt) is
+left to each instance's evaluation, which reads its length along the type's declaration (lenOnwardBeingBuilt) or
+reports its cycle, and to the generic's check in full once the type is built (checkDimLenOperands,
+eval_const_int.bn).  So the program compiles; with N a struct, `len`'s error is reported once; a cycle through a
+generic array is reported alone, and through a generic struct with `len`'s error for its operand in a `.bn` (a
+`.bni`, which an importer resolves, reports the cycle alone).  Tests: check
+TestLenOfVarBeingCollectedInDependentLength and TestLenOfCycledVarInDependentLength.
+
+The program is valid -- `len(V)` needs only the array its length is read from, N's `[3]...` (spec
+decl.var.type-acyclic, whose own example is `type S struct { x [len(V)]int }` with `var V [3]S`) -- and its
+non-generic twin (`type Gt struct { a [8 + len(V)]int8 }`) compiles.  With V's type a struct being collected (`type
+N struct { g Gt[int] }`), the length is "array length must be a constant integer" with a bnc built from main, and
+with batch 3 also "len argument must be slice or array"; only the latter is right.  With a cycle through a struct
+generic (`type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B`), batch 3 adds "len
+argument must be slice or array" to main's "array length must be a constant integer" and the cycle.
+
+Cause: a length depending on a type parameter types its `len` operands at the generic's declaration
+(checkDimLenOperands, eval_const_int.bn), where a variable whose named type is being collected has no underlying
+type yet.  checkerEnv.Len reads such a variable's length along the type's declaration (lenOnwardBeingBuilt) and
+leaves a type being built to valueTypeNotBuilt; this path does neither.  Likely fix: the same there -- the length
+along the declaration when that reaches an array, else the operand left to the evaluations that see the type built.
+Tests: each form, in a `.bn` and in a `.bni`.
+
+### A `len` head that reads a generic declared later drops its type parameters' constraints: "undefined: Items" — DONE (binate `70ff35cf9`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards") (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing for a variable's and a type's length)
+
+Resolution: a `len` head's resolution with the type parameters standing for themselves that calls a method on one --
+also through a pointer to it -- notes the need (asThemselvesNeeded, check_as_themselves.bn) and gives no head: the
+result is resolved for the type arguments in full, and what the resolution found is not kept -- for the batch's
+generic functions, a `.bni`'s and generic types.  The constraints are not resolved for a head at all (the entry's
+proposed fix), so a constraint reading the constant the length is part of is no cycle, and a chain of generics whose
+constraints each read the next one's instance stays linear.  A full resolution that reaches its instance again is
+its result type cycle (resultReentered), so a cycle through such a head is reported.  A generic type's head is
+resolved along its declared type's chain for the type arguments, at the head's layout depth (lenChainGenericFor), on
+a copy of the declaration (ast.CloneTypeExpr), so a cycle through its length is reported too; one reached again
+along its own head chain for the same type arguments, at the depth its head began at, is its cycle
+(headGenericReentered), standing as a result type cycle does (resultCycle) and reported once, at its declaration --
+reached again behind a pointer, it is resolved in full.  A call through a constraint in a length resolved so finds
+the type argument's method as a selection does (findMethod, method_private.bn), one not collected yet included; a
+`.bni` records the results being resolved with their type arguments (BniBuild.ResultsAlone), so one instance read
+while another is resolved is no cycle, and a chain of them past MAX_INSTANCE_DEPTH is the nesting error, as in a
+`.bn` (main's `.bni` accepts it).  A call or a generic type's instance over type parameters whose head needs a
+constraint has no head (headlessOverParams): it is checked in full where it is written, judged against the generic's
+constraints, as main checks it, so a type parameter the constraint does not take is reported alone -- unless the
+callee's signature is being defined or an instance of the generic type is being built, where the head finds the
+cycle.  Over type parameters standing for themselves (an enclosing head's), such a call or instance notes the need
+against that head's resolution (standInsIn) and is the error type: checked in full, it would read the callee's whole
+signature, or the type's whole layout, and with it the constant or variable the length is part of (a false cycle).
+A need found is kept for the batch (keepChainNeed), and a generic type's declared type resolved for its type
+arguments is kept for them (lenChainGenericFor), so a chain of generics each reading the next twice, the last
+needing a constraint, is linear; a `.bni` build keeps the needs as a batch does (BniBuild.ChainNeeds), so its
+generic type reached again along its own chain is its cycle there too.  A method of the package's own type read from
+an imported generic's code while the package's types are collected is defined on demand (batchMethodOnDemand), the
+batch's generic types and receivers looked up in the batch's package.  A `.bni` type parameter's bound has its
+parents readied before it is judged against a constraint (readyBniBound), and drainLenChecks takes a `len` operand's
+type differing from its head, in a batch with an error reported since it began, as no internal error.  Tests: check
+TestLenHeadNeedingConstraintTakesTypeArgs, TestLenHeadNeedingConstraintThroughPointer,
+TestLenHeadForwardsConstrainedTypeParam, TestLenHeadNeedingConstraintTwice,
+TestLenHeadNeedingConstraintOfUnsatisfyingArg, TestLenHeadOverUnsatisfyingTypeParam,
+TestLenHeadOverTypeParamMissingConstraint, TestLenHeadDoesNotReadConstraints,
+TestLenHeadConstraintErrorReportedOnce, TestLenHeadChainOverConstraints,
+TestLenHeadForwardsTypeParamToParentConstraint and TestLenHeadConstraintCallFindsMethodOnDemand
+(check_as_themselves_test.bn), in a `.bn` and a `.bni`; TestCycleThroughNeededConstraintIsACycle,
+TestCycleThroughGenericTypeNeedingConstraintIsACycle, TestGenericTypeHeadReachedAgainIsItsCycle and
+TestGenericTypeHeadBehindPointerIsNoCycle (check_result_cycle_test.bn); TestBniLenChainInstanceReadInAnother,
+TestBniLenChainInstancesNestTooDeep and TestBniGenericTypeHeadReachedAgainIsItsCycle (bni_len_chain_test.bn);
+TestBatchMethodReadFromImportedGeneric, TestBatchGenericMethodReadFromImportedGeneric and
+TestBatchMethodNotOfImportedSameNamedGeneric (check_decl_batch_method_test.bn); TestBniBoundReadiedForConstraint
+(bni_member_read_test.bn); TestLenOperandOfMissedConstraintIsNoInternalError (check_len_drain_test.bn);
+TestLenHeadForUnsatisfyingArgNamesInstance (check_len_chain_test.bn): a generic type's length resolved for its type
+arguments names the instance in what it reports; TestStandInArgsNoteTheirNeed and TestNeedChainsAreLinear
+(check_len_chain_generic_test.bn).
+
+With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U` and `func G1[U Arr]()
+[len(zero[U]().Items())]int8` declared after `var V [len(G1[A]())]int8`, bnc reports "undefined: Items" at G1's
+result; so it does for a generic type `type GA[U Arr] [len(zero[U]().Items())]int8` read by `var V
+[len(GA[A]{})]int8`, and with batch 3 for a generic's own signature reading G1 (`func G0[T Arr]()
+[len(G1[T]())]int8`, which main compiles: its operand is checked at once).  The program is valid: U's constraint
+gives it Items.  A `len` head reads a generic not defined yet with its type parameters standing for themselves
+(typeParamsAsThemselves in check_len_chain.bn; lenChainGeneric in check_len_chain_named.bn for a generic type), each
+made unconstrained.  Fix: resolve each one's constraint from a copy, as an instance's is (check_instances.bn), in
+the declaration's context; tests: the three forms in check's tests.
+
+### A method a type parameter's constraint inherits is undefined in a signature: `func H[T ArrX]() [len(zero[T]().Items())]int8` with `interface ArrX : Arr` — DONE (binate `e30791715`, `70ff35cf9`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards") (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+Resolution: readyMemberBase readies a type parameter's constraint, or the constraint of one behind a pointer, as it
+readies an interface value's interface (constraintMemberBase, check_member_read.bn): its parents are resolved early,
+so a method it inherits is found in a signature, in a `.bn` and a `.bni` (the first commit).  The G0 / G1 form --
+G0's signature alone, read by a variable's value -- was the batch's own regression: main accepts it, and "check: a
+generic called in its own signature waits for it, as a function does" made it "undefined: Items" until the
+`len`-head commit (the second), which resolves the head for the type arguments.  Tests: check
+TestMemberReadConstraintParentMethod and TestLenHeadForwardsTypeParamToParentConstraint.
+
+With `interface Arr { Items() [3]int }`, `interface ArrX : Arr { Other() int }`, A implementing ArrX and `func
+zero[U any]() U`, `func H[T ArrX]() [len(zero[T]().Items())]int8` is "undefined: Items", without batch 3's
+`len`-head change too; in H's body the same call is accepted.  A signature is resolved while the package's types are
+collected, before the batch's extension clauses are (resolvePendingIfaceParents), so ArrX has no parents yet.  A
+member read on an interface value readies its interface first (readyMemberBase -> readyIfaceMembers, which resolves
+its parents early), but one read on a type parameter does not: memberBaseOf gives no base for a type parameter.
+Batch 3's `len`-head change makes this reach `func G0[T ArrX]() [len(G1[T]())]int8` with `func G1[U Arr]()
+[len(zero[U]().Items())]int8` too, which main accepts.  Fix: memberBaseOf gives a type parameter (or a pointer to
+one) its constraint interface, so its parents are readied; tests: the forms in check's tests, in a `.bn` and a
+`.bni`.
+
+### A generic read at a `len` head with its type parameters standing for themselves judges them against constraints: "type argument T does not satisfy constraint Arr" for a valid program — DONE (binate `28a4ad321`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (minor: a valid program rejected, and a second error beside a real one; found 2026-12-11 by a review of batch 3; pre-existing)
+
+Resolution: a call whose type arguments mention a type parameter standing for itself is judged against no constraint
+(standInsIn, check_as_themselves.bn, at check_generic.bn's judgment of a call's type arguments): no program names
+that instance, and each judgment is made where the generic's declaration is checked and for the instance's type
+arguments.  A generic type's instance over one -- in a composite literal, a type argument, an array type or a field
+-- reports nothing without the change either, so type instantiation is unchanged.  The chain form's stray error came
+from the batch's `len`-head commit, landed before this one.  Test: check TestLenHeadStandInJudgedByNoConstraint,
+both forms, in a `.bn` and a `.bni`.
+
+With `interface Arr { Items() [3]int }`, A implementing it, `type GT[T Arr] struct { x T }`, `func (g GT[T]) M()
+[3]int8`, `func mk[T Arr]() GT[T]`, `func G0[T Arr]() [len(mk[T]().M())]int8` and `var V [len(G0[A]())]int8`
+declared before G0, bnc reports "type argument T does not satisfy constraint Arr" at mk's `T` (main `3bd84f131`
+too); without V the program compiles.  And in a chain of 130 generics, each `func Gi[U Arr]() [3 - 3 +
+len(Gi+1[U]())]int8`, read by `var V [len(G0[A]())]int8`, batch 3 adds "type argument U does not satisfy constraint
+Arr" at G127's `G128[U]` beside the nesting error, which main reports alone.  Cause: a `len` head resolves a generic
+not defined yet with its type parameters standing for themselves, unconstrained (typeParamsAsThemselves), and an
+instantiation formed meanwhile from them is judged against its constraints (check_generic.bn, check_generic_type.bn)
+-- at the cut, an operand whose head is nil is checked in full with them.  Fix: judge against no constraint an
+instantiation whose type arguments mention a type parameter standing for itself: no program names it, and every such
+judgment is made again where the generic's declaration is checked and for the instance's type arguments; tests: both
+forms, in a `.bn` and a `.bni`.
+
+### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — DONE (binate `6ae31c649`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards") (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+Resolution: main rejects both forms (binate `6c4155a19` the constant's, `9abda284c` the caller's): the constant's
+head resolves G's result with T standing for itself and reaches it again, a "result type cycle involving `G`" at G's
+declaration (func.result.acyclic), and the caller's form also reports the instances nested past the bound
+(gen.mono.nesting), as the generic type's twin reports two errors.  The landed commit adds the test: check
+TestGrowingResultReadingItselfIsACycle, both forms (the VM and arm32 lanes skip it, with check's other TestGrowing
+tests).
+
+With `const K = len(G[int8]())`, or `func H[T any]() int { var r [len(G[T]())]int8; return len(r) }` called as
+`H[int8]()`, a bnc built from main runs past 30 s; with batch 3's generic-signature change ("check: a generic called
+in its own signature waits for it, as a function does", not landed yet) it overflows the stack (SIGSEGV) in under a
+second, and without K reports "result type cycle involving `G`". The instantiations the program names are infinitely
+many, a compile-time error (spec gen.mono.instances). A generic type's twin (`type GA[T any] [sizeof(T) +
+len(GA[[1]T]{})]int8`, `var V GA[int8]`) is reported ("the fields of generic type GA name instances with
+ever-growing type arguments").  Fix: find the growth along a `len` head's chain through a generic function's result
+as the field walk does for a generic type, or bound the chain's instances (§21.4); tests: both forms in check's
+tests.
+
+### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — DONE (binate `c23f8164d`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards"); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
+
+Resolution: the cause was as the entry read it -- a stand-in had the identity of the generic's own type parameter
+(its owner and index), so an instance formed over it was cached as the instance over that type parameter and read by
+the generic's declaration.  A stand-in is now a type of its own (types.Type.TpStandIn, compared by identity): never
+identical to the type parameter it stands for, so what is formed over one is kept apart from what is formed over the
+other.  It also stops an IR-gen failure the batch's `len` head change exposed: an instance over a stand-in whose
+layout read a call needing the stand-in's constraint held the error type, nothing reported, and the generic's
+signature read it ("IR-gen has no type for the checker's <error>").  The stand-ins of one generic and place are
+identical to each other, so the cache gives an instance over an earlier resolution's stand-ins back to a later one,
+and a resolution knows a stand-in by its generic, place and mark (standsInAs), not as the object it made: else the
+entry's field form, read by a `.bni` (its constant) and then by its package or an importer, was "undefined: Items"
+(the `.bni` form on main too).  Tests: types TestIdenticalStandInApart; check TestStandInInstanceKeptApart,
+TestStandInInstanceNotTheGenerics (a function, a generic type's method, an instance holding another, both orders),
+TestBniStandInInstanceNotTheGenerics and TestStandInOfEarlierResolutionKnown (check_len_chain_generic_test.bn);
+conformance 1807_len_head_stand_in_instance.
+
+With `interface Arr { Items() [3]int }`, A implementing it, `type GT3[T any] struct { x T; arr [3]int8 }`, `var V
+[len(G0[A]())]int8` and, declared after V, `func G0[T Arr]() [len(GT3[T]{}.arr)]int8 { var g GT3[T]; _ =
+g.x.Items(); var r [3]int8; return r }`, bnc reports "undefined: Items" at `g.x.Items()` in G0's body (main at
+9abda284c, and batch 3).  With V declared after G0 the program compiles and prints 3, and bnc-0.0.17 compiles it in
+either order.  The same: a generic type's method through its receiver binder (`type GA[E Arr]
+[len(GT3[E]{}.arr)]int8` and `func (g GA[E]) M() int { var h GT3[E]; return len(h.x.Items()) }`, read by `var V
+[len(GA[A]{})]int8` declared first: "undefined: Items" in M); a `lang.Orderable` constraint (`g.x.Compare(g.x)`:
+"undefined: Compare"); and the `.bni` form, read by an importer.  Another generic `H[T Arr]` naming `GT3[T]` is not
+affected: only the generic whose result the head resolves.
+
+Likely cause (the review's reading, not traced): V's `len` head resolves G0's result with its type parameters
+standing for themselves, unconstrained (typeParamsAsThemselves, check_len_chain_generic.bn), and the instance GT3[T]
+formed there is kept in the instance cache; G0's own T is the same type parameter (its owner and index), so G0's
+signature and body later read that instance, whose field x has the unconstrained stand-in's type.  Fix: give the
+stand-ins an identity of their own, or keep no instance formed over them, so the generic's own type parameter forms
+its instance afresh; tests: the four forms, in both orders, in a `.bn` and a `.bni`.
+
+Forms with a generic type whose own length needs the constraint (found 2026-12-11, work-6, self-drive batch 3,
+review 8's revert checks): `type GA[U Arr] [len(zero[U]().Items())]GE[U]`, `type GE[X Arr] struct { x X }` and `func
+G0[T Arr]() [len(GA[T]{})]int8 { var h GE[T]; _ = h.x.Items(); var r [3]int8; return r }`, read by `var V
+[len(G0[A]())]int8` or `const K = len(G0[A]())` declared first, or with `len(zero[GA[T]]())` at G0's head, are
+"undefined: Items" at `h.x.Items()` with a bnc built before batch 3's `len` head commits.  Batch 3 compiles them:
+"check: a len head that needs a constraint takes the type arguments" makes a generic type's instance over a
+stand-in, whose length needs a constraint, the error type, noted as a need (standInsIn in lenChainGenericFor), and
+forms no instance.  An instance whose length needs none is still formed and kept: `type S2[W Arr] struct { a
+[3]int8; b GE[W] }` read as `len(S2[T]{}.a)` is "undefined: Items" with batch 3 too.  The fix's tests should take
+both kinds.
+
+### A generic function, or a generic type's method, called in its own signature where the length does not need it is "undefined" (the generic forms of "A function called in its own signature where the length does not need it") — DONE (binate `8ee13ec96`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards")
+
+Resolution: a generic's signature is resolved in a scope of its type parameters (or a method's receiver binders)
+pushed over the package's, which lenQueueRoot took for a block, so a `len` operand was checked at once and the call
+found the signature still being defined.  That scope is now marked (Scope.TypeParams) and seen through, so the
+operand waits, typed by its head, until the signature is defined, as a function's does (lenChecksQueue).  The
+generic's result read alone is kept (keepInstanceChain), also when read for an instance's identity, and so is one
+resolved for an instance's type arguments in full (a length depending on a type parameter): unkept, a chain of
+generics or methods each reading two calls of the next took exponential time.  A reported generic result cycle makes
+each later resolution of the result alone the error type (resultCycled), so it is reported once, at the member two
+functions' cycle names (in a `.bn`).  Forms: `func G[T any](a [len(G[int]([3]int{}))]int) [3]T`, the pair G / H, a
+call in a function literal at the head, the own call inside the head call's argument, and a generic type's method
+reading its own call through a package variable, alone or through a second method.  Tests: check
+TestGenericCalledInItsOwnSignatureCompiles (seven forms), TestBniGenericCalledInItsOwnSignatureCompiles (five),
+TestGenericResultCycleReportedOnce, TestGenericMethodResultsReadTwiceAtEachLevel,
+TestGenericDependentResultChainsAreLinear; conformance spec/10-functions 233.
+
 ### `len` of a variable whose initializer is a composite literal of an alias being resolved is a false cycle: `type A = [3][K]int`, `var V = A{}`, `const K = len(V)` — DONE (binate `93165fbde`, 2026-12-11, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-1, self-drive batch; user: "yes, let's continue with the remaining") (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's alias chain change; pre-existing)
 
 Resolution: collectLenHeadReads read a composite literal's type both along its chain (readHeadAlias) and as a head

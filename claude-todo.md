@@ -126,36 +126,6 @@ Why the session made the difference is not traced.  Fix: give the helpers a form
 keeps its package scope readable afterwards (the tests read K), move the tests to it -- keeping the session form
 only where a test is about the REPL -- and trace the difference this one showed.
 
-### A generic type's instance formed at a `len` head over a type parameter standing for itself is kept, and the generic's own type parameter then reads its fields unconstrained: "undefined: Items" for a valid program in one declaration order — 🟡 IN PROGRESS (claimed 2026-12-12, work-6: no type's instance is built over a stand-in, the fix of a review finding in batch 3's `len` head change, already drafted when this entry was found); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: binate main at 9abda284c rejects it, and bnc-0.0.17 compiles it)
-
-With `interface Arr { Items() [3]int }`, A implementing it, `type GT3[T any] struct { x T; arr [3]int8 }`, `var V
-[len(G0[A]())]int8` and, declared after V, `func G0[T Arr]() [len(GT3[T]{}.arr)]int8 { var g GT3[T]; _ =
-g.x.Items(); var r [3]int8; return r }`, bnc reports "undefined: Items" at `g.x.Items()` in G0's body (main at
-9abda284c, and batch 3).  With V declared after G0 the program compiles and prints 3, and bnc-0.0.17 compiles it in
-either order.  The same: a generic type's method through its receiver binder (`type GA[E Arr]
-[len(GT3[E]{}.arr)]int8` and `func (g GA[E]) M() int { var h GT3[E]; return len(h.x.Items()) }`, read by `var V
-[len(GA[A]{})]int8` declared first: "undefined: Items" in M); a `lang.Orderable` constraint (`g.x.Compare(g.x)`:
-"undefined: Compare"); and the `.bni` form, read by an importer.  Another generic `H[T Arr]` naming `GT3[T]` is not
-affected: only the generic whose result the head resolves.
-
-Likely cause (the review's reading, not traced): V's `len` head resolves G0's result with its type parameters
-standing for themselves, unconstrained (typeParamsAsThemselves, check_len_chain_generic.bn), and the instance GT3[T]
-formed there is kept in the instance cache; G0's own T is the same type parameter (its owner and index), so G0's
-signature and body later read that instance, whose field x has the unconstrained stand-in's type.  Fix: give the
-stand-ins an identity of their own, or keep no instance formed over them, so the generic's own type parameter forms
-its instance afresh; tests: the four forms, in both orders, in a `.bn` and a `.bni`.
-
-Forms with a generic type whose own length needs the constraint (found 2026-12-11, work-6, self-drive batch 3,
-review 8's revert checks): `type GA[U Arr] [len(zero[U]().Items())]GE[U]`, `type GE[X Arr] struct { x X }` and `func
-G0[T Arr]() [len(GA[T]{})]int8 { var h GE[T]; _ = h.x.Items(); var r [3]int8; return r }`, read by `var V
-[len(G0[A]())]int8` or `const K = len(G0[A]())` declared first, or with `len(zero[GA[T]]())` at G0's head, are
-"undefined: Items" at `h.x.Items()` with a bnc built before batch 3's `len` head commits.  Batch 3 compiles them:
-"check: a len head that needs a constraint takes the type arguments" makes a generic type's instance over a
-stand-in, whose length needs a constraint, the error type, noted as a need (standInsIn in lenChainGenericFor), and
-forms no instance.  An instance whose length needs none is still formed and kept: `type S2[W Arr] struct { a
-[3]int8; b GE[W] }` read as `len(S2[T]{}.a)` is "undefined: Items" with batch 3 too.  The fix's tests should take
-both kinds.
-
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
@@ -193,18 +163,6 @@ constants cannot show this: an operator on typed integer constants is evaluated 
 Recommendation: (b).  A constant's operator then means what it does at run time, as for integers, which is what
 the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
 IR-gen change) while the same operator on variables stays target-dependent.
-
-### A constant `bit_cast(bool, n)` with n outside {0, 1}: an error, or what value? — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an error (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
-
-With the float constant change, IR-gen takes every scalar constant's value from the checker; `const k =
-bit_cast(bool, cast(uint8, 2))` has no bool value to take (a bool constant is true or false), so it reaches IR-gen's
-internal error ("IR generation cannot evaluate a constant the type checker accepted"); bnc-0.0.17 emitted invalid
-LLVM IR for it (see the entry on `bit_cast` between `bool` and `uint8`).  The spec makes the `unsafe_cast` form an
-error (§8.7: "A constant operand outside {0, 1} (`unsafe_cast(bool, 2)`) is a compile-time error") and says of the
-rest only that using a `bool` whose byte is anything else is undefined.  Options:
-- (a) The same error for a constant `bit_cast` to `bool`.
-- (b) Accept it and fold `n != 0`, which the undefined behavior allows, silently.
-Recommendation: (a): the constant is as visible to the checker as `unsafe_cast`'s, which the spec rejects already.
 
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
@@ -316,46 +274,6 @@ expression; use `*GI` or `@GI`" (the interface as a bare type argument); with th
 argument in full reports "cyclic type definition involving `T`", and the interface error is no longer reported.
 Both are mistakes in the program, and the checker should report both.
 
-### A method a type parameter's constraint inherits is undefined in a signature: `func H[T ArrX]() [len(zero[T]().Items())]int8` with `interface ArrX : Arr` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3) (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
-
-With `interface Arr { Items() [3]int }`, `interface ArrX : Arr { Other() int }`, A implementing ArrX and `func
-zero[U any]() U`, `func H[T ArrX]() [len(zero[T]().Items())]int8` is "undefined: Items", without batch 3's
-`len`-head change too; in H's body the same call is accepted.  A signature is resolved while the package's types are
-collected, before the batch's extension clauses are (resolvePendingIfaceParents), so ArrX has no parents yet.  A
-member read on an interface value readies its interface first (readyMemberBase -> readyIfaceMembers, which resolves
-its parents early), but one read on a type parameter does not: memberBaseOf gives no base for a type parameter.
-Batch 3's `len`-head change makes this reach `func G0[T ArrX]() [len(G1[T]())]int8` with `func G1[U Arr]()
-[len(zero[U]().Items())]int8` too, which main accepts.  Fix: memberBaseOf gives a type parameter (or a pointer to
-one) its constraint interface, so its parents are readied; tests: the forms in check's tests, in a `.bn` and a
-`.bni`.
-
-### A `len` head that reads a generic declared later drops its type parameters' constraints: "undefined: Items" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its generic-signature change, not landed, makes the head reach a generic's own signature too) (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing for a variable's and a type's length)
-
-With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U` and `func G1[U Arr]()
-[len(zero[U]().Items())]int8` declared after `var V [len(G1[A]())]int8`, bnc reports "undefined: Items" at G1's
-result; so it does for a generic type `type GA[U Arr] [len(zero[U]().Items())]int8` read by `var V
-[len(GA[A]{})]int8`, and with batch 3 for a generic's own signature reading G1 (`func G0[T Arr]()
-[len(G1[T]())]int8`, which main compiles: its operand is checked at once).  The program is valid: U's constraint
-gives it Items.  A `len` head reads a generic not defined yet with its type parameters standing for themselves
-(typeParamsAsThemselves in check_len_chain.bn; lenChainGeneric in check_len_chain_named.bn for a generic type), each
-made unconstrained.  Fix: resolve each one's constraint from a copy, as an instance's is (check_instances.bn), in
-the declaration's context; tests: the three forms in check's tests.
-
-### A generic read at a `len` head with its type parameters standing for themselves judges them against constraints: "type argument T does not satisfy constraint Arr" for a valid program — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected, and a second error beside a real one; found 2026-12-11 by a review of batch 3; pre-existing)
-
-With `interface Arr { Items() [3]int }`, A implementing it, `type GT[T Arr] struct { x T }`, `func (g GT[T]) M()
-[3]int8`, `func mk[T Arr]() GT[T]`, `func G0[T Arr]() [len(mk[T]().M())]int8` and `var V [len(G0[A]())]int8`
-declared before G0, bnc reports "type argument T does not satisfy constraint Arr" at mk's `T` (main `3bd84f131`
-too); without V the program compiles.  And in a chain of 130 generics, each `func Gi[U Arr]() [3 - 3 +
-len(Gi+1[U]())]int8`, read by `var V [len(G0[A]())]int8`, batch 3 adds "type argument U does not satisfy constraint
-Arr" at G127's `G128[U]` beside the nesting error, which main reports alone.  Cause: a `len` head resolves a generic
-not defined yet with its type parameters standing for themselves, unconstrained (typeParamsAsThemselves), and an
-instantiation formed meanwhile from them is judged against its constraints (check_generic.bn, check_generic_type.bn)
--- at the cut, an operand whose head is nil is checked in full with them.  Fix: judge against no constraint an
-instantiation whose type arguments mention a type parameter standing for itself: no program names it, and every such
-judgment is made again where the generic's declaration is checked and for the instance's type arguments; tests: both
-forms, in a `.bn` and a `.bni`.
-
 ### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
 
 With `interface Arr { Items() [3]int }`, A implementing it and `func zero[U any]() U`, `func G1[U Arr]()
@@ -418,18 +336,6 @@ by-name work list (bni_by_name_func.bn), so the generic results resolved alone (
 And the `.bn`'s message names `G1[U]` and `G2[U]` where the program writes `G2[A]`: the label of a type parameter
 standing for itself.  Fix: count a `.bni` chain through plain functions as a `.bn`'s is, and name the instances the
 program writes; tests: the chain at 129 and 130 links, in a `.bn` and a `.bni`.
-
-### A generic function whose signature calls its own instance with ever-growing type arguments is never rejected: `func G[T any]() [sizeof(T) + len(G[[1]T]())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: main rejects both forms now -- the constant's since binate `6c4155a19`, the caller's since `9abda284c`, each "result type cycle involving `G`", the caller's with the nesting bound too -- and the batch adds their tests) (minor: no error for an invalid program, a hang; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
-
-With `const K = len(G[int8]())`, or `func H[T any]() int { var r [len(G[T]())]int8; return len(r) }` called as
-`H[int8]()`, a bnc built from main runs past 30 s; with batch 3's generic-signature change ("check: a generic called
-in its own signature waits for it, as a function does", not landed yet) it overflows the stack (SIGSEGV) in under a
-second, and without K reports "result type cycle involving `G`". The instantiations the program names are infinitely
-many, a compile-time error (spec gen.mono.instances). A generic type's twin (`type GA[T any] [sizeof(T) +
-len(GA[[1]T]{})]int8`, `var V GA[int8]`) is reported ("the fields of generic type GA name instances with
-ever-growing type arguments").  Fix: find the growth along a `len` head's chain through a generic function's result
-as the field walk does for a generic type, or bound the chain's instances (§21.4); tests: both forms in check's
-tests.
 
 ### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
@@ -633,19 +539,6 @@ A `.bni` holding `var W [len(V0)]int8`, `const K = len(W)` and `var V<i> [len(V<
 whole chain of variable calls above it on the walk's stack for its own name, so a chain of n calls costs n squared.
 Fix: keep the names of a chain's variable calls in a set its first call owns (pushed as each call starts, popped as
 it returns), and ask that, with a deep unit test timed at a size where the scan shows.
-
-### An untyped bool operand of `bit_cast` is rejected: `bit_cast(uint8, x == y)` is "bit_cast requires the source and target to be the same size" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); DECIDED 2026-12-11 (user: "For the two decisions around bit_cast, go with your recs."): (a), an untyped operand takes its default type, bool included (found 2026-12-11, work-6, a review of the LLVM bit_cast-of-bool fix; pre-existing, the same with bnc-0.0.17)
-
-The spec's `bit_cast` (§8.6 conv.bit-cast) says nothing of an untyped operand.  The checker gives an untyped int its
-default type, `int` (`bit_cast(uint64, 1)` is 1 and `bit_cast(uint32, 1)` a size error on a 64-bit target), and an
-untyped float `float64` (`bit_cast(uint64, 1.5)` is 0x3FF8000000000000), but an untyped bool none:
-`bit_cast(uint8, x == y)`, `bit_cast(uint8, !b)` and `bit_cast(uint8, b && c)` (even with b and c of a named bool
-type, the result of `&&` being an untyped bool) are each "bit_cast requires the source and target to be the same
-size", while `var d bool = b && c` is accepted.  Options: (a) an untyped operand takes its default type, a bool
-`bool` (size 1) as an int takes `int` and a float `float64`, and the spec says so in conv.bit-cast; (b) keep the
-rejection, with its own message ("an untyped bool has no size; give it a type") and a spec sentence, as for `nil`.
-Recommendation: (a), the same rule for all three kinds.  With (a), the LLVM backend's bit_cast of a bool
-(emitBitCast, which holds a bool as i1) must take an untyped bool's type as `bool`; a test on each backend.
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED again 2026-12-10 (user: "Let's go with (a)."): a typed float constant's arithmetic is IEEE at its type, as at run time (an overflow is ±Inf, `x / 0.0` ±Inf or NaN, no error); untyped float arithmetic stays checked (an overflow or a division by zero is an error); a literal that rounds to ±Inf is an error, as is an untyped constant past float32's range at a float32 type; a `bit_cast` of an integer constant makes any value, its bits kept; a NaN an operation or conversion makes is the canonical quiet NaN; DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
@@ -3516,35 +3409,6 @@ ancestor's, generic parents included) and its result is resolved alone with the 
 written arguments -- with aliases of the instance and `.bni` variables to cover.  The code it changes
 (calleeResult, ifaceHeadSource) is where several sessions' `len` head work is in flight (3419, 3482, 3491).
 
-### A constant declared with a distinct named type whose declaration reads the constant gets "cannot assign" and "requires a scalar type", not a cycle — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a wrong diagnostic; found 2026-12-08, work-7, a review of the decl.const.acyclic wording; pre-existing, bnc-0.0.17 alike)
-
-`type W[T any] int8`, `type R W[[A]int8]` and `const A R = 3` is "cannot assign untyped int to R" and "const `A`
-requires a scalar type, got `R`"; R is a scalar type (over int8), so both are false.  The same with `var v [A]int`,
-`const A R = 3`, `type R W[[M]int8]` and `const M = len(v)`, and with `type V[T any] T`, `const K V[R] = 1` and
-`type R W[[K]int8]`.  Without the cycle (`type R W[[M]int8]`, `const M = 2`) A is 3.  A's declared type R is
-resolved while A is, and R's declaration reads A, so R is left in error: a cycle, as decl.var.type-acyclic counts
-one through a named type's declaration (`type S [len(V)]int` with `var V S`) and decl.const.acyclic one through a
-constant's declared type, which should be reported as one ("constant definition cycle involving `A`") with
-nothing cascading.  A named type ARGUMENT differs between a variable and a constant: `var v W[T]` with `type T
-[len(v)]uint8` is rejected ("array length must be a constant integer", itself a poor message for the cycle), while
-`const K W[T] = 1` with `type T [K]uint8` compiles.  Fix: report the cycle once; make a named type argument's
-declaration count alike for both (the rule's text, through decl.var.type-acyclic, counts it -- check that
-reading before changing either side); unit tests of each form.  Probes (session scratch, not durable): the review's
-m32/probes p05, p06, p24, p26, p28, p29.
-
-### A constant read during collection before its declared type, over an instance, is collected is rejected: `var x [A]int8`, `const A R = 3`, `type R W[[2]int8]` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; found 2026-12-11 by work-6 while fixing the named-type constant cycle) (minor: a valid program rejected; pre-existing, a path the batch's changes do not touch)
-
-With `type W[T any] int8`, `var x [A]int8` declared before `const A R = 3` and `type R W[[2]int8]` is "cannot
-assign untyped int to R" and "const `A` requires a scalar type, got `R`"; so is a struct field `[A]int8` before
-them, and `type R Q` with `type Q W[[2]int8]`, and with `const B = A + 1` read in A's place also "arithmetic op
-requires numeric operands".  With R declared before x, or `type R int8` (a chain ending at a builtin scalar, which
-resolveBuiltinScalarTypeDecls fills in before collection), it compiles; a `.bni` resolves all of them.  A is
-resolved by name during collection, where x's type is, and its declared type R is still its placeholder, with no
-underlying type: the by-name walk collects the types a constant's initializer reads (collectExprReads), not its
-declared type.  The named-type constant cycle's `var v [A]int` order (`const A R = 3`, `type R W[[M]int8]`,
-`const M = len(v)`) goes the same way.  Fix: collect a constant's declared type on demand, along its chain of named
-underlying types, before the constant is checked; unit tests of each form.
-
 ### Which member a const group's named-type cycle is reported at depends on declaration order — 🔴 OPEN (minor: the cycle is reported once, at one member or the other; found 2026-12-11, work-6, a review of self-drive batch 3's constant-type cycle change, which has not landed)
 
 With `type W[T any] int8`, `const ( E R = 1; A )` and `type R W[[A]int8]` (A repeats `R = 1`, so its type is
@@ -3570,16 +3434,6 @@ R is still being built, and a constant of type R needs R's underlying type -- co
 that for the cycle of a constant R's definition reads.  Fix: check such an operand once the type it is
 written in is built, or let a constant no definition reads wait for its type.  Test: none yet; a unit test
 with the program above, expecting no error, with the fix.
-
-### `len` of an operand that is no array nor slice, in an array length, is "array length must be a constant integer", not "len argument must be slice or array": `var v int8`, `type T [len(v)]uint8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; found 2026-12-11 by work-6 while fixing the named-type constant cycle) (minor: a wrong diagnostic for an invalid program; pre-existing)
-
-With `var v int8`, `type T [len(v)]uint8` and `var a [len(v)]int` report only "array length must be a constant
-integer", where `const K = len(v)` reports "len argument must be slice or array" (check_builtin.bn's check of the
-call).  An array length's evaluation reads its `len` operand's type (checkerEnv.Len, check_constval_len.bn) and
-gives NOT_CONST for anything but an array, and evalArrayLen reports what NOT_CONST means for a length.  That is right
-for a slice, whose `len` is valid and not constant; an operand that is no slice is not valid for `len` at all.  Fix:
-Len reports "len argument must be slice or array" at the operand when its type is neither (check_builtin's rule), the
-length poisoned with its error reported; unit tests, and a conformance error test.
 
 ### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
@@ -3624,17 +3478,6 @@ resolves f0's result type where its length is checked (definingFuncResult), whic
 frames per link.  Fix (needs investigation): resolve such a chain without recursion inside a build too.  Test: none
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
-
-### A variable's or a type's length read through generic functions' results that each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its keeping of generic results, not landed, takes the chain of 30 from over 60 s to 0.13 s for a variable and for a type; their tests land with it); was 🔴 OPEN (found 2026-12-07, temp-5, testing the len head chain change's review fixes; pre-existing, the same with a bnc built before that change)
-
-`var V [len(G0[int8]())]int` or `type A [len(G0[int8]())]int`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
-len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in 2.1 s at 20 generics and
-over 100 s at 30 (`const K = len(G0[int8]())` in 0.16 s at 30).  Each length's `len` head resolves the instance's
-result along its chain while the instance is not defined yet (initHeadType, calleeResult, definingInstanceResult,
-undefinedInstanceChain in check_len_chain.bn), which evaluates the result's length, and so both instances of the next
-generic, each again: nothing keeps a generic's result resolved with its type parameters bound to themselves, as
-resultKept keeps a plain function's (check_by_name_results.bn).  Fix: keep that result per generic declaration once
-its resolution completes; test: the chain of 30 for a variable and for a type, as for the constant.
 
 ### A generic type's field length read through generic functions' or methods' results that each read two of the next takes time exponential in the chain — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
 
@@ -3881,41 +3724,34 @@ lengths -- as the by-name walk reads a head's chain ahead, so a forward chain's 
 first, with no nesting.  Related: "A long chain of constants read through generic functions' instances overflows the
 stack" (the heads' side).
 
-### A function called in its own signature where the length does not need it is "undefined": in a generic's signature, or in a function literal at a `len` head — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
+### A function or method called in its own signature through a `len` operand with no head is "undefined": `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8` — 🔴 OPEN; one form NEEDS DECISION (what a `len` operand with no head needs of the functions it calls); the generic forms DONE (binate `8ee13ec96`, 2026-12-13) (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
 
-Each of these is valid -- no result type in it depends on itself (spec func.result.acyclic) -- and each is "undefined:
-G" (or F), with a bnc built from binate main before the result-cycle fix and with one built with it:
-- `func G[T any](a [len(G[int]([3]int{}))]int) [3]T`: a generic's parameter type calls the generic.  The
-  non-generic `func F(a [len(F([3]int{}))]int) [3]int` compiles in a `.bn`; its `.bni` form is in "A `.bni` constant
-  reading a variable whose type names the constant is reported otherwise than in a `.bn`".
-- `func G[T any]() [len(H[int](Z))]T` with `func H[T any](x [len(G[int]())]int) [2]T` and `var Z [2]int`: H's
-  parameter type reads G's result while G's signature, checked in full, checks the call of H[int].
-- `func G[T any]() [len(pick(func() int { _ = G[int](); return 0 }))]T` with `func pick(f *func() int) [2]int`: G
-  called in the body of a function literal at the head of a generic's length.  The non-generic form compiles
-  (conformance 230_func_result_call_in_head_literal).
+Each is "undefined: A" (F), with a bnc built from binate main before the result-cycle fix and with one built after
+the generic forms' fix (binate `8ee13ec96`):
+
+- `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8`: a method's parameter type reads its own call through a
+  composite literal.  The length needs A's result (func.result.acyclic: "for a `len(e)` whose operand is a call, the
+  result of the function or method called"), `[3]int8`, which needs nothing of A, so this compiles, as the
+  package-variable form (`len(V.A([3]int8{}))`) and the function form do.
 - `func F() [len(h(func() int { var a [2]int = F(); return a[0] }).arr)]int` with `type Hd struct { arr [2]int }`
-  and `func h(f *func() int) Hd`: a non-generic F, the literal at the head of a selector chain (not traced).
-- Found by a review of the func.result.acyclic fix (2026-12-10), the same before it: a generic type's method's
-  parameter reading its own result (`func (b Bx[X]) A(p *([len(B.A(nil))]int)) [2]X` with `var B Bx[int]`), and the
-  same through two methods (A's result reads `Q.C(nil)`, C's parameter reads `Q.A()`); the own call inside the head
-  call's argument, which the length does not need (`func H[T any]() [len(G(len(H[int]())))]T`; the non-generic form
-  compiles); and the function-literal bullet's forms in a generic type's method.
-- Found by a review of the value-receiver result-cycle change (2026-12-11), the same before it: a method's parameter
-  type reading its own call through a value, `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8`, is "undefined:
-  A", where the package-variable form (`len(V.A([3]int8{}))`) and the function form compile; that change resolves
-  A's result alone (no cycle) and still leaves the call undefined.  With that change, a generic type's method called
-  inside a function literal at a `len` head (A's result reading `Bx[X]{}.B()`, B's reading `pick(func() int { _ =
-  Bx[X]{}.A(); return 0 })`) is "undefined: B" at A's result, where it was "undefined: A" at the literal; with the
-  literal calling `Bx[int8]{}.A()`, the message names the instance twice.
+  and `func h(f *func() int) Hd`: F called in a function literal in an operand with no head (a selector chain is no
+  head form, §9.2 decl.var.type-acyclic).  NEEDS DECISION: for such an operand the spec lists what its type needs --
+  throughout it, a literal's body included, each variable's type and each constant's value it names, and each type
+  written in it -- but nothing of the functions it calls, not even h, whose result the length is read from.
+  Options: (a) it needs, throughout it as well, the result type of each function or method it calls, so F's result
+  needs itself: "result type cycle involving `F`"; (b) only the results of the calls whose values it reads (h's), so
+  this compiles.  Recommendation: (a), as for a variable it names (`var w = h(func() int { var a [len(w)]int; return
+  0 }).arr` is a cycle), and the spec says so in decl.var.type-acyclic.
+- With the value-receiver result-cycle change (held with "A method whose result type's length calls it through a
+  receiver other than a package variable"), a generic type's method called inside a function literal at a `len` head
+  (A's result reading `Bx[X]{}.B()`, B's reading `pick(func() int { _ = Bx[X]{}.A(); return 0 })`) is "undefined: B"
+  at A's result, where it was "undefined: A" at the literal; with the literal calling `Bx[int8]{}.A()`, the message
+  names the instance twice.
 
-Cause, for the generic forms: a generic's signature is checked in full where it is written (lenChecksQueue is false
-there, so lenOperandType runs checkDimOperand), and the full check reaches a call of a function whose own signature
-is being defined, which batchFuncOnDemand declines (Batch.FuncsDefining), so the name is undefined.  The result-cycle
-fix types such a call by its head first (definingCallHead, check_result_cycle.bn), but only to report a cycle or an
-error already reported; a head that resolves still falls to the full check.  A likely fix: check such an operand as a
-`.bn` function's signature is checked -- the length from its head, the operand's full check queued until the
-signature is defined (lenChecksQueue / drainLenChecks) -- for a generic's signature too.  Tests: each form above
-compiles, in a `.bn` and in a `.bni`.
+Cause: such an operand is checked in full where the signature is written, and the full check reaches a call of a
+function whose signature is being defined, which batchFuncOnDemand declines (Batch.FuncsDefining), so the name is
+undefined.  Likely fix: type the operand from what it needs, and queue its full check until the signature is defined
+(lenChecksQueue / drainLenChecks), as for a head.  Tests: each form, in a `.bn` and in a `.bni`.
 
 ### A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle: `func (r R) M() [len(R{}.M())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: "undefined" before that fix too)
 
@@ -3973,17 +3809,6 @@ the error type); plain functions do not have it.  Fix: ask resultCycled for a pl
 (definingFuncResult, check_var_head.bn), recording plain functions' reported cycles in Batch.ResultsCycled as
 generics' are.  Test: the program above in TestGenericResultCycleReportedOnce (or a plain-function twin),
 expecting one error.
-
-### A bare const member whose initializer fails only at its own iota is untyped int: each use of it reports a second error — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a spurious error after a real one; found 2026-12-11, work-6, a review of the dependent bare member fix; pre-existing, the same with bnc-0.0.17)
-
-`const ( E0 = cast(int32, 4) * cast(int32, 10 / (1 - iota)); E1 )` reports "division by zero in constant expression"
-at E1 (right), and then `bit_cast(uint32, E1)` reports "bit_cast requires the source and target to be the same size":
-E1, its evaluation failed, is defined as untyped int, not int32.  The bool form (`B0 = 4 > 10 / (1 - iota)`, then `if
-B1`) adds "non-bool condition"; in a generic body the instance's error comes with the same second one.
-checkBareGroupMember keeps untyped int for a failed member on purpose: the initializer's type may be the explicit
-member's untyped-int stamp (attachConstLitVal), not its type.  Fix: give such a member the type the explicit member's
-stamp records (ConstType; a bool stamp is TYP_BOOL even for an untyped member) or the error type, so its uses report
-nothing more; a unit test of the int and bool forms, a `.bni` and a generic, one error each.
 
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
@@ -4077,23 +3902,6 @@ genericLenParams, go on through a generic declared as its type parameter (generi
 at that index, as lenChainInstance's chain does; test: the programs above in check's tests (K 20), in a `.bn` and a
 `.bni`.
 
-### A dependent array length whose `len` operand is a variable of a named type still being collected is "array length must be a constant integer": `type N [3]Gt[int]`, `type Gt[T any] struct { a [sizeof(T) + len(V)]int8 }`, `var V N` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its fix goes into the batch's `len` change, which made the struct form below report two errors); was pre-existing (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; the same with a bnc built from main before it)
-
-The program is valid -- `len(V)` needs only the array its length is read from, N's `[3]...` (spec
-decl.var.type-acyclic, whose own example is `type S struct { x [len(V)]int }` with `var V [3]S`) -- and its
-non-generic twin (`type Gt struct { a [8 + len(V)]int8 }`) compiles.  With V's type a struct being collected (`type
-N struct { g Gt[int] }`), the length is "array length must be a constant integer" with a bnc built from main, and
-with batch 3 also "len argument must be slice or array"; only the latter is right.  With a cycle through a struct
-generic (`type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B`), batch 3 adds "len
-argument must be slice or array" to main's "array length must be a constant integer" and the cycle.
-
-Cause: a length depending on a type parameter types its `len` operands at the generic's declaration
-(checkDimLenOperands, eval_const_int.bn), where a variable whose named type is being collected has no underlying
-type yet.  checkerEnv.Len reads such a variable's length along the type's declaration (lenOnwardBeingBuilt) and
-leaves a type being built to valueTypeNotBuilt; this path does neither.  Likely fix: the same there -- the length
-along the declaration when that reaches an array, else the operand left to the evaluations that see the type built.
-Tests: each form, in a `.bn` and in a `.bni`.
-
 ### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
 
 With `type GA[E any, F any] [sizeof(F)]E`, `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }`, `type A
@@ -4106,14 +3914,6 @@ alone, as a constant's length reads it, would not.  Not traced: confirm where th
 on the program above).  Fix, if so: evaluate a field length's `len` operand along its head chain in an instance's
 build as a constant's is (lenChainType), resolving it in full only where the chain does not reach the length; test:
 this program (K 24) in check's tests, in a `.bn` and a `.bni`.
-
-### A method whose signature has an error reported cascades into its impl: "type R does not implement Con (method `M` has wrong signature)" — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11, work-6, probing the value-receiver result-cycle change; pre-existing, the same with bnc-0.0.17's checker)
-
-`interface Con { M() [3]int8 }` with `func (r R) M() [Kundef]int8` and `impl R : Con` reports "undefined: Kundef" and
-then "type R does not implement Con (method `M` has wrong signature)" at the impl; a result type cycle in M's
-result (`[len(R{}.M())]int8`) cascades the same way.  The impl check compares the method's signature, the error type
-in it, with the interface's.  Fix: the impl check takes a method whose signature holds the error type as matching
-(its error is already reported); a unit test of both forms, one error each.
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
@@ -4552,24 +4352,6 @@ ALSO need a decision to lint conformance.  Lower priority: §9.7 makes it progra
 and owning the backing is the trivial fix.
 
 ## Hygiene checks: tier dependencies & file length
-
-### `pkg/binate/types.bni` is at ~990 of its 1000-line cap — move a coherent group of declarations to a subpackage — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3; at 945 lines on main); was 🔴 OPEN (found 2026-11-04, work-1, deep-nesting stage types/abi)
-
-A package has one `.bni`, so making room means moving declarations out, as `check` and `types/abi` were.  The
-deep-nesting stage types/abi added `BeginLayoutQuery` / `EndLayoutQuery` (980 -> 990 lines); user (2026-11-04):
-"Add now, file a split todo".  Candidate: the ~160-line checker-support section at the end (`RetriedDecl` and the
-other types the checker keeps in `types`) -- find what it holds and why it lives in `types` before moving it.
-Later deep-nesting stages may need more `types` API, so do this before the next addition.
-Waiting on it: the checker's restartHeldLayout (binate `f550149b5`) ends and begins the layout query it holds on each
-type change, which starts a new layout generation only when no other query is open; a `types` call giving the open
-queries' depth would let it fail loud instead of reusing stale layouts (review of the memoization stage).
-
-### `pkg/binate/asm/aarch64.bni` is at 946 of its 1000-line cap — move its Advanced SIMD (NEON) wrappers to a sub-package — 🟡 IN PROGRESS (claimed 2026-12-11, work-6; user: "then do a split of aarch64.bni")
-
-The int64 / uint64 to float32 fix (binate `56d185f2f`) took it to 946 lines.  The NEON section (packed integer and
-bitwise, vector loads and stores, lanes, modified immediates, packed floating point: about 160 lines) is the
-candidate, as x64's SSE encoders went to `asm/x64/sse` and arm32's NEON to `asm/arm32/neon`; it moves only if
-nothing else in `asm/aarch64` calls it.
 
 ### `print(42)` and friends: how do primitives implement interfaces? — DESIGN OPEN
 - **Problem**: with the current rules, `int` (and other predeclared
