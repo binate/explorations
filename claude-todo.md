@@ -324,7 +324,7 @@ traced): G1[A]'s result, resolved for A, calls A's Items through the constraint 
 reading G1[A] again, is not taken for a re-entry of the result being resolved.  Fix: report "result type cycle" for
 each form; tests: both orders, the two `+ 1` forms and the two-instance form, in a `.bn` and a `.bni`.
 
-### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
+### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — ⏸ BACK-BURNERED, NEEDS DECISION (2026-12-14, work-3, self-drive batch 5: the options are in the last paragraph); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
 
 With `type A struct { x int }`, `const K = len(G0[A]())` and, for each i, `func Gi[U any]() [len(fi())]int8` and
 `func fi() [len(Gi+1[A]())]int8`, the last generic's result `[3]int8`: with 130 generics batch 3's `.bn` reports
@@ -336,6 +336,22 @@ by-name work list (bni_by_name_func.bn), so the generic results resolved alone (
 And the `.bn`'s message names `G1[U]` and `G2[U]` where the program writes `G2[A]`: the label of a type parameter
 standing for itself.  Fix: count a `.bni` chain through plain functions as a `.bn`'s is, and name the instances the
 program writes; tests: the chain at 129 and 130 links, in a `.bn` and a `.bni`.
+Found (2026-12-14, work-3; reproduced at main `c23f8164d` plus batch 5: the `.bn` reports at 130 generics, the
+`.bni` accepts 129, 130 and 200), read from the code, not traced: the `.bni`'s by-name walk resolves the chain
+bottom-up on its own stack -- K's read
+of `G0[A]()` pushes G0's result call (pushBniResultFrom), which reads f0's, which reads G1's, and so on -- each
+generic's result with its type parameters standing for themselves (startBniResult, `noArgs`), kept per function
+(ChainResults), and the instances `G<i>[A]` then read those.  No instance is worked out inside another and nothing
+recurses, so there is nothing nested to count; bniInstanceTooDeep counts only results resolved for type arguments.
+The `.bn` nests because a plain function's result is resolved on demand inside the generic's (definingFuncResult),
+so the bound there keeps the stack in hand.  Options: (a) count the generics' frames on the `.bni` walk's stack as
+the `.bn`'s chain, a bound with no recursion behind it; (b) resolve a `.bn`'s chain through plain functions on the
+by-name walk too, bottom-up, so that neither nests and both accept; (c) leave them differing, which
+gen.mono.nesting allows ("may bound", "can depend on the order").  The label is a choice too: errResultsTooDeep
+names the type parameters on purpose ("It names no instance, as every one on the chain would be named"), and the
+`.bn`'s results here are resolved with the type parameters standing for themselves, so naming `G2[A]` needs each
+result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
+`bn` / `bni` N; not durable).
 
 ### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
