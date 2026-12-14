@@ -50,7 +50,8 @@ below).  Stage 6b — landed binate `7e70963b0` (2026-12-10; the design below). 
 below).  Stage 7b1 — landed binate `4a74f972f` (2026-12-11; the design below).  The rejection of descriptor
 sequences that are not whole — landed binate `8870a1011` (2026-12-11; below).  Stage 7b2 — landed binate
 `3bd84f131` (2026-12-11; the design below), after the scalar FP encoders' move to asm/aarch64/isa/fp
-(binate `b024de531`), which made room in isa.bni.  Next: 7b3 (below).
+(binate `b024de531`), which made room in isa.bni.  Stage 7b3a — landed binate `90296cf76` (2026-12-14;
+the design below, with the block's aligned start where GNU ld adds 16).  Next: 7b3b and 7b3c (below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -445,7 +446,7 @@ above, and p7b3), with its own shape checks as in 7b1 (each relocation on the in
 names) and a call of __tls_get_addr checked the way x86-64's is (x64TlsCalls: the call's relocation
 dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 past the thread pointer.
 - 7b3a, local-dynamic.  `adrp x0, :tlsldm:x` / `add x0, x0, :tlsldm_lo12_nc:x` / `bl __tls_get_addr` /
-  nop becomes `mrs x0, tpidr_el0` / `add x0, x0, #16` / nop / nop; the tiny `adr x0, :tlsldm:x` / bl /
+  nop becomes `mrs x0, tpidr_el0` / `add x0, x0, #start` / nop / nop; the tiny `adr x0, :tlsldm:x` / bl /
   nop the same mrs / add / nop -- x0 the block's start.  Every DTPREL relocation in code (TLSLD_MOVW_DTPREL
   G2 .. G0_NC, TLSLD_ADD_DTPREL HI12 / LO12 / LO12_NC, TLSLD_LDST8..128_DTPREL_LO12 / _NC) is the
   variable's offset in the block (GNU ld writes a checked MOVW chunk's MOVZ as MOVZ: the offset is never
@@ -454,6 +455,12 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   Errors: a TLSLD or DTPREL against a shared library's symbol (GNU ld: undefined __tls_get_addr,
   "unresolvable"), a TLSLD sequence whose call is missing (GNU ld 2.46 aborts on an assertion) or is not of
   __tls_get_addr (GNU ld rewrites it anyway).
+- 7b3a as landed (binate `90296cf76`): start is the block's aligned start (16 rounded up to the block's
+  alignment, as bnld's other TLS offsets have it); GNU ld 2.46 adds 16 whatever the alignment, which past
+  16 misses the block, so bnld differs there.  Also errors: an ADRP without its ADD or the reverse, a tiny
+  ADR not into x0, an addend on a sequence, a block starting past the rewritten ADD's 12 bits, and (as in
+  GNU ld) a negative offset in a checked MOVW DTPREL chunk and _TLS_MODULE_BASE_ with no thread-local
+  storage.
 - 7b3b, general-dynamic.  Own x: `adrp x0, :tlsgd:x` / `add x0, x0, :tlsgd_lo12:x` / bl / nop becomes
   `movz x0, #hi, lsl 16` / `movk x0, #lo` / `mrs x1, tpidr_el0` / `add x0, x1, x0`; the tiny `adr x0,
   :tlsgd:x` / bl / nop `mrs x1, tpidr_el0` / `add x0, x1, #hi12, lsl 12` / `add x0, x0, #lo12` (the offset

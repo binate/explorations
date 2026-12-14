@@ -1138,7 +1138,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -1171,8 +1171,11 @@ TLS descriptor sequences (ADRP / LDR / ADD / BLR: clang's -fpic code, GCC's defa
 — landed binate `4a74f972f` (2026-12-11).  TLS descriptor sequences that are not whole (x86-64 and AArch64;
 both linkers accept them) rejected — landed binate `8870a1011` (2026-12-11).  Stage 7b2, bnas's GNU-as
 AArch64 TLS operators, which clang lacks (after the scalar FP encoders' move to asm/aarch64/isa/fp, binate
-`b024de531`, made room in isa.bni) — landed binate `3bd84f131` (2026-12-11).  Next: 7b3, bnld's links of
-the AArch64 forms only GNU ld links (the standing rule; plan-tls.md's 7b); then 7c (arm32).
+`b024de531`, made room in isa.bni) — landed binate `3bd84f131` (2026-12-11).  Stage 7b3a, AArch64's
+local-dynamic sequences (GNU as's), DTPREL offsets and _TLS_MODULE_BASE_ linked with GNU ld's bytes (but the
+block's aligned start where GNU ld adds 16) — landed binate `90296cf76` (2026-12-14).  Next: 7b3b
+(general-dynamic; the MOVW form against a library's variable rejected, user 2026-12-13: "let's reject"), 7b3c
+(the tiny and large models' descriptors) as plan-tls.md's 7b3 has them; then 7c (arm32).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
