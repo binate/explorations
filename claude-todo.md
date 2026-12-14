@@ -1017,7 +1017,7 @@ Decided (2026-12-10, user): (1), the narrow fix -- record each length that read 
 stand-in, and when that variable's re-check reports nothing, report its type cycle (when the re-check read
 the type so poisoned) or else that its type was needed while the package's types are collected.
 
-### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
+### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: the fix needs a rule for keeping a head resolved while instances are built, see the last paragraph); was 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
 
 The program: `type G[E any] [sizeof(*E)]uint8`, then for i = 0 .. N-1 `type A<i>[E any]
 [len(G[[len(A<i+1>[E]{})]uint8]{})]uint8`, `type A<N>[E any] [3]uint8`, `type T1 = [K1]uint8` and `const K1 = 16 +
@@ -1039,6 +1039,26 @@ itself).  The appends alone are about depth squared per chain, far too little fo
 Fix: build the compiler at each candidate to find the commit, sample it, and remove whatever repeats per level (the
 stacks into `vec`s in any case).  The probe's generator: the session scratchpad's rv5/gen_d.py `nest` (not durable;
 the program above is the whole of it).
+Found (2026-12-14, work-3): it is binate `70ff35cf9` -- compilers built at it and at its parent `6ae31c649` take
+61.49 s and 1.47 s at N = 400 (8.94 s and 0.48 s at N = 200).  Counted under lldb at N = 30, lenChainGeneric runs
+2,851 times at the parent and 11,841 at `70ff35cf9`, each now also cloning the declared type and entering its type
+parameters as themselves; at N = 60 the parent's 11,101 grow as N squared, and `70ff35cf9`'s did not finish in ten
+minutes.  The cause: lenChainGenericDecl (check_len_chain_named.bn) resolves a copy of the generic's declared type
+(`lenChainType(c, ast.CloneTypeExpr(d.TypeRef))`), so what one head's resolution records on the nodes (LenKnown,
+LenVal, an operand's type) no longer serves the next, and every head re-resolves the rest of the chain.  Resolving
+the stand-in path (`themselves`) on d's own nodes again, the copy kept for the type arguments' path, brings N = 400
+back to 1.64 s -- and check's TestNeedChainsAreLinear then does not finish (the test run's 25-minute timeout
+ended in it).  Why is not traced; a guess: the nodes also carry what the generic's own declaration check recorded,
+with its constrained type parameters, so a need for a constraint goes unnoticed.  The fix in reach is to keep the
+stand-in resolution's result per batch, as lenChainGenericFor keeps one for type arguments (keepInstanceChain),
+not when it reached a generic already on its chain (headGenericReentered
+gives the stand-in path nil there), hit the nesting bound (Overflowed), noted a need, waited, read a placeholder,
+or the generic declarations changed (Gen).  But resultKeepable also refuses a result made while an instance is
+built, and these heads are all read inside builds (G's instance for the formed argument; the nesting error comes
+from buildInstance): kept there, a result could name an instance that build later discards.  So it needs a rule for
+when such a result may be kept -- one that only holds types built outside the discarded work, say -- which is
+`70ff35cf9`'s design to settle.  Experiment scripts and compilers: the session scratchpad's a5/f198 (exp1.sh,
+count.sh, bisect.sh; not durable).
 
 ### An instance over a generic's own stand-ins can be taken for the generic's declared structure (abstractInstanceOf) — 🔴 OPEN (found 2026-12-13, work-7, checking the stand-in watch change after rebasing it onto binate `c23f8164d`; on main)
 
