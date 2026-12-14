@@ -984,6 +984,17 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
+### A `.bni` interface's own method at a `len` head is a false cycle when a parent declared later has a method reading the constant — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, the review of the self-drive batch's fix for a generic interface instance's later parent, binate `194bd0f05`; pre-existing: that fix left the non-generic path as it was)
+
+In a `.bni`, `interface I : J { N() [3]int }`, `var IV *I`, `type X struct { b [K]uint8 }`,
+`const K = 16 + len(IV.N())` and `interface J { P() [K]int }` is "constant definition cycle involving `K`" with
+"array length must be a constant integer" at J's P; the same declarations in a `.bn` compile (K is 19), and so does
+the `.bni` without X, so it depends on which declaration first reads K (here X's length, in X's turn).  The review's
+reading: readyBniMemberBase readies every parent of I (readyBniIface) even for a method I declares itself, and
+readying J reads K -- not traced yet.  Fix: once traced, ready no parents for a member the interface's own
+declaration declares; test beside TestLenHeadIfaceInstanceLateParent (check_len_head_iface_test.bn), the `.bn` and
+the `.bni`.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
