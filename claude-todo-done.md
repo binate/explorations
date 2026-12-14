@@ -1,3 +1,30 @@
+### A constant reading an imported generic function's call at a `len` head depends on every type argument: `const C = len(q2.H[[C]int]())` is a false cycle — DONE (binate `5a2d9365c`, 2026-12-14, work-1, landed on "yes, go ahead and land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-13, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's fix of the entry on such a call's type arguments, which binate `47b56ba4c` fixed for the batch's and a `.bni`'s generics; that entry found 2026-12-08, temp-5)
+
+Resolution: headCallArgsTaken also finds a package-qualified generic (importedFixedResultLen, as walkGenericFuncDecl
+finds it) and takes none of its type arguments when its one result is an array whose written length mentions none of
+its type parameters (genericFixedResultLen, shared with headGenericResultLen): C is 4.  A length taking an
+argument's size is still the cycle, and an argument naming no generic type reports its own error alone.  Test:
+TestHeadCallImportedGenericArgs.
+
+### A dependent array length whose `len` operand selects a field of a variable whose type is still being collected is "array length must be a constant integer": `len(V.a)` — DONE (binate `93f182b12`, 2026-12-14, work-1, landed on "yes, go ahead and land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch: both forms already right on main, a test to add; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+
+Resolution: the `.bn` form already compiled on main (the struct variant's diagnostic was fixed by binate
+`3e7e0728a`); the `.bni` form did not.  A `.bni`'s type resolved in its turn does not first resolve the types it
+holds by value, so N's resolution builds Gt[int], whose length reads V.a while M has no underlying type.
+checkerEnv.Len now readies such an operand's named type by its declaration alone (readyBniLenType, through
+readyBniValueType) -- not its layout, which may read the constant the length is part of (a review's `type M [4]E`,
+`type E struct { b [K]int8 }`, `const K = len(V.g)`).  Test: TestLenOfVarFieldBeingCollectedInDependentLength (`.bn`
+and `.bni`, the length depending on the type parameter or not, V first or last).
+
+### A generic interface's instance whose argument's size reads a constant lacks a parent's method declared after that constant — DONE (binate `194bd0f05`, 2026-12-14, work-1, landed on "yes, go ahead and land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-6, a revert check of batch 2's parent-method change; pre-existing, the same on main at 50e43076d)
+
+Resolution: a `len` head on a generic interface's instance finds a method neither it nor a parent it has holds
+through a parent that is one of the batch's interfaces, by its declaration (instanceParentSource ->
+ifaceMethodSource), searching through parents that are instances in turn (instanceParentMethod); a `.bni` readies,
+for a member an instance does not hold, its parents that are the `.bni`'s interfaces and those of its instance
+parents (readyBniInstanceParents) -- nothing for a member it holds, as a review found that readying a parent whose
+other method reads the constant made a false cycle.  Test: TestLenHeadIfaceInstanceLateParent.
+
 ### `pkg/binate/asm/aarch64.bni` is at 946 of its 1000-line cap — move its Advanced SIMD (NEON) wrappers to a sub-package — DONE (binate `27c2459ab`, 2026-12-13, work-6, landed on "yes, go ahead and land; we'll discuss finding 3 afterwards")
 
 Resolution: the Advanced SIMD (NEON) wrappers -- packed integer and bitwise operations, vector loads and stores,

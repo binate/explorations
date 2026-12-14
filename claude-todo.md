@@ -176,6 +176,10 @@ two runs, where the whole job took 12 min on 2026-12-07; then build-bnc.sh passe
 whether to install from a cache or the binate-ci image, or raise the cap, is a CI decision.  (c) In 48221259943
 macOS multi-file-main ran 3 h 23 min (05:52-09:15) and was cancelled; its log is gone (BlobNotFound), and it took
 2.5 min in the run before.
+**Also (2026-12-14, work-1):** e2e run 48914770219 (at binate `3bd84f131`) failed in bnld-macho-dynamic's
+`sudo apt-get update && sudo apt-get install -y clang` step (exit code 100): the runner image's
+packages.microsoft.com source for Ubuntu 26.04 answered "403 Forbidden" and "is no longer signed" -- nothing of the
+tree's.  Dropping that source before the update, or not failing on it, is a CI change: the user's call.
 
 ### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3)
 
@@ -390,17 +394,6 @@ of results only): a question for the user before the fix.  Likely cause (not tra
 G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
 the constraint once the result is known; tests: the three forms in check's tests.
 
-### A dependent array length whose `len` operand selects a field of a variable whose type is still being collected is "array length must be a constant integer": `len(V.a)` — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch: both forms already right on main, a test to add; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
-
-With `type N struct { a M; g Gt[int] }`, `type M [4]int8`, `type Gt[T any] [sizeof(T) + len(V.a)]int8` and `var V
-N`, bnc reports "array length must be a constant integer" at Gt's length; the non-generic twin (`type Gt [8 +
-len(V.a)]int8`) compiles.  With M a struct it reports that and "len argument must be slice or array", the twin the
-latter alone.  Batch 3's fix of the identifier form (`len(V)`, the entry "A dependent array length whose `len`
-operand is a variable of a named type still being collected"; not landed yet) covers an identifier only.  Likely
-cause (not traced): checkDimLenOperands (eval_const_int.bn) types the selector at Gt's declaration, with N still
-being collected.  Fix: leave such a selector operand to the instances' evaluations too, read along the declaration
-as checkerEnv.Len reads the twin's; tests: both forms in a `.bn` and a `.bni`.
-
 ### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
 
 bnc reports the cycle ("cyclic type definition involving `GA` (in GA[int], ...)") and "len argument must be slice or
@@ -509,15 +502,6 @@ stepBatchType), whose length is evaluated in turn (evalArrayLen → Len).  The w
 reads an index of it, but nothing reads ahead the element type the length needs: the `len` variable chain
 (lenChainType) follows `len(V)` through V's declared type, not `len(V[0])` through its element.  Fix: read a
 `len` operand indexing a variable along the chain of the variable's element type, with a deep unit test.
-
-### A constant reading an imported generic function's call at a `len` head depends on every type argument: `const C = len(q2.H[[C]int]())` is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-13, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, work-1, a review of the self-drive batch's fix of the entry on such a call's type arguments, which binate `47b56ba4c` fixed for the batch's and a `.bni`'s generics; that entry found 2026-12-08, temp-5)
-
-With pkg/q2's `func H[E any]() [4]uint8`, `const C = len(q2.H[[C]int]())` is "constant definition cycle involving
-`C`", where C is 4; `var V [len(q2.H[[len(V)]int]())]int8` compiles (length 4).  headCallArgsTaken finds the generic
-through headInstanceDecl (the batch's or a `.bni`'s), so an imported generic's call keeps every type argument as a
-dependency, as do arguments of no generic type (`q2.H[Foo[[C]int]]`).  Fix: find an imported or package-qualified
-generic as walkGenericFuncDecl / genericResultParam do, for headGenericResultLen and the instance filter; a unit
-test with an importer.
 
 ### A chain through a generic alias's instance at a `len` head nests a level per link and overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (crash on a valid program; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main crashes the same)
 
@@ -854,6 +838,10 @@ link's TestLinkDynMachoHeaderSymbol 213 s, TestLinkDynMachoAbsoluteDuplicate 107
 TestEmitDynMachoExecLinkeditAbuts 106, TestLinkDynElfX64LargeModel 43, TestLinkArmTarget2 16 (484 s of 943).
 **NEEDS DECISION (a CI change):** add those to the int-int skip lists by the lane's rule, and check's to the
 single-VM lanes' too; or run check in more parts on the single-VM lanes.
+**Update (2026-12-14, work-1, reading CI):** unit run 48914770306 (at binate `3bd84f131`) had four jobs cut off at
+their caps: builder-comp-int-int 2/12 and 5/12, builder-comp-int 6/6, and the plain builder-comp lane (30 min; its
+tests ran 24 min after 6 min of setup and were cut off as pkg/binate/vm started; check's 244 s the most).  Unit runs
+at `b024de531`, `fc34c015b`, `b4e566f68` and `add32e6d9` each had 5 to 8 jobs cancelled or failed.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
@@ -1006,17 +994,6 @@ the method among the parents' declarations in resolvingVarMethod (tried in the b
 closes elsewhere, not traced -- likely where Ifc[X]'s instance takes its parents' methods while X is laid out.  (A
 non-generic alias, `type BA = Box[X]` with `var bw BA`, reported "invalid recursive type alias BA" beside the cycle;
 not rechecked.)  Fix: to trace; a unit test of the form beside TestResolvingVarMethodHeadAliasAndIface.
-
-### A generic interface's instance whose argument's size reads a constant lacks a parent's method declared after that constant — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-6, a revert check of batch 2's parent-method change; pre-existing, the same on main at 50e43076d)
-
-With `interface I[T any] : J { N(p *T) }`, `var IV *I[X]`, `type X struct { b [K]uint8 }`, `const K = 16 +
-len(IV.P())` and then `interface J { P() [3]int }`, the read is "undefined: P", in a `.bn` and in a `.bni` alike.
-With J declared before K, with P declared on I itself, or with `IV *I[int]` (no argument reading K), it compiles.
-With N's parameter `*([sizeof(T)]uint8)` the program is a cycle, reported as one ("cyclic type definition involving
-`I`"); check's TestMemberReadIfaceParentMember and TestMemberReadIfaceParentMemberBni read P only in that form and
-check only that it is not "undefined".  Root cause unknown -- needs investigation (where I[X] gets its method set
-while K is resolved, and why J's methods are not in it when J comes later).  Test: the program above in a `.bn` and
-a `.bni`, K = 19.
 
 ### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🟡 IN PROGRESS (claimed 2026-12-11, work-7/session ff6d76c5; user: "yes, go ahead"); fix decided 2026-12-10 (the narrow fix, below; back-burnered 2026-12-08 from work-7 self-drive batch 3 for the choice) (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
 
@@ -1476,6 +1453,20 @@ the top, each used in its own loop (the dense shape: every local is live in ever
   output changes) -- a choice for later, not a quadratic;
 - the general `slices.Append` sweep (check's `byNameReads`, named here on 2026-12-07, keeps its reads in vecs
   since binate `6a84729e5`).
+**Re-measured 2026-12-14 (work-1; native aa64, user CPU / peak RSS, a bnc built from binate main `3bd84f131`):** the
+first shape above (N copies of a mixing loop) takes 0.18 / 0.23 s at N = 1,600 at -O0 / -O2 (21.8 s at N = 800 when
+filed); the loop shape is linear at both levels (-O2 0.51 / 0.98 / 2.09 s at 8,000 / 16,000 / 32,000 loops).  The
+dense shape at -O2 was 0.73 / 2.53 / 9.80 s and 1.3 / 3.7 / 6.5 GB at 2,000 / 4,000 / 8,000 locals, nearly all of it
+BuildIntervals logging a raw range for each value in each block; binate `28ab0cf20` extends a value's latest range
+with one that touches it, which leaves 0.69 / 2.35 / 8.62 s and 143 / 423 / 1,411 MB, the native output
+byte-identical (perf programs, the generated shapes and cmd/bnc, -O0 and -O2).  What is left there is the scan
+itself: every block's live-out set holds every local, and collectBlockRanges lists each (liveSetIDs, then a push
+onto touched) -- about five vec operations per (local, block) pair.  Going below quadratic means building the
+intervals from what changes between neighbouring blocks' live sets (an XOR of the bitsets, word by word) and each
+block's own defs and uses, not from each block's whole live-out set: a redesign of interval building, against the
+configurable limit the user suggested for degenerate inputs (2026-12-10) -- a decision.  At -O0 the dense shape is
+0.29 / 0.67 / 2.01 s, three-quarters of it PlanFrame's slot sharing (allocaShare.interference and blockIns: bitset
+dataflow over blocks times words, and an n^2 symmetric fill).
 
 ### asm arm32: clang's messages bnas does not give yet -- 🔴 OPEN, unclaimed (LOW; recorded 2026-11-09, work-2, through the arm32 ISA plan, done/plan-asm-arm32-isa.md)
 
@@ -1957,6 +1948,13 @@ optimizations — do them in the IR, not only by handing LLVM an intrinsic.  (On
 backend separately switches its bulk copies to llvm.memcpy / llvm.memset so clang can optimize them — a
 regression fix, not a substitute for this entry.)
 Measure per explorations/perf-optimization-guide.md.
+**The OP_REFINC lead, checked 2026-12-14 (work-1): unsound as stated.**  An OP_REFINC writes its allocation's
+reference count, at a fixed negative offset from the payload (spec type.layout.header), and a raw pointer may read
+that word: a struct load from the header of an object whose first payload word points to the object itself reads the
+count, then the pointer, and an OP_REFINC of that pointer before the load's use would change what an in-place read
+sees.  Letting OP_REFINC through needs a proof that the load's source cannot cover a header (none for a raw pointer)
+or a rule that a program reading a managed allocation's header is undefined (spec ch. 18 says nothing of it) -- a
+language decision.
 
 ### LLVM backend: a store of a large aggregate value is split into one store per element — code size grows with N — 🔴 OPEN (found 2026-09-28, work-6, review of the range-loop operand change; re-scoped 2026-10-06, work-3)
 
