@@ -236,7 +236,7 @@ read by an importer, is "undefined: Items (in G1[T], ...)" and the constraint er
 traced: G1[T] is likely resolved for T, whose own constraint has no Items, before the call is judged against G1's
 constraints.  Fix: find where; tests: both orders, in a `.bn` and in a `.bni`.
 
-### A cycle of 128 generics needing a constraint is reported twice in a `.bni` — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-14, work-3, self-drive batch 5, validating the change "check: a chain cut at the nesting bound reports the cut alone", not landed yet)
+### A cycle of 128 generics needing a constraint is reported twice in a `.bni` — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-14, work-3, self-drive batch 5, validating the change "check: a chain cut at the nesting bound reports the cut alone", not landed yet)
 
 With that change, a `.bni`-only package (checked as bnc checks one with no `.bn` files, checkBniPkgThenMain) holding
 Arr, A and zero (check's constraintHeadDecls), `var V [len(G0[A]())]int8` and 128 generics `func Gi[U Arr]()
