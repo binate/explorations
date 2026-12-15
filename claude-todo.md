@@ -1153,8 +1153,9 @@ local-dynamic sequences (GNU as's), DTPREL offsets and _TLS_MODULE_BASE_ linked 
 block's aligned start where GNU ld adds 16) — landed binate `90296cf76` (2026-12-14).  Stage 7b3b, AArch64's
 general-dynamic sequences (GNU as's) linked with GNU ld's bytes (the MOVW form against a library's variable
 rejected, user 2026-12-13: "let's reject"; an ADRP not into x0 too, user 2026-12-14) — landed binate
-`46beaa2d5` (2026-12-15).  Next: 7b3c (the tiny and large models' descriptors) as plan-tls.md's 7b3 has it;
-then 7c (arm32).
+`46beaa2d5` (2026-12-15).  Next, as one batch (user 2026-12-15: "do the x0 follow-up and 7b3c as a
+batch"): the x0 follow-up (plan-tls.md's 7b3b as landed) and 7b3c (the tiny and large models' descriptors)
+as plan-tls.md's 7b3 has it; then 7c (arm32).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 

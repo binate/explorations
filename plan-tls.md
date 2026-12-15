@@ -481,8 +481,11 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   MOVK followed by a 64-bit unshifted register ADD into x0); a call not followed by a nop, which the
   rewrite overwrites (GNU ld overwrites whatever is there); and an own offset past the rewrite's range
   (2^32, 2^24 tiny, 2^48 MOVW) or negative.  A library's x with an addend takes a (sym, A) slot, where GNU
-  ld drops the addend.  Open (asked 2026-12-14): whether the ADD must also read x0 (`add x0, x0, ...`),
-  in the local-dynamic sequences as well.
+  ld drops the addend.  The ADD must also read x0 (`add x0, x0, ...`), in the local-dynamic sequences as
+  well (user, 2026-12-15: "do the x0 follow-up and 7b3c as a batch").  With it, bnld's own extension of
+  the same rule, to confirm at landing: the local-dynamic ADRP into x0 (GNU ld writes `mrs x0` in its
+  place, whatever its register: px0), and the MOVW form's MOVZ and MOVK into x0 (GNU ld writes x0 in the
+  MOVZ's place: p_gdmovwx2) and its ADD of x0 and a register other than x0 and xzr, in either order.
 - 7b3c, the tiny and large models' descriptors.  Tiny `ldr Xt, :tlsdesc:x` (LD_PREL19) / `adr Xd,
   :tlsdesc:x` (ADR_PREL21) / blr: own movz x0 / movk x0 / nop (registers ignored, as GNU ld); a library's
   `ldr x0, slot` / nop / nop.  Large `movz x1, :tlsdesc_off_g1:x` / `movk x1, :tlsdesc_off_g0_nc:x` /
