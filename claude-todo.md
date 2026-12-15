@@ -223,7 +223,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
+### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, the fix needs new state and a decision, see the last paragraph); was 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
 
 With `interface Arr { Items() [3]int }`, A implementing it and `func zero[U any]() U`, `func G1[U Arr]()
 [len(zero[U]().Items()) + len(G0[U]())]int8 { var r [3]int8; return r }` declared before `func G0[T any]()
@@ -235,6 +235,21 @@ where both calls fail their constraints, it reports the cycle and one of the two
 read by an importer, is "undefined: Items (in G1[T], ...)" and the constraint error, the cycle unreported.  Not
 traced: G1[T] is likely resolved for T, whose own constraint has no Items, before the call is judged against G1's
 constraints.  Fix: find where; tests: both orders, in a `.bn` and in a `.bni`.
+Traced (2026-12-15, work-3, main ff77ad0a0, with G1 first): defining G1's signature checks an operand of its length in
+full, which defines G0 on demand (batchFuncOnDemand); G0's result `[len(G1[T]())]int8` reaches definingInstanceResult
+for G1[T].  Its probe with G1's type parameters standing for themselves needs U's constraint, the argument is G0's own
+T, and G1's signature is being defined, so headlessOverParams gives the call a head and the result is resolved bound
+to T (resolveResultBound), where `zero[T]().Items()` is "undefined: Items (in G1[T], ...)" -- before anything judges T
+against Arr; the head is then the error type, and neither the constraint nor the cycle is reported.  The `.bni` takes
+the same path (bniInstanceResult, bniHeadlessOverParams) and reports the constraint too.  Fix direction: judge
+abstract arguments against the generic's constraints before resolving its result for them, and on a miss give the
+head the error type, nothing reported, the operand's full check reporting the constraint.  The generic's type
+parameters, their constraints resolved, exist while its signature is defined (installTypeParamScope in
+resolveFuncDeclType) but nothing reaches them from definingInstanceResult: record them with Batch.FuncsDefining (and
+the `.bni`'s FuncsDefining).  Open question for the fix: whether this order should report the cycle too, as G0 first
+does -- G1's result needs G0[U]'s, which needs G1[T]'s, whatever T is -- which needs to know that G1's result, not a
+parameter, is being defined (`func G1[U Arr](x [len(G0[U]())]int) [3]int8` is no cycle); FuncsDefining does not say.
+Probes: the session scratchpad's a5/e226 (not durable).
 
 ### A cycle of 128 generics needing a constraint is reported twice in a `.bni` — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-14, work-3, self-drive batch 5, validating the change "check: a chain cut at the nesting bound reports the cut alone", not landed yet)
 
