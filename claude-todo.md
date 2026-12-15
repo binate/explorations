@@ -1024,20 +1024,6 @@ and entry 1 G over its own type parameters.
   Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
   probe of the opaque checks over such an instance.
 
-### The stand-in watch counts a type argument by its whole layout where a generic's `len` chain ends at the type parameter: `len(GU[[sizeof(F)][2]E]{})` — 🟡 IN PROGRESS (claimed 2026-12-14, work-7/session ff6d76c5; user: "Land now, fix next (Recommended)") (minor: another declaration's error alone in place of the variable's type cycle beside it; found 2026-12-14, work-7, the review of the instance-argument rule in binate `412e7b093`)
-
-With `type GU[U any] U`, `type HI[E any, F any] struct { x [len(GU[[sizeof(F)][2]E]{})]uint8 }`, `type T1
-[len(V)]uint8`, `type Bad [undefinedThing]int8` and `var V = [1][sizeof(HI[Bad, T1])]int8{}[0]`, only Bad's error is
-reported.  x's length is T1's size, which reads V, and `len` does not read the array's element
-(decl.var.type-acyclic), so V's type cycle should be reported beside it, as it is with the length written directly
-(`len([sizeof(F)][2]E{})`).  instanceReadsParam (check_stand_in_params.bn) judges a type argument by its layout
-(typeReadsParam) wherever genericTakesParam says the generic's chain reads the parameter, and that also answers yes
-where the chain ends at the parameter (typeHeadReadsParam's typeExprIsParam), where the argument's own chain is what
-is read.  Fix: keep a third answer per generic and parameter, that its chain ends at it, and judge the argument
-there by typeHeadReadsParam; test: the program above in check_stand_in_params_test.bn, Bad's error and V's cycle
-expected.  (The head's evaluation through such a generic resolves the instance in full meanwhile: temp-5's IN
-PROGRESS entry "A generic type declared as its type parameter, at a `len` head, is resolved in full".)
-
 ### An instance's own error is lost in the first, deferred check of a variable reading it while types are collected — 🔴 OPEN (minor: one error reported in place of another; found 2026-12-13, work-7, reviews of the stand-in watch, binate `412e7b093`; pre-existing)
 
 With `type T1 [len(V)]uint8`, `type H9[E any, F any] struct { p *E; x [sizeof(F) - 9]uint8 }`, `var V =

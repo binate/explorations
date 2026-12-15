@@ -1,3 +1,26 @@
+### The stand-in watch counts a type argument by its whole layout where a generic's `len` chain ends at the type parameter: `len(GU[[sizeof(F)][2]E]{})` — DONE (binate `ff77ad0a0`, 2026-12-15, work-7, landed on "wait 12 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-7/session ff6d76c5; user: "Land now, fix next (Recommended)") (minor: another declaration's error alone in place of the variable's type cycle beside it; found 2026-12-14, work-7, the review of the instance-argument rule in binate `412e7b093`)
+
+Resolution: what a generic's declaration takes of one of its type parameters' types is nothing, its chain or its
+layout (takesNone, takesChain, takesLayout in check_stand_in_params.bn).  At a `len` head, an argument where the
+generic's chain ends is judged by what its own chain takes (headReadsParam, through parentheses and `readonly`), one
+whose type a length on the chain reads by its layout; an instance asks what its generic takes at an argument's
+position before reading the argument, and reads it once (the review of the first version found nested heads through
+GU taking 2^n time).  `len(GU[F]{})` over the outer generic's own type parameter stays an error at its declaration,
+as gen.mono.check has it.  Tests: TestStandInParamsChainEndArg, TestStandInParamsChainEndNestedOnce, and GL[*E] in
+TestStandInParamsInstanceArgNotTaken.
+
+With `type GU[U any] U`, `type HI[E any, F any] struct { x [len(GU[[sizeof(F)][2]E]{})]uint8 }`, `type T1
+[len(V)]uint8`, `type Bad [undefinedThing]int8` and `var V = [1][sizeof(HI[Bad, T1])]int8{}[0]`, only Bad's error is
+reported.  x's length is T1's size, which reads V, and `len` does not read the array's element
+(decl.var.type-acyclic), so V's type cycle should be reported beside it, as it is with the length written directly
+(`len([sizeof(F)][2]E{})`).  instanceReadsParam (check_stand_in_params.bn) judges a type argument by its layout
+(typeReadsParam) wherever genericTakesParam says the generic's chain reads the parameter, and that also answers yes
+where the chain ends at the parameter (typeHeadReadsParam's typeExprIsParam), where the argument's own chain is what
+is read.  Fix: keep a third answer per generic and parameter, that its chain ends at it, and judge the argument
+there by typeHeadReadsParam; test: the program above in check_stand_in_params_test.bn, Bad's error and V's cycle
+expected.  (The head's evaluation through such a generic resolves the instance in full meanwhile: temp-5's IN
+PROGRESS entry "A generic type declared as its type parameter, at a `len` head, is resolved in full".)
+
 ### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — DONE (binate `1707ececd`, 2026-12-15, work-3, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
 
 Resolution: `len` of an operand that is no array reports nothing at a position where an error is reported already
