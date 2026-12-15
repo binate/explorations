@@ -469,8 +469,11 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   library's x: the small form `adrp x0, slot` / `ldr x0, [x0, slot lo12]` / mrs / add, the tiny `ldr x0,
   slot` (literal) / mrs / add, through 6b's slot (an addend: a (sym, A) slot, as 7b1).  The MOVW form against
   a library's x: GNU ld writes `ldr x0, <itself>` (a literal load of offset 0) -- broken, lld has none:
-  an error (user, 2026-12-13: "let's reject").  The ADRP's register is free (GNU ld ignores it), the ADD must be
-  64-bit into x0.
+  an error (user, 2026-12-13: "let's reject").  The ADRP must write x0, as the ADD must be 64-bit into x0:
+  for a library's x GNU ld keeps another ADRP register and loads through x0, which nothing set, and for
+  the program's own x it writes x0 in the ADRP's place, clobbering x0 for code between the two -- an
+  error (user, 2026-12-14: "Reject non-x0 ADRP (Recommended)"; GNU ld ignores the register for own x
+  only, which the probes first read as for both).
 - 7b3c, the tiny and large models' descriptors.  Tiny `ldr Xt, :tlsdesc:x` (LD_PREL19) / `adr Xd,
   :tlsdesc:x` (ADR_PREL21) / blr: own movz x0 / movk x0 / nop (registers ignored, as GNU ld); a library's
   `ldr x0, slot` / nop / nop.  Large `movz x1, :tlsdesc_off_g1:x` / `movk x1, :tlsdesc_off_g0_nc:x` /
