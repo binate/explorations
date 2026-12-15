@@ -223,61 +223,6 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — 🟡 IN PROGRESS (claimed again 2026-12-13, work-3, self-drive batch 5; user: "Do the back-burnered 198", the cache across calls included); was ⏸ BACK-BURNERED (2026-12-11, work-3: the fix works, but a long chain of generic types takes minutes, see the last paragraph); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
-
-The `sizeof(*E)` rejection resolves a `len` head's type argument in full when the generic's length forms it: takes
-its size or alignment, a pointer's target included (`type G[E any] [sizeof(*E)]uint8`, `len(G[T1]{})` with `type T1
-= [K1]uint8` and `const K1 = 16 + len(G[T1]{})` is "invalid recursive type alias T1").  Whether a length forms a type
-parameter is read from its syntax alone (lenFormsParam, check/check_len_forms.bn), and `len` of another generic's
-instance or call forms nothing there, so one generic level down the cycle is missed and K1 is 24:
-`type H[E any] [len(G[E]{})]uint8` with `const K1 = 16 + len(H[T1]{})`; likewise `[len(G[E]{}) + 0]uint8`, a
-generic type declared as such an instance (`type GB[E any] H[E]`), a variable's length, and a generic function
-returning `[len(G[E]{})]uint8` called at the head (`len(F[T1]())`).  Fix: lenFormsParam looks through `len` of a
-generic type's instance or a generic function's call -- the type arguments it passes to parameters that generic's
-length forms (genericLenParams, funcResultForms) -- in the generic's own scope (lookupGenericDeclScope,
-genericHomeOf), with a guard for generics whose lengths read each other.  Test: conformance
-spec/09-declarations-and-scope/256_err_len_head_forms_through_generic_len, expected to fail.
-The same gap gives a false cycle where a length takes a type parameter's layout through such a `len`: with `type
-GA[E any, F any] [sizeof(F)]E` and `type GY[T any, U any] [len(GA[U, T]{})]uint8`, `const K = 16 + len(GY[int16,
-[K]uint8]{})` is "constant definition cycle involving `K`" where K is 18 -- GY's length is not seen to take T's
-layout (lenTakesLayoutOf), so the head chain does not bind its type arguments and the instance is resolved in
-full; the fix looks through `len` in lenTakesLayoutOf as well (found 2026-12-11, temp-5, self-drive batch).
-That second gap is not this one: `type GZ[T any, U any] [sizeof(T)]U` with `const K = 16 + len(GZ[int16,
-[K]uint8]{})`, with no `len` in between, is the same false cycle; it is the entry "A `len` head's instance of a
-generic type whose length takes one type parameter's layout needs its other type arguments".
-Back-burnered 2026-12-11 (work-3), the work not landed but kept (an archive branch of that date in the binate
-repository): a new check_len_params.bn gives lenFormsParam / typeFormsParam the declaration whose length they read (genericScope:
-nextChainGeneric's lookups for a generic type, funcDeclArgsFormed's context for a function) and looks through `len`
-of a generic's instance or call to the parameters that generic's length forms (genericLenParams, funcResultForms),
-only where a type argument mentions the parameter.  The look-through must not nest a level per generic (a
-6,000-link chain of functions, TestDeepReverseGenericResultChain, overflowed the stack), so a walk reads the generics
-a length goes through first, from a stack (a collect pass lists them, then each is read with the others found),
-generics read each other once (the cycle `type M1[E any] [len(M2[E]{})]uint8`, M2 the same, ends).  The six forms
-above then report "invalid recursive type alias T1" and check's 2,765 tests pass; the unit tests are on the branch.
-What stops it: the walk is per call (kept through a head chain, as HeadChainFormed), and every nested build of
-`G<i>[T1]` asks for G<i+1>'s forms (lenChainType -> headInstanceArgsFormed), which now walks the rest of the chain,
-so a chain of 1,000 generic types `type G<i>[E any] [len(G<i+1>[E]{})]uint8` (main rejects it at the build nesting
-bound) takes 124-185 s against 2-4 s.  It needs the walk's answers kept across calls, per declaration, with a rule
-for when they go stale (the generic stash is rebuilt when its lists are replaced; a batch's and a REPL input's
-declarations come and go) -- a design to settle first.
-
-### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
-
-With `var Z [3]int`, `func F[E any](x [K]int) [sizeof(*E)]uint8`, `type T2 = [K]uint8` and `const K = 16 +
-len(F[T2](Z))`, the `sizeof(*E)` rejection reports "constant definition cycle involving `K`", and K is then 24
-anyway (16 and the length of F's result, 8): `F[T2](Z)` is also "cannot assign [3]int to [24]int", in a `.bn` and
-in a `.bni` (where "array length must be a constant integer" at T2's `[K]` comes between them, the entry on a
-`.bni`'s second errors).  Before that change the program was the assignment error alone, K's cycle missed.  A plain
-cycle reports nothing more: with `var X [K]int = Z` and `const K = 16 + sizeof(*([K]uint8))`, the cycle is the one
-error.  So a constant whose cycle a formed argument reports should stand for no value either.  Where the head still
-gives one is not traced.  TestFormedArgFuncNotDefined (check) pins only that the cycle is reported.
-
-The other way (found in the same review): with `interface GI[E any] { M() E }`, `func F[E any]() [sizeof(*E)]int8`,
-`type T [len(F[GI[[C]int]]())]int8` and `const C = sizeof(T)`, main reports only "interface name `GI` is not a type
-expression; use `*GI` or `@GI`" (the interface as a bare type argument); with the rejection, resolving the formed
-argument in full reports "cyclic type definition involving `T`", and the interface error is no longer reported.
-Both are mistakes in the program, and the checker should report both.
-
 ### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
 
 With `interface Arr { Items() [3]int }`, A implementing it and `func zero[U any]() U`, `func G1[U Arr]()
@@ -303,29 +248,6 @@ unwinds -- a `.bni` probes each result with the type parameters standing for the
 and does not keep a found need as the `.bn` does (chainNeedKept), though checking it there did not change this.  The
 test: TestDeepChainCutReportsOnce's "constraint, .bni" case, a TODO naming this entry.  Fix: find where G1's cycle is
 reported after G0's, and report one.
-
-### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
-
-With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8` and
-128 generics `func Gi[U Arr]() [len(zero[U]().Items()) - 3 + len(Gi+1[A]())]int8`, the last reading `G0[A]`, batch 3
-reports "generic instantiation nested too deeply ... through 128 levels" and "result type cycle involving `G0`"
-(main `3bd84f131`: "undefined: Items" alone); with 129 of them, each reading the next over its own `[U]`, the
-nesting error and "undefined: G128 (in G127[A], ...)" (main: "undefined: Items" and the nesting error).  One
-mistake, the cycle, which is also as deep as the nesting bound.  Fix: report one of the two -- the nesting error
-once the chain is cut, nothing more along it; tests: both forms, generated in the test.
-
-A later review of batch 3 (2026-12-11) found the same with no constraint, where main reports the cycle alone, so in
-these forms the second error is batch 3's: with `const K = len(G0[int8]())` and 130 generics `func Gi[U any]()
-[len(Gi+1[U]())]int8`, the last reading `len(G0[int8]())`, batch 3 reports the nesting error ("G1[U] names G2[U],
-and so on through 128 levels") and "undefined: G0" at the last generic's `G0[int8]`, in a `.bn` and a `.bni`, where
-main (9abda284c) reports "result type cycle involving `G0`" alone in a `.bn` (in a `.bni`, the cycle at G1 and at
-G129, and the nesting error).  G0, its signature being defined, is not defined again for the last link's call
-(batchFuncOnDemand), which reports it undefined once the nesting error has cut the chain.  With 10 generics both
-report the cycle alone.  And with a ring of exactly 128 generics, each `func Gi[U any]() [len(Gi+1[U]())]int8`, the
-last reading `G0[U]`, read by `const K = len(G0[int8]())`, batch 3 reports both the nesting error and "result type
-cycle involving `G1`" -- in a `.bn` the nesting error first, in a `.bni` the cycle (a `.bn` checks the nesting bound
-before a re-entry, enterResultAlone; a `.bni` a re-entry first, bniInstanceResult) -- where main reports the cycle
-alone in both.
 
 ### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: traced as far as the last paragraph, the fix not yet found); was 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
 
@@ -393,18 +315,6 @@ no constraint -- or a cycle (gen.constraint and gen.typeparams.scope say nothing
 of results only): a question for the user before the fix.  Likely cause (not traced): the constraint check forms
 G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
 the constraint once the result is known; tests: the three forms in check's tests.
-
-### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
-
-bnc reports the cycle ("cyclic type definition involving `GA` (in GA[int], ...)") and "len argument must be slice or
-array" at the operand; the non-generic twin (`type S struct { a [8 + len(V)]int8 }`, `var V S`) reports the cycle
-alone.  A bnc built from main reports "array length must be a constant integer" in place of `len`'s error (batch 3's
-`len` change, not landed yet, replaces it).  The same with V read through a generic function's result (`type N
-struct { a [len(F[int8]())]int8 }`, `func F[T any]() [sizeof(T) + len(V)]int8`, `var V N`): with batch 3, the cycle
-at the operand and `len`'s error; main reports "array length must be a constant integer" alone.  Both also in a
-`.bni` package an importer builds.  Likely cause (not traced): an instance's build reports the cycle, and the
-generic's check in full, once B is built, reads V's type as B's struct.  Fix: report nothing more for an operand
-whose type's definition is a reported cycle; tests: both forms in a `.bn` and a `.bni`.
 
 ### The `len` head chain does not follow a generic alias: a false cycle, and missed ones — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected and invalid ones accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing for the false cycle)
 

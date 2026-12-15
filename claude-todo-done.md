@@ -1,3 +1,58 @@
+### A cycle through a variable read in a generic's dependent length also reports `len`'s error: `type GA[T any] struct { a [sizeof(T) + len(V)]int8 }`, `type B GA[int]`, `var V B` — DONE (binate `1707ececd`, 2026-12-15, work-3, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
+
+Resolution: `len` of an operand that is no array reports nothing at a position where an error is reported already
+(errorReportedAt: the check's errors since DedupFrom, as appendUniqueCheckError compares, and a REPL prompt's
+tentative ones), so the length read again from an instance's copy of the expression -- which keeps the operand's
+position -- adds nothing to the cycle reported there (valueTypeNotBuilt).  Both forms are the cycle alone, in a `.bn`
+and a `.bni`; another operand of the cycle's type (`len(W)` with `var W B`) and F's body's own `len(V)` are still
+reported, as their non-generic twins are.  Tests: TestLenOfCycledVarInDependentLength (the cycle alone now),
+TestLenCycleOperandReportedOnce.
+
+### A result type cycle through 128 or more generics that need a constraint is the nesting error and a second one — DONE (binate `b500c2ded`, 2026-12-15, work-3, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error beside a real one; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing in kind)
+
+Resolution: a generic function's instance refused at the nesting bound, and not being resolved already, has the
+error type, nothing more reported along the chain (resultsAloneCut; in a `.bni`, bniInstanceResult), so the 130-link
+chain is the nesting error alone.  A cycle that closes at the bound is reported as the cycle alone: the probe of a
+call's result with the callee's type parameters standing for themselves looks for its own re-entry first, and at the
+bound gives way to the type arguments (undefinedInstanceChain, resultsAloneFull; bniResultsAloneFull), and
+enterResultAlone looks for a re-entry before the bound -- so the ring of 128 and the 128 generics needing a constraint
+are each their result type cycle alone, in a `.bn` and a `.bni`.  A generic type's method refused at the bound still
+has no head; no program found reaches it.  Test: TestDeepChainCutReportsOnce.  Left open: a `.bni`-only package
+reading the constraint chain also reports G1's cycle after G0's -- the entry "A cycle of 128 generics needing a
+constraint is reported twice in a `.bni`", a TODO in the test.
+
+### A `len` head's type argument formed through another generic's length is not resolved: a missed cycle — DONE (binate `f89071bd7`, 2026-12-15, work-3, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed again 2026-12-13, work-3, self-drive batch 5; user: "Do the back-burnered 198", the cache across calls included); was ⏸ BACK-BURNERED (2026-12-11, work-3: the fix works, but a long chain of generic types takes minutes, see the last paragraph); was 🔴 OPEN (minor: a program the spec rejects is accepted; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; the forms it misses were accepted before that change too)
+
+Resolution: lenFormsParam and typeFormsParam read a length as its declaration's (genericScope,
+check_len_params.bn): `len` of a generic type's instance or a generic function's call forms a parameter where a type
+argument mentioning it forms it at a parameter that generic's own length forms (instanceLenForms,
+callResultLenForms; genericLenParams, funcResultForms), a type argument written as an expression forming what the
+type it spells would (exprArgForms).  A walk reads each generic once, from a stack (driveLenParams): a collecting
+read lists the generics a length goes through -- into a type argument only where the walk has read that its generic
+forms it (lenParamsDepend), so a generic named only in an unformed argument is not read with the length -- in rounds
+until a round lists nothing new; a chain of generics declared as each other's instances is read a link at a time, and
+a link being read below ends the read.  The batch keeps the walk's answers while the generic declarations stand
+(DeclBatch.LenParams, keptLenParams, genericState.Gen): the 1,000-link chain of generic types is rejected at the
+build nesting bound in 2-3 s (124-185 s with the answers read anew).  The six forms report the cycle; conformance
+256_err_len_head_forms_through_generic_len is no longer expected to fail.  lenTakesLayoutOf is unchanged: looking
+through `len` there changes nothing while a head whose length takes one type argument's layout is resolved in full,
+the entry "A `len` head's instance of a generic type whose length takes one type parameter's layout needs its other
+type arguments".  The length-syntax queries moved into check_len_syntax.bn.  Tests:
+TestLenThroughInstanceFormsCycle, TestLenThroughMutualGenericsEnds, TestLenThroughBniLookups,
+TestLenThroughUnformedArgNotRead, TestLenTakesLayoutOf, TestLenMentions.  The first version, superseded, is on the
+binate branch archive/20261211-len-forms-through-generic-len.
+
+### A constant whose cycle a formed type argument reports still takes a value, and the cycle can hide another error — DONE (binate `aad4231c8`, 2026-12-15, work-3, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-3, self-drive batch 5); was 🔴 OPEN (minor: an extra diagnostic, and a lost one, for invalid programs; found 2026-12-09, temp-5, the review of the `sizeof(*E)` rejection)
+
+Resolution: a constant a reported cycle runs through (DeclBatch.ConstCycleMembers) is defined with no value
+(POISONED) when its resolution ends (finishConstByName, poisonCycleConst), so a length reading it reports nothing
+more: the first form is K's cycle alone in the package's own check (an importer of its `.bni` resolves K another way,
+unchanged).  K keeps the type its check gave it (`var s bool = K` with `const K int = ...` is still "cannot assign
+int to bool").  A type argument that is a generic interface's instance (namesGenericInterface) is reported as one
+whatever its own type arguments resolve to, so the second form reports T's cycle and "interface name `GI` is not a
+type expression".  Tests: TestFormedArgFuncNotDefined, TestFormedArgCycleConstKeepsType,
+TestFormedArgCycleKeepsOtherErrors.
+
 ### A `.bni` interface whose parent clause's type argument reads a `len` head through the interface itself crashes bnc (stack overflow) — DONE (binate `01b982b62`, 2026-12-15, work-1, landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (a crash on a small invalid program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change; on main at binate `194bd0f05` too)
 
 Resolution: the bug was wider than filed: the `.bn` crashed too (a stack overflow) whenever the types' collection
