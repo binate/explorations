@@ -1063,46 +1063,6 @@ closes elsewhere, not traced -- likely where Ifc[X]'s instance takes its parents
 non-generic alias, `type BA = Box[X]` with `var bw BA`, reported "invalid recursive type alias BA" beside the cycle;
 not rechecked.)  Fix: to trace; a unit test of the form beside TestResolvingVarMethodHeadAliasAndIface.
 
-### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — 🟡 IN PROGRESS (claimed 2026-12-11, work-7/session ff6d76c5; user: "yes, go ahead"); fix decided 2026-12-10 (the narrow fix, below; back-burnered 2026-12-08 from work-7 self-drive batch 3 for the choice) (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
-
-With `type GB[E any] [sizeof(E)]uint8`, `type T1 = [len(V1)]uint8` and `var V1 = [1][len(GB[T1]{})]int8{}[0]`, V1's
-type depends on itself (decl.var.type-acyclic: GB[T1]'s length is T1's size, and T1's length needs V1's type), but
-nothing is reported and IR-gen panics ("IR-gen has no type for the checker's <error>").  While types are collected,
-T1's length reads V1 on demand; V1's initializer resolves GB[T1] in full while T1 is mid-resolution, an error, so
-the check is deferred (endVarOnDemand) and its errors dropped.  T1's `len(V1)` then reads V1's deferred stand-in,
-of the error type, and T1 is left in error with nothing reported; when V1 is checked again (recheckDeferredVars),
-GB[T1] reaches the error type and its error is taken as reported.  With the alias behind a pointer (`GB[*T2]`,
-`GB[@T2]`, an alias of that instance) the instance is well formed at the re-check (a pointer's size needs no
-target), so V2 checks cleanly and gets "the type of `V2` is needed while the package's types are collected" instead
-of its type cycle.  A `len(T1{})` head is fine: its chain, resolved along T1's declaration, reads V1's placeholder
-while V1 is checked on demand, and V1's type cycle is reported then.  With V1's type declared (`var V1 [8]int8 =
-...`) there is no cycle, and the program is accepted and runs.  Fix direction: a type whose array length reads a
-deferred variable's stand-in must not keep the error type silently -- resolve it again once the variable is checked
-again, or have the read wait for the variable as a placeholder read does.  Test: conformance spec/09
-229_err_len_head_instance_arg_reads_var (xfail.all).
-
-Notes (2026-12-08, work-7, back-burnered from self-drive batch 3, no code written).  The alias is not what matters:
-a named type (`type T1 [len(V1)]uint8`) crashes IR-gen the same way.  The index is: without it (`var V1 =
-[len(GB[T1]{})]int8{}`) V1's initializer spells its type at its head, the head typing meets T1 mid-resolution and
-reports that ("cyclic type definition involving `GB`" for the named type, "invalid recursive type alias T1" for the
-alias -- reported, though not as V1's type cycle).  With `[...]{}[0]` there is no head type, so V1 is checked in
-full; that check's error is dropped with the deferral, and T1's length gets V1's stand-in (the error type) and is
-left in error with nothing reported.  At the re-check V1's initializer reads T1 in error, which counts as a silent
-poison (notePoisonedLen: another declaration's error left the length without a value), so recheckDeferredVars
-reports nothing either -- but no declaration reported that error.  The re-check's placeholder for V1 would find the
-cycle (placeholderPoisoned) if T1's length were evaluated again then; it was evaluated, and cached, during
-collection.  Two ways to fix it, a choice for the user: (1) narrow -- record a length that reads a deferred
-variable's stand-in (noteDeferredRead sees the read) and, when that variable's re-check reports nothing, report its
-type cycle if the re-check read the type so poisoned, or else that its type was needed too early; (2) full -- undo
-the types whose lengths read a deferred variable's stand-in, so its re-check resolves them again against its
-placeholder, which reports the cycle where it is.  (1) needs a way to tell that the re-check read the poisoned type;
-(2) undoes collected types, which instances (GB[T1]) and other declarations may hold.  Probes (session scratch, not
-durable): m32/probes t229, t229a..h.
-
-Decided (2026-12-10, user): (1), the narrow fix -- record each length that read a deferred variable's
-stand-in, and when that variable's re-check reports nothing, report its type cycle (when the re-check read
-the type so poisoned) or else that its type was needed while the package's types are collected.
-
 ### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: the fix needs a rule for keeping a head resolved while instances are built, see the last paragraph); was 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
 
 The program: `type G[E any] [sizeof(*E)]uint8`, then for i = 0 .. N-1 `type A<i>[E any]
@@ -1168,6 +1128,69 @@ and entry 1 G over its own type parameters.
   -- it has a dozen other callers (generic expansion, alias targets, postponement, impl binding), each to check.
   Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
   probe of the opaque checks over such an instance.
+
+### The stand-in watch counts a type argument by its whole layout where a generic's `len` chain ends at the type parameter: `len(GU[[sizeof(F)][2]E]{})` — 🟡 IN PROGRESS (claimed 2026-12-14, work-7/session ff6d76c5; user: "Land now, fix next (Recommended)") (minor: another declaration's error alone in place of the variable's type cycle beside it; found 2026-12-14, work-7, the review of the instance-argument rule in binate `412e7b093`)
+
+With `type GU[U any] U`, `type HI[E any, F any] struct { x [len(GU[[sizeof(F)][2]E]{})]uint8 }`, `type T1
+[len(V)]uint8`, `type Bad [undefinedThing]int8` and `var V = [1][sizeof(HI[Bad, T1])]int8{}[0]`, only Bad's error is
+reported.  x's length is T1's size, which reads V, and `len` does not read the array's element
+(decl.var.type-acyclic), so V's type cycle should be reported beside it, as it is with the length written directly
+(`len([sizeof(F)][2]E{})`).  instanceReadsParam (check_stand_in_params.bn) judges a type argument by its layout
+(typeReadsParam) wherever genericTakesParam says the generic's chain reads the parameter, and that also answers yes
+where the chain ends at the parameter (typeHeadReadsParam's typeExprIsParam), where the argument's own chain is what
+is read.  Fix: keep a third answer per generic and parameter, that its chain ends at it, and judge the argument
+there by typeHeadReadsParam; test: the program above in check_stand_in_params_test.bn, Bad's error and V's cycle
+expected.  (The head's evaluation through such a generic resolves the instance in full meanwhile: temp-5's IN
+PROGRESS entry "A generic type declared as its type parameter, at a `len` head, is resolved in full".)
+
+### An instance's own error is lost in the first, deferred check of a variable reading it while types are collected — 🔴 OPEN (minor: one error reported in place of another; found 2026-12-13, work-7, reviews of the stand-in watch, binate `412e7b093`; pre-existing)
+
+With `type T1 [len(V)]uint8`, `type H9[E any, F any] struct { p *E; x [sizeof(F) - 9]uint8 }`, `var V =
+[1][sizeof(H9[int8, int8])]int8{}[0]` and `var W = [1][len(T1{})]int8{}[0]`, bnc reports that V's type is needed
+while the package's types are collected, not H9[int8, int8]'s "array length is too large", which it reports when
+nothing reads V while types are collected; so too with `type H13[E any, F any] struct { p *E; x [sizeof(F) - 9 +
+len(S{}.E)]uint8 }` (S's field E a `[0]int8`) and `var V = [1][sizeof(H13[T1, int8])]int8{}[0]`
+(TestStandInParamsArgNamedOnlyNoCycle pins the needed message).  V's check, made on demand while T1's length reads V
+and deferred (endVarOnDemand), drops its errors, the instance's among them, and the instance stays cached in error,
+which the check done again takes as reported.  So too a `len` head chain of 128 or more generics, each declared as
+the previous one's instance, with a reader among its type arguments: "generic instantiation nested too deeply" is
+not reported (Bad's error alone, or the needed message; at 300 levels without Bad, main before `412e7b093` panicked
+IR-gen).  Fix direction: keep a deferred check's errors about the instances it built and report them when the check
+done again finds such an instance in error, or drop the instances the deferred check built.  Test: the programs
+above in check's tests, the instance's error expected.
+
+### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
+
+With `func rf() [len(V)]uint8 { var r [len(V)]uint8; return r }`, `var arr [2][3]int8` and `var V =
+[1][len(arr[rf()[0]])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
+decl.var.type-acyclic, `len(e)` for an e spelling no type at its head needs the type of each variable and the value
+of each constant e names outside its array lengths, and each type written in it: here arr's type alone (rf is a
+function, whose result is not needed), so V is `[3]int8` and rf's result `[3]uint8`.  The same with `type T1
+[len(rf())]uint8` beside it.  Not traced: the checker types the whole operand, the call's result with it, while rf's
+result reads V.  Test: to add as a conformance test in spec/09, expected to fail.
+
+### The stand-in watch counts readers a length does not read: a call or a function literal in it, a field selected through an argument's pointer, a generic alias's instance — 🔴 OPEN 🟢 LOW (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-13, work-7, reviews of binate `412e7b093`)
+
+When a deferred variable's check done again finds an array length left without a value, the watch
+(check_stand_in_params.bn) reads the type arguments of an instance in error that the length may take the type of.
+Three forms count more than the length reads (with `type T1 [len(V)]uint8` and `type Bad [undefinedThing]int8`):
+- a call or a function literal in the length is taken to read every type argument it names anywhere, every one for a
+  function literal (lenReadsParam's exprMentions), where decl.var.type-acyclic reads a call's result alone: with
+  `func pick(f @func() int) [0]int8`, `type H7[E any, F any] struct { p *E; x [sizeof(F) + len(pick(func() int {
+  return 0 }))]uint8 }`, `type Q struct { h H7[Q, T1] }` and `var V = [1][sizeof(Q)]int8{}[0]`, the needed message
+  is reported, not V's cycle;
+- under `len`, a field selected through an instance's type argument is taken to go through any pointer the argument
+  writes, whatever the generic declares (typeSelReadsParam): with `type GS3[U any, W any] struct { u U; f
+  [sizeof(W)]uint8 }` and `type HF[E any, F any] struct { p *E; x [len(GS3[*E, F]{}.f)]uint8 }`, `sizeof(HF[Bad,
+  T1])` reports Bad's error alone, not V's cycle beside it;
+- a generic alias's instance is not read beside its declaration and counts every type argument: with `type GAl[E
+  any, F any] = struct { p *E; x [sizeof(F)]uint8 }` and `type GN[E any, F any] struct { g GAl[E, F] }`,
+  `sizeof(GN[Bad, T1])` reports Bad's error alone.
+
+Fix: read a call as decl.var.type-acyclic does (its result's type); follow a selected field through the generic's
+declaration; read a generic alias's declaration as a generic type's, once temp-5's work on generic aliases at a
+`len` head lands -- and add the watch's generic-alias tests then (user, 2026-12-13: "Drop mine, test later
+(Recommended)").
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
@@ -4081,6 +4104,11 @@ lenChainGeneric (check_len_chain_named.bn) gives up when the generic's chain rea
 the instance is resolved in full.  Fix: at a type parameter, go on along the matching type argument's chain, in the
 instance's scope; test in a `.bn` and a `.bni`.  (The call form, `len(G[[3][K]int8]())` with `func G[T any]()
 GI[T]`, rests on the decision above.)
+
+Also the variable form (2026-12-14, work-7, a review of binate `412e7b093`): with `type GU[U any] U` (GI above) and
+`type T1 [len(V)]uint8`, `var V = [1][len(GU[[2][sizeof(T1)]uint8]{})]int8{}[0]` (V's length is 2) panicked IR-gen
+before `412e7b093` and now reports V's type cycle; with `type GJ[W any] [2][sizeof(W)]uint8`, `len(GU[GJ[T1]]{})`
+reports that V's type was needed while the package's types are collected.  The same fix covers both; test them too.
 
 ### A `len` head's instance of a generic type whose length takes one type parameter's layout needs its other type arguments: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") (minor: a valid program rejected; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
