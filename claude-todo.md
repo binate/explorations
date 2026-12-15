@@ -984,20 +984,6 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A `.bni` interface whose parent clause's type argument reads a `len` head through the interface itself crashes bnc (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (a crash on a small invalid program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change; on main at binate `194bd0f05` too)
-
-A `.bni` (its `.bn` defining IV) with `var IV *I`, `const K = 16 + len(IV.Q())`,
-`interface I : J, G[[len(IV.R())]int] { N() [3]int }`, `interface J { Q() [3]int }` and
-`interface G[T any] { R() [3]int }` crashes bnc (segfault, stack overflow), on main and with the batch's change; the
-`.bn` twin reports "undefined: R" (how it stops is not traced).  Resolving I's parents for the head on IV.Q() builds
-G[[len(IV.R())]int], whose length is a head on IV.R(), which resolves I's parents again, without end: on main
-through readyBniIface, with the change through bniIfaceHeadResult -> bniIfaceMethodSource -> resolveInterfaceParents
--> ... -> bniLenHead -> initHeadType.  Each nested search starts afresh, and nothing marks I's parents as being
-resolved.  (Two smaller forms, `interface I : G[[len(IV.Q())]int]` alone and beside J with I first, crashed on main
-and report "undefined: Q" with the change.)  Fix: mark an interface whose parents a head search or readyBniIface is
-resolving, take it with the parents it has when met again, and report what the `.bn` reports; a unit test of the
-form.
-
 ### A `len` operand in an interface's extension clause whose arguments read a method the interface inherits is rejected: `interface I : J, G[[len(f(IV.Q()))]int]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, a review of the fix for an extension clause reading its own interface; on main at binate `1e4cd938f`)
 
 `var IV *I`, `func f(a [3]int) [3]int`, `interface I : J, G[[len(f(IV.Q()))]int] { N() [3]int }`,

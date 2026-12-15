@@ -1,3 +1,22 @@
+### A `.bni` interface whose parent clause's type argument reads a `len` head through the interface itself crashes bnc (stack overflow) — DONE (binate `01b982b62`, 2026-12-15, work-1, landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (a crash on a small invalid program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change; on main at binate `194bd0f05` too)
+
+Resolution: the bug was wider than filed: the `.bn` crashed too (a stack overflow) whenever the types' collection
+read K first (`type X struct { b [K]uint8 }`); without X it reported "undefined: R".  resolveInterfaceParents now
+marks the interface whose parents it resolves (check_iface_parents_resolving.bn), and one asked for again keeps the
+parents it has -- none before the first resolution ends.  A method a parent of such an interface has, read
+meanwhile, is not built yet (memberMissingNotBuilt -> parentsNotBuilt): a layout frame the resolution opened waits
+for it, and one open before the resolution began does not -- the cycle is reported.  (A review found the first
+version waiting in such an earlier frame, for an instance `Box[int]` whose length reads Q: the error was lost and
+IR-gen panicked; a form of TestIfaceParentsReadInOwnClause covers it.)  So every form reports "cyclic type
+definition involving `I`" once, at the read, as a generic interface's instance reading itself already did, in the
+`.bn` and the `.bni`; a read through a struct's field or a constant, which reported the cycle as theirs, reports it
+as I's; a method no parent has is still "undefined".  Two reports changed: `G[[len(f(IV.Q()))]int]` (valid, rejected
+on main as "undefined: Q") is now rejected as the cycle -- the open entry "A `len` operand in an interface's
+extension clause whose arguments read a method the interface inherits is rejected"; and in
+`interface I : Undef, G[[len(IV.Zzz())]int]` the second error is the cycle, not "undefined: Zzz", since a parent
+that cannot be read is taken to have the method (ifaceParentsHave) -- kept, and put to the user whether to add a
+flag to that helper.  Tests: TestIfaceParentsReadInOwnClause, TestIfaceParentsReadInOwnClauseUndefined.
+
 ### A `.bni` interface's own method at a `len` head is a false cycle when a parent declared later has a method reading the constant — DONE (binate `971b80d45`, 2026-12-14, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, the review of the self-drive batch's fix for a generic interface instance's later parent, binate `194bd0f05`; pre-existing: that fix left the non-generic path as it was)
 
 Resolution: the cause was wider than the parents: a `.bni` `len` head on an interface method resolved the whole
