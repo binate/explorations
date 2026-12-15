@@ -1000,7 +1000,7 @@ operand is elsewhere checked later (not traced further).  Fix: to design -- type
 check the operand once I's parents are resolved, in the `.bn` and the `.bni`; unit tests of both forms against their
 twins.
 
-### A member read outside a `len` head readies every parent of its interface: a parent's other method reading the constant makes a false cycle, and a missing member reports the cycle besides — 🔴 OPEN (minor: a valid program rejected, and a second error for one mistake; found 2026-12-14, work-1, a review of the self-drive batch's instance-parent readying; on main for a non-generic interface)
+### A member read outside a `len` head readies every parent of its interface: a parent's other method reading the constant makes a false cycle, and a missing member reports the cycle besides — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected, and a second error for one mistake; found 2026-12-14, work-1, a review of the self-drive batch's instance-parent readying; on main for a non-generic interface)
 
 `interface I : J, L { N() [3]int }` (or `I[T any] : J, L`), `var IV *I` (`*I[X]`), `type X struct { b [K]uint8 }`,
 `const K = 16 + len(IV.P().a)`, `interface J { M() [K]int }`, `interface L { P() S }` and
