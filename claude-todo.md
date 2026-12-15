@@ -264,6 +264,21 @@ and does not keep a found need as the `.bn` does (chainNeedKept), though checkin
 test: TestDeepChainCutReportsOnce's "constraint, .bni" case, a TODO naming this entry.  Fix: find where G1's cycle is
 reported after G0's, and report one.
 
+### bnc panics "a len operand's type differs from its head's" on an imported generic's instance whose type argument fails the constraint of a generic its length calls — 🔴 OPEN (minor: a crash on an invalid program; found 2026-12-15 by a review of work-3's self-drive batch 5, the `.bni` instance-operand change; pre-existing: a bnc built from main ff77ad0a0 with that batch's earlier, unrelated result-cycle commit panics the same)
+
+`pkg/lw.bni`: `interface Arr { Items() [3]int }`, `interface Arr5 { Items() [5]int }`, `func zero[U any]() U { var u
+U; return u }`, `func G1[U Arr]() [len(zero[U]().Items())]int8 { ... }`, `type A5 struct { x int }`, `func (a A5)
+Items() [5]int`, `impl A5 : Arr5`, `type D2[T Arr5] struct { a [len(G1[T]())]int8; t T }`; main: `type W struct { d
+lw.D2[lw.A5] }` and `sizeof(W)`.  Expected: lw's "type argument T does not satisfy constraint Arr" alone (reported as
+lw's `.bni` is built).  bnc panics in drainLenChecks: main's batch types the instance's operand `G1[T]()` by its head
+(a [5]int8, read through A5's own Items) and its full check reads another length, which drainLenChecks excuses only
+when an error was reported since the batch began (DeclBatch.Start) -- the constraint's error came before, from lw's
+build.  The `.bni` form of the same (a second `.bni`, `type W struct { d lw.D2[lw.A5] }`) is excused by any error of
+the check with the `.bni` instance-operand change (drainBniLenChecks; TestBniInstanceLenOfFailedConstraint).  Fix:
+excuse the batch's mismatch the same way (any error reported in the check, not since the batch began), or keep the
+instance's head from reading a result whose constraint fails; test: the program above in check's tests.
+Probe: the session scratchpad's review3549b/cP4 (not durable).
+
 ### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: traced as far as the last paragraph, the fix not yet found); was 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
 
 With `interface Arr { Items() [3]int }`, `func zero[U any]() U`, A implementing Arr, `const K = len(G1[A]())`, `func
