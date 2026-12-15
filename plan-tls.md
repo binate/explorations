@@ -51,7 +51,8 @@ below).  Stage 7b1 — landed binate `4a74f972f` (2026-12-11; the design below).
 sequences that are not whole — landed binate `8870a1011` (2026-12-11; below).  Stage 7b2 — landed binate
 `3bd84f131` (2026-12-11; the design below), after the scalar FP encoders' move to asm/aarch64/isa/fp
 (binate `b024de531`), which made room in isa.bni.  Stage 7b3a — landed binate `90296cf76` (2026-12-14;
-the design below, with the block's aligned start where GNU ld adds 16).  Next: 7b3b and 7b3c (below).
+the design below, with the block's aligned start where GNU ld adds 16).  Stage 7b3b — landed binate
+`46beaa2d5` (2026-12-15; the design below).  Next: 7b3c (below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -474,6 +475,14 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   the program's own x it writes x0 in the ADRP's place, clobbering x0 for code between the two -- an
   error (user, 2026-12-14: "Reject non-x0 ADRP (Recommended)"; GNU ld ignores the register for own x
   only, which the probes first read as for both).
+- 7b3b as landed (binate `46beaa2d5`): the design above.  Also errors: an ADRP without its ADD, a MOVZ
+  without its MOVK, or the reverse (GNU ld rewrites either alone); an instruction other than its kind
+  names (a 64-bit unshifted ADD immediate into x0, an ADR into x0, a 64-bit MOVZ or MOVK, the MOVW form's
+  MOVK followed by a 64-bit unshifted register ADD into x0); a call not followed by a nop, which the
+  rewrite overwrites (GNU ld overwrites whatever is there); and an own offset past the rewrite's range
+  (2^32, 2^24 tiny, 2^48 MOVW) or negative.  A library's x with an addend takes a (sym, A) slot, where GNU
+  ld drops the addend.  Open (asked 2026-12-14): whether the ADD must also read x0 (`add x0, x0, ...`),
+  in the local-dynamic sequences as well.
 - 7b3c, the tiny and large models' descriptors.  Tiny `ldr Xt, :tlsdesc:x` (LD_PREL19) / `adr Xd,
   :tlsdesc:x` (ADR_PREL21) / blr: own movz x0 / movk x0 / nop (registers ignored, as GNU ld); a library's
   `ldr x0, slot` / nop / nop.  Large `movz x1, :tlsdesc_off_g1:x` / `movk x1, :tlsdesc_off_g0_nc:x` /
