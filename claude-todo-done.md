@@ -1,3 +1,35 @@
+### A `.bni` interface's own method at a `len` head is a false cycle when a parent declared later has a method reading the constant — DONE (binate `971b80d45`, 2026-12-14, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, the review of the self-drive batch's fix for a generic interface instance's later parent, binate `194bd0f05`; pre-existing: that fix left the non-generic path as it was)
+
+Resolution: the cause was wider than the parents: a `.bni` `len` head on an interface method resolved the whole
+interface and its ancestors (readyBniMemberBase -> readyBniIface, or readyBniInstanceParents for an instance), so
+any method of theirs reading the constant made a false cycle -- an own other method, a parent's beside the one
+inherited, a grandparent's through a parent, an instance's through such a parent.  The `.bni` now finds the method
+through the declarations and resolves only its result, as the `.bn` does (bniIfaceHeadResult, bniIfaceMethodSource,
+bniInstanceParentMethod, in bni_len_head_iface.bn; bniChainResult).  readyBniInstanceParents stays for a read no
+head covers (`len(IV.P().a)`).  One `.bni` diagnostic now matches the `.bn`'s
+(`interface I { M() [len(I0.M())]int }` is "result type cycle involving `M`").  Tests:
+TestBniLenHeadIfaceResultAlone, TestBniLenHeadIfaceResultAloneCycle, TestBniLenHeadIfaceErrors,
+TestBniInstanceLateParentFieldRead.
+
+### A `len` head on a non-generic interface misses a method its instance parent inherits from an interface declared later: "undefined" — DONE (binate `f4cbc108d`, 2026-12-14, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, probing the fix of the `.bni` interface own-method entry; on main at binate `194bd0f05`)
+
+Resolution: both head searches (ifaceMethodSource, bniIfaceMethodSource) go on through an instance parent's own
+parents (instanceParentMethod, bniInstanceParentMethod).  Test: TestLenHeadIfaceNonGenericInstanceParent.
+
+### Outside a `len` head, a `.bn` reads no member a generic interface's instance inherits from an interface declared later: `len(IV.P().a)` is "undefined: P" — DONE (binate `9be251e61`, 2026-12-14, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, revert-checking the `.bni` interface own-method entry's fix; on main at binate `194bd0f05`)
+
+Resolution: readyMemberBase readies, for a member an instance does not hold, its parents that are the batch's and
+those of its instance parents (readyInstanceParents, check_member_read_iface.bn), as a `.bni` does.  Like the
+non-generic readying it readies every parent, so a missing member now also reports a cycle through another parent's
+method reading the constant -- the open entry "A member read outside a `len` head readies every parent". Test:
+TestInstanceLateParentFieldRead.
+
+### The `len` head's method search walks an interface's ancestors once per path: exponential on a ladder of diamonds — DONE (binate `1e4cd938f`, 2026-12-14, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "yes, go ahead and land; then continue"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change, whose copy of the search had it too; on main at binate `194bd0f05`)
+
+Resolution: one ifaceSearch per head holds the interface declarations and instances entered, each searched once, in
+the `.bn` and the `.bni` searches; the path lists are gone.  Test: TestLenHeadIfaceLadderSearchedOnce (a ladder 40
+levels deep).
+
 ### A type whose array length reads a variable deferred while types are collected is left in error, nothing reported — DONE (binate `412e7b093`, 2026-12-14, work-7, landed on "Land now, fix next (Recommended)"); was 🟡 IN PROGRESS (claimed 2026-12-11, work-7/session ff6d76c5; user: "yes, go ahead"); fix decided 2026-12-10 (the narrow fix, below; back-burnered 2026-12-08 from work-7 self-drive batch 3 for the choice) (an invalid program crashes IR-gen; found 2026-12-08, work-5, the review of the len head error-type fix)
 
 Resolution: a read of a deferred variable's stand-in records the declarations being resolved as its readers
