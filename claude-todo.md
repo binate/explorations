@@ -1149,6 +1149,22 @@ declaration; read a generic alias's declaration as a generic type's, once temp-5
 `len` head lands -- and add the watch's generic-alias tests then (user, 2026-12-13: "Drop mine, test later
 (Recommended)").
 
+### The stand-in watch loses a reader in the argument of an instance a generic's declaration writes, read from the variable directly: `sizeof(GS1[T1])` for `type GS1[F any] GP[[sizeof(F)]int8]` — 🔴 OPEN (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-14, work-7, the review of the stand-in watch's chain-end change; pre-existing, the same on main at binate `412e7b093`)
+
+With `type T1 [len(V)]uint8`, `type GP[U any] struct { u U }`, `type GS1[F any] GP[[sizeof(F)]int8]` and `var V =
+[1][sizeof(GS1[T1])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
+decl.var.type-acyclic V needs GS1[T1]'s size, which needs T1's, which reads V: V's type cycle.  So too with GS1
+declared as `struct { g GP[[sizeof(F)]int8] }`, and with `type GV1[F any] GU[[sizeof(F)]int8]` (`type GU[U any] U`)
+read as `len(GV1[T1]{})`, as `sizeof(GV1[T1])` or in a struct's field; with `type GV2[E any, F any]
+GU[[sizeof(F)][2]E]` and `var V = [1][len(GV2[Bad, T1]{})]int8{}[0]` (`type Bad [undefinedThing]int8`) only Bad's
+error is reported, also with `[2]*E`.  `GP[[2]F]`, `struct { g [sizeof(F)]int8 }`, `GP[[sizeof(T1)]int8]` written in
+V's initializer, and the same generics read inside another generic's array length (paramRead) report the cycle.  Not
+traced; the review's reading: the walk over GS1[T1] steps into its structure, and at a part the declaration writes
+as an instance (`GP[[sizeof(F)]int8]`) pushInstanceParts pushes that instance, whose argument's length is in error,
+so T1 is no longer named; judging such a part by the declaration (pushReadArgs on the owner with the part's type
+expression, as the ArrayLenDependent branch does) would find F, and so T1.  Probes (session scratch, not durable):
+m39/review/s8, s2, s3, s4.  Test: to add as a conformance test in spec/09 (`.error`, `.xfail.all`).
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
