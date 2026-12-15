@@ -947,6 +947,47 @@ only the selected method's signature, as at a head, and the checker resolves tha
 declared (a larger change: a method made before its interface is collected).  Either way, a spec sentence on what
 reading a member through a variable of an interface type needs.
 
+### A member read through an interface whose parent is an alias of a generic interface's instance misses a member the instance inherits: `interface GI = G[int]`, `interface I : GI` — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+
+`var IV *I`, `interface GI = G[int]`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
+`interface I : GI { N() [3]int }`, `interface G[T any] : L { Q() [3]T }`, `interface L { P() S }` and
+`type S struct { a [3]int }` report "undefined: P" in a `.bn` and a `.bni`, and so do `I : J2` with
+`interface J2 : GI {}`, and G's parent written through an alias as well (`interface GL = L`, `G[T any] : GL`).  K is
+19 with L declared first, and with `I : G[int]` written directly, with the fix for "A member read outside a `len`
+head readies every parent of its interface" (not landed yet).  parentHas (check_member_read_iface.bn) reads GI as a
+built interface -- its symbol's type is the instance G[int], no declaration of the batch's or the `.bni`'s -- and
+asks it for P (LookupInterfaceMethod); but L, which collection has not reached, has no methods yet, so no parent is
+found to have P and none is readied.  Fix: in parentHas, search a generic interface's instance through its generic
+declaration (ifaceDeclHasMethod, ifaceParentsHave in lookupGenericDeclScope), as for a parent written `G[int]`; unit
+tests of the `.bn` and `.bni` forms beside TestMemberReadReadiesParentsWithMember.
+
+### A member a generic interface's instance parent inherits is "undefined" when one of the instance's own methods reads the constant: `interface I : G[int]`, `interface G[T any] : L { M() [K]T }` — 🔴 OPEN (moderate: a member that exists reported undefined; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+
+`var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
+`interface G[T any] : L { M() [K]T }`, `interface L { P() S }` and `type S struct { a [3]int }` report "undefined:
+P" in a `.bn` and a `.bni`, also with L declared first; without X the `.bn` reports "cyclic type definition
+involving `I`" and the `.bni` "undefined: P".  The non-generic form (`interface J2 : L { M() [K]int }`, `I : J2`)
+compiles with the fix for "A member read outside a `len` head readies every parent of its interface" (not landed
+yet) (K is 19): of a parent that only inherits P, no method is collected.  Likely (not traced): building G[int]
+while I's clause is resolved builds all of G's methods (populateInstantiatedInterface), M's `[K]T` reads K, which is
+being resolved, and the build waits, so the read finds no P.  Whether the instance's M is needed or not (the
+decision entry "Does a member read through an interface value need the interface's other methods?"), "undefined: P"
+is wrong for a member L declares, and the `.bn` and `.bni` disagree.  Fix: to trace -- report the cycle where the
+build waits, or build only what the read needs; unit tests of both forms against their twins.
+
+### A parent that only inherits a member read through it has its whole extension clause resolved: another parent in that clause reading the constant makes a false cycle (`interface J2 : L, G[[K]int] {}`) — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+
+`var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : J2 { N() [3]int }`,
+`interface J2 : L, G[[K]int] {}`, `interface G[T any] { R() T }`, `interface L { P() S }` and
+`type S struct { a [3]int }` is "constant definition cycle involving `K`" in a `.bn` and a `.bni`, while G[[K]int]
+as the parent of a parent of I that has no P (`interface I : J, L`, `interface J : G[[K]int] {}`) compiles with the
+fix for "A member read outside a `len` head readies every parent of its interface" (not landed yet) (K is 19).
+readyIfaceParents and readyBniParents resolve the extension clause of a parent that inherits P whole
+(resolveInterfaceParents), G[[K]int] included.  (The interface read from's own clause, `interface I : L, G[[K]int]`,
+is a cycle too: that is the decision entry's question, J2's clause is not.)  Fix: to design -- resolve, of such a
+parent's clause, only the parents that have the member (resolveInterfaceParents takes the whole clause and records
+Parents once), or decide that a parent's clause is needed whole, and say so in the spec.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
