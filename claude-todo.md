@@ -998,6 +998,22 @@ and report "undefined: Q" with the change.)  Fix: mark an interface whose parent
 resolving, take it with the parents it has when met again, and report what the `.bn` reports; a unit test of the
 form.
 
+### A `len` operand in an interface's extension clause whose arguments read a method the interface inherits is rejected: `interface I : J, G[[len(f(IV.Q()))]int]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, a review of the fix for an extension clause reading its own interface; on main at binate `1e4cd938f`)
+
+`var IV *I`, `func f(a [3]int) [3]int`, `interface I : J, G[[len(f(IV.Q()))]int] { N() [3]int }`,
+`interface J { Q() [3]int }` and `interface G[T any] { R() [3]int }` is valid -- the length needs f's result alone
+(spec decl.var.type-acyclic: a call of a package function spells its type at its head) -- but main reports
+"undefined: Q" at IV.Q() in a `.bn` and in a `.bni`, and so it does for
+`len(pick(func() int { return len(IV.Q()) }))` with `func pick(f @func() int) [3]int`.  With the fix for an
+extension clause reading its own interface (which marks an interface whose parents are being resolved), the report
+is "cyclic type definition involving `I`" instead.  It depends on order: with `type X struct { b [K]uint8 }` and
+`const K = 16 + len(IV.Q())`, which resolve I's parents while the types are collected, the `.bn` compiles and the
+`.bni` is still rejected.  Q, which I inherits from J, is read while I's parents are being resolved, before I has
+it; a review saw the operand checked in full (checkDimOperand) during the clause's resolution, where a head-typed
+operand is elsewhere checked later (not traced further).  Fix: to design -- type such a length by its head, and
+check the operand once I's parents are resolved, in the `.bn` and the `.bni`; unit tests of both forms against their
+twins.
+
 ### A member read outside a `len` head readies every parent of its interface: a parent's other method reading the constant makes a false cycle, and a missing member reports the cycle besides — 🔴 OPEN (minor: a valid program rejected, and a second error for one mistake; found 2026-12-14, work-1, a review of the self-drive batch's instance-parent readying; on main for a non-generic interface)
 
 `interface I : J, L { N() [3]int }` (or `I[T any] : J, L`), `var IV *I` (`*I[X]`), `type X struct { b [K]uint8 }`,
