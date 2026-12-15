@@ -3603,7 +3603,7 @@ that for the cycle of a constant R's definition reads.  Fix: check such an opera
 written in is built, or let a constant no definition reads wait for its type.  Test: none yet; a unit test
 with the program above, expecting no error, with the fix.
 
-### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
+### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5: the `.bni` half first); was 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
 
 The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
 and a `.bni`, an instance's structure in a `.bn`, and a generic's declaration.  Two places still check the operand at
