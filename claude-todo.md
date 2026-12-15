@@ -3893,6 +3893,22 @@ function whose signature is being defined, which batchFuncOnDemand declines (Bat
 undefined.  Likely fix: type the operand from what it needs, and queue its full check until the signature is defined
 (lenChecksQueue / drainLenChecks), as for a head.  Tests: each form, in a `.bn` and in a `.bni`.
 
+### A result type cycle through a chain of generic types' methods takes time growing as about n^5 to report — 🔴 OPEN (minor: compile time on a deep invalid program; found 2026-12-14, work-3, self-drive batch 5, probing the change "check: a chain cut at the nesting bound reports the cut alone"; pre-existing: a bnc built from main before it the same)
+
+`type Bi[T any] struct { x int }` and `func (b Bi[T]) M() [len(Bi+1[T]{}.M())]int8 { var r [len(Bi+1[T]{}.M())]int8;
+return r }` for each i, the last reading `len(B0[int8]{}.M())` (or `len(B0[T]{}.M())`), read by `const K =
+len(B0[int8]{}.M())`, take 0.10 s of user time at 16 links, 0.51 s at 24, 1.9 s at 32, 13.8 s at 48 and 53 s at 64 (a
+bnc built from main 1e4cd938f with batch 5, since landed); 130 links ran past five minutes, before batch 5 and with
+it.  The same chain ending in a constant (`[3]int8`) takes 0.10 s at 16, flat.  Each closing form is reported
+"undefined: M" at the last link, not as a result type cycle: work-6's claimed entry on a method whose result type's
+length calls it through a receiver other than a package variable, which names this composite literal's method form.
+A profile at 48 links: the time is in copying each instance's generic method on demand (findMethod ->
+copyMethodOnDemand -> copyLaterMethod -> copyGenericMethod -> resolveFuncDeclType), whose result's `len` calls the
+next instance's method, copied the same way, and about a tenth in rebuilding the instantiation cache's index
+(syncedCacheIndex).  Not traced: likely a copy whose result fails is not kept, so each link's copy walks the rest of
+the chain again.  Fix: likely with work-6's change (such a call typed by its callee's result alone while that result
+is being defined) -- time the chain after it; test: the 64-link chain in a unit test, reported once, quickly.
+
 ### A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle: `func (r R) M() [len(R{}.M())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: "undefined" before that fix too)
 
 `func (r R) M() [len(R{}.M())]int8` and `func (b Bx[X]) A() [len(Bx[int8]{}.A())]X` (a composite literal's method),
