@@ -3793,34 +3793,41 @@ take a layout through an instance: `type GV[E any, T any] GA[E, GX[T]]` with `ty
 makes `const K = 16 + len(GV[[K]uint8, int16]{})` a false constant cycle (K is 24), on main too, and so does `type
 GA2[E any, F any] [sizeof(GX[F])]E`.
 
-### A chain of constants each reading the next through a type argument a generic's length reads only through another generic's instance, where the length takes no layout, overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of; pre-existing, on main)
+### A chain of constants each reading the next through a type argument a generic's length reads only through a function literal's call, where the length takes no layout, overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of; pre-existing, on main)
 
-`type GX[X any] [sizeof(X)]int8`, `type GA[E any, F any] [len(GX[F]{})]int8` and 2,000 constants `const K<i> = 1 +
-len(GA[int32, [K<i+1>]int8]{})` crash bnc (SIGSEGV, a stack overflow), on main and with that change.  GA's length
-takes no layout of its own type parameters (genericLenDepends), so a constant's dependencies take only the type
-arguments the length forms -- none: F is read only through `len` of GX's instance, which the length's syntax does not
-show (genericLenUnseen) -- but the head chain, following GA with F standing for itself, finds GX[F]'s length
-dependent and resolves the instance in full, reading `[K<i+1>]int8` on demand, a level of recursion per link.  With a
-length that also takes a layout (`[sizeof(E) + len(GX[F]{})]int8`) the change takes every type argument there
-(lenReadsAllArgs), as main does for any length that takes a layout, and 2,000 links compile.  Fix: take every type
-argument wherever the length may form one unseen -- which also makes a false cycle of a type argument the length does
-not read where following does read it (`type GH[F any, E any] [len(GZ[F]{})]E` with `type GZ[X any] [3]int8` and
-`const K = len(GH[int32, [K]int8]{})`, K 3 on main) -- or see through `len` of another generic's instance (the entry
-"A `len` head's type argument formed through another generic's length is not resolved"), so the length is read with F
-bound; deep unit tests of the chain, of constants in a `.bn` and a `.bni` and of variables.
+`type GX[X any] [sizeof(X)]int8`, `type GA[E any, F any] [len(func() GX[F] { var r GX[F]; return r }())]int8` and
+2,000 constants `const K<i> = 1 + len(GA[int32, [K<i+1>]int8]{})` crash bnc (SIGSEGV, a stack overflow), on main
+(binate ff77ad0a0, 2026-12-15) and with the self-drive batch's `len` head changes; 300 links compile.  The walk
+(lenFormsParam) reads through `len` of a generic type's instance literal and of a generic function's call (binate
+f89071bd7), so the same chain with `[len(GX[F]{})]int8` compiles at 2,000 links, but not through a function literal's
+call: GA's length takes no layout of its type parameters as the walk reads it (genericLenDepends), so a constant's
+dependencies take none of the type arguments, and the head chain, following GA's length into the function literal's
+result GX[F], reads `[K<i+1>]int8`'s layout on demand -- K<i+1> checked inside K<i>'s check (lenChainGeneric,
+funcLitResult, evalDimConst, batchConstOnDemand), a level of recursion per link.  Fix: let lenFormsParam read through
+a function literal's call by its result type, as it reads a generic function's call, so a constant's dependencies
+take F's argument and K<i+1> is checked first (`len` of a cast to a generic's instance, `len(cast(GH[E], W))`, is not
+read through either; not probed in such a chain); deep unit tests of the chain, of constants in a `.bn` and a `.bni`
+and of variables.
 
-### A generic whose length takes a layout and reads a type parameter through `len` of another generic's instance takes every type argument: a false cycle through one it does not read — 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of, not yet landed; on main too)
+### A `len` head's generic whose length reads a type parameter through `len` of another generic's instance or call takes type arguments the length does not read: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of, not yet landed; on main too)
 
 With `type GZ[X any] [3]int8` and `type GY2[F any, E any] [sizeof(F) + len(GZ[F]{})]E`, `const K = len(GY2[int32,
-[K]int8]{})` is "constant definition cycle involving `K`" where K is 7.  GY2's length takes F's layout and reads F
-through `len` of GZ's instance, which its syntax does not show (genericLenUnseen), so with that change a constant's
-dependencies and the walk take every type argument (lenReadsAllArgs) -- the length may not be read with F bound, and
-the instance is then resolved in full -- E's `[K]int8` included, though following GY2 with F bound reads the length,
-7, and not E.  Main takes every type argument of any length that takes a layout, so it rejects K too.  Fix: see
-through `len` of another generic's instance (GZ's length forms none of its type parameters), the remedy of the entry
-"A `len` head's type argument formed through another generic's length is not resolved", so that lenReadsAllArgs holds
-only where the length cannot be read with the type arguments it forms bound; a unit test that K is 7, and the deep
-tests of chains through a type argument the length does not form (TestDeepLenChainUnformedTypeArgs) still passing.
+[K]int8]{})` is "constant definition cycle involving `K`" where K is 7; so is `const K = 16 + len(GY[int16,
+[K]uint8]{})` (K 18) with `type GA[E any, F any] [sizeof(F)]E` and `type GY[T any, U any] [len(GA[U, T]{})]uint8`,
+whose length takes T's layout only through GA's, and, at a generic function's call, `const K = len(F4[[K]int]())` (K
+4) with `func H4[E any]() [4]uint8` and `func F4[E any]() [len(H4[E]())]uint8` -- on main (binate ff77ad0a0,
+2026-12-15) and with the self-drive batch's `len` head changes.  Main takes every type argument of a generic type
+whose length takes a layout (GY2, GY; F4's cycle on main is not traced).  The batch binds the type arguments such a
+length forms, but takes every one (lenReadsAllArgs) where the length may form a type parameter its syntax does not
+show (genericLenUnseen), and a constant reading a generic function's call takes every type argument its result may so
+form (funcResultUnseen, instanceCallConstDeps).  That read is conservative: any `len` whose operand is no array
+literal or conversion and mentions the type parameter (lenUnseenParam), `len` of a generic type's instance literal and
+of a generic function's call included, which the walk (lenFormsParam) reads through since binate f89071bd7.  Fix:
+narrow the unseen read to what lenFormsParam does not read through -- `len` of a function literal's call or of a cast
+to a generic's instance, and of a generic's instance or call whose own length or result holds such a form --, so these
+are followed with the type arguments they form bound; unit tests that K is 7, 18 and 4, in a `.bn` and a `.bni`, with
+TestHeadCallUnreadLenIsCycle and the deep tests of chains through a type argument the length does not form
+(TestDeepLenChainUnformedTypeArgs) still passing.
 
 ### MAX_BUILD_NESTING does not keep the checker off the end of the stack at -O0: 84 nested builds of a constant chain overflow it — 🔴 OPEN (minor: a crash on a deep program, in a debug bnc or a unit-test binary; found 2026-12-11, temp-5, testing the self-drive batch's nesting bound for `len` heads' follows; pre-existing)
 
