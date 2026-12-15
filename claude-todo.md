@@ -984,7 +984,7 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A `.bni` interface whose parent clause's type argument reads a `len` head through the interface itself crashes bnc (stack overflow) — 🔴 OPEN (a crash on a small invalid program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change; on main at binate `194bd0f05` too)
+### A `.bni` interface whose parent clause's type argument reads a `len` head through the interface itself crashes bnc (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-14, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (a crash on a small invalid program; found 2026-12-14, work-1, a review of the self-drive batch's `.bni` interface head change; on main at binate `194bd0f05` too)
 
 A `.bni` (its `.bn` defining IV) with `var IV *I`, `const K = 16 + len(IV.Q())`,
 `interface I : J, G[[len(IV.R())]int] { N() [3]int }`, `interface J { Q() [3]int }` and
