@@ -223,7 +223,7 @@ line.  Options: (a) state the parser's rule in §5.13 -- no semicolon at a newli
 a rule ID and conformance tests; (b) make the parser follow §5.13 as written, and the tree's string runs over lines
 with it.  Recommendation: (a), the rule the tree is written to.  bnfmt keeps the `;` either way (binate `c9aabee8e`).
 
-### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
+### A generic whose result cycles back through a generic over a type parameter that generic's constraint does not take reports "undefined: <method>" alone — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: an invalid program reported with a misleading error, its constraint failure and its cycle unreported; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: "undefined: Items" alone with a bnc built before batch 3's `len` head commits)
 
 With `interface Arr { Items() [3]int }`, A implementing it and `func zero[U any]() U`, `func G1[U Arr]()
 [len(zero[U]().Items()) + len(G0[U]())]int8 { var r [3]int8; return r }` declared before `func G0[T any]()
