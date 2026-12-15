@@ -1011,6 +1011,32 @@ whose M reads K.  A missing member (`len(IV.Missing().a)`) reports the cycle bes
 ready only the parents that declare the member or have an ancestor that does (ifaceDeclMethod, ifaceParentsHave), in
 the `.bn` and the `.bni`; unit tests of both forms against their twins.
 
+Also (found 2026-12-15, work-1, probing this entry): a parent that is a generic interface's instance is not readied
+through.  `interface I : G[int] { N() [3]int }`, `interface G[T any] : L { Q() [3]T }` and `interface L { P() S }`
+declared after I, with `var IV *I`, `type X struct { b [K]uint8 }` and `const K = 16 + len(IV.P().a)`, report
+"undefined: P" in a `.bn` and a `.bni` (on main at binate `01b982b62`); K is 19 with L declared first, without X, or
+at a `len` head (`len(IV.P())`).  readyIfaceParents and readyBniIface ready only the parents that are the package's
+own interfaces, so L, which collection has not reached, has no methods.  Fix: ready an instance parent's parents for
+the member, as readyInstanceParents does for an instance read from.
+
+### Does a member read through an interface value need the interface's other methods? `const K = 16 + len(IV.P().a)` with `interface I : L { M() [K]int }` — ❓ NEEDS DECISION (a language question; found 2026-12-15, work-1, fixing "A member read outside a `len` head readies every parent of its interface")
+
+`var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : L { M() [K]int }`,
+`interface L { P() S }` and `type S struct { a [3]int }` is "constant definition cycle involving `K`" on main
+(binate `01b982b62`), in a `.bn` and a `.bni`, and so is `interface I : L2 { N() [3]int }` with
+`interface L2 { P() S; M() [K]int }` (M beside P, in the parent that declares it).  P's call does not spell its type
+at its head (a field of its result is read), so spec decl.var.type-acyclic has K need the type of IV, `*I`; by the
+user's decision of 2026-11-01 a signature needs only a named type's declaration, not its definition, and at a `len`
+head (`len(IV.P())`, P returning `[3]int`) both forms already compile, K 19: the head resolves the method's result
+alone (binate `b25509fe7`).  Outside a head, the checker collects the whole interface read from, and the parent that
+declares the member, so the other methods' lengths read K.  Options: (a) both are cycles -- the spec says that
+needing an interface type needs its declaration's methods and those of the parent declaring the member, and the
+checker stays as it is; (b) only the first is -- the interface read from is needed whole, the declaring parent's
+other methods are not, and the checker resolves the member alone in a parent; (c) neither is -- a member read needs
+only the selected method's signature, as at a head, and the checker resolves that method alone wherever it is
+declared (a larger change: a method made before its interface is collected).  Either way, a spec sentence on what
+reading a member through a variable of an interface type needs.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
