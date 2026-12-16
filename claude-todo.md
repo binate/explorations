@@ -3654,7 +3654,7 @@ whatever the order -- A, the member R's definition reads, would need E's check, 
 wait for R rather than report.  Test: none yet; a unit test over the orders above, in
 check_const_type_built_test.bn, with the fix.
 
-### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
+### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
 
 With `type W[T any] int8`, `type H struct { arr [2]int }` and `func h(f *func() int) H { var x H; return x
 }`, `type R W[[len(h(func() int { const L R = 1; return 0 }).arr)]int8]` reports "constant definition cycle
