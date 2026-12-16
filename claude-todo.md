@@ -1214,6 +1214,23 @@ expression, as the ArrayLenDependent branch does) would find F, and so T1.  Prob
 m39/review/s8, s2, s3, s4.  Test: conformance spec/09 268_err_len_reader_written_instance_arg_reads_var
 (`.xfail.all`).
 
+### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error stands through a variable's check on demand"; pre-existing: main at binate `68e00e8be` the same)
+
+```
+type T1 [len(V)]uint8
+interface I[T any] {
+	m(x [1 << 30][1 << 30][sizeof(T) << 30]uint8) int
+}
+var V = [1][sizeof(*I[int64])]int8{}[0]
+```
+reports "type is too large" at V's `I[int64]`; with nothing reading V while the package's types are collected (`type
+T1 [3]uint8`) it is reported at the method, where type.layout.max-size puts it.  Per the review's trace (not traced
+again): the instance's pending size check runs from flushPendingChecks inside V's check on demand, its error names no
+instance, so it is not kept as an instance's error is, and is dropped with V's deferred check, whose check done again
+reports it at the use.  Fix direction: keep such a check's error as its instance's (it stands, as the instance stays
+formed), or keep pending checks from running inside a variable's check on demand.  Test: conformance spec/09
+269_err_early_read_iface_size_at_method (`.xfail.all`), landing with that change.
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
