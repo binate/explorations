@@ -1136,7 +1136,7 @@ expression, as the ArrayLenDependent branch does) would find F, and so T1.  Prob
 m39/review/s8, s2, s3, s4.  Test: conformance spec/09 268_err_len_reader_written_instance_arg_reads_var
 (`.xfail.all`).
 
-### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
+### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
 type T1 [len(V)]uint8
