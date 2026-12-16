@@ -5145,7 +5145,7 @@ ship one that runs).
 
 ## REPL
 
-### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — 🔴 OPEN, decided 2026-12-10: (b) (found 2026-12-07, work-7, review of the REPL constraint-shape change; pre-existing)
+### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — 🟡 IN PROGRESS (claimed 2026-12-15, work-7/session ff6d76c5; user: "yes, go ahead" to the order item 7, item 3, REPL Q3 (b) -- item 3 is work-3's); was 🔴 OPEN, decided 2026-12-10: (b) (found 2026-12-07, work-7, review of the REPL constraint-shape change; pre-existing)
 
 At the prompt a declaration replaces an older parked one sharing a direct key (dropSupersededPending,
 check/check_pending.bn), and an impl's direct keys include `T:I` (T its receiver's base type), so a parked `impl Box :
