@@ -3952,7 +3952,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### A chain of constants laying out each link's type through an alias of it overflows the stack: `type AT<i> = T<i>`, `const K<i> = 1 + sizeof(AT<i>)` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
+### A chain of constants laying out each link's type through an alias of it overflows the stack: `type AT<i> = T<i>`, `const K<i> = 1 + sizeof(AT<i>)` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
 
 With `type AT<i> = T<i>`, `const K<i> = 1 + sizeof(AT<i>)` and `type T<i> struct { a [K<i+1>]int8 }` for each i,
 ending in `const K<n> = 1`, bnc crashes (SIGSEGV, a stack overflow) at 1,500 links in a `.bn` (300 compile), on main
