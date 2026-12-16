@@ -1136,7 +1136,7 @@ expression, as the ArrayLenDependent branch does) would find F, and so T1.  Prob
 m39/review/s8, s2, s3, s4.  Test: conformance spec/09 268_err_len_reader_written_instance_arg_reads_var
 (`.xfail.all`).
 
-### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
+### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the trace above is wrong, and the fix picks one position for every phase, a choice: see the last paragraph); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
 type T1 [len(V)]uint8
@@ -1152,6 +1152,21 @@ instance, so it is not kept as an instance's error is, and is dropped with V's d
 reports it at the use.  Fix direction: keep such a check's error as its instance's (it stands, as the instance stays
 formed), or keep pending checks from running inside a variable's check on demand.  Test: conformance spec/09
 269_err_early_read_iface_size_at_method (`.xfail.all`, binate `07b9e4e0e`).
+
+Notes (2026-12-16, work-3, self-drive batch 6).  The trace above is not what happens: V's check sizes no method.
+Formed while the package's types are collected, a use's user-facing checks are deferred (collectionDefersChecks, in
+instantiateGenericDeclWithArgs), so I[int64] is built for its identity only (populateInstantiatedInterface with
+userFacing false: no requireMethodSized), and its methods are sized when the use's check is replayed
+(recheckDeferredConstraints -> requireInstantiatedIfaceMethodsSized), at the use.  So reading V early is one case of
+it: on main at binate `e5d8d52b3`, with that I, `type S struct { p *I[int64] }` and `var V *I[int64]` report "type
+is too large" at their use (the field's type, the variable's), and `var p *I[int64]` in a function body at the
+method -- as an instance an impl-match probe built first (speculatively) is sized at its first user-facing use.
+Recording the deferred sizing's errors as the instance's (noteInstanceError, tried) changes no output.  Fix: report
+the size error at one place whatever phase builds the instance -- at the method, naming the instance (`(in I[int64],
+instantiated at ...)`, as other instance errors are, gen.mono.check), which needs requireInstantiatedIfaceMethodsSized
+to find each method's declaration in the generic's body; or at the use everywhere.  Either moves existing diagnostics
+(the field and variable forms, or the body form), so which is the user's choice.  Test 269 stays expected to fail;
+the field, variable and body forms go into check's tests with the fix.
 
 ### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
