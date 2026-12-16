@@ -997,6 +997,20 @@ method, so J is readied for P and its clause reads K inside K.  Fix: in parentHa
 declaration up at its home package (lookupGenericIfaceDeclPkg(c, sym.HomePkg, te.Name)), and give one named without
 type arguments no method; a unit test of the form (a main over a `.bni` and an exposing package).
 
+### A `.bni` interface alias differs from a `.bn`'s in three error forms: a constant target, the checks an interface-only load skips, and a parent in a cycle of aliases — 🔴 OPEN (minor: second errors, and errors only an interface-only load misses; found 2026-12-15, work-1, a review of the self-drive batch's fix for a `.bni` interface alias of no interface; on main at binate `d4c3b5583` too)
+
+(1) `const K = 19` and `interface GI = K` in a `.bni` report "undefined: K" where the `.bni` is read (Pass 2 binds
+no constant yet) and "K is not a type" at the same position in the package's own check; a `.bn` reports the second
+alone.  (2) The `.bni`'s alias path (resolveInterfaceDeclInScope, bni_scope_iface.bn) does not check the target
+instance's arguments (requireInstArgsFitting) or report a missing target, as collectInterfaceAlias does; bnc repeats
+both in the package's own check, so only an interface-only load (an interpreter's injected package) misses them.
+(3) With `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
+`interface I : J, M { N() [3]int }`, `interface J : G2[[K]int], LA {}`, `interface LA = LB`, `interface LB = LA`,
+`interface M : L {}` and L declaring P, a `.bni` reports "array length must be a constant integer" at J's `[K]int`
+beside the K cycle and the alias cycle, where a `.bn` reports the two.  Fix: to trace each -- bind a `.bni`'s
+constants before its aliases' targets are read, or report a non-type name as the `.bn` does; the two checks in the
+`.bni`'s alias path; the length's error after a reported constant cycle.  Unit tests against the `.bn`'s errors.
+
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
