@@ -987,7 +987,7 @@ ancestor -- `interface I : J { N() [3]int }`, `interface J : G[int] {}` with G a
 : M) -- is "cyclic type definition involving `J`" (`M`), where it was "undefined: P"; the fix and its tests should
 take those forms too.
 
-### A `.bni` interface whose parent is a generic interface's instance reports a constant cycle through it as "undefined" — 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, a review of work-1's self-drive batch; on main, a bnc built from it)
+### A `.bni` interface whose parent is a generic interface's instance reports a constant cycle through it as "undefined" — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, a review of work-1's self-drive batch; on main, a bnc built from it)
 
 `var IV *I`, `const K = 16 + len(IV.P()[0])`, `interface I : GI[int] { N() [3]int }`,
 `interface GI[T any] : G2[[K][3]T] {}` and `interface G2[T any] { P() T }` -- a real cycle, P's result being
