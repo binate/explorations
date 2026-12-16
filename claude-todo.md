@@ -3865,7 +3865,7 @@ take F's argument and K<i+1> is checked first (`len` of a cast to a generic's in
 read through either; not probed in such a chain); deep unit tests of the chain, of constants in a `.bn` and a `.bni`
 and of variables.
 
-### A `len` head's generic whose length reads a type parameter through `len` of another generic's instance or call takes type arguments the length does not read: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of, not yet landed; on main too)
+### A `len` head's generic whose length reads a type parameter through `len` of another generic's instance or call takes type arguments the length does not read: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of, not yet landed; on main too)
 
 With `type GZ[X any] [3]int8` and `type GY2[F any, E any] [sizeof(F) + len(GZ[F]{})]E`, `const K = len(GY2[int32,
 [K]int8]{})` is "constant definition cycle involving `K`" where K is 7; so is `const K = 16 + len(GY[int16,
