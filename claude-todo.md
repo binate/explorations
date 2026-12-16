@@ -3974,7 +3974,7 @@ check_instance_method_head.bn), which report the member read again.  Fix: report
 name, as the `.bn` path does.  Test: TestMethodCopyDemandDuringCopy's `back, .bni` case pins `A` at line 5; it
 would move to `C` at line 6.
 
-### Two functions whose result types read each other's calls are reported at both when first read in a generic type's field length — 🔴 OPEN (minor: one cycle reported twice; found 2026-12-11, work-6, validating self-drive batch 3; pre-existing: main at fc34c015b does the same)
+### Two functions whose result types read each other's calls are reported at both when first read in a generic type's field length — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: one cycle reported twice; found 2026-12-11, work-6, validating self-drive batch 3; pre-existing: main at fc34c015b does the same)
 
 `type Bx[T any] struct { a [len(F())]T }`, `var p Bx[int]`, `var q Bx[int16]`, `var r [len(H())]int`, `func
 F() [len(H())]int { ... }` and `func H() [len(F())]int { ... }` report "result type cycle involving `F`" and
