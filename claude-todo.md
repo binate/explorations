@@ -4306,7 +4306,7 @@ diamonds is rare in practice), or lay a shared ancestor out once, which changes 
 source's vtable to something else (an ancestor's vtable of its own per impl, found at the upcast; or per-view
 offset tables).
 
-### A method call in a `len` operand on a receiver the check rejects also reports a constant cycle, and a `**T` receiver in a variable's length reads "cannot access field on this type" — 🔴 OPEN (minor: misleading diagnostics; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
+### A method call in a `len` operand on a receiver the check rejects also reports a constant cycle, and a `**T` receiver in a variable's length reads "cannot access field on this type" — 🟡 IN PROGRESS on the pointer-level message item (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: misleading diagnostics; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 With `type T struct { z int }` and `func (t T) m(x int) [3]int`:
 - `const K = len(u.m(K))` with u undefined reports "undefined: u" and "constant definition cycle involving `K`";
