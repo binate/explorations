@@ -954,7 +954,7 @@ found to have P and none is readied.  Fix: in parentHas, search a generic interf
 declaration (ifaceDeclHasMethod, ifaceParentsHave in lookupGenericDeclScope), as for a parent written `G[int]`; unit
 tests of the `.bn` and `.bni` forms beside TestMemberReadReadiesParentsWithMember.
 
-### A member a generic interface's instance parent inherits is "undefined" when one of the instance's own methods reads the constant: `interface I : G[int]`, `interface G[T any] : L { M() [K]T }` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a member that exists reported undefined; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+### A member a generic interface's instance parent inherits is "undefined" when one of the instance's own methods reads the constant: `interface I : G[int]`, `interface G[T any] : L { M() [K]T }` — ⏸ BACK-BURNERED (2026-12-15, work-1 self-drive batch: see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a member that exists reported undefined; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
 `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
 `interface G[T any] : L { M() [K]T }`, `interface L { P() S }` and `type S struct { a [3]int }` report "undefined:
@@ -967,6 +967,22 @@ being resolved, and the build waits, so the read finds no P.  Whether the instan
 decision entry "Does a member read through an interface value need the interface's other methods?"), "undefined: P"
 is wrong for a member L declares, and the `.bn` and `.bni` disagree.  Fix: to trace -- report the cycle where the
 build waits, or build only what the read needs; unit tests of both forms against their twins.
+
+Back-burnered (2026-12-15, work-1 self-drive batch): a fix -- an interface instance formed while parents are readied
+for a member read waits for its methods (a ReadyingParents mark; the deferral an abstract instance of an infinite
+family takes), completed when code uses it -- is on binate branch
+`archive/20261215-iface-instance-methods-wait-for-read`, with a unit test and conformance
+spec/09-declarations-and-scope/269; with it the forms with X, and every `.bni` form, compile, K 19.  Its review
+found two MAJOR regressions: (1) the mark defers every interface instance formed while the clause is resolved, an
+argument's as well as the parent (`I : G[[sizeof(Q)]uint8]` with Q holding `*H2[uint8]`, and `I : G[*H2[uint8]]` in
+a `.bni`), and one no code uses is never completed, so its checks as an instance (an array too large, a `Self`
+constraint) never run and invalid programs compile; (2) completeMembers names no instance (buildNaming), so a
+completed instance's `Self` checks are not queued and its errors lose `(in G[int], instantiated at ...)`.  The way
+on: complete what the mark deferred before the batch's, and the `.bni`'s, deferred conflict checks run
+(runDeferredIfaceConflicts), and name the instance in completeMembers as buildNewInstance does; and find a test the
+branch's completeIfDeferred call in readyParentFor needs (none fails without it).  The review also found the fix
+depends on order, as main does: an impl or a package variable naming G[int] before the read forms it with its
+methods (`impl *T : G[int]`; `var GV *G[int]` first), and the read reports "undefined: P".
 
 ### A parent that only inherits a member read through it has its whole extension clause resolved: another parent in that clause reading the constant makes a false cycle (`interface J2 : L, G[[K]int] {}`) — ⏸ BACK-BURNERED (2026-12-15, work-1 self-drive batch: see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
