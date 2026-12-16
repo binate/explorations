@@ -1191,7 +1191,7 @@ nested bracket element's readings by its start, so an enclosing element's second
 and `*` by what follows them without reading the element twice.  Test: a unit test parsing such a chain 40 deep (as
 TestParseArrayElemReadOnce, from that change, does for `[`).
 
-### A bracket element read as a type is no level of pkg.source.nesting, where one read as an expression is — 🔴 OPEN (minor: the nesting bound one level off for some type arguments; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
+### A bracket element read as a type is no level of pkg.source.nesting, where one read as an expression is — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: the nesting bound one level off for some type arguments; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
 
 pkg.source.nesting counts an element in brackets after an expression as an expression whether it is an index or a
 generic type argument.  An element parseBracketTypeArg reads (one beginning with `@`, `*[`, `readonly` or `struct`,
