@@ -997,6 +997,16 @@ says "... `J`" since binate `519a22113` and the `.bni` still "undefined: P".  No
 `.bni`'s readying through an instance parent (readyBniParents, bniInstanceParentMethod) or its not-built handling;
 unit tests of both forms, `.bn` and `.bni`.
 
+### A `.bni` names an imported generic's instance without its package beside a generic of its own of the same name: an error naming it is reported twice — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: one error reported twice; found 2026-12-16, a review of work-1's fix for a member read through an interface whose parent is an error; on main at binate `fe0d2446d`)
+
+A `.bni` of package rq with `import "pkg/sq"`, `interface I : sq.Box[int] {}` and `type Box[T any] struct { a T }`
+-- sq's `.bni` declaring `type Box[T any] struct { a T }` too -- reports "interface extension target must be an
+interface, got Box[int]" and "... got pkg/sq.Box[int]" at the same position; the same in a `.bn` is one error,
+naming pkg/sq.Box[int].  The `.bni`'s load names the instance without its package, the package's own check with it,
+and the two messages differ.  Likely: a `.bni`'s generic binds no name (it is stashed), so the check whether the
+bare name would be ambiguous misses the `.bni`'s own Box.  Fix: to trace (the naming of an instance in a `.bni`); a
+unit test of the `.bni` form against the `.bn`'s one error.
+
 ### A member read inside a layout that waits, through an interface whose other parent's clause is resolved within that layout, is a false cycle in a `.bn` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, a review of work-1's self-drive batch; rejected on main too)
 
 `var IV *I`, `var IW *W`, `interface A : H[Box[int]] {}`, `type Box[T any] struct { a [KB]T }`,
