@@ -1211,7 +1211,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up and 7b3c 2026-12-15; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c and 7c1 2026-12-15; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -1254,8 +1254,12 @@ general- and local-dynamic sequences through x0 (the ADD reads x0; bnld's extens
 the local-dynamic ADRP and the MOVW form's MOVZ / MOVK into x0, its ADD of x0 and another register) —
 landed binate `8f7c9d224`; stage 7b3c, the tiny and large models' TLS descriptors linked with GNU ld's
 bytes (the tiny sequence laid out as GNU ld rewrites it) — landed binate `03e624646` (2026-12-15).
-Open (asked 2026-12-15): whether 7b1's small-model descriptor ADRP and ADD must go through x0 too.  Next:
-7c (arm32) as plan-tls.md has it.
+Open (asked 2026-12-15): whether 7b1's small-model descriptor ADRP and ADD must go through x0 too.  Stage
+7c1, arm32's general- and local-dynamic GOT pairs (the call kept, as lld and GNU ld) — landed binate
+`5dff9a940` (2026-12-15).  Next (user 2026-12-15: "fix the follow-up bug in a separate commit, then
+continue with 7c2 (where you can go with your recs)"): collectDynGotSlots' unused address slot for a GOT
+relocation in a section the reader dropped (the 7c1 review's), then 7c2, arm32's TLS descriptors, as
+plan-tls.md's 7c2 has them.
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 

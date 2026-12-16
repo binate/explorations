@@ -53,7 +53,8 @@ sequences that are not whole — landed binate `8870a1011` (2026-12-11; below). 
 (binate `b024de531`), which made room in isa.bni.  Stage 7b3a — landed binate `90296cf76` (2026-12-14;
 the design below, with the block's aligned start where GNU ld adds 16).  Stage 7b3b — landed binate
 `46beaa2d5` (2026-12-15; the design below), its x0 follow-up binate `8f7c9d224` and stage 7b3c binate
-`03e624646` (2026-12-15; below).  Next: 7c (arm32, below).
+`03e624646` (2026-12-15; below).  Stage 7c1 — landed binate `5dff9a940` (2026-12-15; below).  Next:
+7c2 (below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -401,12 +402,29 @@ AArch64, 7c arm32.
   :tlsldm:, :tlsldm_lo12_nc:, :tlsdesc_off_g1: / :tlsdesc_off_g0_nc:, the tiny `ldr Rt, :tlsdesc:` /
   `adr :tlsdesc:`), which clang lacks (and mis-encodes the tiny ldr); 7b3, bnld's links of them with
   GNU ld's bytes.
-- 7c, arm32 -- neither linker rewrites (clang writes general-dynamic: a TLS_GD32 literal, `add r0, pc`,
-  `bl __tls_get_addr`): each symbol gets a GOT pair the linker fills for the program's own -- module 1,
-  then its offset in the template (lld and GNU ld; TLS_LDM32's pair module 1, offset 0, and TLS_LDO32 the
-  offset in the template, to probe) -- and the call stays, so the program defines __tls_get_addr (a
-  static link's runtime).  A library's pair (DTPMOD32 / DTPOFF32 against it) waits for a dynamic arm32
-  link.  clang takes no gnu2 dialect for arm32; GNU as's TLSDESC kinds, to probe.
+- 7c, arm32 -- neither linker rewrites general- or local-dynamic code (clang writes general-dynamic
+  only: a TLS_GD32 literal, `add r0, pc, r0`, `bl __tls_get_addr`; GCC local-dynamic for its own
+  statics: a TLS_LDM32 literal, then each TLS_LDO32): the call stays, so the program defines
+  __tls_get_addr (a static link's runtime), and the linker fills the GOT pair for the program's own
+  symbol (probed 2026-12-15, lld 21 and GNU ld 2.46 alike): module 1, then its offset in the template;
+  TLS_LDM32's one pair module 1, offset 0; TLS_LDO32 the offset in the template.  A library's pair
+  (DTPMOD32 / DTPOFF32 against it) waits for a dynamic arm32 link.
+- 7c1 as landed (binate `5dff9a940`): the above, a pool word the pair + A - P; the pairs GotSlots
+  marked by their word (Dtv); a relocation in a section the reader dropped asks for no pair or slot
+  (the review's; collectDynGotSlots' address slots next, in a commit of their own).
+- 7c2, arm32's TLS descriptors: GCC's -mtls-dialect=gnu2 (a TLS_GOTDESC literal, `bl x(tlscall)`:
+  TLS_CALL / THM_TLS_CALL) and GNU as's `.tlsdescseq` form (`add rx, pc, ry` / `ldr rx, [ry, #4]` /
+  `blx rx`, each TLS_DESCSEQ / THM_TLS_DESCSEQ).  lld 21 rejects them; GNU ld 2.46 rewrites them by the
+  symbol's binding (probed 2026-12-15): a local one into local-exec (the literal its TP offset; the
+  call a nop -- Arm `mov r0, r0`, Thumb-2 `nop.w`, Thumb-1 bf00 bf00; the sequence's ADD `mov rx, ry`
+  (Thumb `mov r8, r8`), its LDR and BLX nops), a global one into initial-exec even when the program
+  defines it (the literal slot + (A - 8, or A - 5 for Thumb) - P; the call `ldr r0, [pc, r0]`, Thumb
+  `add r0, pc` / `ldr r0, [r0]`; the ADD kept, `ldr rx, [ry, #4]` `ldr rx, [ry]`, `blx rx` `mov r0,
+  rx`); a `.tlsdescseq` on any other instruction, a 32-bit Thumb one included, an error.  Decided
+  (user, 2026-12-15: "continue with 7c2 (where you can go with your recs)"): local-exec for every
+  symbol the program defines, as bnld's x86-64 and AArch64 descriptors (GNU ld's local form); on a
+  Thumb-1 target the local call becomes `mov r8, r8` twice (46c0 46c0), where GNU ld's bf00 is
+  undefined before ARMv6T2, and `nop.w` otherwise.
 
 ## Stage 7b2 design: bnas's GNU-as AArch64 TLS operators (probed 2026-12-11, GNU as 2.46, clang 21)
 
