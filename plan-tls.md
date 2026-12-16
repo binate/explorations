@@ -52,7 +52,8 @@ sequences that are not whole — landed binate `8870a1011` (2026-12-11; below). 
 `3bd84f131` (2026-12-11; the design below), after the scalar FP encoders' move to asm/aarch64/isa/fp
 (binate `b024de531`), which made room in isa.bni.  Stage 7b3a — landed binate `90296cf76` (2026-12-14;
 the design below, with the block's aligned start where GNU ld adds 16).  Stage 7b3b — landed binate
-`46beaa2d5` (2026-12-15; the design below).  Next: 7b3c (below).
+`46beaa2d5` (2026-12-15; the design below), its x0 follow-up binate `8f7c9d224` and stage 7b3c binate
+`03e624646` (2026-12-15; below).  Next: 7c (arm32, below).
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -482,10 +483,12 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   rewrite overwrites (GNU ld overwrites whatever is there); and an own offset past the rewrite's range
   (2^32, 2^24 tiny, 2^48 MOVW) or negative.  A library's x with an addend takes a (sym, A) slot, where GNU
   ld drops the addend.  The ADD must also read x0 (`add x0, x0, ...`), in the local-dynamic sequences as
-  well (user, 2026-12-15: "do the x0 follow-up and 7b3c as a batch").  With it, bnld's own extension of
-  the same rule, to confirm at landing: the local-dynamic ADRP into x0 (GNU ld writes `mrs x0` in its
-  place, whatever its register: px0), and the MOVW form's MOVZ and MOVK into x0 (GNU ld writes x0 in the
-  MOVZ's place: p_gdmovwx2) and its ADD of x0 and a register other than x0 and xzr, in either order.
+  well (user, 2026-12-15: "do the x0 follow-up and 7b3c as a batch") — landed binate `8f7c9d224`,
+  with bnld's own extension of the same rule, put to the user before landing (2026-12-15: "wait 7
+  minutes, then land"): the local-dynamic ADRP into x0 (GNU ld writes `mrs x0` in its place, whatever its
+  register: px0); the MOVW form's MOVZ and MOVK into x0 (GNU ld writes x0 in the MOVZ's place:
+  p_gdmovwx2), the MOVZ shifted 16 and the MOVK unshifted; and its ADD of x0 and a register other than x0
+  and xzr, in either order.
 - 7b3c, the tiny and large models' descriptors.  Tiny `ldr Xt, :tlsdesc:x` (LD_PREL19) / `adr Xd,
   :tlsdesc:x` (ADR_PREL21) / blr: own movz x0 / movk x0 / nop (registers ignored, as GNU ld); a library's
   `ldr x0, slot` / nop / nop.  Large `movz x1, :tlsdesc_off_g1:x` / `movk x1, :tlsdesc_off_g0_nc:x` /
@@ -495,6 +498,18 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   nop.  tlsDescSequences counts each model's parts (tiny: LDR, ADR, call; large: the five), and its
   "unlinked" set (isUnlinkedTlsDescReloc) drops them.  GNU ld takes a 32-bit literal LDR (`ldr w1,
   :tlsdesc:x`); bnld's shape check asks for the 64-bit one, as 7b1's for LD64_LO12.
+- 7b3c as landed (binate `03e624646`): the design above, except that a library's large-model MOVZ and
+  MOVK keep their registers and its LDR becomes `ldr x0, [Xn, Xm]` through its own registers, as GNU ld
+  writes them; with an addend a library's x takes a (sym, A) slot, as the small model's (GNU ld drops the
+  addend).  GNU ld rewrites the tiny model as a unit at the LDR (the words 4 and 8 bytes past it, whatever
+  is there: with the ADR first it crashes, with a gap its output is broken), so the tiny sequence must be
+  its LDR, then its ADR and its call right after, of the same symbol in the same section
+  (a64TlsDescTinyLayout); a review found an ADR before its LDR linked to wrong code.  Shapes, else an
+  error: a 64-bit literal LDR, an ADR into x0, a 64-bit MOVZ shifted 16, an unshifted 64-bit MOVK, a
+  64-bit register LDR, a 64-bit unshifted register ADD into x0; an own offset in [0, 2^32) tiny, [0,
+  2^48) large.  The BLR becomes a nop with no range check (its model is not known there).  Only PAuth's
+  descriptor kinds stay unlinked.  Open (asked 2026-12-15): whether 7b1's small-model ADRP and ADD must go
+  through x0 too (both linkers write x0 at the ADRP; lld takes any register).
 
 ## Scope decision
 
