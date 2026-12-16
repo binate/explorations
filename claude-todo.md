@@ -5219,6 +5219,32 @@ Fix: keys that keep an instance's type arguments, and a conversion's miss keyed 
 receiver kind table, receiverAssignable in check/check_method.bn), as a constraint's is.  Test: none yet (check's
 unit tests have no expected-fail marker); the fix adds each session above to check's REPL tests.
 
+### REPL: a parked declaration whose miss a redefinition takes away is never checked again — 🔴 OPEN (minor: the declaration stays unresolved, though the same declaration typed again resolves; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+
+A group is checked again only once its MissingNames are declared or provided by the group (groupReady,
+check/check_pending_groups.bn); a redefinition of a name the declaration uses can make a miss go away without
+declaring it.  At the prompt:
+
+    interface Base { Tag() int }
+    interface Sizer : Base { Size() int }
+    type Bin struct { n int }
+    var bb Bin = Bin{n: 5}
+    type Cin struct { m int }
+    var cc Cin = Cin{m: 7}
+    func (c *Cin) Tag() int { return 8 }
+    impl *Cin : Base
+    func pb() *Bin { return &bb }
+    impl *Bin : Sizer, Namer
+    func use() int { var q *Base = pb(); return q.Tag() }
+    func pb() *Cin { return &cc }
+
+`use` parks on `Bin:Base`, which the parked impl provides.  Redefining pb warns "parked declarations will see the
+new one: function use", but `use` stays "unresolved (pending: Bin:Base)": through the new pb it needs only `impl
+*Cin : Base`, bound, yet it waits for the parked impl.  The same function typed again as `use2` resolves and returns
+8.  Fix: release the parked declarations a redefinition lists (the REPL regroup fix's PendingDecl.Released, in
+review), so the next sweep checks them again whatever they miss.  Test: none yet (check's unit tests have no
+expected-fail marker); the fix adds the session above to check's REPL tests.
+
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
 Inside `func f[T lang.Orderable](t T)`, `g[readonly T](r)` (for `func g[U lang.Orderable]`) is rejected ("type
