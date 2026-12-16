@@ -5148,6 +5148,12 @@ Decided (2026-12-10, user): (b) -- keep both impls parked, as a package may decl
 session a way out: a prompt command that drops a parked declaration, and optionally a declaration waiting on a
 key two parked declarations provide grouped with whichever resolves.
 
+Decided (2026-12-15, user): the command lives in the kernel's Execute -- a unit starting with `:` is a command,
+so every driver has it -- and is `:drop <name>`, naming the parked declaration as its notices do after the noun
+(`:drop f`, `:drop Box.Size`, `:drop impl Box : Sizer`); the retry sweep runs after a drop.  "Both, separately":
+keeping both impls parked with `:drop` is one commit, and grouping a declaration that waits on a key two parked
+declarations provide with whichever resolves is a second, each reviewed and landed on its own.
+
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
 Inside `func f[T lang.Orderable](t T)`, `g[readonly T](r)` (for `func g[U lang.Orderable]`) is rejected ("type
