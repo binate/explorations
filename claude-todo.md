@@ -1033,6 +1033,18 @@ closes elsewhere, not traced -- likely where Ifc[X]'s instance takes its parents
 non-generic alias, `type BA = Box[X]` with `var bw BA`, reported "invalid recursive type alias BA" beside the cycle;
 not rechecked.)  Fix: to trace; a unit test of the form beside TestResolvingVarMethodHeadAliasAndIface.
 
+### A method read through an interface whose parent instance is being formed is a false cycle, though the instance already has the method: `interface I : GI[int] {}`, `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-16, a review of work-1's self-drive batch; on main at binate `fe0d2446d`)
+
+`var IV *I`, `interface I : GI[int] {}` and `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }`, with a main
+printing `len(IV.Q())`, report "cyclic type definition involving `I`" in a `.bn`; through `var GV *GI[int]`
+(`Q() [len(GV.P())]T`) it compiles, and so does `I : J` with J the same interface written non-generic -- 3 either
+way.  Resolving I's clause forms GI[int], whose methods are resolved in order, P first; Q's result reads IV.P()
+through I, whose parents are being resolved (parentsNotBuilt) -- they are written to I only once the clause is
+resolved -- so the read meets that resolution and the cycle is reported, though GI[int] already has P.  Not checked
+in a `.bni`.  Fix: to design -- let a read through an interface whose clause is being resolved find a method the
+parents resolved so far already have (write the parents as they are resolved, or consult the resolution's own list);
+a unit test of the forms, `.bn` and `.bni`.
+
 ### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: the fix needs a rule for keeping a head resolved while instances are built, see the last paragraph); was 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
 
 The program: `type G[E any] [sizeof(*E)]uint8`, then for i = 0 .. N-1 `type A<i>[E any]
