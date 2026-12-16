@@ -1233,6 +1233,18 @@ list and stops at its `{`.  Fix: in a postfix `[`, read a leading array type fol
 (the start of an index expression), as D5 says; a parser unit test of the form, and bnfmt keeping its output
 parseable (its round trip).
 
+### The parser reads a bracket element beginning with `*` or `(` twice at each level of nesting: time doubling per level — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
+
+`_ = x[E]`, with E nested by `E = ([y[E]]int)` (a parenthesized array type argument whose length indexes y by the
+next), takes 0.41 s to parse 16 levels deep and 1.45 s 18 deep on main, about doubling per level:
+parseBracketExprOrType reads such an element as an expression, rewinds and reads it as a type, and each reading
+parses the elements nested in it the same way, so the innermost is read 2^depth times.  The nesting bound (512 levels)
+allows far more, so a few hundred bytes keep bnc, bnfmt, bnlint or the REPL busy for hours.  (A leading `[` is read
+once with the change "parser: an index may be an indexed array literal", not landed yet.)  Fix direction: keep each
+nested bracket element's readings by its start, so an enclosing element's second reading reuses them, or settle `(`
+and `*` by what follows them without reading the element twice.  Test: a unit test parsing such a chain 40 deep (as
+TestParseArrayElemReadOnce, from that change, does for `[`).
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
