@@ -959,21 +959,6 @@ reports "constant definition cycle involving `K`".  Fix: to trace -- form the in
 while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
 and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
 
-### A member read through an interface whose parent is an error reports the member undefined besides the parent's error: `interface I : Nope {}` — 🟡 IN PROGRESS (claimed 2026-12-16, work-1; user: "yes (the former)"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, as two forms of "Second errors in three interface error forms" (a review of the self-drive batch's fix for an alias-named instance parent), narrowed 2026-12-16; on main at binate `519a22113`)
-
-`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : Nope {}` and `type S struct { a [3]int }` report
-"undefined: Nope" and then "undefined: P" at the read, in a `.bn` and a `.bni`; so with I's parent an alias in a
-cycle of aliases (`interface LA = LB`, `interface LB = LA`: "invalid recursive type alias LA"), a recursive alias
-through a generic's instance (`interface GI = G[int]`, `interface I : GI { N() [3]int }`,
-`interface G[T any] : GI { Q() [3]T }`), and an alias of an undefined generic's alias
-(`interface GA[T any] = Nope[T]`, `interface GI = GA[int]`, `interface I : GI {}`).  While a parent is the error
-type I's methods are not known, so the member's absence follows from the parent's error.  The open decision "A type
-parameter whose constraint is a mistake cascades" asks the same for a type parameter's constraint; an interface
-value raises none of that entry's questions about instances (an interface is no generic's parameter), since a
-selection on it is a method or nothing.  Fix: a member not found on an interface with a parent, or an ancestor's
-parent, that is the error type is the error type, reporting nothing more -- after checking that each form binds its
-parent to the error type; unit tests of the four forms, `.bn` and `.bni`.
-
 ### A cycle through two generic interfaces is reported twice: `interface G[T any] : H[T]`, `interface H[T any] : G[T]` — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: two errors for one mistake; found 2026-12-16, work-1, testing the fix for a member read through an interface whose parent is an error; on main at binate `519a22113`)
 
 `interface G[T any] : H[T] { P() S }`, `interface H[T any] : G[T] { Q() S }` and `type S struct { a [3]int }`, with

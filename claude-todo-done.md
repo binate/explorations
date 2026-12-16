@@ -1,3 +1,22 @@
+### A member read through an interface whose parent is an error reports the member undefined besides the parent's error: `interface I : Nope {}` — DONE (binate `fe0d2446d`, 2026-12-16, work-1, landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1; user: "yes (the former)"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, as two forms of "Second errors in three interface error forms" (a review of the self-drive batch's fix for an alias-named instance parent), narrowed 2026-12-16; on main at binate `519a22113`)
+
+Resolution: an interface whose clause leaves out a parent for an error -- the error type, a name of no interface
+(`int` included), the interface itself, an edge that would close a cycle -- or one the type-depth cut leaves out is
+marked (types.Type.ParentsIncomplete), and a method an interface value's interface lacks while it or an interface it
+extends is marked is the error type, reporting nothing more (ifaceMethodsNotAllKnown).  A read made before the
+clause is resolved decides from the declaration, as the parent search reads it (parentRefOf, split out of parentHas;
+ifaceParentsErred), an instance from its generic's, and an interface whose parents are being resolved from the
+declaration its resolution reads (IfaceParentsResolving) -- a `.bni`'s clauses are resolved after its build.  An
+error type met while the innermost layout frame is blocked does not mark: the resolution may be waiting (an alias
+not bound yet) with nothing reported, and without that guard a `.bni` with a genuinely missing method compiled clean
+(found by the validation run, after two reviews).  A review found three forms the first version missed (a
+predeclared name of no interface, an instance being built, a self-extension), all fixed.  A type parameter's
+constraint is left as it is: that is the open decision "A type parameter whose constraint is a mistake cascades".
+Tests: TestMemberReadThroughErroneousParent, TestMemberReadThroughCycleParent,
+TestMemberReadThroughInstanceErroneousParent, TestMemberReadThroughCycleBeforeClauses,
+TestMemberReadThroughImportedErroneousParent; TestDeepInterfaceCut; TestIfaceParentsUndefinedParentHasNone and
+TestMemberReadIfaceParentMember, which pinned the second error, expect the parent's error alone.
+
 ### A `len` head's follow of a partly bound instance built already counts toward MAX_BUILD_NESTING, where main counts nothing: a false "nested too deeply" past 127 nested links — DONE (binate `e168ff39f`, 2026-12-16, temp-5, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-15, temp-5; user: "then fix that gap next"); was (minor: a false error on a deep program; found 2026-12-11, temp-5, the self-drive batch's third review; from the batch's bound `len` follow)
 
 With `type GA[E any, F any] [sizeof(F)]E` (a length taking F's layout only), `type PRE GA[int8, S]` building GA[int8,
