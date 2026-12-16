@@ -997,7 +997,7 @@ method, so J is readied for P and its clause reads K inside K.  Fix: in parentHa
 declaration up at its home package (lookupGenericIfaceDeclPkg(c, sym.HomePkg, te.Name)), and give one named without
 type arguments no method; a unit test of the form (a main over a `.bni` and an exposing package).
 
-### A `.bni` interface alias differs from a `.bn`'s in three error forms: a constant target, the checks an interface-only load skips, and a parent in a cycle of aliases — 🔴 OPEN (minor: second errors, and errors only an interface-only load misses; found 2026-12-15, work-1, a review of the self-drive batch's fix for a `.bni` interface alias of no interface; on main at binate `d4c3b5583` too)
+### A `.bni` interface alias differs from a `.bn`'s in three error forms: a constant target, the checks an interface-only load skips, and a parent in a cycle of aliases — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: second errors, and errors only an interface-only load misses; found 2026-12-15, work-1, a review of the self-drive batch's fix for a `.bni` interface alias of no interface; on main at binate `d4c3b5583` too)
 
 (1) `const K = 19` and `interface GI = K` in a `.bni` report "undefined: K" where the `.bni` is read (Pass 2 binds
 no constant yet) and "K is not a type" at the same position in the package's own check; a `.bn` reports the second
