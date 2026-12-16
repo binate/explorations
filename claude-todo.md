@@ -2044,6 +2044,20 @@ And a cycle through two or three generics' results (found 2026-12-11, a review o
 "... `G1` (in G1[T], ...)", where the `.bn` reports the first alone (main: "undefined: Items"); so does the
 three-generic form through `G2[W Arr]`.
 
+The work-1 self-drive batch's fix for "A `.bni` interface alias differs from a `.bn`'s in three error forms" (not
+landed yet, 2026-12-15) reads a `.bni` constant bound to nothing while it is resolved -- by a build that waits for
+it, or on the cycle a read of it reported -- as a `.bn`'s constant with no value is read (not known yet, or its
+error reported), so a length reading it reports nothing more.  With it, rechecked: `const K = len(A) + len(B)` (two
+lengths), `var U [K]int` before `const K = len(V)`, `type T [K]int; const K = len(V); var V T`, `func G() [K]int`
+with `const K = 16 + len(G())`, the alias form, the function's result, the `len` head's type argument and
+`const K = 16 + sizeof(*([K]uint8))` report the cycle alone, as their `.bn` twins do; `const K = len(V)` with
+`var V [K]int`, and `var A [len(B)]int; const K = len(A); var B [K]int`, report the K cycle alone, where the `.bn`
+reports the variable's.  Not changed: the cycles with no constant (`type T [len(U{})]int8; type U [len(T{})]int8` is
+still three errors), nor a constant read by a type in such a cycle -- `const K = len(T{})` with
+`type T struct { a [K]int8; b [K]int8 }` is "cyclic type definition involving `T`" and a length error at each `[K]`,
+where the `.bn` reports the cycle alone: defineBniConst turns K's NOT_KNOWN (T's layout is not known) into
+NOT_CONST, "a reference that never resolves in this .bni".
+
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
 Used with no type arguments as a value, a generic the program itself declares (`x := Box`), or one of a package
