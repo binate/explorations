@@ -4099,7 +4099,7 @@ the result's length forms first, bind them, and follow the result with the other
 ahead only those (instanceCallConstDeps, collectFormedArgReads).  Test: the program above in check's tests (K =
 20), in a `.bn` and in a `.bni`.
 
-### A length that takes a type parameter's layout through a generic declared as its type parameter is not bound at a `len` head: `type GL3[E any, F any] GI[[sizeof(F)]E]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the review of the self-drive batch; pre-existing, the same with an older main)
+### A length that takes a type parameter's layout through a generic declared as its type parameter is not bound at a `len` head: `type GL3[E any, F any] GI[[sizeof(F)]E]` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the review of the self-drive batch; pre-existing, the same with an older main)
 
 With `type GI[E any] E` and `type GL3[E any, F any] GI[[sizeof(F)]E]`, `const K = 16 + len(GL3[[K]int8, int32]{})`
 is "constant definition cycle involving `K`"; spec decl.var.type-acyclic makes K 20, as with `GI[GA[[K]int8,
