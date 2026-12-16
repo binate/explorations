@@ -1002,7 +1002,7 @@ that have the member would leave that interface with part of its Parents, which 
 member through the declarations, not through resolved parents: the machinery option (c) of the decision entry "Does
 a member read through an interface value need the interface's other methods?" needs.  So it waits on that decision.
 
-### An undefined parent name counts as having every method in the parent search, so a member read readies that branch and reports a cycle besides the undefined name — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
+### An undefined parent name counts as having every method in the parent search, so a member read readies that branch and reports a cycle besides the undefined name — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
 
 With `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `var IV *I`, `interface L { P() S }` and
 `type S struct { a [3]int }`, `interface I : J, M { N() [3]int }`, `interface J : G[int], G2[[K]int] {}`,
