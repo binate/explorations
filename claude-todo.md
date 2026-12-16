@@ -3878,7 +3878,7 @@ already go into type arguments.  Cause not traced.)
 reads, never what its declared type's lengths read; see "What a constant's declared type's array lengths read is not
 resolved ahead" below.)
 
-### A chain of variables whose types are inferred from initializers reading the next link overflows the stack: `var V<i> = W<i>`, `var W<i> [len(V<i+1>)]int8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the review of the self-drive batch; pre-existing, the same with an older main)
+### A chain of variables whose types are inferred from initializers reading the next link overflows the stack: `var V<i> = W<i>`, `var W<i> [len(V<i+1>)]int8` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the review of the self-drive batch; pre-existing, the same with an older main)
 
 `var V<i> = W<i>` and `var W<i> [len(V<i+1>)]int8` for each i, ending in `var V<n> [3]int8`, crashes bnc (SIGSEGV, a
 stack overflow) at 2,000 links (1,000 compile), and `var V<i> = W<i>[0]` with `var W<i> [2][len(V<i+1>)]int8`, or
