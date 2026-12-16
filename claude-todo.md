@@ -251,19 +251,6 @@ does -- G1's result needs G0[U]'s, which needs G1[T]'s, whatever T is -- which n
 parameter, is being defined (`func G1[U Arr](x [len(G0[U]())]int) [3]int8` is no cycle); FuncsDefining does not say.
 Probes: the session scratchpad's a5/e226 (not durable).
 
-### A cycle of 128 generics needing a constraint is reported twice in a `.bni` — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-14, work-3, self-drive batch 5, validating the change "check: a chain cut at the nesting bound reports the cut alone", not landed yet)
-
-With that change, a `.bni`-only package (checked as bnc checks one with no `.bn` files, checkBniPkgThenMain) holding
-Arr, A and zero (check's constraintHeadDecls), `var V [len(G0[A]())]int8` and 128 generics `func Gi[U Arr]()
-[len(zero[U]().Items()) - 3 + len(Gi+1[A]())]int8`, the last reading `G0[A]`, reports "result type cycle involving
-`G0` (in G0[A], instantiated at ...)" and then "result type cycle involving `G1` (in G1[A], ...)".  The `.bn` reports
-G0's alone, and a package with `.bn` files reading the chain in `const K = len(G0[A]())` reports G1's alone (main
-reports the nesting error, "undefined: G0" and a cycle for that one).  Not traced: G1's report likely comes as G0's
-unwinds -- a `.bni` probes each result with the type parameters standing for themselves before its type arguments,
-and does not keep a found need as the `.bn` does (chainNeedKept), though checking it there did not change this.  The
-test: TestDeepChainCutReportsOnce's "constraint, .bni" case, a TODO naming this entry.  Fix: find where G1's cycle is
-reported after G0's, and report one.
-
 ### bnc panics "a len operand's type differs from its head's" on an imported generic's instance whose type argument fails the constraint of a generic its length calls — 🔴 OPEN (minor: a crash on an invalid program; found 2026-12-15 by a review of work-3's self-drive batch 5, the `.bni` instance-operand change; pre-existing: a bnc built from main ff77ad0a0 with that batch's earlier, unrelated result-cycle commit panics the same)
 
 `pkg/lw.bni`: `interface Arr { Items() [3]int }`, `interface Arr5 { Items() [5]int }`, `func zero[U any]() U { var u
@@ -3604,39 +3591,6 @@ R is still being built, and a constant of type R needs R's underlying type -- co
 that for the cycle of a constant R's definition reads.  Fix: check such an operand once the type it is
 written in is built, or let a constant no definition reads wait for its type.  Test: none yet; a unit test
 with the program above, expecting no error, with the fix.
-
-### Two more places a `sizeof` of a type in a `len` operand's head-call arguments is a false cycle: an instance a `.bni` builds, and a generic alias's target — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5: the `.bni` half first); was 🔴 OPEN (user: "7. yes." to fixing it; decided 2026-12-10: two fixes, the `.bni` half first; back-burnered 2026-12-08 from work-7 self-drive batch 3) (minor: a valid program rejected; found 2026-12-07, work-7, review of the self-drive batch's `len` head sizeof change; pre-existing, bnc from binate main `dd1eaac17` alike)
-
-The batch's change (binate `2d8a87f59`) makes `[len(f(cast(int, sizeof(T))))]int` in T's own length no cycle in a `.bn`
-and a `.bni`, an instance's structure in a `.bn`, and a generic's declaration.  Two places still check the operand at
-once, so its `sizeof` lays out a type being resolved:
-- An instance built inside a `.bni`'s build: `pkg/lw.bni` with `func F(x int) [3]int`, `type D2[T any] struct { a
-  [len(F(cast(int, sizeof(W))))]int; t T }` and `type W struct { d D2[int8] }` is "cyclic type definition involving
-  W" (also with `var DV D2[int8]`, `func G() D2[int8]`, or a pointer field `d *D2[int8]` naming the instance); the
-  same declarations in a `.bn` compile.  Inside an instance's structure lenQueueRoot is lenRootBuild, so the operand
-  is checked in full, and lenChecksQueue (check/check_len_head.bn) queues nothing under BuildingIfaceScope.
-- A generic alias's target: `type A[T any] = [len(f(cast(int, sizeof(S))))]T` with `type S struct { a A[int] }` is
-  "cyclic type definition involving S (in A[int], ...)"; a non-generic alias `type B = [len(f(cast(int,
-  sizeof(S2))))]int` with `type S2 struct { a B }` compiles.  lenQueueRoot is lenRootNone for a generic alias's
-  target, so the operand is checked at once.  (The entry "A generic alias of a struct type that takes the size of a
-  type being collected is a false cycle" is a different shape: the `sizeof` is the alias target's length itself.)
-Fix: check such an operand once the declarations it reads are resolved -- in a `.bni`, at the build's end
-(endBniBuild); for a generic alias's target, through the batch's queue -- with unit tests of both shapes.
-
-Notes (2026-12-08, work-7, back-burnered from self-drive batch 3, no code written; both shapes still reproduce with
-the batch's fixes in).  Each half is its own piece of work.  (1) The `.bni` half: bniHeadTyped
-(check/bni_scope_demand.bn) deliberately checks an instance structure's operand at once, since nothing checks an
-instance's lengths again, so `.bni`'s keepBniHeadLen (which only validates) is not enough: the build needs a queue
-of full checks, each with what drainLenChecks restores (decl context, frozen scopes, captures, the instance's build
-state), drained at endBniBuild with the head comparison.  (2) The alias half: lenQueueRoot's doc excludes a generic
-alias's target on purpose ("resolved in a scope over its own package's"); making its scope a lenRootBuild
-(enterLenScope around resolveAliasTarget) would queue the operand, but it also flips bniHeadTyped for an alias
-target in a `.bni` (checked at once instead of typed by its head), and the drained check would not restore the
-target's attribution (AliasScope / AliasUse), so its errors would lose "in A[int], instantiated at ...".  Probes
-(session scratch, not durable): m32/probes i3a (the `.bni` shape), i3b (the alias shape).
-
-Decided (2026-12-10, user): two fixes, as a task of their own outside a batch -- the `.bni` half first, then
-the alias half, each reviewed and landed on its own.
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
