@@ -1024,7 +1024,7 @@ being resolved (parentsNotBuilt) and reports the cycle.  Deferring the instance'
 changes nothing (tried).  Fix: to trace -- resolve the generic's own declaration outside the clause's resolution, or
 let K's read wait there; unit tests of the forms.
 
-### A member read while the package's extension clauses are resolved in their turn readies no parent: "undefined" for a member an ancestor declares — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's alias-shadowing fix; on main at binate `d4c3b5583` too)
+### A member read while the package's extension clauses are resolved in their turn readies no parent: "undefined" for a member an ancestor declares — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's alias-shadowing fix; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : M { N() [3]int }`, `interface J : G2[[K]int] {}` (J no
 parent of I), `interface G2[T any] { Z() T }`, `interface M : L {}`, `interface L { P() S }` and
