@@ -4141,7 +4141,7 @@ lacks -- or (b) a rule naming one member whatever the reading order (the one dec
 too: a decision, moving the `.bn` tests' expected positions as well.  Probes: the session scratch's a5/e3966
 (probe.sh; not durable).
 
-### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
+### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
 `const K = len(f())` with `func f() A`, `type A N` and `type N struct { x [K]int }` is "cyclic type definition
 involving `N`" on main (a compiler built from main before temp-5's self-drive batch) and with that batch; bnc-0.0.17
