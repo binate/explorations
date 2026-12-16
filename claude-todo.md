@@ -1179,7 +1179,7 @@ errors again where the waiting frame's report is not dropped (after the frame is
 V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
 270_err_waiting_var_check_instance_error (`.xfail.all`, binate `2b9b8e45e`).
 
-### The parser reads a bracket element beginning with `*` or `(` twice at each level of nesting: time doubling per level — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
+### The parser reads a bracket element beginning with `*` or `(` twice at each level of nesting: time doubling per level — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
 
 `_ = x[E]`, with E nested by `E = ([y[E]]int)` (a parenthesized array type argument whose length indexes y by the
 next), takes 0.41 s to parse 16 levels deep and 1.45 s 18 deep on main, about doubling per level:
