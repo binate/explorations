@@ -1044,7 +1044,7 @@ signatures for method `Q` in interface G (declared in G and inherited from G)"; 
 definition involving `I2`" and "undefined: Nope" at the same column.  Each second error follows from the first.
 Fix: to trace each; unit tests against their one error.
 
-### An interface alias that shadows a predeclared name is not seen before its declaration: `type Y struct { p *any }` before `interface any = L` reads the universe's `any` — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for an undefined parent name; on main at binate `d4c3b5583` too)
+### An interface alias that shadows a predeclared name is not seen before its declaration: `type Y struct { p *any }` before `interface any = L` reads the universe's `any` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for an undefined parent name; on main at binate `d4c3b5583` too)
 
 `type Y struct { p *any }`, `interface any = L`, `interface L { P() S }`, `type S struct { a [3]int }` and
 `func g(y Y) int { return len(y.p.P().a) }` report "undefined: P": y.p is the universe's `any`.  With the alias
