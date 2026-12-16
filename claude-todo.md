@@ -1471,7 +1471,10 @@ line can still emit: a data directive with trailing text or a later bad value (`
 2`, `.int8 1, 300`, `.zero 4 x`, `.fill 2, 1, 7 x`, `.balign 8 x` padding in text) writes its bytes before
 the error, and a label prefix on a rejected line (`L1: ldr x0, [x1] x2`) is still defined.  Harmless (an
 error aborts the file) but the same "a rejected line emits nothing" rule; `lineRejected` in `parse_test.bn`
-checks bytes but not fixups.  (x64's Intel-syntax parser reads a '$'-leading operand -- `call $foo`,
+checks bytes but not fixups.  Decided (user, 2026-12-15: "Emission only (Recommended)"): a rejected
+directive's bytes and fixups are undone, as a rejected x86-64 instruction's are, and `lineRejected`
+checks fixups too; a rejected line's labels stay defined (nothing reads them: the first error stops
+the file).  (x64's Intel-syntax parser reads a '$'-leading operand -- `call $foo`,
 `mov rax, $5` -- as a symbol `$foo` / `$5`, which clang rejects; GNU as 2.46 reads it alike, R_X86_64_PLT32
 `$foo` and R_X86_64_32S `$5`, so bnas keeps GNU as's reading: checked 2026-12-08, no change.)  And
 aarch64 `bl sym@PLT` / `b sym@PLT` is accepted and the `@PLT` dropped (a plain branch fixup) on both formats:
