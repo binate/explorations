@@ -1297,7 +1297,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c and 7c1 2026-12-15; the rest of stage 7 in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c, 7c1 and 7c2 2026-12-15, completing stage 7, in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -1345,8 +1345,10 @@ Open (asked 2026-12-15): whether 7b1's small-model descriptor ADRP and ADD must 
 `5dff9a940` (2026-12-15).  The 7c1 review's follow-up (user 2026-12-15: "fix the follow-up bug in a
 separate commit, then continue with 7c2 (where you can go with your recs)"): a dropped section's
 relocations need no GOT slot or import (collectDynGotSlots, gotBaseRelocated, classifyImports) —
-landed binate `a43a84a01` (2026-12-15).  Next: 7c2, arm32's TLS descriptors, as plan-tls.md's 7c2 has
-them.
+landed binate `a43a84a01` (2026-12-15).  Stage 7c2, arm32's TLS descriptors rewritten into GNU ld's
+local-exec form for every symbol, the Thumb call's nop chosen from the build attributes (user
+2026-12-15: "continue with 7c2 (where you can go with your recs)") — landed binate `571c471e2`
+(2026-12-15); stage 7 is complete.  Next: stage 8 (scripted layouts) as plan-tls.md has it.
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 

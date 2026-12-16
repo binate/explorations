@@ -53,8 +53,8 @@ sequences that are not whole — landed binate `8870a1011` (2026-12-11; below). 
 (binate `b024de531`), which made room in isa.bni.  Stage 7b3a — landed binate `90296cf76` (2026-12-14;
 the design below, with the block's aligned start where GNU ld adds 16).  Stage 7b3b — landed binate
 `46beaa2d5` (2026-12-15; the design below), its x0 follow-up binate `8f7c9d224` and stage 7b3c binate
-`03e624646` (2026-12-15; below).  Stage 7c1 — landed binate `5dff9a940` (2026-12-15; below).  Next:
-7c2 (below).
+`03e624646` (2026-12-15; below).  Stage 7c1 — landed binate `5dff9a940` (2026-12-15; below).  Stage
+7c2 — landed binate `571c471e2` (2026-12-15; below), completing stage 7.  Next: stage 8.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -429,6 +429,13 @@ AArch64, 7c arm32.
   GNU ld's bytes (its using_thumb2: nop.w, else bf00 bf00) but where bf00 is undefined (Tag_CPU_arch
   v4T .. v6KZ or v6K, or no attributes), which gets 46c0 46c0; and the sequence's ADD must write r0
   (Arm `add r0, pc, ry`, Thumb `add r0, pc`), which GNU ld does not check.
+- 7c2 as landed (binate `571c471e2`): the above, and from its review: GNU ld checks an open-coded
+  call's instructions but overwrites a call whatever it is, where bnld requires a BL or BLX; the
+  sequence check counts an open-coded call's ADD, LDR and BLX apart (each read from its
+  instruction), and asks for pool words exactly when there are calls; an instruction of another
+  shape is left to the link's error.  GCC 15's gnu2 output (Thumb-2 -O2, Arm -Os) was linked and run
+  by hand, as the e2e's host has no arm32 GCC; the e2e runs bnas Arm and clang-assembled Thumb
+  sequences.
 
 ## Stage 7b2 design: bnas's GNU-as AArch64 TLS operators (probed 2026-12-11, GNU as 2.46, clang 21)
 
