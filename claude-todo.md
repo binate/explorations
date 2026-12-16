@@ -251,21 +251,6 @@ does -- G1's result needs G0[U]'s, which needs G1[T]'s, whatever T is -- which n
 parameter, is being defined (`func G1[U Arr](x [len(G0[U]())]int) [3]int8` is no cycle); FuncsDefining does not say.
 Probes: the session scratchpad's a5/e226 (not durable).
 
-### bnc panics "a len operand's type differs from its head's" on an imported generic's instance whose type argument fails the constraint of a generic its length calls — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a crash on an invalid program; found 2026-12-15 by a review of work-3's self-drive batch 5, the `.bni` instance-operand change; pre-existing: a bnc built from main ff77ad0a0 with that batch's earlier, unrelated result-cycle commit panics the same)
-
-`pkg/lw.bni`: `interface Arr { Items() [3]int }`, `interface Arr5 { Items() [5]int }`, `func zero[U any]() U { var u
-U; return u }`, `func G1[U Arr]() [len(zero[U]().Items())]int8 { ... }`, `type A5 struct { x int }`, `func (a A5)
-Items() [5]int`, `impl A5 : Arr5`, `type D2[T Arr5] struct { a [len(G1[T]())]int8; t T }`; main: `type W struct { d
-lw.D2[lw.A5] }` and `sizeof(W)`.  Expected: lw's "type argument T does not satisfy constraint Arr" alone (reported as
-lw's `.bni` is built).  bnc panics in drainLenChecks: main's batch types the instance's operand `G1[T]()` by its head
-(a [5]int8, read through A5's own Items) and its full check reads another length, which drainLenChecks excuses only
-when an error was reported since the batch began (DeclBatch.Start) -- the constraint's error came before, from lw's
-build.  The `.bni` form of the same (a second `.bni`, `type W struct { d lw.D2[lw.A5] }`) is excused by any error of
-the check with the `.bni` instance-operand change (drainBniLenChecks; TestBniInstanceLenOfFailedConstraint).  Fix:
-excuse the batch's mismatch the same way (any error reported in the check, not since the batch began), or keep the
-instance's head from reading a result whose constraint fails; test: the program above in check's tests.
-Probe: the session scratchpad's review3549b/cP4 (not durable).
-
 ### A result type cycle through a type argument's own method is missed: the program compiles, or bnc panics when the lengths have no fixed point — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: traced as far as the last paragraph, the fix not yet found); was 🔴 OPEN (minor: an invalid program accepted, and a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: main at 9abda284c does the same)
 
 With `interface Arr { Items() [3]int }`, `func zero[U any]() U`, A implementing Arr, `const K = len(G1[A]())`, `func
@@ -4043,18 +4028,6 @@ batch 3): `C` when a constant reads `B.A()` or nothing reads them, `A` when a va
 check_instance_method_head.bn), which report the member read again.  Fix: report the member functions' cycles
 name, as the `.bn` path does.  Test: TestMethodCopyDemandDuringCopy's `back, .bni` case pins `A` at line 5; it
 would move to `C` at line 6.
-
-### Two functions whose result types read each other's calls are reported at both when first read in a generic type's field length — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: one cycle reported twice; found 2026-12-11, work-6, validating self-drive batch 3; pre-existing: main at fc34c015b does the same)
-
-`type Bx[T any] struct { a [len(F())]T }`, `var p Bx[int]`, `var q Bx[int16]`, `var r [len(H())]int`, `func
-F() [len(H())]int { ... }` and `func H() [len(F())]int { ... }` report "result type cycle involving `F`" and
-"... `H`".  Read while an instance is built, a function's result resolved alone is not kept (resultKeepable),
-so it is resolved again from the other member and the cycle found again.  Batch 3 gives generic functions and
-methods the check that stops this (resultCycled, check_result_cycle.bn: a reported cycle's member resolves to
-the error type); plain functions do not have it.  Fix: ask resultCycled for a plain function too
-(definingFuncResult, check_var_head.bn), recording plain functions' reported cycles in Batch.ResultsCycled as
-generics' are.  Test: the program above in TestGenericResultCycleReportedOnce (or a plain-function twin),
-expecting one error.
 
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
