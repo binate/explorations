@@ -1108,8 +1108,9 @@ which the check done again takes as reported.  So too a `len` head chain of 128 
 the previous one's instance, with a reader among its type arguments: "generic instantiation nested too deeply" is
 not reported (Bad's error alone, or the needed message; at 300 levels without Bad, main before `412e7b093` panicked
 IR-gen).  Fix direction: keep a deferred check's errors about the instances it built and report them when the check
-done again finds such an instance in error, or drop the instances the deferred check built.  Test: the programs
-above in check's tests, the instance's error expected.
+done again finds such an instance in error, or drop the instances the deferred check built.  Test: conformance
+spec/09 266_err_len_reader_instance_error_reported (`.xfail.all`, the H9 program); the H13 and deep-chain forms go
+into check's tests with the fix.
 
 ### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
 
@@ -1119,7 +1120,7 @@ decl.var.type-acyclic, `len(e)` for an e spelling no type at its head needs the 
 of each constant e names outside its array lengths, and each type written in it: here arr's type alone (rf is a
 function, whose result is not needed), so V is `[3]int8` and rf's result `[3]uint8`.  The same with `type T1
 [len(rf())]uint8` beside it.  Not traced: the checker types the whole operand, the call's result with it, while rf's
-result reads V.  Test: to add as a conformance test in spec/09, expected to fail.
+result reads V.  Test: conformance spec/09 267_len_operand_index_call_reads_var (`.xfail.all`).
 
 ### The stand-in watch counts readers a length does not read: a call or a function literal in it, a field selected through an argument's pointer, a generic alias's instance — 🔴 OPEN 🟢 LOW (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-13, work-7, reviews of binate `412e7b093`)
 
@@ -1158,7 +1159,8 @@ traced; the review's reading: the walk over GS1[T1] steps into its structure, an
 as an instance (`GP[[sizeof(F)]int8]`) pushInstanceParts pushes that instance, whose argument's length is in error,
 so T1 is no longer named; judging such a part by the declaration (pushReadArgs on the owner with the part's type
 expression, as the ArrayLenDependent branch does) would find F, and so T1.  Probes (session scratch, not durable):
-m39/review/s8, s2, s3, s4.  Test: to add as a conformance test in spec/09 (`.error`, `.xfail.all`).
+m39/review/s8, s2, s3, s4.  Test: conformance spec/09 268_err_len_reader_written_instance_arg_reads_var
+(`.xfail.all`).
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
