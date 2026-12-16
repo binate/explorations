@@ -1011,6 +1011,16 @@ beside the K cycle and the alias cycle, where a `.bn` reports the two.  Fix: to 
 constants before its aliases' targets are read, or report a non-type name as the `.bn` does; the two checks in the
 `.bni`'s alias path; the length's error after a reported constant cycle.  Unit tests against the `.bn`'s errors.
 
+### A package-qualified name of a constant, a variable or a function is taken as a type: `var a q.K` compiles — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch); was 🔴 OPEN (moderate: invalid programs accepted; found 2026-12-15, work-1, probing the `.bni` interface alias differences; pre-existing, a bnc built from main)
+
+With `const K = 19`, `var V int` and `func F() int` in package q, an importer's `var a q.K`, `var c q.F`,
+`type T q.V`, `type S struct { f q.K; g *q.F }`, `func h(x q.K) q.V`, `sizeof(q.K)` and `cast(q.K, 300)` compile and
+run: the name takes the member's type (int; F's function type).  Unqualified, such a name is "K is not a type".
+Cause: resolveNamedTypeExpr's qualified branch (check/resolve_type_named.bn) returns the member's type without
+checking that the member is a type or an interface, as resolveTypeName does.  Fix: report the member as no type
+there; unit tests of each position (a variable's, a field's, a parameter's and a result's type, `sizeof`, `cast`),
+and of an exposed package's member.
+
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
