@@ -4022,7 +4022,7 @@ involving `M`" (`A`), as a call through a value is with the value-receiver chang
 method expression's call whose method's signature is being defined by that method's result alone, as a call through
 a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
 
-### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
+### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, matching the `.bn` needs the `.bni` to check its generics' methods abstractly or a naming rule, see the last paragraph); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
 With `type Box[X any] struct { a [2]X }`, `var B Box[int]`, `func (b Box[X]) A() [len(B.C())]X { ... }`
 and `func (b Box[X]) C() [len(B.A())]X { ... }`, a `.bn` names the cycle where two plain functions' is (with
@@ -4032,6 +4032,22 @@ batch 3): `C` when a constant reads `B.A()` or nothing reads them, `A` when a va
 check_instance_method_head.bn), which report the member read again.  Fix: report the member functions' cycles
 name, as the `.bn` path does.  Test: TestMethodCopyDemandDuringCopy's `back, .bni` case pins `A` at line 5; it
 would move to `C` at line 6.
+
+Notes (2026-12-15, work-3, self-drive batch 5, no code written).  Still so on main at binate `68e00e8be`: the `.bn`
+names `C` with a constant, a variable or nothing reading `B.A()`; the `.bni` names `A` in all three; a `.bni`'s plain
+and generic function pairs now name `C` in all three.  A cycle is reported at the member re-entered
+(resultReentered, entryReentered), the first one resolved alone.  The `.bn` names C because its by-name walk checks
+the generic method A's own declaration abstractly first (MethodsDefining, check_by_name_methods.bn), so A's head
+frames C first and C is re-entered.  A `.bni` checks no generic's declaration abstractly (bniCopiesLater's doc), so
+A is framed first: a constant or variable of the `.bni` reading `B.A()` reaches A's entry (bniLaterMethodEntry ->
+instanceEntryResult); with nothing reading them, copyBniInstanceMethods copies A, whose `B.C()` copies C on demand in
+full (bniLaterMethodEntry and uncopiedMethodEntry refuse C's entry while the instance's methods are being copied --
+so a chain of methods' results is not resolved again for each method copied), and C's copy reads A by head
+(copyingMethodEntry), framing A first.  So making the `.bni` name C needs either (a) the `.bni` to check its generic
+types' methods' declarations abstractly, as the `.bn` does -- a large change, which bniCopiesLater's doc says a `.bni`
+lacks -- or (b) a rule naming one member whatever the reading order (the one declared first, say), for the `.bn`
+too: a decision, moving the `.bn` tests' expected positions as well.  Probes: the session scratch's a5/e3966
+(probe.sh; not durable).
 
 ### A `len` head whose chain reaches a struct reports a cycle through the struct's fields, not "len argument must be slice or array" — 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; on main: bnc-0.0.17 reports the right one)
 
