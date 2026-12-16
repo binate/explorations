@@ -958,7 +958,7 @@ only the selected method's signature, as at a head, and the checker resolves tha
 declared (a larger change: a method made before its interface is collected).  Either way, a spec sentence on what
 reading a member through a variable of an interface type needs.
 
-### A member read through an interface whose parent is an alias of a generic interface's instance misses a member the instance inherits: `interface GI = G[int]`, `interface I : GI` — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+### A member read through an interface whose parent is an alias of a generic interface's instance misses a member the instance inherits: `interface GI = G[int]`, `interface I : GI` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
 `var IV *I`, `interface GI = G[int]`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
 `interface I : GI { N() [3]int }`, `interface G[T any] : L { Q() [3]T }`, `interface L { P() S }` and
