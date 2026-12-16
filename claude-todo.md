@@ -911,7 +911,7 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A `len` operand in an interface's extension clause whose arguments read a method the interface inherits is rejected: `interface I : J, G[[len(f(IV.Q()))]int]` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, a review of the fix for an extension clause reading its own interface; on main at binate `1e4cd938f`)
+### A `len` operand in an interface's extension clause whose arguments read a method the interface inherits is rejected: `interface I : J, G[[len(f(IV.Q()))]int]` — ⏸ BACK-BURNERED (2026-12-15, work-1 self-drive batch: see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, a review of the fix for an extension clause reading its own interface; on main at binate `1e4cd938f`)
 
 `var IV *I`, `func f(a [3]int) [3]int`, `interface I : J, G[[len(f(IV.Q()))]int] { N() [3]int }`,
 `interface J { Q() [3]int }` and `interface G[T any] { R() [3]int }` is valid -- the length needs f's result alone
@@ -926,6 +926,16 @@ it; a review saw the operand checked in full (checkDimOperand) during the clause
 operand is elsewhere checked later (not traced further).  Fix: to design -- type such a length by its head, and
 check the operand once I's parents are resolved, in the `.bn` and the `.bni`; unit tests of both forms against their
 twins.
+
+Back-burnered (2026-12-15, work-1 self-drive batch): in a `.bn`, `interface I : J, G[[len(f(IV.Q()))]int]` (no
+`type X` reading K) has the clause's `len` operand checked at once because collectDecls clears Batch.Collecting
+before resolvePendingIfaceParents, and no declaration is being resolved there, so lenChecksQueue is false; typing
+the operand by its head and queuing it while an interface's parents are resolved (IfaceParentsResolving not empty)
+would have drainLenChecks, after checkDecls, check it once I's parents are known.  `f(IV.N())`, N I's own, compiles
+already.  But a `.bni` never queues (lenChecksQueue is false while BuildingIfaceScope): an importer checks each
+array length's operand at once, and a `.bni`-only package is checked only there, so typing by the head alone would
+lose the operand's errors (`len(f(IV.Nope()))`).  The `.bni` needs a queue of its own, checked after
+resolveBniInterfaceParents in the context each operand was typed in -- a mechanism it does not have.
 
 ### Does a member read through an interface value need the interface's other methods? `const K = 16 + len(IV.P().a)` with `interface I : L { M() [K]int }` — ❓ NEEDS DECISION (a language question; found 2026-12-15, work-1, fixing "A member read outside a `len` head readies every parent of its interface")
 
@@ -973,7 +983,7 @@ decision entry "Does a member read through an interface value need the interface
 is wrong for a member L declares, and the `.bn` and `.bni` disagree.  Fix: to trace -- report the cycle where the
 build waits, or build only what the read needs; unit tests of both forms against their twins.
 
-### A parent that only inherits a member read through it has its whole extension clause resolved: another parent in that clause reading the constant makes a false cycle (`interface J2 : L, G[[K]int] {}`) — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+### A parent that only inherits a member read through it has its whole extension clause resolved: another parent in that clause reading the constant makes a false cycle (`interface J2 : L, G[[K]int] {}`) — ⏸ BACK-BURNERED (2026-12-15, work-1 self-drive batch: see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
 `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : J2 { N() [3]int }`,
 `interface J2 : L, G[[K]int] {}`, `interface G[T any] { R() T }`, `interface L { P() S }` and
@@ -985,6 +995,12 @@ readyIfaceParents and readyBniParents resolve the extension clause of a parent t
 is a cycle too: that is the decision entry's question, J2's clause is not.)  Fix: to design -- resolve, of such a
 parent's clause, only the parents that have the member (resolveInterfaceParents takes the whole clause and records
 Parents once), or decide that a parent's clause is needed whole, and say so in the spec.
+
+Back-burnered (2026-12-15, work-1 self-drive batch): resolving, of the inheriting parent's clause, only the parents
+that have the member would leave that interface with part of its Parents, which every other reader during collection
+-- the conflict checks, upcasts, lookups -- would take for the whole.  The read would instead have to find the
+member through the declarations, not through resolved parents: the machinery option (c) of the decision entry "Does
+a member read through an interface value need the interface's other methods?" needs.  So it waits on that decision.
 
 ### An undefined parent name counts as having every method in the parent search, so a member read readies that branch and reports a cycle besides the undefined name — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
 
