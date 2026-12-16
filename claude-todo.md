@@ -738,7 +738,7 @@ at `b024de531`, `fc34c015b`, `b4e566f68` and `add32e6d9` each had 5 to 8 jobs ca
   pairs already compared), and IR-gen caches its conversion by type identity; tests at 40 levels with a global,
   a local with uses and a generic body, and a conformance test compiling such a program around 30 levels deep.
 
-### Postponed abstract instances: three small gaps — a size check that does not enter them, a REPL rollback that keeps a build, and a possible missed opaque check — 🔴 OPEN (minor; found 2026-10-26, work-7, reviews of the abstract-instance change, binate `3fc098581`)
+### Postponed abstract instances: three small gaps — a size check that does not enter them, a REPL rollback that keeps a build, and a possible missed opaque check — 🟡 IN PROGRESS on the first item (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor; found 2026-10-26, work-7, reviews of the abstract-instance change, binate `3fc098581`)
 
 - `partTooLarge` does not enter a postponed instance, so it can miss a too-large part reached only through one —
   something like `[1 << 62]U`, U := `*T`, in a generic that is never instantiated.
