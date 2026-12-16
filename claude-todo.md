@@ -738,7 +738,7 @@ at `b024de531`, `fc34c015b`, `b4e566f68` and `add32e6d9` each had 5 to 8 jobs ca
   pairs already compared), and IR-gen caches its conversion by type identity; tests at 40 levels with a global,
   a local with uses and a generic body, and a conformance test compiling such a program around 30 levels deep.
 
-### Postponed abstract instances: three small gaps — a size check that does not enter them, a REPL rollback that keeps a build, and a possible missed opaque check — 🟡 IN PROGRESS on the first item (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor; found 2026-10-26, work-7, reviews of the abstract-instance change, binate `3fc098581`)
+### Postponed abstract instances: three small gaps — a size check that does not enter them, a REPL rollback that keeps a build, and a possible missed opaque check — 🔴 OPEN; the first item ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: its fix trades completeness against an exponential, a decision, see the last paragraph) (minor; found 2026-10-26, work-7, reviews of the abstract-instance change, binate `3fc098581`)
 
 - `partTooLarge` does not enter a postponed instance, so it can miss a too-large part reached only through one —
   something like `[1 << 62]U`, U := `*T`, in a generic that is never instantiated.
@@ -748,6 +748,24 @@ at `b024de531`, `fc34c015b`, `b4e566f68` and `add32e6d9` each had 5 to 8 jobs ca
   checkValueEmbedding runs (before finishDeclBatch) is not counted as opaque at the declaration, and since
   pointeeEmbedsOpaque stops at an instance whose type arguments cannot bring an opaque type in, a later `*G[...]`
   would not judge it again — an opaque type held by value could be accepted.  Needs a repro attempt first.
+
+Notes on the first item (2026-12-16, work-3, self-drive batch 6, no code written).  Reproduced on main at binate
+`e5d8d52b3`: with `type P[U any] struct { a [1 << 62]U }` and `type G[T any] struct { p *P[*T] }`, `func f[T any]() {
+var g G[T]; _ = g }` compiles, where `var x [1 << 62]*T` in f's body is rejected and `var g G[int]` at package level
+is too.  G[T]'s field's pointee P[*T] is postponed (built inside G[T]'s build, as a pointer's element), fitsTarget
+takes an unbuilt instance over a type parameter as depending on it (layoutDependsOnTypeParam), and partTooLarge
+(check_too_large.bn) walks its Underlying, nil.  The opaque walks build such an instance as they enter it
+(buildIfPostponed, check_opaque_rules_walk.bn), and partTooLarge could do the same (not tried) -- but postponement
+exists because the abstract instances a generic names behind pointers can be exponential in a chain (`type A1[T any]
+struct { a *A2[*T]; b *A2[@T] }`, ...), so a size walk building each one it enters could spend the build budget and
+reject valid programs (the opaque walk stops at a pointee whose type arguments can bring in no opaque type; nothing
+like it bounds a size).  So: miss such a size until the generic is instantiated (what the code does), or judge a
+postponed instance's size without building the instances behind its own pointers (P's declared structure with the
+layouts of its arguments: *T is a word) -- a decision.  Separately, a generic declaration's own parts are not sized at
+all (check_generic_own.bn: "The size limit is judged where an instance is used"): `type G[T any] struct { a [1 <<
+62]*T }`, `type G[T any] struct { p P[*T] }` and `func f[T any](a [1 << 62]*T) {}` compile though their sizes depend
+on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
+body is rejected; that too is the user's call (it rejects programs that compile now).
 
 ### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
 
