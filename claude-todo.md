@@ -251,7 +251,7 @@ does -- G1's result needs G0[U]'s, which needs G1[T]'s, whatever T is -- which n
 parameter, is being defined (`func G1[U Arr](x [len(G0[U]())]int) [3]int8` is no cycle); FuncsDefining does not say.
 Probes: the session scratchpad's a5/e226 (not durable).
 
-### bnc panics "a len operand's type differs from its head's" on an imported generic's instance whose type argument fails the constraint of a generic its length calls — 🔴 OPEN (minor: a crash on an invalid program; found 2026-12-15 by a review of work-3's self-drive batch 5, the `.bni` instance-operand change; pre-existing: a bnc built from main ff77ad0a0 with that batch's earlier, unrelated result-cycle commit panics the same)
+### bnc panics "a len operand's type differs from its head's" on an imported generic's instance whose type argument fails the constraint of a generic its length calls — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a crash on an invalid program; found 2026-12-15 by a review of work-3's self-drive batch 5, the `.bni` instance-operand change; pre-existing: a bnc built from main ff77ad0a0 with that batch's earlier, unrelated result-cycle commit panics the same)
 
 `pkg/lw.bni`: `interface Arr { Items() [3]int }`, `interface Arr5 { Items() [5]int }`, `func zero[U any]() U { var u
 U; return u }`, `func G1[U Arr]() [len(zero[U]().Items())]int8 { ... }`, `type A5 struct { x int }`, `func (a A5)
