@@ -1057,6 +1057,20 @@ universe's `any` answers.  A type name is pre-registered by looking in the packa
 its own unless the package scope binds it (pkgScopeLookupLocal), not any scope; unit tests of the forms, `.bn` and
 `.bni`.
 
+### A parent that is an exposed generic interface's instance counts as having every method in the parent search: a false cycle — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for a parent the clause reports as an error; on main at binate `d4c3b5583` too)
+
+With `pkg/e.bni` holding `expose "pkg/sq"`, `pkg/sq.bni` holding `interface G[T any] : LA { Q() [3]T }`,
+`interface LA = Q2`, `interface Q2 { R() int }`, `interface L { P() S }` and `type S struct { a [3]int }`, a main
+with `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
+`interface I : J, M { N() [3]int }`, `interface J : e.G[int], G2[[K]int] {}`, `interface G2[T any] { Z() T }` and
+`interface M : sq.L {}` reports "constant definition cycle involving `K`"; with `sq.G[int]` for `e.G[int]` K is 19,
+and so without J's G2 parent.  A bare `e.G` reports "generic interface used without type arguments" and the cycle
+too.  The exposed generic's marker (makeGenericMarker) is a symbol of an interface, IsGeneric, with HomePkg set and
+no Type, and parentHas (check_member_read_iface.bn) takes a symbol with no type for one not read yet, to have the
+method, so J is readied for P and its clause reads K inside K.  Fix: in parentHas, look a generic marker's
+declaration up at its home package (lookupGenericIfaceDeclPkg(c, sym.HomePkg, te.Name)), and give one named without
+type arguments no method; a unit test of the form (a main over a `.bni` and an exposing package).
+
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
