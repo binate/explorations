@@ -1134,7 +1134,7 @@ and entry 1 G over its own type parameters.
   Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
   probe of the opaque checks over such an instance.
 
-### An instance's own error is lost in the first, deferred check of a variable reading it while types are collected — 🔴 OPEN (minor: one error reported in place of another; found 2026-12-13, work-7, reviews of the stand-in watch, binate `412e7b093`; pre-existing)
+### An instance's own error is lost in the first, deferred check of a variable reading it while types are collected — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: one error reported in place of another; found 2026-12-13, work-7, reviews of the stand-in watch, binate `412e7b093`; pre-existing)
 
 With `type T1 [len(V)]uint8`, `type H9[E any, F any] struct { p *E; x [sizeof(F) - 9]uint8 }`, `var V =
 [1][sizeof(H9[int8, int8])]int8{}[0]` and `var W = [1][len(T1{})]int8{}[0]`, bnc reports that V's type is needed
