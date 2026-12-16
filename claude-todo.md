@@ -1032,7 +1032,7 @@ reports "constant definition cycle involving `K`".  Fix: to trace -- form the in
 while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
 and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
 
-### Second errors in three interface error forms: a recursive interface alias, an undefined generic alias target, and a missing member of an instance being built — 🔴 OPEN (minor: second errors for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
+### Second errors in three interface error forms: a recursive interface alias, an undefined generic alias target, and a missing member of an instance being built — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: second errors for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
 
 Each with `var IV *I`, `interface L { P() S }` and `type S struct { a [3]int }` (in a `.bn` and a `.bni` alike
 unless said): (1) `interface GI = G[int]`, `interface I : GI { N() [3]int }`, `interface G[T any] : GI { Q() [3]T }`
