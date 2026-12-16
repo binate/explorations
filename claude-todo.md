@@ -986,6 +986,60 @@ is a cycle too: that is the decision entry's question, J2's clause is not.)  Fix
 parent's clause, only the parents that have the member (resolveInterfaceParents takes the whole clause and records
 Parents once), or decide that a parent's clause is needed whole, and say so in the spec.
 
+### An undefined parent name counts as having every method in the parent search, so a member read readies that branch and reports a cycle besides the undefined name — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
+
+With `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `var IV *I`, `interface L { P() S }` and
+`type S struct { a [3]int }`, `interface I : J, M { N() [3]int }`, `interface J : G[int], G2[[K]int] {}`,
+`interface G[T any] : Nope { Q() [3]T }`, `interface G2[T any] { Z() T }` and `interface M : L {}` report
+"undefined: Nope" and then "constant definition cycle involving `K`" (and, in a `.bni`, "array length must be a
+constant integer" too); P comes through M alone.  The same with `interface GI = G[int]` and `J : GI, ...` once the
+alias fix lands; and `interface I : Undef, G[[len(IV.Zzz())]int]` (the review of binate `01b982b62`) reports the
+cycle after "undefined: Undef" where it reported "undefined: Zzz".  parentHas (check_member_read_iface.bn) takes a
+parent it cannot read to have the method -- Nope, unbound -- so J is readied for P, and resolving J's clause reads K
+inside K.  Likely (to check): in a batch, and in a `.bni` but for the generic interfaces it stashes
+(stashedGenericParent), every declared name is bound before collection reads any, so an unbound parent name is
+undefined (reported where the clause is resolved), not one not read yet, and can be taken to have nothing.  Fix: in
+parentHas, take an unbound name -- not a stashed generic -- to have no method; unit tests of both forms, `.bn` and
+`.bni`.
+
+### An interface alias of a generic interface's instance resolved before a member read through it: a false "invalid recursive type alias" when the instance's method reads the constant, and the alias reported for a real constant cycle — 🔴 OPEN (moderate: a valid program rejected, and a cycle misreported; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
+
+With `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `var IV *I`, `interface L { P() S }` and
+`type S struct { a [3]int }`, `interface GI = G[int]` declared first, `interface I : GI { N() [3]int }` and
+`interface G[T any] : L { M() [K]T }` report "invalid recursive type alias GI" and "undefined: P" in a `.bn` and a
+`.bni`, where `I : G[int]` written directly compiles (K is 19) with the self-drive batch's deferral of an instance's
+methods while parents are readied for a member read (not landed yet): resolving GI forms G[int] with its methods,
+M's `[K]T` reads K, K's read of P goes through I's parent GI, being resolved.  And `interface GI = G[[K]int]` (G's
+method `Q() T`) -- a real cycle, the instance needing K -- reports the same two errors, where `I : G[[K]int]`
+reports "constant definition cycle involving `K`".  Fix: to trace -- form the instance an interface alias names,
+while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
+and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
+
+### Second errors in three interface error forms: a recursive interface alias, an undefined generic alias target, and a missing member of an instance being built — 🔴 OPEN (minor: second errors for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
+
+Each with `var IV *I`, `interface L { P() S }` and `type S struct { a [3]int }` (in a `.bn` and a `.bni` alike
+unless said): (1) `interface GI = G[int]`, `interface I : GI { N() [3]int }`, `interface G[T any] : GI { Q() [3]T }`
+reports "invalid recursive type alias GI (in G[int], ...)", then "undefined: P" at a read of IV.P() and "conflicting
+signatures for method `Q` in interface G (declared in G and inherited from G)"; (2) `interface GA[T any] = Nope[T]`,
+`interface GI = GA[int]`, `interface I : GI` reports "undefined: Nope", then "undefined: P", and in a `.bni`
+"undefined: GI" between them; (3) `var IV *I2[int]`, `interface GI = G[int]`, `const K = 16 + len(IV.N())`,
+`interface I2[T any] : GI { N() [len(IV.Nope().a)]T }`, `interface G[T any] : L { Q() [3]T }` reports "cyclic type
+definition involving `I2`" and "undefined: Nope" at the same column.  Each second error follows from the first.
+Fix: to trace each; unit tests against their one error.
+
+### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
+
+`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
+`interface G[T any] : L { M() [K]T }`, `interface L { P() S }` and `type S struct { a [3]int }` report "cyclic type
+definition involving `I`" in a `.bn`, in any order of G, I and L, where with `type X struct { b [K]uint8 }` before
+K, and in a `.bni`, K is 19 with the batch's deferral of an instance's methods while parents are readied for a
+member read (not landed yet).  Forming G[int] in I's turn (resolvePendingIfaceParents -> resolveInterfaceParents ->
+buildNewInstance) flushes the layout waits (flushLayoutWaits), which resolves G's own declaration abstractly
+(resolveAbstractAgain -> resolveGenericTypeDeclAbstractNow), M's `[K]T` among it; K's read of P meets I's parents
+being resolved (parentsNotBuilt) and reports the cycle.  Deferring the instance's methods in that pass as well
+changes nothing (tried).  Fix: to trace -- resolve the generic's own declaration outside the clause's resolution, or
+let K's read wait there; unit tests of the forms.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
