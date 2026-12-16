@@ -3893,7 +3893,7 @@ check reads its layout, a level of recursion per link; a `.bni`'s walk resolves 
 Fix: read a pending alias's layout ahead -- resolve the alias on the walk (pushAliasReadFrom) and read its target's
 layout -- with deep unit tests of both chains in a `.bn`.
 
-### A `len` head's follow of a partly bound instance built already counts toward MAX_BUILD_NESTING, where main counts nothing: a false "nested too deeply" past 127 nested links — 🔴 OPEN (minor: a false error on a deep program; found 2026-12-11, temp-5, the self-drive batch's third review; from the batch's bound `len` follow)
+### A `len` head's follow of a partly bound instance built already counts toward MAX_BUILD_NESTING, where main counts nothing: a false "nested too deeply" past 127 nested links — 🟡 IN PROGRESS (claimed 2026-12-15, temp-5; user: "then fix that gap next") (minor: a false error on a deep program; found 2026-12-11, temp-5, the self-drive batch's third review; from the batch's bound `len` follow)
 
 With `type GA[E any, F any] [sizeof(F)]E` (a length taking F's layout only), `type PRE GA[int8, S]` building GA[int8,
 S] first, and a chain of 128 links `type H<i> = GC[T<i>]`, `const K<i> = 1 + len(H<i>{})`, `type T<i> struct { a
