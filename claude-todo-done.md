@@ -1,3 +1,46 @@
+### A `len` head's follow of a partly bound instance built already counts toward MAX_BUILD_NESTING, where main counts nothing: a false "nested too deeply" past 127 nested links — DONE (binate `e168ff39f`, 2026-12-16, temp-5, landed on "wait 8 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-15, temp-5; user: "then fix that gap next"); was (minor: a false error on a deep program; found 2026-12-11, temp-5, the self-drive batch's third review; from the batch's bound `len` follow)
+
+With `type GA[E any, F any] [sizeof(F)]E` (a length taking F's layout only), `type PRE GA[int8, S]` building GA[int8,
+S] first, and a chain of 128 links `type H<i> = GC[T<i>]`, `const K<i> = 1 + len(H<i>{})`, `type T<i> struct { a
+[K<i+1>]int8 }` (`type GC[F any] [sizeof(F)]uint8`) ending in `const K128 = 1 + len(GA[int8, S]{})`, main prints 131
+and the self-drive batch rejects the program ("generic instantiation nested too deeply" at GA's declaration); at 127
+links both print 130.  The batch's bound `len` follow (followBound) reads an instance built already as built
+(boundInstanceBuilt) only when all its type arguments are bound, the only case in which it can name the instance.  A
+partly bound one is followed, its other type arguments standing for themselves -- they are not resolved, as they may
+read the constant being found (`len(GA[[K]uint8, int32]{})`) -- and the follow counts toward MAX_BUILD_NESTING, where
+main, resolving every type argument, finds GA[int8, S] built and counts nothing.  With every type argument bound
+(`len(GC[S]{})`) the batch matches main.
+
+Fix (a choice): (a) count no partly bound follow when an instance of the generic with the same type arguments in the
+bound places is built -- its length is the follow's -- and follow it uncounted: such follows nest only through
+distinct generics' declarations (headGenericFollowed), so the count no longer bounds the stack, but the number of
+generics declared does; or (b) do not follow such an instance at all: take the built instance's length, and the rest
+of the array type the follow would give (the unbound type parameters standing for themselves).  Either with a unit
+test of a chain whose deepest constant reads a partly bound instance built already, the count started near the bound
+(as TestBoundFollowReadsBuiltInstance does for a fully bound one).
+
+Resolution: option (b).  A partly bound follow first looks for an instance built with the same type arguments in the
+bound places (partlyBoundBuilt, check_len_bound_places.bn): its length is the follow's, the unbound type parameters
+standing for themselves in the rest, so no follow is made and nothing is counted.  The instances are found through a
+per-generic index keyed by the type arguments in the bound places, `void` in the others (boundPlaces), rebuilt when
+the instance cache's index changes (a rollback, a type-graph change) and extended as instances are added.  (a) was not
+taken: it would still follow GA's length, and the follows nested inside it would still count.  The read is refused
+where an unbound type parameter is named in the length the declared type reaches, or in a type argument along the
+chain of generics declared as each other's instances (unboundReachesLen): such a length can read the parameter in a
+way its layout does not show, e.g. `[sizeof(F) + cast(int, ~cast(E, 0))]int8`, where GA[uint16, S] is 65537 and PRE's
+GA[int8, S] 257.  The first version read PRE's there and the compiler panicked, through a chain, an alias, a `.bni`
+and an abstract-only instance alike; a review found it.  The guard runs only after an index hit, and its answer is
+cached in the index (run on every follow it cost up to twice main's time on a 1,000-head chain).  The 128-link program
+prints 131; reading GA[int16, S] at the deepest link prints 131 too, where main before `e168ff39f` rejected it as
+nested too deeply (that instance is now built where its operand is checked, outside the chain's nesting).  An invalid
+program nested too deeply can report fewer such errors (a review's 1,000-constant chain: 769 of main's 873, the first
+ones alike); every program either rejects, the other rejects too.  Tests: TestPartlyBoundBuiltNeedsItsBoundArgs,
+TestPartlyBoundBuiltNotWhereUnseen, TestPartlyBoundBuiltNotWhereUnboundRead (the conversion, chain and abstract-only
+forms), TestBoundPlacesIndexLaterInstances, TestBoundPlacesOtherPlaces and TestBoundFollowReadsBuiltInstance's partly
+bound head.  Two review notes are left as they are: an invalid program's same-key instances in error are scanned on
+each lookup (a trivial cost each), and where a generic's declaring scope is unknown the chain walk falls back to the
+current scope, as the rest of the chain code does.
+
 ### A member read through an interface whose parent is an alias of a generic interface's instance misses a member the instance inherits: `interface GI = G[int]`, `interface I : GI` — DONE (binate `5f4e8b0c8`, 2026-12-16, work-1, landed on "go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
 Resolution: parentHas now searches an instance named through an alias as it searches one written as an instance:
