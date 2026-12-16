@@ -850,8 +850,8 @@ resolveBniInterfaceParents in the context each operand was typed in -- a mechani
 
 The same gap at a `len` head (found 2026-12-15, a review of the work-1 self-drive batch): `var IV *I`,
 `const K = 16 + len(IV.P())`, `interface I : J { N() [3]int }`, `interface J : L, G2[[K]int] {}` and
-`interface L { P() [3]int }`, no type reading K, is rejected -- "undefined: P" on main, "cyclic type definition
-involving `J`" with the batch's change for a member read through an ancestor whose parents are being resolved --
+`interface L { P() [3]int }`, no type reading K, is rejected -- "cyclic type definition involving `J`" on main since
+binate `519a22113` (a member read through an ancestor whose parents are being resolved; "undefined: P" before) --
 where the head needs P's result alone: the head is typed by its method only while the package's types are collected
 (ifaceHeadSource's Batch.Collecting gate), and K is first read in the in-turn clause pass.
 
@@ -873,25 +873,11 @@ only the selected method's signature, as at a head, and the checker resolves tha
 declared (a larger change: a method made before its interface is collected).  Either way, a spec sentence on what
 reading a member through a variable of an interface type needs.
 
-With the work-1 self-drive batch's change for a member read through an ancestor whose parents are being resolved
-(not landed yet, 2026-12-15), the member coming through another parent of an ancestor whose clause reads K first --
-`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : J { N() [3]int }`, `interface J : M2, G2[[K]int] {}`,
-`interface M2 : L {}`, L declaring P, no type reading K -- is "cyclic type definition involving `J`", where it was
-"undefined: P": a cycle under (a), none under (b) or (c).
-
-### A member read through an interface whose parent is an alias of a generic interface's instance misses a member the instance inherits: `interface GI = G[int]`, `interface I : GI` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
-
-`var IV *I`, `interface GI = G[int]`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
-`interface I : GI { N() [3]int }`, `interface G[T any] : L { Q() [3]T }`, `interface L { P() S }` and
-`type S struct { a [3]int }` report "undefined: P" in a `.bn` and a `.bni`, and so do `I : J2` with
-`interface J2 : GI {}`, and G's parent written through an alias as well (`interface GL = L`, `G[T any] : GL`).  K is
-19 with L declared first, and with `I : G[int]` written directly, with the fix for "A member read outside a `len`
-head readies every parent of its interface" (not landed yet).  parentHas (check_member_read_iface.bn) reads GI as a
-built interface -- its symbol's type is the instance G[int], no declaration of the batch's or the `.bni`'s -- and
-asks it for P (LookupInterfaceMethod); but L, which collection has not reached, has no methods yet, so no parent is
-found to have P and none is readied.  Fix: in parentHas, search a generic interface's instance through its generic
-declaration (ifaceDeclHasMethod, ifaceParentsHave in lookupGenericDeclScope), as for a parent written `G[int]`; unit
-tests of the `.bn` and `.bni` forms beside TestMemberReadReadiesParentsWithMember.
+Since binate `519a22113` (a member read through an ancestor whose parents are being resolved), the member coming
+through another parent of an ancestor whose clause reads K first -- `var IV *I`, `const K = 16 + len(IV.P().a)`,
+`interface I : J { N() [3]int }`, `interface J : M2, G2[[K]int] {}`, `interface M2 : L {}`, L declaring P, no type
+reading K -- is "cyclic type definition involving `J`", where it was "undefined: P": a cycle under (a), none under
+(b) or (c).
 
 ### A member a generic interface's instance parent inherits is "undefined" when one of the instance's own methods reads the constant: `interface I : G[int]`, `interface G[T any] : L { M() [K]T }` — ⏸ BACK-BURNERED (2026-12-15, work-1 self-drive batch: see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a member that exists reported undefined; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
@@ -929,7 +915,7 @@ methods (`impl *T : G[int]`; `var GV *G[int]` first), and the read reports "unde
 `interface J2 : L, G[[K]int] {}`, `interface G[T any] { R() T }`, `interface L { P() S }` and
 `type S struct { a [3]int }` is "constant definition cycle involving `K`" in a `.bn` and a `.bni`, while G[[K]int]
 as the parent of a parent of I that has no P (`interface I : J, L`, `interface J : G[[K]int] {}`) compiles with the
-fix for "A member read outside a `len` head readies every parent of its interface" (not landed yet) (K is 19).
+fix for "A member read outside a `len` head readies every parent of its interface" (binate `d4c3b5583`) (K is 19).
 readyIfaceParents and readyBniParents resolve the extension clause of a parent that inherits P whole
 (resolveInterfaceParents), G[[K]int] included.  (The interface read from's own clause, `interface I : L, G[[K]int]`,
 is a cycle too: that is the decision entry's question, J2's clause is not.)  Fix: to design -- resolve, of such a
@@ -941,22 +927,6 @@ that have the member would leave that interface with part of its Parents, which 
 -- the conflict checks, upcasts, lookups -- would take for the whole.  The read would instead have to find the
 member through the declarations, not through resolved parents: the machinery option (c) of the decision entry "Does
 a member read through an interface value need the interface's other methods?" needs.  So it waits on that decision.
-
-### An undefined parent name counts as having every method in the parent search, so a member read readies that branch and reports a cycle besides the undefined name — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
-
-With `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `var IV *I`, `interface L { P() S }` and
-`type S struct { a [3]int }`, `interface I : J, M { N() [3]int }`, `interface J : G[int], G2[[K]int] {}`,
-`interface G[T any] : Nope { Q() [3]T }`, `interface G2[T any] { Z() T }` and `interface M : L {}` report
-"undefined: Nope" and then "constant definition cycle involving `K`" (and, in a `.bni`, "array length must be a
-constant integer" too); P comes through M alone.  The same with `interface GI = G[int]` and `J : GI, ...` once the
-alias fix lands; and `interface I : Undef, G[[len(IV.Zzz())]int]` (the review of binate `01b982b62`) reports the
-cycle after "undefined: Undef" where it reported "undefined: Zzz".  parentHas (check_member_read_iface.bn) takes a
-parent it cannot read to have the method -- Nope, unbound -- so J is readied for P, and resolving J's clause reads K
-inside K.  Likely (to check): in a batch, and in a `.bni` but for the generic interfaces it stashes
-(stashedGenericParent), every declared name is bound before collection reads any, so an unbound parent name is
-undefined (reported where the clause is resolved), not one not read yet, and can be taken to have nothing.  Fix: in
-parentHas, take an unbound name -- not a stashed generic -- to have no method; unit tests of both forms, `.bn` and
-`.bni`.
 
 ### An interface alias of a generic interface's instance resolved before a member read through it: a false "invalid recursive type alias" when the instance's method reads the constant, and the alias reported for a real constant cycle — 🔴 OPEN (moderate: a valid program rejected, and a cycle misreported; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
 
@@ -971,68 +941,20 @@ reports "constant definition cycle involving `K`".  Fix: to trace -- form the in
 while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
 and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
 
-### Second errors in three interface error forms: a recursive interface alias, an undefined generic alias target, and a missing member of an instance being built — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: second errors for one mistake; found 2026-12-15, work-1, a review of the self-drive batch's fix for an alias-named instance parent; on main at binate `d4c3b5583` too)
+### A member read through an interface whose parent is an error reports the member undefined besides the parent's error: `interface I : Nope {}` — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, as two forms of "Second errors in three interface error forms" (a review of the self-drive batch's fix for an alias-named instance parent), narrowed 2026-12-16; on main at binate `519a22113`)
 
-Each with `var IV *I`, `interface L { P() S }` and `type S struct { a [3]int }` (in a `.bn` and a `.bni` alike
-unless said): (1) `interface GI = G[int]`, `interface I : GI { N() [3]int }`, `interface G[T any] : GI { Q() [3]T }`
-reports "invalid recursive type alias GI (in G[int], ...)", then "undefined: P" at a read of IV.P() and "conflicting
-signatures for method `Q` in interface G (declared in G and inherited from G)"; (2) `interface GA[T any] = Nope[T]`,
-`interface GI = GA[int]`, `interface I : GI` reports "undefined: Nope", then "undefined: P", and in a `.bni`
-"undefined: GI" between them; (3) `var IV *I2[int]`, `interface GI = G[int]`, `const K = 16 + len(IV.N())`,
-`interface I2[T any] : GI { N() [len(IV.Nope().a)]T }`, `interface G[T any] : L { Q() [3]T }` reports "cyclic type
-definition involving `I2`" and "undefined: Nope" at the same column.  Each second error follows from the first.
-Fix: to trace each; unit tests against their one error.
-
-### An interface alias that shadows a predeclared name is not seen before its declaration: `type Y struct { p *any }` before `interface any = L` reads the universe's `any` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for an undefined parent name; on main at binate `d4c3b5583` too)
-
-`type Y struct { p *any }`, `interface any = L`, `interface L { P() S }`, `type S struct { a [3]int }` and
-`func g(y Y) int { return len(y.p.P().a) }` report "undefined: P": y.p is the universe's `any`.  With the alias
-declared first it compiles (conformance 1421 has a package interface named `any`), so the order of declarations
-decides (decl.order.forward); so too `interface I : any { ... }` before `interface any = L`, a member read through
-I.  resolvePendingAliasNamed (check_pending_alias.bn), which resolves an alias named before its turn, skips an
-interface alias whose name is bound to anything (`} else if bound != nil { return true }`), and before its turn the
-universe's `any` answers.  A type name is pre-registered by looking in the package scope alone
-(preRegisterTypeNames, pkgScopeLookupLocal).  Fix: in resolvePendingAliasNamed, take an interface alias's name as
-its own unless the package scope binds it (pkgScopeLookupLocal), not any scope; unit tests of the forms, `.bn` and
-`.bni`.
-
-### A parent that is an exposed generic interface's instance counts as having every method in the parent search: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for a parent the clause reports as an error; on main at binate `d4c3b5583` too)
-
-With `pkg/e.bni` holding `expose "pkg/sq"`, `pkg/sq.bni` holding `interface G[T any] : LA { Q() [3]T }`,
-`interface LA = Q2`, `interface Q2 { R() int }`, `interface L { P() S }` and `type S struct { a [3]int }`, a main
-with `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
-`interface I : J, M { N() [3]int }`, `interface J : e.G[int], G2[[K]int] {}`, `interface G2[T any] { Z() T }` and
-`interface M : sq.L {}` reports "constant definition cycle involving `K`"; with `sq.G[int]` for `e.G[int]` K is 19,
-and so without J's G2 parent.  A bare `e.G` reports "generic interface used without type arguments" and the cycle
-too.  The exposed generic's marker (makeGenericMarker) is a symbol of an interface, IsGeneric, with HomePkg set and
-no Type, and parentHas (check_member_read_iface.bn) takes a symbol with no type for one not read yet, to have the
-method, so J is readied for P and its clause reads K inside K.  Fix: in parentHas, look a generic marker's
-declaration up at its home package (lookupGenericIfaceDeclPkg(c, sym.HomePkg, te.Name)), and give one named without
-type arguments no method; a unit test of the form (a main over a `.bni` and an exposing package).
-
-### A `.bni` interface alias differs from a `.bn`'s in three error forms: a constant target, the checks an interface-only load skips, and a parent in a cycle of aliases — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: second errors, and errors only an interface-only load misses; found 2026-12-15, work-1, a review of the self-drive batch's fix for a `.bni` interface alias of no interface; on main at binate `d4c3b5583` too)
-
-(1) `const K = 19` and `interface GI = K` in a `.bni` report "undefined: K" where the `.bni` is read (Pass 2 binds
-no constant yet) and "K is not a type" at the same position in the package's own check; a `.bn` reports the second
-alone.  (2) The `.bni`'s alias path (resolveInterfaceDeclInScope, bni_scope_iface.bn) does not check the target
-instance's arguments (requireInstArgsFitting) or report a missing target, as collectInterfaceAlias does; bnc repeats
-both in the package's own check, so only an interface-only load (an interpreter's injected package) misses them.
-(3) With `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`,
-`interface I : J, M { N() [3]int }`, `interface J : G2[[K]int], LA {}`, `interface LA = LB`, `interface LB = LA`,
-`interface M : L {}` and L declaring P, a `.bni` reports "array length must be a constant integer" at J's `[K]int`
-beside the K cycle and the alias cycle, where a `.bn` reports the two.  Fix: to trace each -- bind a `.bni`'s
-constants before its aliases' targets are read, or report a non-type name as the `.bn` does; the two checks in the
-`.bni`'s alias path; the length's error after a reported constant cycle.  Unit tests against the `.bn`'s errors.
-
-### A package-qualified name of a constant, a variable or a function is taken as a type: `var a q.K` compiles — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch); was 🔴 OPEN (moderate: invalid programs accepted; found 2026-12-15, work-1, probing the `.bni` interface alias differences; pre-existing, a bnc built from main)
-
-With `const K = 19`, `var V int` and `func F() int` in package q, an importer's `var a q.K`, `var c q.F`,
-`type T q.V`, `type S struct { f q.K; g *q.F }`, `func h(x q.K) q.V`, `sizeof(q.K)` and `cast(q.K, 300)` compile and
-run: the name takes the member's type (int; F's function type).  Unqualified, such a name is "K is not a type".
-Cause: resolveNamedTypeExpr's qualified branch (check/resolve_type_named.bn) returns the member's type without
-checking that the member is a type or an interface, as resolveTypeName does.  Fix: report the member as no type
-there; unit tests of each position (a variable's, a field's, a parameter's and a result's type, `sizeof`, `cast`),
-and of an exposed package's member.
+`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : Nope {}` and `type S struct { a [3]int }` report
+"undefined: Nope" and then "undefined: P" at the read, in a `.bn` and a `.bni`; so with I's parent an alias in a
+cycle of aliases (`interface LA = LB`, `interface LB = LA`: "invalid recursive type alias LA"), a recursive alias
+through a generic's instance (`interface GI = G[int]`, `interface I : GI { N() [3]int }`,
+`interface G[T any] : GI { Q() [3]T }`), and an alias of an undefined generic's alias
+(`interface GA[T any] = Nope[T]`, `interface GI = GA[int]`, `interface I : GI {}`).  While a parent is the error
+type I's methods are not known, so the member's absence follows from the parent's error.  The open decision "A type
+parameter whose constraint is a mistake cascades" asks the same for a type parameter's constraint; an interface
+value raises none of that entry's questions about instances (an interface is no generic's parameter), since a
+selection on it is a method or nothing.  Fix: a member not found on an interface with a parent, or an ancestor's
+parent, that is the error type is the error type, reporting nothing more -- after checking that each form binds its
+parent to the error type; unit tests of the four forms, `.bn` and `.bni`.
 
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
@@ -1047,34 +969,10 @@ being resolved (parentsNotBuilt) and reports the cycle.  Deferring the instance'
 changes nothing (tried).  Fix: to trace -- resolve the generic's own declaration outside the clause's resolution, or
 let K's read wait there; unit tests of the forms.
 
-With the work-1 self-drive batch's change for a member read through an ancestor whose parents are being resolved
-(not landed yet, 2026-12-15), the same through an ancestor -- `interface I : J { N() [3]int }`,
-`interface J : G[int] {}` with G and L as above, or one level more (J : M) -- is "cyclic type definition involving
-`J`" (`M`), where it was "undefined: P"; the fix and its tests should take those forms too.
-
-### A member read while the package's extension clauses are resolved in their turn readies no parent: "undefined" for a member an ancestor declares — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's alias-shadowing fix; on main at binate `d4c3b5583` too)
-
-`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : M { N() [3]int }`, `interface J : G2[[K]int] {}` (J no
-parent of I), `interface G2[T any] { Z() T }`, `interface M : L {}`, `interface L { P() S }` and
-`type S struct { a [3]int }` report "undefined: P" in a `.bn` and a `.bni`.  K is 19 with J declared after M and L,
-with I extending L directly, or with K read in a struct's field or a method's signature instead of J's clause.
-Likely (not traced): with no type reading K, K is read first while J's clause is resolved in its turn
-(resolvePendingIfaceParents), after collection -- Batch.Collecting is false, so the read readies nothing
-(readyIfaceMembers) -- and M's clause, after J's in the order, is not resolved yet: I reaches M, and M no parent.
-Fix: to trace -- ready the parents a member read needs during that pass too (their clauses, as readyIfaceParentsHere
-does), or resolve the clauses a read reaches first; unit tests of the form, `.bn` and `.bni`.
-
-### A constant cycle first read while the extension clauses are resolved in their turn is misreported: "undefined: P" or "cyclic type definition involving `I`" — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, work-1, probing the `.bni` constant cycle reports; on main, a bnc built from it)
-
-`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : J { N() [3]int }`, `interface J : G2[[K]int] {}` and
-`interface G2[T any] { P() [3]T }` is a real cycle (P's result is `[3][K]int`, and K reads it), reported "undefined:
-P" in a `.bn`; with `interface I : G2[[K]int] { N() [3]int }` it is "cyclic type definition involving `I`".  With
-`type X struct { b [K]uint8 }` added (a type reading K during collection) both are "constant definition cycle
-involving `K`", as a `.bni` reports both.  Without such a type K is first read while the clauses are resolved in
-their turn (resolvePendingIfaceParents); the read of P through I meets I's parents being resolved (not traced
-further).  The self-drive batch's readying of parents in that pass ("A member read while the package's extension
-clauses are resolved...") changes neither report.  Fix: to trace -- report the cycle as the constant's, as with the
-type; unit tests of both forms, `.bn` and `.bni`.
+Since binate `519a22113` (a member read through an ancestor whose parents are being resolved), the same through an
+ancestor -- `interface I : J { N() [3]int }`, `interface J : G[int] {}` with G and L as above, or one level more (J
+: M) -- is "cyclic type definition involving `J`" (`M`), where it was "undefined: P"; the fix and its tests should
+take those forms too.
 
 ### A `.bni` interface whose parent is a generic interface's instance reports a constant cycle through it as "undefined" — 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, a review of work-1's self-drive batch; on main, a bnc built from it)
 
@@ -1082,9 +980,9 @@ type; unit tests of both forms, `.bn` and `.bni`.
 `interface GI[T any] : G2[[K][3]T] {}` and `interface G2[T any] { P() T }` -- a real cycle, P's result being
 `[K][3]int` -- is "undefined: P" in a package whose `.bni` declares them, where a `.bn` reports "cyclic type
 definition involving `I`"; with the instance an ancestor (`interface I : J`, `interface J : GI[int] {}`) the `.bn`
-says "... `J`" with the work-1 self-drive batch's ancestor change and the `.bni` still "undefined: P".  Not traced.
-Fix: to trace -- the `.bni`'s readying through an instance parent (readyBniParents, bniInstanceParentMethod) or its
-not-built handling; unit tests of both forms, `.bn` and `.bni`.
+says "... `J`" since binate `519a22113` and the `.bni` still "undefined: P".  Not traced.  Fix: to trace -- the
+`.bni`'s readying through an instance parent (readyBniParents, bniInstanceParentMethod) or its not-built handling;
+unit tests of both forms, `.bn` and `.bni`.
 
 ### A member read inside a layout that waits, through an interface whose other parent's clause is resolved within that layout, is a false cycle in a `.bn` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, a review of work-1's self-drive batch; rejected on main too)
 
@@ -1092,14 +990,14 @@ not-built handling; unit tests of both forms, `.bn` and `.bni`.
 `const KB = 16 + len(IW.Q())`, `interface W : B {}`, `interface B : G2[[K2]int] {}`, `const K2 = 16 + len(IV.P())`,
 `interface I : A, B {}`, `interface H[T any] { P() [3]int; Z() T }`,
 `interface G2[T any] { P() [3]int; Q() [3]int; Y() T }` and `const K = len(IW.Y()) * 1000 + len(IV.Z().a)` print
-19019 from a package whose `.bni` declares them with the work-1 self-drive batch (main: "undefined: P").  In a `.bn`
-main reports "undefined: Q" and "undefined: P"; with the batch's ancestor change it is "cyclic type definition
-involving `B`", in both orders of I's parents (with that change's first version `I : A, B` compiled and `I : B, A`
-did not).  B's parents begin to be resolved inside Box[int]'s layout, which A's resolution opened; the read of P
-through I meets B's resolution, begun after that layout, so the layout cannot wait for it and the cycle is reported
-(parentsNotBuilt) -- though the in-turn pass resolves B's clause again.  Fix: to design -- let such a layout wait
-when the inner resolution is redone in its turn, or resolve the clause the read needs outside the layout; a unit
-test of both orders against the `.bni`'s value.
+19019 from a package whose `.bni` declares them since the work-1 self-drive batch landed (binate `5f4e8b0c8` to
+`519a22113`; "undefined: P" before).  In a `.bn` it was "undefined: Q" and "undefined: P", and since binate
+`519a22113` it is "cyclic type definition involving `B`", in both orders of I's parents (with that change's first
+version `I : A, B` compiled and `I : B, A` did not).  B's parents begin to be resolved inside Box[int]'s layout,
+which A's resolution opened; the read of P through I meets B's resolution, begun after that layout, so the layout
+cannot wait for it and the cycle is reported (parentsNotBuilt) -- though the in-turn pass resolves B's clause again.
+Fix: to design -- let such a layout wait when the inner resolution is redone in its turn, or resolve the clause the
+read needs outside the layout; a unit test of both orders against the `.bni`'s value.
 
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
@@ -2072,16 +1970,16 @@ And a cycle through two or three generics' results (found 2026-12-11, a review o
 "... `G1` (in G1[T], ...)", where the `.bn` reports the first alone (main: "undefined: Items"); so does the
 three-generic form through `G2[W Arr]`.
 
-The work-1 self-drive batch's fix for "A `.bni` interface alias differs from a `.bn`'s in three error forms" (not
-landed yet, 2026-12-15) reads a `.bni` constant bound to nothing while it is resolved -- by a build that waits for
-it, or on the cycle a read of it reported -- as a `.bn`'s constant with no value is read (not known yet, or its
-error reported), so a length reading it reports nothing more.  With it, rechecked: `const K = len(A) + len(B)` (two
-lengths), `var U [K]int` before `const K = len(V)`, `type T [K]int; const K = len(V); var V T`, `func G() [K]int`
-with `const K = 16 + len(G())`, the alias form, the function's result, the `len` head's type argument and
-`const K = 16 + sizeof(*([K]uint8))` report the cycle alone, as their `.bn` twins do; `const K = len(V)` with
-`var V [K]int`, and `var A [len(B)]int; const K = len(A); var B [K]int`, report the K cycle alone, where the `.bn`
-reports the variable's.  Not changed: the cycles with no constant (`type T [len(U{})]int8; type U [len(T{})]int8` is
-still three errors), nor a constant read by a type in such a cycle -- `const K = len(T{})` with
+The fix for "A `.bni` interface alias differs from a `.bn`'s in three error forms" (binate `4e17f8d6f`) reads a
+`.bni` constant on a reported cycle, bound to nothing, as a `.bn`'s constant resolved with no value is read (its
+error reported), so a length reading it reports nothing more.  Rechecked on main (2026-12-16):
+`const K = len(A) + len(B)` (two lengths), `var U [K]int` before `const K = len(V)`,
+`type T [K]int; const K = len(V); var V T`, `func G() [K]int` with `const K = 16 + len(G())`, the alias form, the
+function's result, the `len` head's type argument and `const K = 16 + sizeof(*([K]uint8))` report the cycle alone,
+as their `.bn` twins do; `const K = len(V)` with `var V [K]int`, and
+`var A [len(B)]int; const K = len(A); var B [K]int`, report the K cycle alone, where the `.bn` reports the
+variable's.  Not changed: the cycles with no constant (`type T [len(U{})]int8; type U [len(T{})]int8` is still three
+errors), nor a constant read by a type in such a cycle -- `const K = len(T{})` with
 `type T struct { a [K]int8; b [K]int8 }` is "cyclic type definition involving `T`" and a length error at each `[K]`,
 where the `.bn` reports the cycle alone: defineBniConst turns K's NOT_KNOWN (T's layout is not known) into
 NOT_CONST, "a reference that never resolves in this .bni".
