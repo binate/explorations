@@ -1520,15 +1520,7 @@ CFP / DVP / CPP / COSP RCTX, BRB, TRCIT, TLBIP, SMSTART / SMSTOP), SVE/SVE2(.1),
 system registers: `sysRegByName` knows ~70 of the hundreds clang names (the generic
 `s<op0>_<op1>_c<n>_c<m>_<op2>` form reaches any).  Newer LLVM only (Apple clang 21 rejects them; take them
 when the reference clang does): FEAT_TLBID's optional Xt on the broadcast TLBI operations, DC GBVA / ZGBVA.
-**Also open (found by reviews, 2026-09-29):** outside the instruction parsers a rejected
-line can still emit: a data directive with trailing text or a later bad value (`.ascii "ab" x`, `.uint32 1
-2`, `.int8 1, 300`, `.zero 4 x`, `.fill 2, 1, 7 x`, `.balign 8 x` padding in text) writes its bytes before
-the error, and a label prefix on a rejected line (`L1: ldr x0, [x1] x2`) is still defined.  Harmless (an
-error aborts the file) but the same "a rejected line emits nothing" rule; `lineRejected` in `parse_test.bn`
-checks bytes but not fixups.  Decided (user, 2026-12-15: "Emission only (Recommended)"): a rejected
-directive's bytes and fixups are undone, as a rejected x86-64 instruction's are, and `lineRejected`
-checks fixups too; a rejected line's labels stay defined (nothing reads them: the first error stops
-the file).  (x64's Intel-syntax parser reads a '$'-leading operand -- `call $foo`,
+**Also open (found by reviews, 2026-09-29):** (x64's Intel-syntax parser reads a '$'-leading operand -- `call $foo`,
 `mov rax, $5` -- as a symbol `$foo` / `$5`, which clang rejects; GNU as 2.46 reads it alike, R_X86_64_PLT32
 `$foo` and R_X86_64_32S `$5`, so bnas keeps GNU as's reading: checked 2026-12-08, no change.)  And
 aarch64 `bl sym@PLT` / `b sym@PLT` is accepted and the `@PLT` dropped (a plain branch fixup) on both formats:
@@ -1653,33 +1645,24 @@ both reject, mostly clang's messages; these message differences are left (no enc
   R_ARM_CALL) agree with clang already.  Options: keep following GNU as (both outputs run the same), or keep
   the relocation as clang does, in the branches and the rip form together.
 
-### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — 🟡 IN PROGRESS on (b) (claimed 2026-12-07, work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); was 🔴 OPEN, unclaimed; (a) DONE, binate `7635c907e`), DECIDED 2026-11-02: match clang on both (found 2026-10-28, work-2, the arm32 2a review's probe lists)
+### asm forward constants: two calls to confirm, two residual notes — 🔴 NEEDS DECISION (2026-12-16, work-2, raised when landing binate `e677de725`)
 
-(b) A constant used before its definition (`add r0, r1, #K` and then `K = 4`) is an error in bnas ("'K' is
-not a constant defined before this line"); clang takes it (E2810004).  It is rejected on all three architectures
-(with other messages on AArch64 and x86-64) and predates the arm32 work.
+(1) arm32 where GNU as and clang split on a constant defined after its use (GNU as takes it, clang rejects it:
+shift amounts, `mov r0, #K`, `ldrh` / `ldrd` / unprivileged / VFP load and store offsets, `svc`, PKH's and USAT's
+shifts): bnas follows GNU as and accepts them, as the AArch64 decision did ("Accept, as GNU as"); the arm32
+decision ("as both tools") did not cover splits.  Confirm, or reject them as clang does.
 
-(b) also covers the forms `.set` / `.equ` / `.equiv` took on (2026-10-30, temp-5, review of the `.set` change; each
-behaves the same with `=`, checked against the bnc-0.0.17-pre3 bnas): `b K` then `.set K, 4` is rejected ("a constant
-must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between non-temporary labels is rejected
-("…different sections or atoms is not a number"), where clang folds it to 8.
+(2) A branch, ADR or literal target read from a constant defined from a later constant, once that one is defined
+(`J = K + 4`, `K = 4`, `b J`; ADR, literal loads, CBZ, arm32 `b` alike): clang reads it as a PC offset, GNU as as
+an absolute address (`R_AARCH64_JUMP26 *ABS*+0x8`; arm32 `R_ARM_JUMP24 J`).  bnas follows clang, its default rule.
+Confirm, or reject it where the tools differ.
 
-**Decided 2026-11-02** (user: "Go with your recs"): match clang on both, on all three architectures.  (b) A constant may be used before its definition (`=`, `.set`,
-`.equ`, `.equiv`).  An encoding can depend on the value (an arm32 immediate, the size of an x86-64 immediate or
-displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
-address, after layout for those that do (`l2 - l1`).
-
-**Probed 2026-12-16 (clang 21, GNU as 2.46 / 2.42 x86-64; work-2) -- neither tool evaluates first:** arm32: both take
-a forward constant in an immediate, resolved at layout (an unencodable value an error there).  AArch64: clang
-rejects one in any instruction operand ("expected compatible register, symbol or integer"), GNU as takes it, even
-`K = l2 - l1`.  x86-64 Intel syntax: both read a bare forward name as a memory operand (`add eax, K`, K = 4 later,
-is `add eax, [0x4]`) and give a forward displacement disp32; `OFFSET K` forward is imm32 in GNU as, imm8 in clang.
-Data, everywhere: forward constants, chains (`A = B + 1`), `.equiv`, aliases (`E = ext + 4`), `.zero K`; Mach-O
-folds a forward `.set D, l2 - l1` to 8.  A forward use takes the first definition (`.word K`, K = 1, K = 2: 1).
-**Decided 2026-12-16** (user): x86-64 keeps rejecting a bare forward constant as an operand ("Keep rejecting it
-(Recommended)"), and takes one where its meaning does not change (a displacement, disp32; `OFFSET K`, imm32 as GNU
-as; data); AArch64 takes forward constants in instruction operands as GNU as does ("Accept, as GNU as
-(Recommended)"); arm32 and data as both tools.
+Residual, no decision needed unless wanted: (a) a statement held after another's dropped error
+(fwdStatementFailed, FwdDropped) that is a constant definition leaves the next pass without the constant, so the
+error is reported at a use ("'X' is not a constant defined before this line") rather than at the definition
+(arm32 `.uint32 K(GOT_PREL)` / `.zero X` / `X = 4 junk` / `K = ext`: clang reports the junk); (b) a chain of
+constants defined in reverse order takes a pass a link (an 800-link chain takes 4.2 s), each pass's name lookups
+linear in the constants.
 
 ### bnas arm32: a relocation operator on an assembler constant is rejected — 🔴 NEEDS DECISION (2026-12-10, work-1: GNU as rejects it, see the last paragraph; claim released) (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
 

@@ -1,3 +1,61 @@
+### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — DONE (binate `e677de725`, 2026-12-16, work-2; (a) binate `7635c907e`)
+
+(b) Resolution (binate `e677de725`): a whole input is assembled in passes.  A read of the input as ParseLine reads
+it finds the constants its statements define and where (scanConstNames); the first pass reads one used before its
+definition as a placeholder, and each later pass the previous pass's first definition, the one a use before it
+takes in both tools.  A constant defined from such a constant is read as one until the definitions it read are
+behind the read (ConstFwdStmt, FirstConst.DepStmt); an alias defined after a use is the alias there.  The passes
+(parse_fwdpass.bn) go on while one reads a value the pass before lacked or gave otherwise, or while labels move,
+until one changes nothing (a cycle: clang's "cyclic dependency"; 64 settling passes at most); a statement that
+fails on a placeholder waits for the next pass, with the statements after it and the input's end.  Taken: data,
+counts, x86-64 displacements and `OFFSET K` (imm32), the AArch64 and arm32 operands GNU as relocates
+(parse_fwdops.bn), literal-pool loads (always an entry).  Rejected: sizes, alignments, fill values; x86-64 bare
+operands, immediates, scales and LOOP targets; every other AArch64 / arm32 operand; branch / ADR / literal targets
+(an absolute address in both tools, as a label difference there); `.` aliases.  Three rounds of adversarial
+review (stale values after a count moved the layout, forward aliases relocated against their target, a
+transitive dependency lost, operands both tools reject, error order) were all fixed before landing.  Two calls
+the decisions did not cover, and two residual notes, are the NEEDS DECISION entry "asm forward constants: two
+calls to confirm, two residual notes".
+
+The entry as it stood:
+
+
+(b) A constant used before its definition (`add r0, r1, #K` and then `K = 4`) is an error in bnas ("'K' is
+not a constant defined before this line"); clang takes it (E2810004).  It is rejected on all three architectures
+(with other messages on AArch64 and x86-64) and predates the arm32 work.
+
+(b) also covers the forms `.set` / `.equ` / `.equiv` took on (2026-10-30, temp-5, review of the `.set` change; each
+behaves the same with `=`, checked against the bnc-0.0.17-pre3 bnas): `b K` then `.set K, 4` is rejected ("a constant
+must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between non-temporary labels is rejected
+("…different sections or atoms is not a number"), where clang folds it to 8.
+
+**Decided 2026-11-02** (user: "Go with your recs"): match clang on both, on all three architectures.  (b) A constant may be used before its definition (`=`, `.set`,
+`.equ`, `.equiv`).  An encoding can depend on the value (an arm32 immediate, the size of an x86-64 immediate or
+displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
+address, after layout for those that do (`l2 - l1`).
+
+**Probed 2026-12-16 (clang 21, GNU as 2.46 / 2.42 x86-64; work-2) -- neither tool evaluates first:** arm32: both take
+a forward constant in an immediate, resolved at layout (an unencodable value an error there).  AArch64: clang
+rejects one in any instruction operand ("expected compatible register, symbol or integer"), GNU as takes it, even
+`K = l2 - l1`.  x86-64 Intel syntax: both read a bare forward name as a memory operand (`add eax, K`, K = 4 later,
+is `add eax, [0x4]`) and give a forward displacement disp32; `OFFSET K` forward is imm32 in GNU as, imm8 in clang.
+Data, everywhere: forward constants, chains (`A = B + 1`), `.equiv`, aliases (`E = ext + 4`), `.zero K`; Mach-O
+folds a forward `.set D, l2 - l1` to 8.  A forward use takes the first definition (`.word K`, K = 1, K = 2: 1).
+**Decided 2026-12-16** (user): x86-64 keeps rejecting a bare forward constant as an operand ("Keep rejecting it
+(Recommended)"), and takes one where its meaning does not change (a displacement, disp32; `OFFSET K`, imm32 as GNU
+as; data); AArch64 takes forward constants in instruction operands as GNU as does ("Accept, as GNU as
+(Recommended)"); arm32 and data as both tools.
+
+### aa64 asm: a rejected line emits nothing — DONE (binate `79acf34d5`, 2026-12-16, work-2)
+
+Found by reviews, 2026-09-29: outside the instruction parsers a rejected line could still emit -- a data directive
+with trailing text or a later bad value (`.ascii "ab" x`, `.uint32 1 2`, `.int8 1, 300`, `.zero 4 x`, `.fill 2,
+1, 7 x`, `.balign 8 x` padding in text) wrote its bytes before the error -- and `lineRejected` checked bytes but not
+fixups.  Decided (user, 2026-12-15: "Emission only (Recommended)").  Resolution (binate `79acf34d5`):
+parseDirective undoes the bytes and fixups a rejected directive left in its section (undoEmission, shared with a
+rejected x86-64 instruction); `.comm`, `.lcomm` and `.tbss` check the line's end before defining anything;
+`lineRejected` checks fixups; a rejected line's labels stay defined.  Test: TestRejectedDirectiveEmitsNothing.
+
 ### A member read through an interface whose parent is an error reports the member undefined besides the parent's error: `interface I : Nope {}` — DONE (binate `fe0d2446d`, 2026-12-16, work-1, landed on "yes, go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1; user: "yes (the former)"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, as two forms of "Second errors in three interface error forms" (a review of the self-drive batch's fix for an alias-named instance parent), narrowed 2026-12-16; on main at binate `519a22113`)
 
 Resolution: an interface whose clause leaves out a parent for an error -- the error type, a name of no interface
