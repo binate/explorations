@@ -911,7 +911,7 @@ type whose instance's build waits, compiles.  If such programs are decided valid
 pointee's array lengths once the layout they read is built -- inline, through an alias and through a generic
 alias alike -- not to give the generic alias alone a layout frame.
 
-### A `len` operand in an interface's extension clause whose arguments read a method the interface inherits is rejected: `interface I : J, G[[len(f(IV.Q()))]int]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, a review of the fix for an extension clause reading its own interface; on main at binate `1e4cd938f`)
+### A `len` operand in an interface's extension clause whose arguments read a method the interface inherits is rejected: `interface I : J, G[[len(f(IV.Q()))]int]` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-14, work-1, a review of the fix for an extension clause reading its own interface; on main at binate `1e4cd938f`)
 
 `var IV *I`, `func f(a [3]int) [3]int`, `interface I : J, G[[len(f(IV.Q()))]int] { N() [3]int }`,
 `interface J { Q() [3]int }` and `interface G[T any] { R() [3]int }` is valid -- the length needs f's result alone
