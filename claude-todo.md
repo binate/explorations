@@ -1178,23 +1178,6 @@ and entry 1 G over its own type parameters.
   Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
   probe of the opaque checks over such an instance.
 
-### An instance's own error is lost in the first, deferred check of a variable reading it while types are collected — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: one error reported in place of another; found 2026-12-13, work-7, reviews of the stand-in watch, binate `412e7b093`; pre-existing)
-
-With `type T1 [len(V)]uint8`, `type H9[E any, F any] struct { p *E; x [sizeof(F) - 9]uint8 }`, `var V =
-[1][sizeof(H9[int8, int8])]int8{}[0]` and `var W = [1][len(T1{})]int8{}[0]`, bnc reports that V's type is needed
-while the package's types are collected, not H9[int8, int8]'s "array length is too large", which it reports when
-nothing reads V while types are collected; so too with `type H13[E any, F any] struct { p *E; x [sizeof(F) - 9 +
-len(S{}.E)]uint8 }` (S's field E a `[0]int8`) and `var V = [1][sizeof(H13[T1, int8])]int8{}[0]`
-(TestStandInParamsArgNamedOnlyNoCycle pins the needed message).  V's check, made on demand while T1's length reads V
-and deferred (endVarOnDemand), drops its errors, the instance's among them, and the instance stays cached in error,
-which the check done again takes as reported.  So too a `len` head chain of 128 or more generics, each declared as
-the previous one's instance, with a reader among its type arguments: "generic instantiation nested too deeply" is
-not reported (Bad's error alone, or the needed message; at 300 levels without Bad, main before `412e7b093` panicked
-IR-gen).  Fix direction: keep a deferred check's errors about the instances it built and report them when the check
-done again finds such an instance in error, or drop the instances the deferred check built.  Test: conformance
-spec/09 266_err_len_reader_instance_error_reported (`.xfail.all`, the H9 program); the H13 and deep-chain forms go
-into check's tests with the fix.
-
 ### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
 
 With `func rf() [len(V)]uint8 { var r [len(V)]uint8; return r }`, `var arr [2][3]int8` and `var V =
@@ -1245,7 +1228,7 @@ expression, as the ArrayLenDependent branch does) would find F, and so T1.  Prob
 m39/review/s8, s2, s3, s4.  Test: conformance spec/09 268_err_len_reader_written_instance_arg_reads_var
 (`.xfail.all`).
 
-### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error stands through a variable's check on demand"; pre-existing: main at binate `68e00e8be` the same)
+### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
 type T1 [len(V)]uint8
@@ -1260,9 +1243,9 @@ again): the instance's pending size check runs from flushPendingChecks inside V'
 instance, so it is not kept as an instance's error is, and is dropped with V's deferred check, whose check done again
 reports it at the use.  Fix direction: keep such a check's error as its instance's (it stands, as the instance stays
 formed), or keep pending checks from running inside a variable's check on demand.  Test: conformance spec/09
-269_err_early_read_iface_size_at_method (`.xfail.all`), landing with that change.
+269_err_early_read_iface_size_at_method (`.xfail.all`, binate `07b9e4e0e`).
 
-### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own"; pre-existing: main at binate `68e00e8be` the same)
+### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
 type N struct {
@@ -1286,17 +1269,7 @@ error, which the check done again does not find (the instance stays formed, in e
 reportCheckError, whose layoutFrameBlocked drops it, V's frame waiting.  Fix direction: report the kept instance
 errors again where the waiting frame's report is not dropped (after the frame is left, or into the frame that redoes
 V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
-270_err_waiting_var_check_instance_error (`.xfail.all`), landing with that change.
-
-### The parser rejects an index that is an indexed array literal, `x[[2]int{1, 0}[1]]`, and bnfmt writes that form from a parenthesized one — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (MAJOR: `bnfmt -w` turns a file that parses into one that does not; found 2026-12-15, work-3, writing a conformance test in self-drive batch 5; on main and in bnc-0.0.17)
-
-`var V = [1]int8{}[([2]int{1, 0})[1]]` parses and compiles; bnfmt (the pinned bnc-0.0.17's and a build of main's)
-drops the parentheses, as the grammar allows, writing `var V = [1]int8{}[[2]int{1, 0}[1]]`, which the parser rejects
-(`expected ], got {` at the `{`).  By Annex A's D5 a `[` single-contents `]` not followed by `(` is an index, and an
-index's expression may be an ArrayLiteral, so the second form is valid: the parser takes `[2]int` for a type-argument
-list and stops at its `{`.  Fix: in a postfix `[`, read a leading array type followed by `{` as an array literal
-(the start of an index expression), as D5 says; a parser unit test of the form, and bnfmt keeping its output
-parseable (its round trip).
+270_err_waiting_var_check_instance_error (`.xfail.all`, binate `2b9b8e45e`).
 
 ### The parser reads a bracket element beginning with `*` or `(` twice at each level of nesting: time doubling per level — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
 
@@ -1304,8 +1277,8 @@ parseable (its round trip).
 next), takes 0.41 s to parse 16 levels deep and 1.45 s 18 deep on main, about doubling per level:
 parseBracketExprOrType reads such an element as an expression, rewinds and reads it as a type, and each reading
 parses the elements nested in it the same way, so the innermost is read 2^depth times.  The nesting bound (512 levels)
-allows far more, so a few hundred bytes keep bnc, bnfmt, bnlint or the REPL busy for hours.  (A leading `[` is read
-once with the change "parser: an index may be an indexed array literal", not landed yet.)  Fix direction: keep each
+allows far more, so a few hundred bytes keep bnc, bnfmt, bnlint or the REPL busy for hours.  (A leading `[` has been
+read once since binate `e5d8d52b3`, "parser: an index may be an indexed array literal".)  Fix direction: keep each
 nested bracket element's readings by its start, so an enclosing element's second reading reuses them, or settle `(`
 and `*` by what follows them without reading the element twice.  Test: a unit test parsing such a chain 40 deep (as
 TestParseArrayElemReadOnce, from that change, does for `[`).
@@ -1316,7 +1289,7 @@ pkg.source.nesting counts an element in brackets after an expression as an expre
 generic type argument.  An element parseBracketTypeArg reads (one beginning with `@`, `*[`, `readonly` or `struct`,
 and the type reading of one beginning with `*` or `(`) enters no level, so `_ = Id[@([` n times `(`, `1`, n times
 `)`, `]int)]` is accepted at n = 507 and rejected at 508, as `Id[[` n `(`...`]int]` is (read as an expression, since
-the change "parser: an index may be an indexed array literal", not landed yet), though its `@(` adds a level and the
+binate `e5d8d52b3`, "parser: an index may be an indexed array literal"), though its `@(` adds a level and the
 bound should reject it at 507.  Fix: enter a level around the element parseBracketTypeArg reads (parse_postfix.bn).
 Test: the `@(` form in the parser's depth tests (parse_depth_test.bn), rejected at 507.
 

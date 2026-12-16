@@ -1,3 +1,49 @@
+### An instance's own error is lost in the first, deferred check of a variable reading it while types are collected — DONE (binate `09ff4975a`, 2026-12-16, work-3, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: one error reported in place of another; found 2026-12-13, work-7, reviews of the stand-in watch, binate `412e7b093`; pre-existing)
+
+With `type T1 [len(V)]uint8`, `type H9[E any, F any] struct { p *E; x [sizeof(F) - 9]uint8 }`, `var V =
+[1][sizeof(H9[int8, int8])]int8{}[0]` and `var W = [1][len(T1{})]int8{}[0]`, bnc reports that V's type is needed
+while the package's types are collected, not H9[int8, int8]'s "array length is too large", which it reports when
+nothing reads V while types are collected; so too with `type H13[E any, F any] struct { p *E; x [sizeof(F) - 9 +
+len(S{}.E)]uint8 }` (S's field E a `[0]int8`) and `var V = [1][sizeof(H13[T1, int8])]int8{}[0]`
+(TestStandInParamsArgNamedOnlyNoCycle pins the needed message).  V's check, made on demand while T1's length reads V
+and deferred (endVarOnDemand), drops its errors, the instance's among them, and the instance stays cached in error,
+which the check done again takes as reported.  So too a `len` head chain of 128 or more generics, each declared as
+the previous one's instance, with a reader among its type arguments: "generic instantiation nested too deeply" is
+not reported (Bad's error alone, or the needed message; at 300 levels without Bad, main before `412e7b093` panicked
+IR-gen).  Fix direction: keep a deferred check's errors about the instances it built and report them when the check
+done again finds such an instance in error, or drop the instances the deferred check built.  Test: conformance
+spec/09 266_err_len_reader_instance_error_reported (`.xfail.all`, the H9 program); the H13 and deep-chain forms go
+into check's tests with the fix.
+
+Resolution: a variable's check on demand counts its own errors without its instances' (ownChecksSince less
+instanceErrorsHeld): an error reportCheckError names during the check (nameReportedError) is recorded as an instance's
+(noteInstanceError, DeclBatch.InstErrs).  A check with no error of its own stands, keeping the instance's error; one
+set aside for errors of its own has the recorded instance errors reported again by the check done again, with their
+current text (refreshInstanceErrors), and its constants' re-report skips them (check_decl_batch_var.bn).  266's
+`.xfail.all` is removed; TestDeferredVarKeepsInstanceError and TestDeferredVarInstanceErrorForms hold the H9, H13 and
+deep-chain forms; TestStandInParamsArgNamedOnlyNoCycle expects H9's error; spec/12
+175_err_given_out_errors_dropped_with_check gives its variable an error of its own, so it still takes the redo path.
+Two pre-existing findings of its reviews are filed with expected-fail tests 269 (binate `07b9e4e0e`) and 270 (binate
+`2b9b8e45e`).
+
+### The parser rejects an index that is an indexed array literal, `x[[2]int{1, 0}[1]]`, and bnfmt writes that form from a parenthesized one — DONE (binate `e5d8d52b3`, 2026-12-16, work-3, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (MAJOR: `bnfmt -w` turns a file that parses into one that does not; found 2026-12-15, work-3, writing a conformance test in self-drive batch 5; on main and in bnc-0.0.17)
+
+`var V = [1]int8{}[([2]int{1, 0})[1]]` parses and compiles; bnfmt (the pinned bnc-0.0.17's and a build of main's)
+drops the parentheses, as the grammar allows, writing `var V = [1]int8{}[[2]int{1, 0}[1]]`, which the parser rejects
+(`expected ], got {` at the `{`).  By Annex A's D5 a `[` single-contents `]` not followed by `(` is an index, and an
+index's expression may be an ArrayLiteral, so the second form is valid: the parser takes `[2]int` for a type-argument
+list and stops at its `{`.  Fix: in a postfix `[`, read a leading array type followed by `{` as an array literal
+(the start of an index expression), as D5 says; a parser unit test of the form, and bnfmt keeping its output
+parseable (its round trip).
+
+Resolution: a bracket element beginning with `[` is read once, as an expression (parseBracketArrayElem): its array
+literal's parse (parseArrayLit, told by Parser.arrayTypeArg) gives the array type, wrapped in EXPR_TYPE, as the element
+when no `{` follows it, and no postfix or binary operator is taken after that type; a bare `[]T` is still read as a
+type, with its hint.  Tests: TestParseIndexByArrayLiteral, TestParseArrayElemReadOnce (40 levels of `[`, which reading
+each element twice takes 2^40 reads of), TestParseArrayTypeArgErrors, and TestFormatIndexByIndexedArrayLiteral (bnfmt's
+output of the parenthesized form parses, to itself).  Its review found two pre-existing parser bugs, filed: an element
+beginning with `*` or `(` is read twice per level, and an element read as a type is no nesting level.
+
 ### A `.bni` chain of variables whose lengths each read the next takes time quadratic in its length (bniVarVisiting) — DONE (binate `d311e559d`, 2026-12-15, temp-5, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-11, temp-5, self-drive batch; user: "go ahead and take on the 3 new bugs as part of a 10-bug self-drive batch") 🟢 LOW (compile time; found 2026-12-10, temp-5, timing the `len` variable chain gate; the same on main)
 
 A `.bni` holding `var W [len(V0)]int8`, `const K = len(W)` and `var V<i> [len(V<i + 1>)]int8` for i up to n takes
