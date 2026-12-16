@@ -1211,6 +1211,16 @@ errors again where the waiting frame's report is not dropped (after the frame is
 V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
 270_err_waiting_var_check_instance_error (`.xfail.all`), landing with that change.
 
+### The parser rejects an index that is an indexed array literal, `x[[2]int{1, 0}[1]]`, and bnfmt writes that form from a parenthesized one — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (MAJOR: `bnfmt -w` turns a file that parses into one that does not; found 2026-12-15, work-3, writing a conformance test in self-drive batch 5; on main and in bnc-0.0.17)
+
+`var V = [1]int8{}[([2]int{1, 0})[1]]` parses and compiles; bnfmt (the pinned bnc-0.0.17's and a build of main's)
+drops the parentheses, as the grammar allows, writing `var V = [1]int8{}[[2]int{1, 0}[1]]`, which the parser rejects
+(`expected ], got {` at the `{`).  By Annex A's D5 a `[` single-contents `]` not followed by `(` is an index, and an
+index's expression may be an ArrayLiteral, so the second form is valid: the parser takes `[2]int` for a type-argument
+list and stops at its `{`.  Fix: in a postfix `[`, read a leading array type followed by `{` as an array literal
+(the start of an index expression), as D5 says; a parser unit test of the form, and bnfmt keeping its output
+parseable (its round trip).
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
