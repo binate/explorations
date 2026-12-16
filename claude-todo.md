@@ -1044,6 +1044,19 @@ signatures for method `Q` in interface G (declared in G and inherited from G)"; 
 definition involving `I2`" and "undefined: Nope" at the same column.  Each second error follows from the first.
 Fix: to trace each; unit tests against their one error.
 
+### An interface alias that shadows a predeclared name is not seen before its declaration: `type Y struct { p *any }` before `interface any = L` reads the universe's `any` — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for an undefined parent name; on main at binate `d4c3b5583` too)
+
+`type Y struct { p *any }`, `interface any = L`, `interface L { P() S }`, `type S struct { a [3]int }` and
+`func g(y Y) int { return len(y.p.P().a) }` report "undefined: P": y.p is the universe's `any`.  With the alias
+declared first it compiles (conformance 1421 has a package interface named `any`), so the order of declarations
+decides (decl.order.forward); so too `interface I : any { ... }` before `interface any = L`, a member read through
+I.  resolvePendingAliasNamed (check_pending_alias.bn), which resolves an alias named before its turn, skips an
+interface alias whose name is bound to anything (`} else if bound != nil { return true }`), and before its turn the
+universe's `any` answers.  A type name is pre-registered by looking in the package scope alone
+(preRegisterTypeNames, pkgScopeLookupLocal).  Fix: in resolvePendingAliasNamed, take an interface alias's name as
+its own unless the package scope binds it (pkgScopeLookupLocal), not any scope; unit tests of the forms, `.bn` and
+`.bni`.
+
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
