@@ -3840,6 +3840,13 @@ formed through another generic's length is not resolved" above).  Fix: keep, whi
 following a generic with its type parameters standing for themselves gave (it depends on the generic alone), or
 do not follow an instance that names a type parameter; test: the GV chain at 30 in check's tests.
 
+The plain chain `type G<i>[E any] [len(G<i+1>[E]{})]uint8`, the last `[sizeof(E)]uint8`, declared first to last,
+takes 0.7 s of user time at 12 generics, 3.2 s at 16 and 31 s at 20 with main of 2026-12-16; 50 and 200 forward,
+and 500 to 4,000 last to first, run past 120 s.  With temp-5's self-drive batch of 2026-12-16 (not landed yet: a
+`len` of a generic type's instance literal now shows the layout the other generic's length takes, lenLayoutParam),
+it is 0.6 s at 20 and 0.5 s at 50; at 200 forward and 500 last to first it reports "generic instantiation nested
+too deeply" (gen.mono.nesting allows a bound of 128), but 4,000 last to first takes 74 s before reporting it.
+
 ### A chain of types or variables whose lengths read a generic type's instance before the next link overflows the stack: `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
 With `type GB[E any] [sizeof(E)]uint8` and, for each i, `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8`, bnc
