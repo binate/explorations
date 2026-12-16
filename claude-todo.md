@@ -3654,7 +3654,7 @@ whatever the order -- A, the member R's definition reads, would need E's check, 
 wait for R rather than report.  Test: none yet; a unit test over the orders above, in
 check_const_type_built_test.bn, with the fix.
 
-### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
+### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, the fix defers a headless operand's literal bodies or lets a local constant wait, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
 
 With `type W[T any] int8`, `type H struct { arr [2]int }` and `func h(f *func() int) H { var x H; return x
 }`, `type R W[[len(h(func() int { const L R = 1; return 0 }).arr)]int8]` reports "constant definition cycle
@@ -3666,6 +3666,21 @@ R is still being built, and a constant of type R needs R's underlying type -- co
 that for the cycle of a constant R's definition reads.  Fix: check such an operand once the type it is
 written in is built, or let a constant no definition reads wait for its type.  Test: none yet; a unit test
 with the program above, expecting no error, with the fix.
+
+Notes (2026-12-15, work-3, self-drive batch 5, no code written; still so on main at binate `68e00e8be`).  The
+length is not "by its head alone": `h(...).arr` is no head form (§9.2 decl.var.type-acyclic: "`len(h(func() int {
+return len(v) }).arr)` v's"), so it needs, throughout the operand, the constants it names and the array lengths
+written in the types it writes.  L is named nowhere, and `R` written as a name holds no length, so the length needs
+neither -- no cycle, as the entry says; main agrees on the neighbours: it accepts `var l R` in L's place and `type T
+[len(h(func() int { var a T; _ = a; return 0 }).arr)]int8`, and rejects the spec's `const K = len(h(func() int { var
+a [K]int; _ = a; return 0 }).arr)`.  Cause: the operand has no head (initHeadType gives none to a selector), so
+lenOperandType checks it in full at once (lenQueuedHead nil -> checkDimOperand) while R is collected; the literal's
+body checks `const L R = 1` (checkConstDecl -> defineCheckedConst -> constTypeBeingBuilt), and a constant whose
+declared type is being built is taken for one the type's definition reads.  Not a narrow fix: (a) check a headless
+operand's function-literal bodies with the batch's checks, typing the operand without them and finding what its
+length needs with the by-name read walk, so `[K]int` in such a body stays K's cycle; or (b) let a local constant
+whose type is being built wait for it inside a body being checked -- no such wait exists.  Probes: the session
+scratch's a5/e3582 (not durable).
 
 ### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
