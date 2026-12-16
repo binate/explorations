@@ -5192,23 +5192,11 @@ so every driver has it -- and is `:drop <name>`, naming the parked declaration a
 keeping both impls parked with `:drop` is one commit, and grouping a declaration that waits on a key two parked
 declarations provide with whichever resolves is a second, each reviewed and landed on its own.
 
-### REPL: a parked group that parks again loses the edges between its members, and one of them superseded leaves the rest waiting on its misses — 🟡 IN PROGRESS (claimed 2026-12-15, work-7/session ff6d76c5: found in review of its REPL `:drop` change, which needs the fix); was 🔴 OPEN (minor: a session needs an unrelated declaration to resolve, or sticks; found 2026-12-15, work-7; pre-existing, bni from binate main `59570e70e` alike)
-
-When a group of parked declarations checked together parks again (retryGroup, check/check_pending_retry.bn), every
-member's MissingNames becomes the group's new misses.  Those leave out the names the members provide one another,
-and the impl key a conversion or a constraint waits on (`T:I`, `impl R : I`) is never recorded as a use.  So:
-- The group splits.  With `impl *Bin : Sizer, Namer` and `func (b *Bin) Size() int { var p *Sizer = b; _ = p;
-  return b.n }` parked together, declaring `interface Namer` checks them as a group, which parks again on
-  `Bin.Name`.  Once `func (b *Bin) Name() int` is declared, the sweep checks each alone, each parks on the other,
-  and the sweep ends: both resolve only at the next declaration (an unrelated `var z int = 0`).
-- A member superseded leaves the rest waiting on its misses.  Typing `impl *Bin : Sizer` after the group parked on
-  `Bin.Name` supersedes the old impl (dropPendingWithKeys); the method keeps the group's `Bin.Name`, which only the
-  superseded impl missed, and the two never resolve.  The REPL's `:drop` (in review) drops a member the same way.
-
-Fix: when a group parks again, each member keeps the old missing names a member of the group provides, as a waiting
-group keeps the ones a parked declaration provides (parkedProvided).  And the group is numbered, so that when one
-member is superseded or dropped, the rest keep only the missing names a parked declaration provides, and the sweep
-checks them again.  Test: check's tests of both shapes, and e2e/repl.sh.
+Landed (binate `c9632e7c7`, 2026-12-16): the first commit -- both impls stay parked, and `:drop` (see
+claude-todo-done.md) -- with the regroup fix it needed (binate `b8ad88a35`).  Left: the second commit, a
+declaration waiting on a key two parked declarations provide grouped with whichever resolves.  Related: the OPEN
+entry "REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that
+fails", the same edge rule (sccVisitEdges).
 
 ### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🔴 OPEN (minor: the session sticks, short of the REPL's `:drop`, in review; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 

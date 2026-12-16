@@ -1,3 +1,49 @@
+### REPL: a parked group that parks again loses the edges between its members, and one of them superseded leaves the rest waiting on its misses — DONE (binate `b8ad88a35`, 2026-12-16, work-7)
+
+Resolution (binate `b8ad88a35`): a retry that parks a group anew -- on a key a parked declaration outside it
+provides that no member was known to miss or use -- repeats the sweep's pass (RETRY_ANEW, was RETRY_WAITING), so
+members checked apart are grouped by those misses and checked together in the same sweep.  The keys of parked
+declarations a member was known to miss or use stay edges to the sweep's end (PendingDecl.SweepKeys) and count as
+known, which bounds the passes; no test exercises them (without them every test ends the same, at the cost of more
+checks).  A group that parks again on missing names is numbered (PendingDecl.ParkGroup), and when a member is
+superseded or dropped (`:drop`) the rest are released (PendingDecl.Released) and checked again whatever they miss.
+A version that kept as edges the impls a check went through was dropped (user, 2026-12-16: "No impl-use edges"):
+such edges went stale once a redefinition changed the use or a serving impl resolved in the same pass.  The
+pre-existing bugs its reviews found are the OPEN entries "REPL: a declaration whose missed impl key a bound impl now
+serves stays grouped with a parked impl that fails", "REPL: impl keys drop a generic interface's type arguments and
+a conversion's receiver shape ..." and "REPL: a parked declaration whose miss a redefinition takes away is never
+checked again".
+
+The entry as it stood:
+
+When a group of parked declarations checked together parks again (retryGroup, check/check_pending_retry.bn), every
+member's MissingNames becomes the group's new misses.  Those leave out the names the members provide one another,
+and the impl key a conversion or a constraint waits on (`T:I`, `impl R : I`) is never recorded as a use.  So:
+- The group splits.  With `impl *Bin : Sizer, Namer` and `func (b *Bin) Size() int { var p *Sizer = b; _ = p;
+  return b.n }` parked together, declaring `interface Namer` checks them as a group, which parks again on
+  `Bin.Name`.  Once `func (b *Bin) Name() int` is declared, the sweep checks each alone, each parks on the other,
+  and the sweep ends: both resolve only at the next declaration (an unrelated `var z int = 0`).
+- A member superseded leaves the rest waiting on its misses.  Typing `impl *Bin : Sizer` after the group parked on
+  `Bin.Name` supersedes the old impl (dropPendingWithKeys); the method keeps the group's `Bin.Name`, which only the
+  superseded impl missed, and the two never resolve.  The REPL's `:drop` (in review) drops a member the same way.
+
+Fix: when a group parks again, each member keeps the old missing names a member of the group provides, as a waiting
+group keeps the ones a parked declaration provides (parkedProvided).  And the group is numbered, so that when one
+member is superseded or dropped, the rest keep only the missing names a parked declaration provides, and the sweep
+checks them again.  Test: check's tests of both shapes, and e2e/repl.sh.
+
+### REPL: impls of one interface in two receiver shapes both stay parked, and `:drop` drops a parked declaration — DONE (binate `c9632e7c7`, 2026-12-16, work-7; the first of the two commits of the REPL Q3 (b) decision)
+
+Resolution (binate `c9632e7c7`): an impl with a receiver shape has only its `impl R : I` keys as direct keys
+(appendImplKeys), so impls of one interface in two shapes are two parked declarations, and both resolve with their
+methods.  The REPL takes commands: a unit whose first character other than a blank is `:`, handled by the kernel's
+Execute so that every driver has it.  `:drop <name>` drops the parked declaration that goes by that name in its
+notices (parkedDeclName, compared by tokens: sameTokens), announces it, and runs the retry sweep
+(Checker.DropParked); only `_` can name more than one, and `:drop _` drops them all.  An unknown command, a `:drop`
+with no name, and a name no parked declaration goes by are errors.  The second commit -- a declaration waiting on a
+key two parked declarations provide grouped with whichever resolves -- is still open (claude-todo.md, "REPL: should
+an impl of one receiver shape replace a parked impl of the same interface in another?").
+
 ### asm: two general differences from clang — a symbol defined nowhere needs `.global`, and a constant cannot be used before its definition — DONE (binate `e677de725`, 2026-12-16, work-2; (a) binate `7635c907e`)
 
 (b) Resolution (binate `e677de725`): a whole input is assembled in passes.  A read of the input as ParseLine reads
