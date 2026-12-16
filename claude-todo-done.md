@@ -1,3 +1,21 @@
+### A member read outside a `len` head readies every parent of its interface: a parent's other method reading the constant makes a false cycle, and a missing member reports the cycle besides — DONE (binate `d4c3b5583`, 2026-12-15, work-1, landed on "wait 3 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected, and a second error for one mistake; found 2026-12-14, work-1, a review of the self-drive batch's instance-parent readying; on main for a non-generic interface)
+
+Resolution: a member read now readies only the parents the interface has the member through (readyParentFor,
+readyBniParentFor; check_member_read_iface.bn, bni_member_read.bn).  An interface that declares the member readies
+no parent; otherwise a parent of the package's is collected (resolved, in a `.bni`) only if it declares the member,
+has its own parents readied if one of them has it (ifaceParentsHave, which now records the declarations it finds to
+have it, so each is searched once), and is not readied at all if it has it nowhere; a generic interface's instance
+parent that does not hold it has its parents readied in turn -- which also fixes a bug found probing this entry:
+`interface I : G[int]` with `interface G[T any] : L { Q() [3]T }` and L declared after I reported "undefined: P".
+So the entry's forms, the generic one, a parent that only inherits P, a parent whose clause reads K and one
+declaring P beside a method reading K that the interface declares again compile (K is 19), in a `.bn` and a `.bni`,
+and a missing member is "undefined" alone.  The interface read from is still collected whole: whether its other
+methods, or the declaring parent's, count is the decision entry "Does a member read through an interface value need
+the interface's other methods?".  A review found three bugs beside it, all on main before it, filed as open entries
+(an alias of an instance as the parent; an instance parent's own method reading the constant; an inheriting parent's
+whole clause).  Tests: TestMemberReadReadiesParentsWithMember, TestMemberReadMissingReadiesNoParent,
+TestIfaceLadderMemberRead (a ladder 48 high, which hangs without the readied-once record).
+
 ### The stand-in watch counts a type argument by its whole layout where a generic's `len` chain ends at the type parameter: `len(GU[[sizeof(F)][2]E]{})` — DONE (binate `ff77ad0a0`, 2026-12-15, work-7, landed on "wait 12 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-14, work-7/session ff6d76c5; user: "Land now, fix next (Recommended)") (minor: another declaration's error alone in place of the variable's type cycle beside it; found 2026-12-14, work-7, the review of the instance-argument rule in binate `412e7b093`)
 
 Resolution: what a generic's declaration takes of one of its type parameters' types is nothing, its chain or its

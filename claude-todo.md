@@ -940,25 +940,6 @@ operand is elsewhere checked later (not traced further).  Fix: to design -- type
 check the operand once I's parents are resolved, in the `.bn` and the `.bni`; unit tests of both forms against their
 twins.
 
-### A member read outside a `len` head readies every parent of its interface: a parent's other method reading the constant makes a false cycle, and a missing member reports the cycle besides — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "let's continue with another self-drive session of 10 bugs (maybe take on the older work-1 claims, or look into the situation)"); was 🔴 OPEN (minor: a valid program rejected, and a second error for one mistake; found 2026-12-14, work-1, a review of the self-drive batch's instance-parent readying; on main for a non-generic interface)
-
-`interface I : J, L { N() [3]int }` (or `I[T any] : J, L`), `var IV *I` (`*I[X]`), `type X struct { b [K]uint8 }`,
-`const K = 16 + len(IV.P().a)`, `interface J { M() [K]int }`, `interface L { P() S }` and
-`type S struct { a [3]int }` is a constant cycle, where reading P needs only L: a field of the call's result is no
-head, so the selection is checked in full, and readyMemberBase readies every parent (readyIfaceMembers ->
-readyIfaceParents, readyInstanceParents, the `.bni`'s readyBniIface and readyBniInstanceParents), J among them,
-whose M reads K.  A missing member (`len(IV.Missing().a)`) reports the cycle beside "undefined: Missing".  Fix:
-ready only the parents that declare the member or have an ancestor that does (ifaceDeclMethod, ifaceParentsHave), in
-the `.bn` and the `.bni`; unit tests of both forms against their twins.
-
-Also (found 2026-12-15, work-1, probing this entry): a parent that is a generic interface's instance is not readied
-through.  `interface I : G[int] { N() [3]int }`, `interface G[T any] : L { Q() [3]T }` and `interface L { P() S }`
-declared after I, with `var IV *I`, `type X struct { b [K]uint8 }` and `const K = 16 + len(IV.P().a)`, report
-"undefined: P" in a `.bn` and a `.bni` (on main at binate `01b982b62`); K is 19 with L declared first, without X, or
-at a `len` head (`len(IV.P())`).  readyIfaceParents and readyBniIface ready only the parents that are the package's
-own interfaces, so L, which collection has not reached, has no methods.  Fix: ready an instance parent's parents for
-the member, as readyInstanceParents does for an instance read from.
-
 ### Does a member read through an interface value need the interface's other methods? `const K = 16 + len(IV.P().a)` with `interface I : L { M() [K]int }` — ❓ NEEDS DECISION (a language question; found 2026-12-15, work-1, fixing "A member read outside a `len` head readies every parent of its interface")
 
 `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : L { M() [K]int }`,
