@@ -1046,6 +1046,18 @@ Likely (not traced): with no type reading K, K is read first while J's clause is
 Fix: to trace -- ready the parents a member read needs during that pass too (their clauses, as readyIfaceParentsHere
 does), or resolve the clauses a read reaches first; unit tests of the form, `.bn` and `.bni`.
 
+### A constant cycle first read while the extension clauses are resolved in their turn is misreported: "undefined: P" or "cyclic type definition involving `I`" — 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, work-1, probing the `.bni` constant cycle reports; on main, a bnc built from it)
+
+`var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : J { N() [3]int }`, `interface J : G2[[K]int] {}` and
+`interface G2[T any] { P() [3]T }` is a real cycle (P's result is `[3][K]int`, and K reads it), reported "undefined:
+P" in a `.bn`; with `interface I : G2[[K]int] { N() [3]int }` it is "cyclic type definition involving `I`".  With
+`type X struct { b [K]uint8 }` added (a type reading K during collection) both are "constant definition cycle
+involving `K`", as a `.bni` reports both.  Without such a type K is first read while the clauses are resolved in
+their turn (resolvePendingIfaceParents); the read of P through I meets I's parents being resolved (not traced
+further).  The self-drive batch's readying of parents in that pass ("A member read while the package's extension
+clauses are resolved...") changes neither report.  Fix: to trace -- report the cycle as the constant's, as with the
+type; unit tests of both forms, `.bn` and `.bni`.
+
 ### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
