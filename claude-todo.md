@@ -5160,6 +5160,55 @@ group keeps the ones a parked declaration provides (parkedProvided).  And the gr
 member is superseded or dropped, the rest keep only the missing names a parked declaration provides, and the sweep
 checks them again.  Test: check's tests of both shapes, and e2e/repl.sh.
 
+### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🔴 OPEN (minor: the session sticks, short of the REPL's `:drop`, in review; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+
+A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
+check/check_pending_groups.bn), bound by then or not.  For a name that is a redefinition; for a conversion's impl
+key (`T:I`) it is not, as impls of other shapes or interface lists coexist.  At the prompt:
+
+    interface Base { Tag() int }
+    interface Sizer : Base { Size() int }
+    interface Namer8 { Name() int8 }
+    interface Namer { Name() int }
+    type Bin struct { n int }
+    func (b Bin) Tag() int { return 9 }
+    impl Bin : Base, Namer8
+    impl *Bin : Sizer, Namer
+    func (b *Bin) Size() int { var q *Base = b; _ = q; return b.n }
+    func (b Bin) Name() int8 { return 0 }
+
+The two impls park on `Bin.Name` (and `Bin.Size`), and Bin.Size on `Bin:Base`, which both provide.  The last line
+resolves `impl Bin : Base, Namer8`, which serves the conversion, but Bin.Size stays grouped with `impl *Bin : Sizer,
+Namer` through `Bin:Base` and fails with it ("type Bin does not implement Namer (method `Name` has wrong
+signature)"); every later sweep fails it again ("method Bin.Size is unresolved (it does not check)").  Fix: no edge
+from a missed impl key a bound impl serves (keyBound) -- with the next entry's keys, which tell what serves a
+conversion.  Test: none yet (check's unit tests have no expected-fail marker); the fix adds the session above to
+check's TestRegroup* tests.
+
+### REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape — a parked impl is superseded by another instance's, and a bound impl that serves no conversion counts as serving it — 🔴 OPEN (minor: a parked impl silently lost, or a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+
+ifaceKey (check/check_pending_impl.bn) names an instance of a generic interface by its generic declaration's name --
+by design, its doc saying "a mismatch is then reported when the impl resolves" -- and a conversion's miss is the key
+`T:I`, for an impl "in any receiver shape" (noteMissingImplOf, which asks implBound; a constraint's miss is `impl R :
+I`, which keeps the shape).  At the prompt that rejects valid sessions, or loses a declaration:
+- (b) An impl of another instance serves a conversion.  With `interface G[T any] { }`, `interface Sizer { Size()
+  int }`, `type Bin struct { n int }`, `impl *Bin : G[int], Sizer, Namer` (parks) and `func (b *Bin) Size() int {
+  var q *G[int] = b; _ = q; return b.n }` (parks on `Bin:G`), typing `interface Namer { Name() int }`, `impl Bin :
+  G[int8]` and `func (b *Bin) Name() int { return 0 }` leaves Bin.Size failing, "cannot assign *Bin to *G[int]",
+  never waiting for the parked impl of `G[int]`.
+- (c) An impl of another instance supersedes a parked one.  With the same G, Sizer and Bin, `var bb Bin = Bin{n:
+  5}`, and `impl *Bin : G[int], Sizer, Namer` parked, typing `impl *Bin : G[int8]` drops it with no message (both
+  have the direct key `impl *Bin : G`: directKeys, dropPendingWithKeys), though a package may declare both; `var w
+  *Sizer = &bb` then parks on `Bin:Sizer`, which nothing provides.
+- (d) An impl of another receiver shape serves a conversion.  With `interface Base { Tag() int }`, `interface Sizer
+  : Base { Size() int }`, `type Bin struct { n int }`, `func (b Bin) Tag() int { return 9 }`, `func (b *Bin) Size()
+  int { return b.n }`, `impl @Bin : Base` and `impl *Bin : Sizer, Namer` (parks on Namer), `func use(b *Bin) int {
+  var q *Base = b; return q.Tag() }` is rejected at the prompt ("cannot assign *Bin to *Base"); without `impl @Bin :
+  Base` it parks on `Bin:Base` and resolves with the parked impl once Namer and Bin.Name are declared.
+Fix: keys that keep an instance's type arguments, and a conversion's miss keyed by its source's receiver shape (the
+receiver kind table, receiverAssignable in check/check_method.bn), as a constraint's is.  Test: none yet (check's
+unit tests have no expected-fail marker); the fix adds each session above to check's REPL tests.
+
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
 Inside `func f[T lang.Orderable](t T)`, `g[readonly T](r)` (for `func g[U lang.Orderable]`) is rejected ("type
