@@ -972,7 +972,7 @@ found to have P and none is readied.  Fix: in parentHas, search a generic interf
 declaration (ifaceDeclHasMethod, ifaceParentsHave in lookupGenericDeclScope), as for a parent written `G[int]`; unit
 tests of the `.bn` and `.bni` forms beside TestMemberReadReadiesParentsWithMember.
 
-### A member a generic interface's instance parent inherits is "undefined" when one of the instance's own methods reads the constant: `interface I : G[int]`, `interface G[T any] : L { M() [K]T }` — 🔴 OPEN (moderate: a member that exists reported undefined; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
+### A member a generic interface's instance parent inherits is "undefined" when one of the instance's own methods reads the constant: `interface I : G[int]`, `interface G[T any] : L { M() [K]T }` — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a member that exists reported undefined; found 2026-12-15, work-1, a review of the fix for "A member read outside a `len` head readies every parent of its interface"; on main at binate `01b982b62` too)
 
 `var IV *I`, `type X struct { b [K]uint8 }`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
 `interface G[T any] : L { M() [K]T }`, `interface L { P() S }` and `type S struct { a [3]int }` report "undefined:
