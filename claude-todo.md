@@ -1057,7 +1057,7 @@ universe's `any` answers.  A type name is pre-registered by looking in the packa
 its own unless the package scope binds it (pkgScopeLookupLocal), not any scope; unit tests of the forms, `.bn` and
 `.bni`.
 
-### A parent that is an exposed generic interface's instance counts as having every method in the parent search: a false cycle — 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for a parent the clause reports as an error; on main at binate `d4c3b5583` too)
+### A parent that is an exposed generic interface's instance counts as having every method in the parent search: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-15, work-1, self-drive batch; user: "take on that and all of the new bugs, as part of a self-drive batch (see explorations/self-drive-bug-fixing.md); include another 5 bugs in that batch (including any new bugs you encounter along the way)"); was 🔴 OPEN (moderate: a valid program rejected; found 2026-12-15, work-1, a review of the self-drive batch's fix for a parent the clause reports as an error; on main at binate `d4c3b5583` too)
 
 With `pkg/e.bni` holding `expose "pkg/sq"`, `pkg/sq.bni` holding `interface G[T any] : LA { Q() [3]T }`,
 `interface LA = Q2`, `interface Q2 { R() int }`, `interface L { P() S }` and `type S struct { a [3]int }`, a main
