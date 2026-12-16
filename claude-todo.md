@@ -1245,6 +1245,32 @@ reports it at the use.  Fix direction: keep such a check's error as its instance
 formed), or keep pending checks from running inside a variable's check on demand.  Test: conformance spec/09
 269_err_early_read_iface_size_at_method (`.xfail.all`), landing with that change.
 
+### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own"; pre-existing: main at binate `68e00e8be` the same)
+
+```
+type N struct {
+	v int64
+	p *Box[X]
+}
+type Box[T any] struct {
+	a [sizeof(T)]uint8
+}
+type X [len(V)]uint8
+var V = [1][sizeof(H9[int8, int8])]int8{}[([2]int{nope, sizeof(N) - 16})[1]]
+type H9[E any, F any] struct {
+	p *E
+	x [sizeof(F) - 9]uint8
+}
+```
+reports `undefined: nope` and `cannot assign uint to int`, not H9[int8, int8]'s "array length is too large", which
+it reports with `type X [8]uint8`.  V is checked on demand inside Box[X]'s build, forms H9[int8, int8], reports `nope`,
+then waits on N's layout.  Its check has an error of its own, so it is dropped (endVarOnDemand), and the instance's
+error, which the check done again does not find (the instance stays formed, in error), is reported again -- through
+reportCheckError, whose layoutFrameBlocked drops it, V's frame waiting.  Fix direction: report the kept instance
+errors again where the waiting frame's report is not dropped (after the frame is left, or into the frame that redoes
+V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
+270_err_waiting_var_check_instance_error (`.xfail.all`), landing with that change.
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
