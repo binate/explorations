@@ -3921,7 +3921,7 @@ take a layout through an instance: `type GV[E any, T any] GA[E, GX[T]]` with `ty
 makes `const K = 16 + len(GV[[K]uint8, int16]{})` a false constant cycle (K is 24), on main too, and so does `type
 GA2[E any, F any] [sizeof(GX[F])]E`.
 
-### A chain of constants each reading the next through a type argument a generic's length reads only through a function literal's call, where the length takes no layout, overflows the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of; pre-existing, on main)
+### A chain of constants each reading the next through a type argument a generic's length reads only through a function literal's call, where the length takes no layout, overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of; pre-existing, on main)
 
 `type GX[X any] [sizeof(X)]int8`, `type GA[E any, F any] [len(func() GX[F] { var r GX[F]; return r }())]int8` and
 2,000 constants `const K<i> = 1 + len(GA[int32, [K<i+1>]int8]{})` crash bnc (SIGSEGV, a stack overflow), on main
