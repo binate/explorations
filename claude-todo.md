@@ -1086,7 +1086,7 @@ and entry 1 G over its own type parameters.
   Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
   probe of the opaque checks over such an instance.
 
-### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
+### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: a new `len` head form, in files other sessions' claimed `len` head entries are changing, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
 
 With `func rf() [len(V)]uint8 { var r [len(V)]uint8; return r }`, `var arr [2][3]int8` and `var V =
 [1][len(arr[rf()[0]])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
@@ -1095,6 +1095,16 @@ of each constant e names outside its array lengths, and each type written in it:
 function, whose result is not needed), so V is `[3]int8` and rf's result `[3]uint8`.  The same with `type T1
 [len(rf())]uint8` beside it.  Not traced: the checker types the whole operand, the call's result with it, while rf's
 result reads V.  Test: conformance spec/09 267_len_operand_index_call_reads_var (`.xfail.all`).
+
+Notes (2026-12-16, work-3, self-drive batch 6, no code written).  `arr[rf()[0]]` has no head (initHeadType gives
+an index expression none), so lenOperandType checks it in full and types rf()'s result, which reads V.  By
+decl.var.type-acyclic its type depends on arr's type alone (rf is a function, no variable or constant), so the fix
+gives an index expression its base's element as its head: the base's head, or for a variable its type along its
+chain (VarChains, check_len_var_chain.bn), one level deeper than `len(v)` reads -- the chain then follows the array's
+element, which a head's array holds as `void` now (lenChainType) -- with the index checked when the operand is
+(lenChecksQueue).  A new head form, so lenChainMatches (drainLenChecks' match), the by-name walk's read-ahead
+(collectLenChainReads) and the `.bni` drain (drainBniLenChecks) need it too.  The `len` head files are what the `len`
+head chain entries temp-5 has claimed (2026-12-16) are changing, so this is better done after those land.
 
 ### The stand-in watch counts readers a length does not read: a call or a function literal in it, a field selected through an argument's pointer, a generic alias's instance — 🔴 OPEN 🟢 LOW (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-13, work-7, reviews of binate `412e7b093`)
 
