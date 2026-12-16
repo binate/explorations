@@ -4087,7 +4087,7 @@ Also (pre-existing, bnc-0.0.17 the same): when a function literal's chain length
 signature is resolved (funcLitResult), which can add "invalid recursive type alias T" for a cycle running T -> K ->
 T: `type T = [K]int` with `const K = len(func() [Undef]T { ... }())` reports it beside "undefined: Undef".
 
-### A `len` head's call of a generic function whose result's length takes one type parameter's layout needs its other type arguments: a false cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, self-drive batch, probing the fix of the generic type's twin)
+### A `len` head's call of a generic function whose result's length takes one type parameter's layout needs its other type arguments: a false cycle — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, self-drive batch, probing the fix of the generic type's twin)
 
 `func GZ2[U any, T any]() [sizeof(T)]U` with `const K = 16 + len(GZ2[[K]int8, int32]())` is "constant definition
 cycle involving `K`"; spec decl.var.type-acyclic makes K 20, as with `type GA[E any, F any] [sizeof(F)]E` and
