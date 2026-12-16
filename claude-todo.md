@@ -1738,6 +1738,18 @@ must be defined before use"), and on Mach-O a forward `.set D, l2 - l1` between 
 displacement), so forward constants are evaluated before encoding: in a pre-pass for those that read no label
 address, after layout for those that do (`l2 - l1`).
 
+**Probed 2026-12-16 (clang 21, GNU as 2.46 / 2.42 x86-64; work-2) -- neither tool evaluates first:** arm32: both take
+a forward constant in an immediate, resolved at layout (an unencodable value an error there).  AArch64: clang
+rejects one in any instruction operand ("expected compatible register, symbol or integer"), GNU as takes it, even
+`K = l2 - l1`.  x86-64 Intel syntax: both read a bare forward name as a memory operand (`add eax, K`, K = 4 later,
+is `add eax, [0x4]`) and give a forward displacement disp32; `OFFSET K` forward is imm32 in GNU as, imm8 in clang.
+Data, everywhere: forward constants, chains (`A = B + 1`), `.equiv`, aliases (`E = ext + 4`), `.zero K`; Mach-O
+folds a forward `.set D, l2 - l1` to 8.  A forward use takes the first definition (`.word K`, K = 1, K = 2: 1).
+**Decided 2026-12-16** (user): x86-64 keeps rejecting a bare forward constant as an operand ("Keep rejecting it
+(Recommended)"), and takes one where its meaning does not change (a displacement, disp32; `OFFSET K`, imm32 as GNU
+as; data); AArch64 takes forward constants in instruction operands as GNU as does ("Accept, as GNU as
+(Recommended)"); arm32 and data as both tools.
+
 ### bnas arm32: a relocation operator on an assembler constant is rejected — 🔴 NEEDS DECISION (2026-12-10, work-1: GNU as rejects it, see the last paragraph; claim released) (found 2026-12-09, work-2, testing bnld's R_ARM_SBREL32)
 
 `.global a` / `a = 0x1234` (or `.set a, 0x1234`) then `.uint32 a(SBREL)` fails in bnas with
