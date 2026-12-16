@@ -1153,7 +1153,7 @@ reports it at the use.  Fix direction: keep such a check's error as its instance
 formed), or keep pending checks from running inside a variable's check on demand.  Test: conformance spec/09
 269_err_early_read_iface_size_at_method (`.xfail.all`, binate `07b9e4e0e`).
 
-### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
+### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
 type N struct {
