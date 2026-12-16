@@ -1245,6 +1245,16 @@ nested bracket element's readings by its start, so an enclosing element's second
 and `*` by what follows them without reading the element twice.  Test: a unit test parsing such a chain 40 deep (as
 TestParseArrayElemReadOnce, from that change, does for `[`).
 
+### A bracket element read as a type is no level of pkg.source.nesting, where one read as an expression is — 🔴 OPEN (minor: the nesting bound one level off for some type arguments; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
+
+pkg.source.nesting counts an element in brackets after an expression as an expression whether it is an index or a
+generic type argument.  An element parseBracketTypeArg reads (one beginning with `@`, `*[`, `readonly` or `struct`,
+and the type reading of one beginning with `*` or `(`) enters no level, so `_ = Id[@([` n times `(`, `1`, n times
+`)`, `]int)]` is accepted at n = 507 and rejected at 508, as `Id[[` n `(`...`]int]` is (read as an expression, since
+the change "parser: an index may be an indexed array literal", not landed yet), though its `@(` adds a level and the
+bound should reject it at 507.  Fix: enter a level around the element parseBracketTypeArg reads (parse_postfix.bn).
+Test: the `@(` form in the parser's depth tests (parse_depth_test.bn), rejected at 507.
+
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 
 `batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
