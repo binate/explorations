@@ -4018,7 +4018,7 @@ involving `M`" (`A`), as a call through a value is with the value-receiver chang
 method expression's call whose method's signature is being defined by that method's result alone, as a call through
 a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
 
-### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
+### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — 🟡 IN PROGRESS (claimed 2026-12-15, work-3, self-drive batch 5); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
 With `type Box[X any] struct { a [2]X }`, `var B Box[int]`, `func (b Box[X]) A() [len(B.C())]X { ... }`
 and `func (b Box[X]) C() [len(B.A())]X { ... }`, a `.bn` names the cycle where two plain functions' is (with
