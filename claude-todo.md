@@ -956,6 +956,16 @@ selection on it is a method or nothing.  Fix: a member not found on an interface
 parent, that is the error type is the error type, reporting nothing more -- after checking that each form binds its
 parent to the error type; unit tests of the four forms, `.bn` and `.bni`.
 
+### A cycle through two generic interfaces is reported twice: `interface G[T any] : H[T]`, `interface H[T any] : G[T]` — 🔴 OPEN (minor: two errors for one mistake; found 2026-12-16, work-1, testing the fix for a member read through an interface whose parent is an error; on main at binate `519a22113`)
+
+`interface G[T any] : H[T] { P() S }`, `interface H[T any] : G[T] { Q() S }` and `type S struct { a [3]int }`, with
+no instance of either named, report "interface extension cycle: `G` (instantiated) transitively extends itself via
+`H`" and "interface extension cycle: `H` (instantiated) transitively extends itself via `G`", in a `.bn` and a
+`.bni`; the non-generic `interface I : J`, `interface J : I` report the cycle once.  Not traced; likely each
+generic's own declaration is checked on its own (checkGenericDeclAbstract), resolving its clause with the other's
+instance, so each closes the cycle from its side.  Fix: to trace -- report a cycle of generic interfaces once, at
+the edge that closes it, as for non-generic ones; a unit test of the `.bn` and `.bni` forms.
+
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
