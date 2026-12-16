@@ -1022,7 +1022,7 @@ cannot wait for it and the cycle is reported (parentsNotBuilt) -- though the in-
 Fix: to design -- let such a layout wait when the inner resolution is redone in its turn, or resolve the clause the
 read needs outside the layout; a unit test of both orders against the `.bni`'s value.
 
-### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
+### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
 `var bw *Ifc[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))` is "constant definition cycle
