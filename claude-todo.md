@@ -1086,7 +1086,7 @@ and entry 1 G over its own type parameters.
   Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
   probe of the opaque checks over such an instance.
 
-### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
+### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
 
 With `func rf() [len(V)]uint8 { var r [len(V)]uint8; return r }`, `var arr [2][3]int8` and `var V =
 [1][len(arr[rf()[0]])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
