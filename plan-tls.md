@@ -411,7 +411,8 @@ AArch64, 7c arm32.
   (DTPMOD32 / DTPOFF32 against it) waits for a dynamic arm32 link.
 - 7c1 as landed (binate `5dff9a940`): the above, a pool word the pair + A - P; the pairs GotSlots
   marked by their word (Dtv); a relocation in a section the reader dropped asks for no pair or slot
-  (the review's; collectDynGotSlots' address slots next, in a commit of their own).
+  (the review's; collectDynGotSlots' address slots, gotBaseRelocated and classifyImports likewise in
+  binate `a43a84a01`).
 - 7c2, arm32's TLS descriptors: GCC's -mtls-dialect=gnu2 (a TLS_GOTDESC literal, `bl x(tlscall)`:
   TLS_CALL / THM_TLS_CALL) and GNU as's `.tlsdescseq` form (`add rx, pc, ry` / `ldr rx, [ry, #4]` /
   `blx rx`, each TLS_DESCSEQ / THM_TLS_DESCSEQ).  lld 21 rejects them; GNU ld 2.46 rewrites them by the
@@ -424,7 +425,10 @@ AArch64, 7c arm32.
   (user, 2026-12-15: "continue with 7c2 (where you can go with your recs)"): local-exec for every
   symbol the program defines, as bnld's x86-64 and AArch64 descriptors (GNU ld's local form); on a
   Thumb-1 target the local call becomes `mov r8, r8` twice (46c0 46c0), where GNU ld's bf00 is
-  undefined before ARMv6T2, and `nop.w` otherwise.
+  undefined before ARMv6T2, and `nop.w` otherwise.  As planned (called out to the user 2026-12-15):
+  GNU ld's bytes (its using_thumb2: nop.w, else bf00 bf00) but where bf00 is undefined (Tag_CPU_arch
+  v4T .. v6KZ or v6K, or no attributes), which gets 46c0 46c0; and the sequence's ADD must write r0
+  (Arm `add r0, pc, ry`, Thumb `add r0, pc`), which GNU ld does not check.
 
 ## Stage 7b2 design: bnas's GNU-as AArch64 TLS operators (probed 2026-12-11, GNU as 2.46, clang 21)
 

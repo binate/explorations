@@ -1272,10 +1272,11 @@ landed binate `8f7c9d224`; stage 7b3c, the tiny and large models' TLS descriptor
 bytes (the tiny sequence laid out as GNU ld rewrites it) — landed binate `03e624646` (2026-12-15).
 Open (asked 2026-12-15): whether 7b1's small-model descriptor ADRP and ADD must go through x0 too.  Stage
 7c1, arm32's general- and local-dynamic GOT pairs (the call kept, as lld and GNU ld) — landed binate
-`5dff9a940` (2026-12-15).  Next (user 2026-12-15: "fix the follow-up bug in a separate commit, then
-continue with 7c2 (where you can go with your recs)"): collectDynGotSlots' unused address slot for a GOT
-relocation in a section the reader dropped (the 7c1 review's), then 7c2, arm32's TLS descriptors, as
-plan-tls.md's 7c2 has them.
+`5dff9a940` (2026-12-15).  The 7c1 review's follow-up (user 2026-12-15: "fix the follow-up bug in a
+separate commit, then continue with 7c2 (where you can go with your recs)"): a dropped section's
+relocations need no GOT slot or import (collectDynGotSlots, gotBaseRelocated, classifyImports) —
+landed binate `a43a84a01` (2026-12-15).  Next: 7c2, arm32's TLS descriptors, as plan-tls.md's 7c2 has
+them.
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
