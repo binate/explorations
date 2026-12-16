@@ -941,7 +941,7 @@ reports "constant definition cycle involving `K`".  Fix: to trace -- form the in
 while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
 and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
 
-### A member read through an interface whose parent is an error reports the member undefined besides the parent's error: `interface I : Nope {}` — 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, as two forms of "Second errors in three interface error forms" (a review of the self-drive batch's fix for an alias-named instance parent), narrowed 2026-12-16; on main at binate `519a22113`)
+### A member read through an interface whose parent is an error reports the member undefined besides the parent's error: `interface I : Nope {}` — 🟡 IN PROGRESS (claimed 2026-12-16, work-1; user: "yes (the former)"); was 🔴 OPEN (minor: a second error for one mistake; found 2026-12-15, work-1, as two forms of "Second errors in three interface error forms" (a review of the self-drive batch's fix for an alias-named instance parent), narrowed 2026-12-16; on main at binate `519a22113`)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : Nope {}` and `type S struct { a [3]int }` report
 "undefined: Nope" and then "undefined: P" at the read, in a `.bn` and a `.bni`; so with I's parent an alias in a
