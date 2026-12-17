@@ -767,7 +767,7 @@ all (check_generic_own.bn: "The size limit is judged where an instance is used")
 on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
 body is rejected; that too is the user's call (it rejects programs that compile now).
 
-### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
+### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"; still crashes at 3,000 links on binate `b8ad88a35`); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
 
 `interface I<i> { M() [len(V<i+1>.M())]int8 }`, `var V<i> *I<i>`, `const Z = len(V0.M())` crashes bnc (stack overflow)
 at 6000 links, in a `.bn` and in a `.bni`.  Rechecked 2026-12-07 (work-1) with a bnc built from the batch landed at
