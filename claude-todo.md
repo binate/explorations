@@ -3881,7 +3881,7 @@ V<i+1> on demand, a level of recursion per link.  Not traced.  Fix: read ahead t
 type is inferred as its type is read (collectExprReads on it, in both walks); test: the three shapes at byNameLevels
 links in check's tests, in a `.bn` and a `.bni`.
 
-### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
+### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — ⏸ BACK-BURNERED (2026-12-16, temp-5, self-drive batch of 12: larger than a batch item, findings below); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
 
 With `type GX[E any] struct { a E }`, `const K<i> = 1 + sizeof(GX[T<i>])` and `type T<i> struct { a [K<i+1>]int8 }`
 for each i, ending in `const K<n> = 1`, crashes bnc (SIGSEGV, a stack overflow) on main at 700 links in a `.bn` (400
@@ -3910,6 +3910,17 @@ a `.bn` and a `.bni`, and a test that `GP[T]` (a pointer) reads nothing ahead.  
 take a layout through an instance: `type GV[E any, T any] GA[E, GX[T]]` with `type GA[E any, F any] [sizeof(F)]E`
 makes `const K = 16 + len(GV[[K]uint8, int16]{})` a false constant cycle (K is 24), on main too, and so does `type
 GA2[E any, F any] [sizeof(GX[F])]E`.
+
+Back-burnered 2026-12-16 (temp-5, self-drive batch of 12; claimed, sized, not started).  The fix is larger than a
+batch item: typeHoldsParam (check_len_syntax.bn) is syntactic, and "a generic holds its type parameter j by value"
+through instances needs an analysis of its own over the generics' declarations, read once each on a walk with a
+dependency graph as genericLenParams is (walkedLenParams, lenParamsDepend: a chain of generics declared through each
+other's instances must not recurse) and guarded against generics holding each other; then the checker threaded into
+typeHoldsParam's 9 callers, lenTakesLayoutOf's, addValueNames' 6 and addArgValueNames, and the `.bni` walk's
+collectTypeExprNames (7 callers) and headLayoutNames; and the third paragraph's instances built in a declaration's
+turn are another path again (nothing is read ahead inside a build).  The `len` head no-array fix's alias layout read
+(pushAliasLayoutFrom, not landed yet) reads an alias's layout through the type it is bound to, resolved; an instance
+has no such resolved type before its build, which is why this needs the declarations' analysis.
 
 ### A chain of constants each reading the next through a type argument a generic's length reads only through a function literal's call, where the length takes no layout, overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of; pre-existing, on main)
 
