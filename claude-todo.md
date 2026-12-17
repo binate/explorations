@@ -1239,7 +1239,7 @@ errors again where the waiting frame's report is not dropped (after the frame is
 V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
 270_err_waiting_var_check_instance_error (`.xfail.all`, binate `2b9b8e45e`).
 
-### An instance formed by a variable read while the package's types are collected is named at the layout that read it, not at the variable's use — 🔴 OPEN (minor: an error names the wrong instantiation site; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3` the same)
+### An instance formed by a variable read while the package's types are collected is named at the layout that read it, not at the variable's use — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: an error names the wrong instantiation site; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3` the same)
 
 With conformance spec/09 270_err_waiting_var_check_instance_error's declarations and `var V = [1][sizeof(H9[int8,
 int8])]int8{}[0]`, H9[int8, int8]'s "array length is too large" says `instantiated at <file>:10:8 via Box[X]` -- N's
