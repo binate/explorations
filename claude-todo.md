@@ -3921,8 +3921,9 @@ to fail in every mode, `.xfail.all`).
 
 ### A package-qualified name in an array length stops the by-name walk, so a `.bn` chain of variables each reading the next past one overflows the stack: `var A<i> [qk.Z + len(A<i+1>)]int8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: bnc built from main binate `c847ad12c` crashes the same)
 
-With `pkg/qk` declaring `const Z = 0`, a `.bn` of 6,000 variables `var A<i> [qk.Z + len(A<i+1>)]int8` crashes bnc
-(SIGSEGV, a stack overflow); without `qk.Z + ` the chain is flat.  The read collector (collectExprReads,
+With `pkg/qk` declaring `const Z = 0`, a main package's `.bn` of 6,000 variables `var A<i> [qk.Z + len(A<i+1>)]int8`
+crashes bnc (SIGSEGV, a stack overflow); without `qk.Z + ` the chain is flat.  (In a package whose `.bni` declares
+the variables, its `.bn` and `.bni` both compiled at 2,000.)  The read collector (collectExprReads,
 check/check_by_name_reads.bn) appends a stop at a selector it does not model, an imported package's name among them,
 so the reads after it are made where the length is evaluated, a level for each link.  A name of another package
 reads nothing of the package being checked.  In a `.bni` the chain is read ahead past the stop (readSkippedPastStop,
@@ -3947,8 +3948,9 @@ So, first, the errors past a stop come in another order: in TestInstanceNamingPa
 struct { a T0; e E }`, `var A [sizeof(GK[int8]) + len(W)]int8`, `var W [2 / 0]int8`, `type T0 struct { a [1 / 0]int8
 }`) a `.bn` reports T0's error first and a `.bni` W's; and where the stop's evaluation stops at an error, the `.bni`
 reports what it read past it besides (as in "The by-name walk resolves ahead what an array length reads past where
-its evaluation stops").  Second, a `.bn`'s chains past a stop overflow the stack: the GC chain above at 3,000 links
-in a `.bn`, as on main, and the package-qualified one (the entry above).
+its evaluation stops").  Second, a `.bn`'s chains past a stop overflow the stack where no `.bni` declares the
+variables (a main package's): the GC chain above at 3,000 links, as on main, and the package-qualified one (the
+entry above); with a `.bni` declaring them, the `.bn` of the GC chain compiled at 3,000.
 
 Options: (a) close the stops one form at a time, each a fix of its own -- the package-qualified name (the entry
 above), an instance whose generic reads more than its type parameters (the last paragraph of "What a constant's
