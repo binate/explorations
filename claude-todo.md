@@ -3847,6 +3847,23 @@ Fix (needs investigation): read ahead what such a field and such an element read
 and `len(S<i>{}.a)` in a constant chain.  Test: none yet; a deep unit test crashes the package's test binary, so a
 generated conformance chain (`.xfail.all`) would do.
 
+### A chain through a selection the by-name walk does not read ahead overflows the stack: a nested field (`G<i>.b.c`), a variable of a type defined as another (`type P<i> Q<i>`), or one behind a pointer (`var G<i> *P<i>`) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing past the fix for the entry above; pre-existing, main the same)
+
+Each of these chains crashes bnc (SIGSEGV, a stack overflow) at 6,000 links, in a `.bn` and in a `.bni`, built from
+main (binate `c847ad12c`) and with the fix for the entry above:
+
+- `var G<i> P<i>`, `type P<i> struct { b Q<i> }` and `type Q<i> struct { c [len(G<i+1>.b.c)]int8 }`;
+- `var G<i> P<i>`, `type P<i> Q<i>` and `type Q<i> struct { a [len(G<i+1>.a)]int8 }`;
+- `var G<i> *P<i>` and `type P<i> struct { a [len(G<i+1>.a)]int8 }`.
+
+That fix reads a variable ahead where a field is selected on it (varPathNamed), and in a `.bni` the types the
+selection readies when the variable's declared type names a struct (addFieldBaseReads, readFieldBase); a `.bn`
+variable's read collects its declared type ahead (typeBatchVar).  Not traced further: the nested field's second type
+(Q<i>) is readied where `.c` is selected, a defined type's collection collects the type it is defined as in its place,
+and a pointer's pointee is readied where the field is selected through it.  Fix (needs investigation): read ahead,
+from the declarations, every type a selection path readies (through each field's declared type, a pointer's pointee,
+the type a defined type names), in both walks.  Test: none yet; a deep unit test crashes the package's test binary.
+
 ### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — ⏸ BACK-BURNERED (2026-12-16, temp-5, self-drive batch of 12: larger than a batch item, findings below); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
 
 With `type GX[E any] struct { a E }`, `const K<i> = 1 + sizeof(GX[T<i>])` and `type T<i> struct { a [K<i+1>]int8 }`
