@@ -4830,6 +4830,17 @@ silent-wrong-code risk meanwhile; do this when such a target is actually needed.
   only to other libraries' `add`; only the linkage name works (e2e/debug-info-lldb.sh uses it).  Fix to be worked
   out: probably name the subprogram `add` inside a DW_TAG_namespace for the package (the form lldb and gdb look up a
   qualified name in); check both debuggers, and how a package path's segments map to scopes.
+- Findings (2026-12-16, work-3, self-drive batch 6, lldb-2100.0.16.4, by hand-edited IR; no code written): lldb
+  resolves a qualified name (`b main_::add`) only through a C++-mangled linkage name: a DW_TAG_namespace around a
+  subprogram named `add` whose symbol is plain (`bn_...`) gets `b add` but not `b main_::add`, in a C99 or a C++ unit.
+  A dotted DW_AT_name (`main.add`, today's form) resolves with neither `b main.add` nor `b add`.  A bare DW_AT_name
+  (`add`), with a namespace or without, makes `b add` work -- but it also sets locations on system libraries' `add`s
+  (objc's `SafeRanges::add`, libunwind's), so `b -s prog add` is what picks Binate's.  Backtraces show the symbol
+  (`prog`bn_F1_4_main1_3_add`) whatever DW_AT_name says.  So the choice (the user's): (a) bare DW_AT_name with a
+  namespace per package -- `b add` works, qualified lookup does not; (b) also give DW_AT_linkage_name a C++-style
+  mangled form of the qualified name, which does not match the symbol -- qualified lookup may then work, at the cost
+  of a linkage name tools cannot map to the symbol (not tried); (c) leave it.  gdb not checked: the binate-ci image
+  has neither gdb nor lldb.
 
 ### DWARF debug info — finer-grained source positions (open-ended, low priority) — 🟡 OPEN
 
