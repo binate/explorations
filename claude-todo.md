@@ -4060,7 +4060,7 @@ checked in full and the method defined on demand anyway; and (2) the mutual cycl
 `back`): C, defined from the walk, checks `B.A()` through the instance's copies, not inside A's check.  Fix (2) --
 e.g. leave where it is read a method whose signature calls one being defined -- before landing.
 
-### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: not built; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
+### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
 
 `type Box[X any] struct { x X }`, `func (b Box[X]) Mi() [len(RV.Mi+1())]uint8 { ... }` for i < n, `func (b Box[X])
 Mn() [3]uint8` and `var RV Box[int]` in a package's `.bni` (its `.bn` defining RV), read by an importer printing
