@@ -4079,6 +4079,13 @@ lengths -- as the by-name walk reads a head's chain ahead, so a forward chain's 
 first, with no nesting.  Related: "A long chain of constants read through generic functions' instances overflows the
 stack" (the heads' side).
 
+Rechecked (2026-12-16, work-3, a bnc built from main at binate `e168ff39f` with work-3's batch 6): no crash now.
+The forward chain (`func Gi[T any]() [len(Gi+1[int8]())]T { var r [len(Gi+1[int8]())]T; return r }`) is rejected at
+250, 1,000 and 2,000 links with "generic instantiation nested too deeply (polymorphic recursion?): G1[T] names G2[T],
+and so on through 128 levels", where the same chain declared last to first compiles at 1,000 (0.16 s).  gen.mono.nesting
+lets an implementation bound such a chain, so whether the two orders must agree is the decision of the back-burnered
+entry "A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound".
+
 ### A function or method called in its own signature through a `len` operand with no head is "undefined": `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8` — 🔴 OPEN; one form NEEDS DECISION (what a `len` operand with no head needs of the functions it calls); the generic forms DONE (binate `8ee13ec96`, 2026-12-13) (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
 
 Each is "undefined: A" (F), with a bnc built from binate main before the result-cycle fix and with one built after
