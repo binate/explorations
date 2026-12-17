@@ -5392,6 +5392,13 @@ member also provides, the rest are checked again without it in the same sweep.  
 conversion until the entry "REPL: impl keys drop a generic interface's type arguments and a conversion's receiver
 shape ..." is fixed, and part (1) inherits that.
 
+Decided (2026-12-17, user: "Leave out a redundant member (Recommended)"), as part (2) could not attribute a
+group's errors to one member (every REPL input is `<repl>` line 1): when a group of several fails, it is checked
+again without one member at a time, among those whose keys the rest also get from another member or a bound
+declaration; the first such check that passes resolves those members in the same sweep.  And a failed group is
+skipped for the rest of the sweep only while its members are unchanged, so part (1)'s regrouping takes effect in
+the same sweep.
+
 ### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🟡 IN PROGRESS (claimed 2026-12-16, work-7/session ff6d76c5: part (1) of REPL Q3's second commit; user: "Both parts, one commit (Recommended)"); was 🔴 OPEN (minor: the session sticks, short of `:drop`; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
