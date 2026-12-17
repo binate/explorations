@@ -3808,7 +3808,7 @@ frames per link.  Fix (needs investigation): resolve such a chain without recurs
 yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
 do.
 
-### A generic type's field length read through generic functions' or methods' results that each read two of the next takes time exponential in the chain — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
+### A generic type's field length read through generic functions' or methods' results that each read two of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
 
 `type Bx[X any] struct { a [len(G0[int8]())]X }` and `var P Bx[int]`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
 len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in about 4 s of user time at
