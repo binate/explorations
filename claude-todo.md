@@ -3831,7 +3831,7 @@ already.  Fix: a read that builds the instance (or instantiates the call) ahead,
 reads, in the batch walk (pushReadFrom) and the `.bni` walk; the walk reads ahead all the build reads, so the build
 adds no nesting.  Test to add: an expected-fail unit test of the first program.
 
-### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
+### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
 
 Three chains of variables crash bnc (SIGSEGV, a stack overflow), on main and with the self-drive batch of 12 (whose
 fix for the entry above makes `var V<i> = W<i>`, `var W<i> [len(V<i+1>)]int8` compile):
