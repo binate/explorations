@@ -3863,7 +3863,7 @@ takes 0.15 s at 30.  lenChainGenericFor keeps an instance's type along the chain
 the chain again.  Fix: keep those for the `.bni`'s build too (BniBuild, as keepChainNeed keeps the needs); test: the
 chain at 30 in check's tests.
 
-### A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential in the chain to declare — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, temp-5, self-drive batch, testing the fix of "A `len` head's instance of a generic type whose length takes one type parameter's layout"; pre-existing, slower with a bnc built before that fix)
+### A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential in the chain to declare — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, temp-5, self-drive batch, testing the fix of "A `len` head's instance of a generic type whose length takes one type parameter's layout"; pre-existing, slower with a bnc built before that fix)
 
 With `type GA[E any, F any] [sizeof(F)]E` and, for each i, `type GVi[T any] [len(GV(i+1)[T]{}) + len(GA[uint8,
 T]{})]uint8`, the last generic `[len(GA[uint8, T]{})]uint8` and `const K = 16 + len(GV0[int8]{})`, bnc takes 6.3 s
