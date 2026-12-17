@@ -4103,7 +4103,7 @@ an instance's type arguments ahead (they are resolved before it is built), eithe
 every type, signature and alias walk, where temp-5's `len` head work is in flight -- or in a constant-only variant;
 and the `.bni` walk's counterpart (collectTypeExprNames / collectBniConstTypeNames on the declared type).
 
-### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
+### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the walk is written and moves a cycle's report, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
 M999() [3]uint8`, `var RV Box[int]` and `const K = 16 + len(RV.M0())` crash bnc with SIGSEGV (bnc-0.0.17 too); 500
@@ -4117,7 +4117,20 @@ each form, as the other chain entries' tests.
 Split (2026-12-16, work-3): this entry is the `.bn` form; the `.bni` form, a different path (the copy of the
 instance's methods at the end of the `.bni`'s build), is its own entry, next.
 
-### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6) (minor: a crash on a deep program; split from the entry above; pre-existing)
+Attempt (2026-12-16, work-3; binate branch `archive/20261216-generic-method-chain-walk`, not landed): the by-name
+walk reads a generic type's method's signature ahead (startBatchMethod no longer skips a generic receiver -- a binder
+cannot shadow a package name: with a `type X`, `Box[X]` is a specific instantiation, rejected), methodReadRecv takes an
+instance of the batch's generic and pushMethodReadFrom finds the method through it (batchGenericOf), and a `len`
+head's generic method (methodHeadDecl's (true, nil)) is defined ahead too.  The chain then compiles at 4,000 links
+(0.3 s at 2,000, K = 19), but (1) defining a head's method ahead reads its whole signature, so a constant's head
+(`const K = 16 + len(bx.M())`, `M() [3]T2`, `type T2 = [K]uint8`) is a false "invalid recursive type alias"
+(TestLenChainHeadFormsReadConst): define ahead only from a generic method's own definition, where the operand is
+checked in full and the method defined on demand anyway; and (2) the mutual cycle `A() [len(B.C())]X` / `C()
+[len(B.A())]X` is reported at A, where today and in the non-generic twin it is at C (TestMethodCopyDemandDuringCopy's
+`back`): C, defined from the walk, checks `B.A()` through the instance's copies, not inside A's check.  Fix (2) --
+e.g. leave where it is read a method whose signature calls one being defined -- before landing.
+
+### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: not built; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
 
 `type Box[X any] struct { x X }`, `func (b Box[X]) Mi() [len(RV.Mi+1())]uint8 { ... }` for i < n, `func (b Box[X])
 Mn() [3]uint8` and `var RV Box[int]` in a package's `.bni` (its `.bn` defining RV), read by an importer printing
@@ -4128,6 +4141,12 @@ Box[int] on demand (copyMethodOnDemand -> copyLaterMethod -> copyGenericMethod),
 on: a level of recursion per link (23,000 frames at 2,000 links).  Fix: copy an instance's methods in the order their
 signatures read each other -- the method reads a copied signature makes on the same instance read ahead, with a work
 list, as the by-name walk defines a `.bn`'s chain last first -- with a test of the chain at the walk's 4,000 links.
+
+Sketch (2026-12-16, work-3, not built): copyPlaceholderMethods copies each method through a work list -- before a
+method, the methods of the generic its signature calls on the instance through a variable of it (a scan of the
+signature's array lengths for `V.M()`, V a variable of the instance or a pointer to it, not a receiver binder; the
+copy loop's own eligibility), theirs before them, last first: the order the nested copies finish in.  A cycle among
+them copies the first method alone, where the nested copies report it, as today.
 
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
