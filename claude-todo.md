@@ -3887,6 +3887,38 @@ and 500 to 4,000 last to first, run past 120 s.  With temp-5's self-drive batch 
 it is 0.6 s at 20 and 0.5 s at 50; at 200 forward and 500 last to first it reports "generic instantiation nested
 too deeply" (gen.mono.nesting allows a bound of 128), but 4,000 last to first takes 74 s before reporting it.
 
+### A chain of 16,000 generics each naming the next crashes the checker (stack overflow) in the expansion graph's cycle search, which also builds that graph in time quadratic in it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, timing the fix of "A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential"; pre-existing: the same with the graph as main has it)
+
+With `var V S0[int8]` and `type S<i>[T any] struct { p *S<i+1>[T] }` for each i, the last `struct { x T }`, the
+checker crashes (SIGSEGV, a stack overflow) at 16,000 links declared first to last (in expandSccVisit, by the
+backtrace) and last to first (not traced), V first in both.  The first verdict asked for (expandVerdictOf,
+check_generic_expand.bn: whether a generic belongs to an infinite family) builds the expansion graph of every
+generic the chain reaches, and expandCycleNodes finds its components with a recursive Tarjan walk (expandSccVisit,
+check_generic_expand_scc.bn), a frame per generic along the chain.  Building the graph is quadratic too:
+expandAddDecl finds a generic by a linear search, and the graph's lists grow by slices.Append; as they are, the
+chain spends 2.3 s at 16,000 and 8.9 s at 32,000 before the crash, and 0.2 s and 0.4 s with a table from declaration
+to index and vec-backed lists (drafted with that fix and left out of it: no test could reach a graph that large past
+the crash).  (From 200 links on, the chain with V is also rejected, falsely: "A concrete instance of a chain of
+generic structs, each holding a pointer to the next" below.)  Fix: an iterative walk (an explicit stack of each node
+and its next edge), and the table and vecs; test: a deep test (`TestDeep...`, run on the compiled lanes) of a chain
+declared first to last with no instance named (TestPostponedChainsAccepted's form, `v T; next *S<i+1>[T]`, not
+probed at this size), at a size the linear search takes past the unit-test timeout.
+
+### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
+
+`var V S0[int8]` with `type S<i>[T any] struct { x T; p *S<i+1>[T] }` for each i, the last `struct { x T }`,
+compiles and runs at 100 links and is rejected at 200 (and 4,000) with one "generic instantiation nested too deeply
+(cyclic or unbounded type argument?)", at S128's declaration, in either declaration order of the types.
+gen.mono.nesting does not count "an instantiation of a generic type other than an interface as the element type of a
+raw or managed pointer", so S1[int8], behind S0[int8]'s pointer, is not worked out inside S0[int8]'s, and V's type
+needs a chain of one.  With no instance named (TestPostponedChainsAccepted), 300 links are accepted: the abstract
+instances a generic's own declaration names behind a pointer are postponed (postponeInstance,
+check_generic_postpone.bn); a concrete instance's are likely built in place, one inside another (not traced).  Fix:
+do not count a pointer's element instance toward the depth bound, or postpone concrete instances behind a pointer as
+abstract ones are (the entry "A pointer to an alias of a generic type's instance is a false cycle" names extending
+postponement to concrete instances as its fix too); test: conformance 1808_generic_pointer_chain_instance (expected
+to fail in every mode, `.xfail.all`).
+
 ### An instance's own errors in a `var` or `type` length come after what the length reads after the instance — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, a review of the self-drive batch; from binate `859d048ad`, which reads an instance's type arguments' layouts ahead but not the instance itself)
 
 With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [sizeof(GB[int8]) + len(W)]int8` and `var W [2 / 0]int8`,
