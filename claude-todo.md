@@ -1162,7 +1162,7 @@ when such a result may be kept -- one that only holds types built outside the di
 `70ff35cf9`'s design to settle.  Experiment scripts and compilers: the session scratchpad's a5/f198 (exp1.sh,
 count.sh, bisect.sh; not durable).
 
-### An instance over a generic's own stand-ins can be taken for the generic's declared structure (abstractInstanceOf) — 🔴 OPEN (found 2026-12-13, work-7, checking the stand-in watch change after rebasing it onto binate `c23f8164d`; on main)
+### An instance over a generic's own stand-ins can be taken for the generic's declared structure (abstractInstanceOf) — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (found 2026-12-13, work-7, checking the stand-in watch change after rebasing it onto binate `c23f8164d`; on main)
 
 Since binate `c23f8164d` a type parameter standing for itself (typeParamsAsThemselves, a `len` head resolving a
 generic not defined yet) is a type of its own (TpStandIn) that keeps its generic's owner and index, and an instance
