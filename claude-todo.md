@@ -3818,7 +3818,7 @@ and 500 to 4,000 last to first, run past 120 s.  With temp-5's self-drive batch 
 it is 0.6 s at 20 and 0.5 s at 50; at 200 forward and 500 last to first it reports "generic instantiation nested
 too deeply" (gen.mono.nesting allows a bound of 128), but 4,000 last to first takes 74 s before reporting it.
 
-### An instance's own errors in a `var` or `type` length come after what the length reads after the instance — 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, a review of the self-drive batch; from binate `859d048ad`, which reads an instance's type arguments' layouts ahead but not the instance itself)
+### An instance's own errors in a `var` or `type` length come after what the length reads after the instance — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, a review of the self-drive batch; from binate `859d048ad`, which reads an instance's type arguments' layouts ahead but not the instance itself)
 
 With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [sizeof(GB[int8]) + len(W)]int8` and `var W [2 / 0]int8`,
 the checker reports W's error before GB[int8]'s, where bnc built from main before `859d048ad` reported GB[int8]'s first.
