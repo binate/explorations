@@ -1959,7 +1959,7 @@ before `type U struct { p *A }`) compiles on main (claude-todo-done.md).  Fix: n
 resolved, reached through a distinct type, a constant or a variable, is not a cycle.  Test: conformance
 regressions/alias-through-interface-alias-in-length, expected to fail since binate `c480b4288`.
 
-### A generic method copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle in a `.bn` in some declaration orders — 🔴 OPEN (minor: valid programs rejected; found 2026-11-01, work-7, review of the `.bni` generic-instance method fix; on main at binate `e8fd48049`; pre-existing)
+### A generic method copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle in a `.bn` in some declaration orders — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: valid programs rejected; found 2026-11-01, work-7, review of the `.bni` generic-instance method fix; on main at binate `e8fd48049`; pre-existing)
 
 In a single-file `.bn`, `type W[X any] struct { b [sizeof(Box[X])]uint8 }`, `func (b Box[X]) Sz() [sizeof(W[X])]X { …
 }`, `type Box[X any] struct { a [2]X; w *W[X] }`, `var B Box[int]` with `len(B.Sz())` in main is "cyclic type
