@@ -3919,6 +3919,80 @@ abstract ones are (the entry "A pointer to an alias of a generic type's instance
 postponement to concrete instances as its fix too); test: conformance 1808_generic_pointer_chain_instance (expected
 to fail in every mode, `.xfail.all`).
 
+### A package-qualified name in an array length stops the by-name walk, so a `.bn` chain of variables each reading the next past one overflows the stack: `var A<i> [qk.Z + len(A<i+1>)]int8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: bnc built from main binate `c847ad12c` crashes the same)
+
+With `pkg/qk` declaring `const Z = 0`, a `.bn` of 6,000 variables `var A<i> [qk.Z + len(A<i+1>)]int8` crashes bnc
+(SIGSEGV, a stack overflow); without `qk.Z + ` the chain is flat.  The read collector (collectExprReads,
+check/check_by_name_reads.bn) appends a stop at a selector it does not model, an imported package's name among them,
+so the reads after it are made where the length is evaluated, a level for each link.  A name of another package
+reads nothing of the package being checked.  In a `.bni` the chain is read ahead past the stop (readSkippedPastStop,
+from the fix of "In a `.bni` variable, an instance's own errors come after what is read ahead after it").  Fix: take
+`<import>.<name>` in collectExprReads as a read of nothing, not a stop; test: a deep `.bn` chain (byNameLevels), and
+its `.bni`.
+
+### Past a stop the by-name walk does not model, a `.bni` variable's length reads ahead the constants and variables it names, where a `.bn` evaluates them in place: errors come in another order, and the `.bn`'s chains past a stop overflow the stack — ⏸ BACK-BURNERED, NEEDS DECISION (2026-12-17, temp-5, self-drive batch 2: see the last paragraph; the part of "In a `.bni` variable, an instance's own errors come after what is read ahead after it" its fix left; pre-existing in other forms)
+
+A `.bni` variable's walk and its `len` chain's (stepBniVar, and stepHeadVar in a `.bni` build) read in place what
+its length reads, in order, up to a form the read scans do not model (a stop: a package-qualified name, an instance
+whose generic reads more than its type parameters, a struct literal with keys, a method call they cannot follow);
+past one they still read ahead the constants and variables the length names, a `len` operand's variable along its
+chain alone (readSkippedPastStop, check/bni_by_name_func.bn).  A `.bn`'s walks (stepReadsAhead) make every read past
+a stop in its place.  The `.bni` reads ahead past a stop because, read in place, a chain of variables each reading
+the next past one nests a level for each: `var A<i> [len(GC[int8]{}) - 2 + len(A<i+1>)]int8`, with `const Z = 1` and
+`type GC[E any] [Z + sizeof(E)]uint8`, and its forms through the next one's element (`len(A<i+1>[0])`) and through a
+constant reading its length, crashed at 3,000 links, where the `.bni`'s old order (every name its lengths read
+defined first) kept them flat.
+
+So, first, the errors past a stop come in another order: in TestInstanceNamingPackageTypeKeepsStop (`type GK[E any]
+struct { a T0; e E }`, `var A [sizeof(GK[int8]) + len(W)]int8`, `var W [2 / 0]int8`, `type T0 struct { a [1 / 0]int8
+}`) a `.bn` reports T0's error first and a `.bni` W's; and where the stop's evaluation stops at an error, the `.bni`
+reports what it read past it besides (as in "The by-name walk resolves ahead what an array length reads past where
+its evaluation stops").  Second, a `.bn`'s chains past a stop overflow the stack: the GC chain above at 3,000 links
+in a `.bn`, as on main, and the package-qualified one (the entry above).
+
+Options: (a) close the stops one form at a time, each a fix of its own -- the package-qualified name (the entry
+above), an instance whose generic reads more than its type parameters (the last paragraph of "What a constant's
+declared type's array lengths read is not resolved ahead") -- until the scans model every form a chain can go
+through, when the two walks agree and neither nests; (b) read ahead past a stop in a `.bn` too, as the `.bni` does,
+making the two agree now (with the `.bni`'s order and its extra reports past an erroring stop in both); (c) both,
+(b) now and (a) as it comes.
+
+### A chain of generic types each reading the next one's instance, the last one's length a constant, takes time worse than linear to check: 500 generics declared last to first take about 40 s — 🔴 OPEN (minor: compile time on an invalid deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
+
+`type G<i>[E any] [len(G<i+1>[E]{})]uint8`, declared last to first, the last one `[1]uint8`: 250 generics take 6 s
+and 500 about 40 s (user time), with bnc built from main and with the expansion-graph fix (the chain whose last one
+reads its type parameter, `[sizeof(E)]uint8`, takes 0.73 s at 1,000).  Past 128 generics the program is invalid
+(gen.mono.nesting: "generic instantiation nested too deeply", 372 times at 500); at 125 it takes 0.83 s.  With
+`[1]T` as the last one's type (its length `... + 0`), 1,000 take over 120 s.  A sample puts the time in
+lenChainGenericDecl, enterAsThemselves, headGenericFollowed and syncedStash.  Likely cause (from keepFollow's doc,
+not traced): no follow that gives neither a head nor a type parameter's index is kept, since it cannot be told from
+a re-entry (headGenericReentered), so each read follows the rest of the chain again.  Fix: tell a constant length
+from a re-entry in what lenChainGenericDecl returns, and keep the first; test: a timing test like
+TestFollowedGVChainIsLinear with a constant last link.
+
+### A generic type whose head reads an instance of itself, its element a constant reading its instance, reports its own type parameter as failing its own constraint — 🔴 OPEN (false rejection of a valid program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
+
+With `interface Arr { Items() [3]int }`, `type A struct { x int }` with `func (a A) Items() [3]int` and `impl A :
+Arr`, `func zero[U any]() U`, `const KC = len(G[int, A]{})`, `type G[T any, U Arr] [0*sizeof(*G[T, U]) +
+len(zero[U]().Items())][KC]T` and `type Y G[[2]int, A]`, and a main printing KC, `len(g[0])` for `var g G[int, A]`
+and `len(y[1])` for `var y Y`, bnc reports "undefined: Items" at G's `Items` and "type argument U does not satisfy
+constraint Arr" at its `G[T, U]`.  The program is valid -- KC needs only G[int, A]'s length (decl.const.acyclic),
+not its element -- and should print 3, 3 and 3, as it does with the element `[3]T`.  Related, not the same: "A
+generic whose result cycles back through a generic over a type parameter that generic's constraint does not take"
+(its program goes through another generic).  Not traced.  Test: the program, in a `.bn` and in a `.bni`.
+
+### Is an opaque type's layout available to a `.bni` generic instantiated in its own package's `.bn`? `var W [len(G[Box]{})]int8` in the `.bn`, with `type Box` and `type G[E any] [sizeof(E)]uint8` in the `.bni`, is rejected — 🔴 NEEDS DECISION (found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
+
+With `type Box` (an opaque export) and `type G[E any] [sizeof(E)]uint8` in pkg/ql8.bni, and Box defined in full in
+ql8.bn, ql8.bn's `var W [len(G[Box]{})]int8` is "cannot take sizeof/alignof of an opaque type (its layout is not
+available here) (in G[Box], instantiated at ql8.bn:8:13)", at the `.bni`'s `sizeof(E)`; a generic alias behaves the
+same.  Spec type.opaque.by-value: a type is opaque where its layout is not available, "an opaque export seen from
+outside its package's `.bn` (from another package, or through the package's own `.bni`)".  The instance is formed in
+the `.bn`, where Box's layout is known, and its body is the `.bni`'s declaration; the text does not settle which
+governs.  Options: (a) an instance's body is checked where it is instantiated, so Box's layout is available in its
+own package's `.bn` -- accept, and say so in the spec; (b) a `.bni` generic's body is read through the `.bni`, where
+Box is opaque -- keep rejecting, and say so in the spec.
+
 ### An instance's own errors in a `var` or `type` length come after what the length reads after the instance — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, a review of the self-drive batch; from binate `859d048ad`, which reads an instance's type arguments' layouts ahead but not the instance itself)
 
 With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [sizeof(GB[int8]) + len(W)]int8` and `var W [2 / 0]int8`,
