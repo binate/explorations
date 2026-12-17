@@ -107,7 +107,7 @@ again, or a check giving the error type without one).  Cause: not traced.  Fix: 
 in each order of its declarations.  Test: conformance regressions/generic-alias-length-reads-instance-method
 (`.xfail.all`).
 
-### A generic alias whose length calls a method of a variable of a generic type whose layout reads the alias's instance: the instance is kept as the error type with nothing reported, and IR-gen panics — 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: bnc-0.0.17 the same)
+### A generic alias whose length calls a method of a variable of a generic type whose layout reads the alias's instance: the instance is kept as the error type with nothing reported, and IR-gen panics — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: bnc-0.0.17 the same)
 
 ```
 type GA[E any] = [3 + len(B.G3())]E
