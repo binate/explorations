@@ -3921,7 +3921,7 @@ Fix (needs investigation): read ahead what such a field and such an element read
 and `len(S<i>{}.a)` in a constant chain.  Test: none yet; a deep unit test crashes the package's test binary, so a
 generated conformance chain (`.xfail.all`) would do.
 
-### A chain through a selection the by-name walk does not read ahead overflows the stack: a nested field (`G<i>.b.c`), a variable of a type defined as another (`type P<i> Q<i>`), or one behind a pointer (`var G<i> *P<i>`) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing past the fix for the entry above; pre-existing, main the same)
+### A chain through a selection the by-name walk does not read ahead overflows the stack: a nested field (`G<i>.b.c`), a variable of a type defined as another (`type P<i> Q<i>`), or one behind a pointer (`var G<i> *P<i>`) — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing past the fix for the entry above; pre-existing, main the same)
 
 Each of these chains crashes bnc (SIGSEGV, a stack overflow) at 6,000 links, in a `.bn` and in a `.bni`, built from
 main (binate `c847ad12c`) and with the fix for the entry above:
