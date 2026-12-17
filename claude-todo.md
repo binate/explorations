@@ -3870,22 +3870,40 @@ already.  Fix: a read that builds the instance (or instantiates the call) ahead,
 reads, in the batch walk (pushReadFrom) and the `.bni` walk; the walk reads ahead all the build reads, so the build
 adds no nesting.  Test to add: an expected-fail unit test of the first program.
 
-### In a `.bni` variable, and in a constant, an instance's own errors come after what is read ahead after it — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing "An instance's own errors in a `var` or `type` length come after what the length reads after the instance"; pre-existing: the same with a bnc built before binate `859d048ad`)
+### In a `.bni` variable, an instance's own errors come after what is read ahead after it — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing "An instance's own errors in a `var` or `type` length come after what the length reads after the instance"; pre-existing: the same with a bnc built before binate `859d048ad`; its constant's part split off 2026-12-17 into the entry after this one)
 
 With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [cast(int, sizeof(GB[int8])) + len(W)]int8` and `var W [2 /
-0]int8` in a `.bni`, W's error is reported before GB[int8]'s, where a `.bn` reports GB[int8]'s first (with the fix
-of that entry, not landed yet).  stepBniVar (check/bni_by_name_walk.bn) defines the constants and variables a
-variable's type names (its deps) before it reads anything ahead, so W is defined before the instance is formed; with
-`var W [len(A)]int8`, A's cycle is reported beside GB[int8]'s error.  A constant reads a type ahead of its
-instances: `const K = cast(int, sizeof(GB[int8])) + len(W{})` with `type W [2 / 0]int8` reports W's error first in a
-`.bn` (a `.bni` not probed), since a constant's walk leaves its instances where its evaluation makes them
-(pushInstanceRead): a bare member's copy of its group's initializer forms them with the member's `iota`, which the
-walk does not bind.  Fix: in a `.bni` variable's walk, read the constants and variables its type names in place
-among its other reads (pushBniReadFrom reads both), keeping the chain of variables the lengths name
-(bniVarVisiting); in a constant's walk, read an instance ahead where it does not depend on `iota`, or bind the
-member's `iota` in the walk.  Tests: the `.bni` forms of TestInstanceErrorBeforeLaterReads
-(check_by_name_instance_order_test.bn) that read W as a variable, TestInstanceErrorStopsReadsAhead in a `.bni`, and
-a constant reading a type W.
+0]int8` in a `.bni`, W's error is reported before GB[int8]'s, where a `.bn` reports GB[int8]'s first.  stepBniVar
+(check/bni_by_name_walk.bn) defines the constants and variables a variable's type names (its deps) before it reads
+anything ahead, so W is defined before the instance is formed; with `var W [len(A)]int8`, A's cycle is reported
+beside GB[int8]'s error; and with `type T [2 / 0]int8`, `var A [cast(int, sizeof(T)) + len(W)]int8` reports W's
+error before T's.  Fix: in a `.bni` variable's walk, read the constants and variables its type names in place among
+its other reads (pushBniReadFrom reads both), as a `.bn` variable's walk does.  Tests: the `.bni` forms of
+TestInstanceErrorBeforeLaterReads (check_by_name_instance_order_test.bn) that read W as a variable,
+TestInstanceErrorStopsReadsAhead in a `.bni`.
+
+### A constant's walk resolves its `len` operands' heads and the names it reads before its other reads, so a type's or an instance's error comes after theirs — ⏸ BACK-BURNERED (2026-12-17, temp-5, self-drive batch 2: the fix restructures both constants' walks, see the last paragraph) (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing the entry before this one, of which it was a part; pre-existing)
+
+With `type GB[E any] [1 / (sizeof(E) - 1)]uint8` and `type W [2 / 0]int8`, `const K = cast(int, sizeof(GB[int8])) +
+len(W{})` reports W's error before GB[int8]'s, in a `.bn` and a `.bni`, where a variable's length of the same form
+reports GB[int8]'s first.  A `.bn` constant's walk (stepConstByName, check/check_by_name_const.bn) resolves its
+`len` operands' heads first (stepConstHeads: W's), then the constants it names (its deps), then its other reads,
+where it leaves an instance to the evaluation (pushInstanceRead skips a constant's call: a group member's type
+argument may use `iota`, which the walk does not bind); a `.bni` constant's (stepBniConst) resolves the constants
+and variables it names, then the types it names (tdeps, hdeps), and reads no instance ahead.  So by the same order
+(not run), with `const J = 2 / 0` and `type T [2 / 0]int8`, `const K = cast(int, sizeof(T)) + J` reports J's error
+before T's.
+
+Fix: one list of reads in evaluation order for both walks (collectExprReads with heads), the constants and variables
+among them, keeping what the deps loop decides besides order -- a method head's arguments as dependencies only when
+it has no head (constMethodHead), an `iota` a generic's result length reads (groupIota) -- and making an instance in
+the constant's own file (enterConstFileScope: the walk's reads run in the scope of whichever declaration read the
+constant) and, for a group's member, at its `iota` (enterIotaSpec).  Reading instances ahead in a `.bn` constant's
+other reads alone, so made (tried while fixing the entry before this one), leaves these forms unchanged: the heads
+and the names still come first.  Tests: the constant forms of TestInstanceErrorBeforeLaterReads
+(check_by_name_instance_order_test.bn) -- W read as a `len` head and by `sizeof`, a `len` head of GB[int8] and of a
+generic function's instance, and a const group member whose instance's type argument uses `iota` -- in a `.bn` and a
+`.bni`.
 
 ### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
 
