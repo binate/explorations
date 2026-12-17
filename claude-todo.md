@@ -3797,7 +3797,7 @@ length needs with the by-name read walk, so `[K]int` in such a body stays K's cy
 whose type is being built wait for it inside a body being checked -- no such wait exists.  Probes: the session
 scratch's a5/e3582 (not durable).
 
-### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
+### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 `type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
 fN() [3]int8 { ... }` crashes bnc (SIGSEGV) at 2,000 links (the review found it compiling at 1,000).  Read from a
