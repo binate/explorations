@@ -5275,7 +5275,15 @@ declaration waiting on a key two parked declarations provide grouped with whiche
 entry "REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that
 fails", the same edge rule (sccVisitEdges).
 
-### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🔴 OPEN (minor: the session sticks, short of the REPL's `:drop`, in review; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+Decided (2026-12-16, user: "Both parts, one commit (Recommended)"): the second commit has two parts.  (1) No
+cycle -- one provider resolves, the other fails: no edge from a missed impl key (`T:I`, `impl R : I`) once
+keyBound says it is served (that related entry, claimed with this one).  (2) A cycle, as in the example above:
+when a group of several fails, its errors all one member's, and every key the others get from that member another
+member also provides, the rest are checked again without it in the same sweep.  keyBound is shape-blind for a
+conversion until the entry "REPL: impl keys drop a generic interface's type arguments and a conversion's receiver
+shape ..." is fixed, and part (1) inherits that.
+
+### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🟡 IN PROGRESS (claimed 2026-12-16, work-7/session ff6d76c5: part (1) of REPL Q3's second commit; user: "Both parts, one commit (Recommended)"); was 🔴 OPEN (minor: the session sticks, short of `:drop`; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
 check/check_pending_groups.bn), bound by then or not.  For a name that is a redefinition; for a conversion's impl
