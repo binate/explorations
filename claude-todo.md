@@ -972,26 +972,6 @@ reports "constant definition cycle involving `K`".  Fix: to trace -- form the in
 while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
 and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
 
-### A generic interface listing a parent twice, the parent closing a cycle, reports the cycle twice and not the duplicate — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a wrong and a repeated diagnostic in a program rejected anyway; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3`)
-
-`interface G[T any] : H[T], H[T] {}` with `interface H[T any] : G[T] {}` reports "interface extension cycle: `G`
-(instantiated) transitively extends itself via `H`" at both of G's entries (and, before the batch 6 change "check: a
-cycle through generic interfaces is reported once", `H` via `G` besides), and never "duplicate parent"; the non-generic
-twin (`interface G : H, H {}`, `interface H : G {}`) reports "duplicate parent interface `H` in interface G" and the
-cycle once.  resolveInterfaceParents (check_iface_extends.bn) drops a parent that closes a cycle before recording it
-as listed, so the second entry naming it is not a duplicate and closes the cycle again.  Fix: record a parent that
-closes a cycle as listed too; a unit test of the generic and the non-generic forms.
-
-### A cycle through two generic interfaces is reported twice: `interface G[T any] : H[T]`, `interface H[T any] : G[T]` — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: two errors for one mistake; found 2026-12-16, work-1, testing the fix for a member read through an interface whose parent is an error; on main at binate `519a22113`)
-
-`interface G[T any] : H[T] { P() S }`, `interface H[T any] : G[T] { Q() S }` and `type S struct { a [3]int }`, with
-no instance of either named, report "interface extension cycle: `G` (instantiated) transitively extends itself via
-`H`" and "interface extension cycle: `H` (instantiated) transitively extends itself via `G`", in a `.bn` and a
-`.bni`; the non-generic `interface I : J`, `interface J : I` report the cycle once.  Not traced; likely each
-generic's own declaration is checked on its own (checkGenericDeclAbstract), resolving its clause with the other's
-instance, so each closes the cycle from its side.  Fix: to trace -- report a cycle of generic interfaces once, at
-the edge that closes it, as for non-generic ones; a unit test of the `.bn` and `.bni` forms.
-
 ### A generic interface's own declaration, resolved while an extension clause naming its instance is resolved in its turn, reads the constant a member read through that clause's interface is for: a false "cyclic type definition" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, work-1, fixing "A member a generic interface's instance parent inherits is undefined" in the self-drive batch; on main at binate `d4c3b5583` too)
 
 `var IV *I`, `const K = 16 + len(IV.P().a)`, `interface I : G[int] { N() [3]int }`,
@@ -1239,32 +1219,6 @@ to find each method's declaration in the generic's body; or at the use everywher
 (the field and variable forms, or the body form), so which is the user's choice.  Test 269 stays expected to fail;
 the field, variable and body forms go into check's tests with the fix.
 
-### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
-
-```
-type N struct {
-	v int64
-	p *Box[X]
-}
-type Box[T any] struct {
-	a [sizeof(T)]uint8
-}
-type X [len(V)]uint8
-var V = [1][sizeof(H9[int8, int8])]int8{}[([2]int{nope, sizeof(N) - 16})[1]]
-type H9[E any, F any] struct {
-	p *E
-	x [sizeof(F) - 9]uint8
-}
-```
-reports `undefined: nope` and `cannot assign uint to int`, not H9[int8, int8]'s "array length is too large", which
-it reports with `type X [8]uint8`.  V is checked on demand inside Box[X]'s build, forms H9[int8, int8], reports `nope`,
-then waits on N's layout.  Its check has an error of its own, so it is dropped (endVarOnDemand), and the instance's
-error, which the check done again does not find (the instance stays formed, in error), is reported again -- through
-reportCheckError, whose layoutFrameBlocked drops it, V's frame waiting.  Fix direction: report the kept instance
-errors again where the waiting frame's report is not dropped (after the frame is left, or into the frame that redoes
-V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
-270_err_waiting_var_check_instance_error (`.xfail.all`, binate `2b9b8e45e`).
-
 ### An instance formed by a variable read while the package's types are collected is named at the layout that read it, not at the variable's use — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: an error names the wrong instantiation site; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3` the same)
 
 With conformance spec/09 270_err_waiting_var_check_instance_error's declarations and `var V = [1][sizeof(H9[int8,
@@ -1276,18 +1230,6 @@ G[int]", where the plain program reports it at V's use as "G[int] names G[*int]"
 (check_layout_wait.bn) says what is resolved on demand names no instance (it pushes an empty naming), yet the
 instance's error is named for Box[X].  Not traced.  Fix: to trace -- a variable's check on demand names the
 instances it forms at its own uses; a unit test of both forms against their plain twins.
-
-### The parser reads a bracket element beginning with `*` or `(` twice at each level of nesting: time doubling per level — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
-
-`_ = x[E]`, with E nested by `E = ([y[E]]int)` (a parenthesized array type argument whose length indexes y by the
-next), takes 0.41 s to parse 16 levels deep and 1.45 s 18 deep on main, about doubling per level:
-parseBracketExprOrType reads such an element as an expression, rewinds and reads it as a type, and each reading
-parses the elements nested in it the same way, so the innermost is read 2^depth times.  The nesting bound (512 levels)
-allows far more, so a few hundred bytes keep bnc, bnfmt, bnlint or the REPL busy for hours.  (A leading `[` has been
-read once since binate `e5d8d52b3`, "parser: an index may be an indexed array literal".)  Fix direction: keep each
-nested bracket element's readings by its start, so an enclosing element's second reading reuses them, or settle `(`
-and `*` by what follows them without reading the element twice.  Test: a unit test parsing such a chain 40 deep (as
-TestParseArrayElemReadOnce, from that change, does for `[`).
 
 ### A bracket element read as a type is no level of pkg.source.nesting, where one read as an expression is — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: the nesting bound one level off for some type arguments; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
 
@@ -1958,18 +1900,6 @@ the program is valid (spec `type.alias.acyclic`).  The same through a distinct t
 before `type U struct { p *A }`) compiles on main (claude-todo-done.md).  Fix: needs design -- an alias being
 resolved, reached through a distinct type, a constant or a variable, is not a cycle.  Test: conformance
 regressions/alias-through-interface-alias-in-length, expected to fail since binate `c480b4288`.
-
-### A generic method copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle in a `.bn` in some declaration orders — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: valid programs rejected; found 2026-11-01, work-7, review of the `.bni` generic-instance method fix; on main at binate `e8fd48049`; pre-existing)
-
-In a single-file `.bn`, `type W[X any] struct { b [sizeof(Box[X])]uint8 }`, `func (b Box[X]) Sz() [sizeof(W[X])]X { …
-}`, `type Box[X any] struct { a [2]X; w *W[X] }`, `var B Box[int]` with `len(B.Sz())` in main is "cyclic type
-definition involving `Box`" at W's `sizeof(Box[X])`, with Box declared first too.  Box[int] holds W[int] through a
-pointer, so there is no cycle: with `var B` declared before Sz the program prints 24 (on a 64-bit target), and so does
-it in a `.bni` an importer builds.  The copy of Sz onto Box[int], made while Box[int] is built, reads W[int]'s layout,
-which reads Box[int]'s.  A second shape, a method taking the size of the Box[N] it is copied onto declared before Box,
-compiles on main (binate `9cf7b1c18` dropped its test's stale xfail).  Root cause unknown — needs investigation: where
-the copy is made when its read of the instance's layout cannot wait.  Fix: to design, with unit tests.  Test:
-conformance regressions/generic-method-size-through-instance, xfailed since binate `aa74464a4`.
 
 ### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
 
@@ -4456,22 +4386,18 @@ diamonds is rare in practice), or lay a shared ancestor out once, which changes 
 source's vtable to something else (an ancestor's vtable of its own per impl, found at the upcast; or per-view
 offset tables).
 
-### A method call in a `len` operand on a receiver the check rejects also reports a constant cycle, and a `**T` receiver in a variable's length reads "cannot access field on this type" — 🟡 IN PROGRESS on the pointer-level message item (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: misleading diagnostics; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
+### A method call in a `len` operand on a receiver the check rejects also reports a constant cycle — 🔴 OPEN (its `**T` item done: binate `55c307324`) (minor: misleading diagnostics; found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
 
 With `type T struct { z int }` and `func (t T) m(x int) [3]int`:
 - `const K = len(u.m(K))` with u undefined reports "undefined: u" and "constant definition cycle involving `K`";
   with `var pp **T`, `const K = len(pp.m(K))` reports "m: a method's receiver is looked through one pointer level
   only; dereference it first" and the same cycle.  The call has no head, so the constant walk takes its argument K
   as K's dependency, and the cycle it reports follows from the receiver's error.
-- With `func (t T) m(y [len(W)]int) [3]int` and `var pp **T`, `var W [len(pp.m([3]int{}))]int` reports "cannot
-  access field on this type" at `pp.m`, where the constant's form says the receiver is looked through one pointer
-  level only.
 - With `var iv *I` and `interface I { M(o Self, x int) [3]int }`, `const K = len(iv.M(nil, K))` reports the error
   for a method whose signature names Self called through a value, and "constant definition cycle involving `K`";
   the variable form (`var V [len(iv.M(nil, len(V)))]int`) reports only the first (found 2026-12-07, work-1, review
   of the interface-method `len` head change).
-Fix (to design): no cycle report from a dependency the value's own error already accounts for, and the
-pointer-level message for a method selected through `**T` wherever it is read.  Test: none yet.
+Fix (to design): no cycle report from a dependency the value's own error already accounts for.  Test: none yet.
 
 ### bnfmt's time grows exponentially with the nesting depth of commented function literals and types, and of literals in blocks on one line — 🟡 IN PROGRESS (claimed 2026-12-02, temp-4; user: "go ahead and take on the 30 LOW bnfmt entries") 🟢 LOW (found 2026-10-19, temp-4, review of the rendering cache; calls and composites fixed in binate `922992893`, blocks, struct types and uncommented literals in binate `9090deeff`, commented function types in binate `65e34ee53`)
 

@@ -1,3 +1,113 @@
+### An instance's error is lost when a variable checked on demand inside a layout that waits has an error of its own — DONE (binate `790bbb5d4`, 2026-12-17, work-3, landed on "go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: an error not reported in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
+
+```
+type N struct {
+	v int64
+	p *Box[X]
+}
+type Box[T any] struct {
+	a [sizeof(T)]uint8
+}
+type X [len(V)]uint8
+var V = [1][sizeof(H9[int8, int8])]int8{}[([2]int{nope, sizeof(N) - 16})[1]]
+type H9[E any, F any] struct {
+	p *E
+	x [sizeof(F) - 9]uint8
+}
+```
+reports `undefined: nope` and `cannot assign uint to int`, not H9[int8, int8]'s "array length is too large", which
+it reports with `type X [8]uint8`.  V is checked on demand inside Box[X]'s build, forms H9[int8, int8], reports `nope`,
+then waits on N's layout.  Its check has an error of its own, so it is dropped (endVarOnDemand), and the instance's
+error, which the check done again does not find (the instance stays formed, in error), is reported again -- through
+reportCheckError, whose layoutFrameBlocked drops it, V's frame waiting.  Fix direction: report the kept instance
+errors again where the waiting frame's report is not dropped (after the frame is left, or into the frame that redoes
+V), checking that no rebuild of the instance reports it a second time.  Test: conformance spec/09
+270_err_waiting_var_check_instance_error (`.xfail.all`, binate `2b9b8e45e`).
+
+Resolution: endVarOnDemand makes the reports of what stands after a waiting check's drop (an instance's error, a
+constant's, a variable's or a generic's result type cycle, a nesting cut) with Checker.ReportsStand set, and
+reportCheckError does not drop a report in a waiting frame while it is; DeclBatch.StandingErrors counts what stands
+reported (reset when the check's errors are dropped, counted at each re-report).  270's `.xfail.all` is removed;
+TestDeferredVarInstanceErrorForms gains the program in two orders; TestDeferredVarStandingErrorsInWaitingLayout and
+TestDeferredVarStandingErrorsCountedOnce are new.
+
+### The parser reads a bracket element beginning with `*` or `(` twice at each level of nesting: time doubling per level — DONE (binate `7081a5ec6`, 2026-12-17, work-3, landed on "go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-15 by a review of work-3's self-drive batch 5 parser change; pre-existing: main at binate `68e00e8be`)
+
+`_ = x[E]`, with E nested by `E = ([y[E]]int)` (a parenthesized array type argument whose length indexes y by the
+next), takes 0.41 s to parse 16 levels deep and 1.45 s 18 deep on main, about doubling per level:
+parseBracketExprOrType reads such an element as an expression, rewinds and reads it as a type, and each reading
+parses the elements nested in it the same way, so the innermost is read 2^depth times.  The nesting bound (512 levels)
+allows far more, so a few hundred bytes keep bnc, bnfmt, bnlint or the REPL busy for hours.  (A leading `[` has been
+read once since binate `e5d8d52b3`, "parser: an index may be an indexed array literal".)  Fix direction: keep each
+nested bracket element's readings by its start, so an enclosing element's second reading reuses them, or settle `(`
+and `*` by what follows them without reading the element twice.  Test: a unit test parsing such a chain 40 deep (as
+TestParseArrayElemReadOnce, from that change, does for `[`).
+
+Resolution: inside such an element each nested one keeps its final reading by where it starts (parse_elem_memo.bn:
+Parser.readings, ElemReading), and the enclosing element's second reading takes it -- the lexer and tokens after it,
+its node, its records and its errors, its levels counted from where it is read now; not past the type-depth bound,
+where it is read again (Parser.treached).  Tests: TestParseNestedElemsReadOnce (40 deep), KeepRecords, KeepErrors,
+ReplayErrors and NestingBound; bnfmt before and after agree on 3,000 generated files and the tree's 9,738.
+
+### A cycle through two generic interfaces is reported twice: `interface G[T any] : H[T]`, `interface H[T any] : G[T]` — DONE (binate `7c5e24bee`, 2026-12-17, work-3, landed on "go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: two errors for one mistake; found 2026-12-16, work-1, testing the fix for a member read through an interface whose parent is an error; on main at binate `519a22113`)
+
+`interface G[T any] : H[T] { P() S }`, `interface H[T any] : G[T] { Q() S }` and `type S struct { a [3]int }`, with
+no instance of either named, report "interface extension cycle: `G` (instantiated) transitively extends itself via
+`H`" and "interface extension cycle: `H` (instantiated) transitively extends itself via `G`", in a `.bn` and a
+`.bni`; the non-generic `interface I : J`, `interface J : I` report the cycle once.  Not traced; likely each
+generic's own declaration is checked on its own (checkGenericDeclAbstract), resolving its clause with the other's
+instance, so each closes the cycle from its side.  Fix: to trace -- report a cycle of generic interfaces once, at
+the edge that closes it, as for non-generic ones; a unit test of the `.bn` and `.bni` forms.
+
+Resolution: resolveInterfaceParents still drops an instance's cycle-closing edge, but does not report it when every
+path from the parent back along the recorded parents takes an edge another family reported at its clause entry
+(ifaceCycleReported, check_iface_cycle_once.bn), a path through an interface whose edges are not all recorded (its
+clause being resolved, or not yet: a batch's or a `.bni`'s non-generic interface before its turn, noteClausePending)
+counting as one that does not; the generic's own check still reports where an instance's report stands, taking its
+place (supersedeNamedError).  Tests: TestIfaceCycleOfGenericsReportedOnce,
+TestIfaceCyclesThroughOneDeclarationEachReported, TestIfaceCycleThroughClauseNotRecordedReported; a review's 900
+random interface graphs leave no cycle unreported.
+
+### A generic interface listing a parent twice, the parent closing a cycle, reports the cycle twice and not the duplicate — DONE (binate `192552217`, 2026-12-17, work-3, landed on "go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a wrong and a repeated diagnostic in a program rejected anyway; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3`)
+
+`interface G[T any] : H[T], H[T] {}` with `interface H[T any] : G[T] {}` reports "interface extension cycle: `G`
+(instantiated) transitively extends itself via `H`" at both of G's entries (and, before the batch 6 change "check: a
+cycle through generic interfaces is reported once", `H` via `G` besides), and never "duplicate parent"; the non-generic
+twin (`interface G : H, H {}`, `interface H : G {}`) reports "duplicate parent interface `H` in interface G" and the
+cycle once.  resolveInterfaceParents (check_iface_extends.bn) drops a parent that closes a cycle before recording it
+as listed, so the second entry naming it is not a duplicate and closes the cycle again.  Fix: record a parent that
+closes a cycle as listed too; a unit test of the generic and the non-generic forms.
+
+Resolution: resolveInterfaceParents records a cycle-closing parent as listed too, and checks for a duplicate before
+the cycle.  Test: TestRepeatedCycleParentIsDuplicate.
+
+### A generic method copied onto an instance, whose signature takes a size that depends on that instance, is rejected as a cycle in a `.bn` in some declaration orders — DONE (binate `bf2152eba`, 2026-12-17, work-3, landed on "go ahead and land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: valid programs rejected; found 2026-11-01, work-7, review of the `.bni` generic-instance method fix; on main at binate `e8fd48049`; pre-existing)
+
+In a single-file `.bn`, `type W[X any] struct { b [sizeof(Box[X])]uint8 }`, `func (b Box[X]) Sz() [sizeof(W[X])]X { …
+}`, `type Box[X any] struct { a [2]X; w *W[X] }`, `var B Box[int]` with `len(B.Sz())` in main is "cyclic type
+definition involving `Box`" at W's `sizeof(Box[X])`, with Box declared first too.  Box[int] holds W[int] through a
+pointer, so there is no cycle: with `var B` declared before Sz the program prints 24 (on a 64-bit target), and so does
+it in a `.bni` an importer builds.  The copy of Sz onto Box[int], made while Box[int] is built, reads W[int]'s layout,
+which reads Box[int]'s.  A second shape, a method taking the size of the Box[N] it is copied onto declared before Box,
+compiles on main (binate `9cf7b1c18` dropped its test's stale xfail).  Root cause unknown — needs investigation: where
+the copy is made when its read of the instance's layout cannot wait.  Fix: to design, with unit tests.  Test:
+conformance regressions/generic-method-size-through-instance, xfailed since binate `aa74464a4`.
+
+Resolution: the copy a build makes of a method's signature waits on its own (layoutFrame.Copy, check_copy_wait.bn),
+not the build: dropped and noted (InstanceState.CopiesWaited), copied again once the waits are flushed
+(copyWaitedMethods), on demand when selected before that, or by the back-fill.  The conformance test's `.xfail.all`
+is removed; TestCopyWaitOwnNoCycle (24 orders), SelectedBeforeFlush, WhileCollected and RetriedWhileCollected.
+
+### A `**T` receiver's method in a variable's length reads "cannot access field on this type" — DONE (binate `55c307324`, 2026-12-17, work-3, landed on "go ahead and land"; the second item of "A method call in a `len` operand on a receiver the check rejects also reports a constant cycle", which stays open)
+
+- With `func (t T) m(y [len(W)]int) [3]int` and `var pp **T`, `var W [len(pp.m([3]int{}))]int` reports "cannot
+  access field on this type" at `pp.m`, where the constant's form says the receiver is looked through one pointer
+  level only.
+
+Resolution: the selector check names the pointer-level rule (spec
+func.method.auto-deref) when the batch declares the method, not defined yet (batchMethodDecl, of the receiver's generic
+for an instance).  Test: TestMethodThroughTwoPointersInVarLength.
+
 ### REPL: a parked group that parks again loses the edges between its members, and one of them superseded leaves the rest waiting on its misses — DONE (binate `b8ad88a35`, 2026-12-16, work-7)
 
 Resolution (binate `b8ad88a35`): a retry that parks a group anew -- on a key a parked declaration outside it
