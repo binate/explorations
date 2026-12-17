@@ -4030,6 +4030,19 @@ signature's array lengths for `V.M()`, V a variable of the instance or a pointer
 copy loop's own eligibility), theirs before them, last first: the order the nested copies finish in.  A cycle among
 them copies the first method alone, where the nested copies report it, as today.
 
+### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
+
+The chain of the entry above in a `.bni` -- `type Box[X any] struct { x X }`, `func (b Box[X]) Mi()
+[len(RV.Mi+1())]uint8 { ... }`, `func (b Box[X]) Mn() [3]uint8`, `var RV Box[int]` -- with `const K = 16 +
+len(RV.M0())` beside it, read by an
+importer, compiles at 1,000 links (K is 19) and crashes bnc at 2,000, with that entry's copy order (which makes the
+chain without K compile at 4,000).  K's `len` head resolves M0's result alone for Box[int] (bniLenHead -> calleeResult
+-> instanceEntryResult -> resolveMethodResultFor -> resolveInstanceResult -> lenChainType -> evalArrayLen), which
+reads M1's head the same way, a level of recursion per link, before the instance's methods are copied.  The `.bn` form
+compiles at 2,000 (its by-name walk defines the methods last first).  Fix: resolve such a chain of results alone with
+no recursion -- read ahead what a result's length reads, last first, as the by-name walk does for a `.bni`'s plain
+methods (bniChainResult); a test of the chain at the walk's 4,000 links with the constant.
+
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
 `func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()
