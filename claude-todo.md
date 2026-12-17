@@ -4186,7 +4186,7 @@ genericLenParams, go on through a generic declared as its type parameter (generi
 at that index, as lenChainInstance's chain does; test: the programs above in check's tests (K 20), in a `.bn` and a
 `.bni`.
 
-### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
+### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
 
 With `type GA[E any, F any] [sizeof(F)]E`, `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }`, `type A
 struct { y GY[int32] }` and `const K = 16 + len(GA[[K]uint8, GY[int32]]{})`, K is 16 + sizeof(GY[int32]) = 24 -- b's
