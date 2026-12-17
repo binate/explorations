@@ -391,7 +391,7 @@ AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to 
 lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
 type arguments out in its label" is time exponential in one alias's depth, a different shape.
 
-### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🔴 OPEN (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
+### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🔴 OPEN; the `.bni` bullet (`var W [2]J; var V [len(W)]int8; type J = [len(V)]int8`) 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12, with the `.bni` variable read order) (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
 
 Spec decl.var.type-acyclic: `len(V)` needs only the array V's length is read from.  Binate `add32e6d9` types V along
 that chain (check_len_var_chain.bn) where a gate (check_len_var_gate.bn) finds that reading it cannot re-enter a
@@ -1951,7 +1951,7 @@ call the next through a variable crashes the checker", archived on binate branch
 `archive/20261217-generic-method-chain-walk`) makes the program above compile (2026-12-17, work-3; checked in the order
 above).
 
-### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
+### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN; the shapes whose `.bni` reports the constant's cycle where the `.bn` reports the variable's (`const K = len(V)` with `var V [K]int`, either order; `var A [len(B)]int; const K = len(A); var B [K]int`) 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12, with the `.bni` variable read order) (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
 [3]int) [3]int`, `const K = len(f(V))`, `var V [K]int` (either order) was "constant definition cycle involving `K`"
