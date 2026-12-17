@@ -107,6 +107,25 @@ again, or a check giving the error type without one).  Cause: not traced.  Fix: 
 in each order of its declarations.  Test: conformance regressions/generic-alias-length-reads-instance-method
 (`.xfail.all`).
 
+### A generic alias whose length calls a method of a variable of a generic type whose layout reads the alias's instance: the instance is kept as the error type with nothing reported, and IR-gen panics — 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: bnc-0.0.17 the same)
+
+```
+type GA[E any] = [3 + len(B.G3())]E
+type Box[X any] struct { a [1 + len(GA[int]{})]X }
+func (b Box[X]) G3() [1]X { var r [1]X; return r }
+var B Box[int]
+```
+with a main printing `len(GA[int]{})` and `len(B.a)` makes bnc panic: "internal error: IR-gen has no type for the
+checker's <error> (compiler bug)", the checker having reported nothing (bnc-0.0.17, and the batch's tree before and
+after its fix for the non-generic alias).  It panics in the 12 of 24 declaration orders where G3 precedes B; `var g
+GA[int]; var s bool = g` reports no mismatch either.  B.a is right (5), and a main reading GA[int8] prints 4: the
+instance GA[int], formed while Box[int]'s layout waits (B not bound yet), is kept as the error type.  The same
+through a non-generic alias (`type A0 = [3 + len(B.G3())]int`) left the error type on A0's syntax, which batch 7's
+fix clears (lenChainType clears the declarations it followed when the resolution waits); an instance is kept in the
+instance cache, which that does not reach.  The `.bni` form compiles in every order.  Fix: to trace -- an instance
+formed in a resolution that waits is not to be kept, or is dropped with the frame, so that it is formed again; a
+unit test in each order of the declarations.  Test: none yet (the review's probes, gal1.bn / gal5.bn).
+
 ### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main (3bd84f131) and bnc-0.0.17 for a method of a composite literal or of a call's result; batch 3's `len` head change, not landed, makes main's imported-generic form fail the same way)
 
 `const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
@@ -1929,6 +1948,17 @@ the program is valid (spec `type.alias.acyclic`).  The same through a distinct t
 before `type U struct { p *A }`) compiles on main (claude-todo-done.md).  Fix: needs design -- an alias being
 resolved, reached through a distinct type, a constant or a variable, is not a cycle.  Test: conformance
 regressions/alias-through-interface-alias-in-length, expected to fail since binate `c480b4288`.
+
+More forms (2026-12-17, a review of work-3's self-drive batch 7), each reaching itself through a variable and a
+struct, never through aliases alone.  `type A0 = [3 + len(B.G3())]int`, `type Box[X any] struct { a [1 +
+len(A0{})]X }`, `var B Box[int]` and `func (b Box[X]) G3() [1]X` is a false "invalid recursive type alias A0" in the
+8 of 24 declaration orders where G3 precedes A0 and B is not first (with batch 7's fix for the IR-gen panic, the
+other 16 print `4 5`); in every order with a method `G1() [len(B.G3())]X` declared first; and in some orders with
+A0 reached through another alias (`type A0 = A1`), a distinct type (`type A0 = N`), or GI[A0] / GIA[A0].  Without
+generics, `type A0 = [len(A1{})]int8` and `type A1 = [3 + len(B.G3())]int8` with B of a struct type whose field
+takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orders (the batch's tree before and
+after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
+to fail, with batch 7's fix (not yet landed).
 
 ### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
 
