@@ -4103,7 +4103,7 @@ an instance's type arguments ahead (they are resolved before it is built), eithe
 every type, signature and alias walk, where temp-5's `len` head work is in flight -- or in a constant-only variant;
 and the `.bni` walk's counterpart (collectTypeExprNames / collectBniConstTypeNames on the declared type).
 
-### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
+### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
 M999() [3]uint8`, `var RV Box[int]` and `const K = 16 + len(RV.M0())` crash bnc with SIGSEGV (bnc-0.0.17 too); 500
