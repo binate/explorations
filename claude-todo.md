@@ -90,6 +90,23 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A generic type's array length reading an alias whose length calls a method of a variable of the type's instance: the checker reports nothing and IR-gen panics — 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: main at binate `bf2152eba`)
+
+```
+type A0 = [3 + len(B.G3())]int
+type Box[X any] struct { a [1 + len(A0{})]X }
+var B Box[int]
+func (b Box[X]) G3() [1]X { var r [1]X; return r }
+```
+with a main printing `len(A0{})` and `len(B.a)` makes bnc panic: "internal error: IR-gen has no type for the checker's
+<error> (compiler bug)", the checker having reported nothing.  The non-generic twin (`type Box struct { a [1 +
+len(A0{})]int }`, `func (b Box) G3() [1]int`) prints `4 5`.  With a method `func (b Box[X]) G1() [len(B.G3())]X`
+declared first, main reports a false "invalid recursive type alias A0 (in Box[int], ...)" instead.  So an expression is
+left with the error type and no error reported (a report dropped, e.g. made in a frame that waits and is not done
+again, or a check giving the error type without one).  Cause: not traced.  Fix: to trace -- the program must compile,
+in each order of its declarations.  Test: conformance regressions/generic-alias-length-reads-instance-method
+(`.xfail.all`).
+
 ### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main (3bd84f131) and bnc-0.0.17 for a method of a composite literal or of a call's result; batch 3's `len` head change, not landed, makes main's imported-generic form fail the same way)
 
 `const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
@@ -1913,7 +1930,7 @@ before `type U struct { p *A }`) compiles on main (claude-todo-done.md).  Fix: n
 resolved, reached through a distinct type, a constant or a variable, is not a cycle.  Test: conformance
 regressions/alias-through-interface-alias-in-length, expected to fail since binate `c480b4288`.
 
-### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7: the generic method chain walk fixes it); was 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
+### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
 
 ```
 func (b Box[X]) Get() [len(BB.Sz())]int { var r [len(BB.Sz())]int; return r }
@@ -1928,6 +1945,11 @@ Get's result is [3]int, so the program is valid.  Cause not traced: T's field bu
 BB's Box[int] before Sz is on it, and a `.bn` copies a method selected before its turn only in a `.bni`'s declaration
 order (copyMethodOnDemand, GenericMethodEntry.DeclOrder).  Fix: to trace; a unit test of the program in each order of
 the declarations.  Test: none yet (the review's probe, h5.bn).
+
+The generic method chain walk (the back-burnered entry "A chain of a generic type's methods whose result lengths each
+call the next through a variable crashes the checker", archived on binate branch
+`archive/20261217-generic-method-chain-walk`) makes the program above compile (2026-12-17, work-3; checked in the order
+above).
 
 ### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
@@ -3985,7 +4007,7 @@ an instance's type arguments ahead (they are resolved before it is built), eithe
 every type, signature and alias walk, where temp-5's `len` head work is in flight -- or in a constant-only variant;
 and the `.bni` walk's counterpart (collectTypeExprNames / collectBniConstTypeNames on the declared type).
 
-### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7; back-burnered 2026-12-16, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
+### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
 M999() [3]uint8`, `var RV Box[int]` and `const K = 16 + len(RV.M0())` crash bnc with SIGSEGV (bnc-0.0.17 too); 500
@@ -4011,6 +4033,24 @@ checked in full and the method defined on demand anyway; and (2) the mutual cycl
 [len(B.A())]X` is reported at A, where today and in the non-generic twin it is at C (TestMethodCopyDemandDuringCopy's
 `back`): C, defined from the walk, checks `B.A()` through the instance's copies, not inside A's check.  Fix (2) --
 e.g. leave where it is read a method whose signature calls one being defined -- before landing.
+
+Second attempt (2026-12-17, work-3, self-drive batch 7; binate branch `archive/20261217-generic-method-chain-walk`, not
+landed): a head's generic method is defined ahead only from a generic method's own definition, and a method whose
+signature calls one being defined is left where it is read (callsMethodDefining) -- the first attempt's two failures
+fixed, the chain compiling at 4,000 links, and the program of "A generic method whose result's length selects another
+method of a package variable's instance is undefined" compiling.  Its review (2026-12-17) found: (1) cycles still met
+from the other end, so reported at another declaration than today and the non-generic twin -- a three-method cycle
+(`D` for `C`, all 120 orders), a cycle through a function, a variable, an alias or a constant (`F` for `G1`;
+`constant definition cycle involving K` for `result type cycle involving A` in 60 of 120 orders) -- and one report lost
+(two cycles, one reported); about 30 of 570 random cyclic programs change their reports.  callsMethodDefining sees only
+a direct call of a method being defined, where the read-ahead meets a cycle whenever the callee reaches a declaration
+being defined by any path.  (2) The MAJOR entry "A generic type's array length reading an alias ... IR-gen panics" in
+more declaration orders.  (3) Forms it does not reach: a chain read by a declaration placed before it (a variable, a
+function, an alias, a field, a generic function) is "generic instantiation nested too deeply" at 200 links, a generic
+struct's field still crashes at 2,000, and receivers other than a variable (`Box[int]{}.M()`, `RA[0].M()`,
+`SV.b.M()`, `(*PV).M()`, `(&RV).M()`) crash at 2,000.  A fix must keep the order a cycle is met in: define ahead only a
+method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
+recursion.
 
 ### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
 
