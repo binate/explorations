@@ -1054,7 +1054,7 @@ ifaceHeadSource then finds nothing.  The own-method form passes because H is cop
 check after both), or let the head search find a waiting instance's method through its generic's declaration, as
 instanceGetsMember does, its result resolved for the instance's type arguments through the parent chain.
 
-### A method read through an interface whose parent instance is being formed is a false cycle, though the instance already has the method: `interface I : GI[int] {}`, `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-16, a review of work-1's self-drive batch; on main at binate `fe0d2446d`)
+### A method read through an interface whose parent instance is being formed is a false cycle, though the instance already has the method: `interface I : GI[int] {}`, `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }` — ⏸ BACK-BURNERED (2026-12-17, temp-5, self-drive batch 2: NEEDS DECISION, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-16, a review of work-1's self-drive batch; on main at binate `fe0d2446d`)
 
 `var IV *I`, `interface I : GI[int] {}` and `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }`, with a main
 printing `len(IV.Q())`, report "cyclic type definition involving `I`" in a `.bn`; through `var GV *GI[int]`
@@ -1065,6 +1065,23 @@ resolved -- so the read meets that resolution and the cycle is reported, though 
 in a `.bni`.  Fix: to design -- let a read through an interface whose clause is being resolved find a method the
 parents resolved so far already have (write the parents as they are resolved, or consult the resolution's own list);
 a unit test of the forms, `.bn` and `.bni`.
+
+Back-burnered (2026-12-17, temp-5, self-drive batch 2): NEEDS DECISION -- which reads through an interface whose
+clause is being resolved are cycles.  Binate `01b982b62` made every such read "cyclic type definition involving
+`I`", which TestIfaceParentsReadInOwnClause and TestIfaceParentsAliasOfInstance pin; spec iface.extend says nothing
+either way.  A draft (binate branch `archive/20261217-iface-parents-so-far`, with unit tests of six forms in a `.bn`
+and a `.bni`) reads a method from the parents resolved so far and from the parent instance being formed
+(parentsSoFar, ifaceMethodNow): this entry's program compiles, and so do `interface I : J, G[[len(IV.Q())]int]` (Q
+from J) and the alias form, which those two tests pin as cycles; but by reasoning (not run) `I :
+G[[len(IV.Q())]int], J` stays a cycle, J not resolved yet when G's argument is read, so what compiles depends on the
+clause's order.  Options: (a) the draft, order dependence and all; (b) only the instance being formed, while its own
+methods are resolved: this entry's program compiles, a read in the clause's own type arguments stays a cycle (by
+reasoning, not run: the two pinned tests unchanged), and so does `I : K, GI[int]` with GI's Q reading K's R; (c)
+every such read stays a cycle, and this entry is won't-fix; (d) a read of a method m resolves only the parents that
+provide m, found by name from their declarations (ancestors included), wherever they stand in the clause, and is a
+cycle only when one of them is a parent the read itself decides (a type argument of G reading a Q that G provides):
+no order dependence.  Recommendation: (d) -- as a `len` operand needs only what its head reads (spec
+decl.var.type-acyclic), the read needs only the method's providers; it is the most work.
 
 ### A chain of `len` heads nesting through a formed type argument takes about 50 times as long on main as it did days before — ⏸ BACK-BURNERED (2026-12-14, work-3, self-drive batch 5: the fix needs a rule for keeping a head resolved while instances are built, see the last paragraph); was 🔴 OPEN (minor: compile time; found 2026-12-14, work-3, timing a review probe of self-drive batch 5)
 
