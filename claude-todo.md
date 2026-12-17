@@ -3924,6 +3924,22 @@ V<i+1> on demand, a level of recursion per link.  Not traced.  Fix: read ahead t
 type is inferred as its type is read (collectExprReads on it, in both walks); test: the three shapes at byNameLevels
 links in check's tests, in a `.bn` and a `.bni`.
 
+### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
+
+Three chains of variables crash bnc (SIGSEGV, a stack overflow), on main and with the self-drive batch of 12 (whose
+fix for the entry above makes `var V<i> = W<i>`, `var W<i> [len(V<i+1>)]int8` compile):
+
+- `var V<i> = G<i>.a`, `var G<i> S<i>` and `type S<i> struct { a [len(V<i+1>)]int8 }`: at 500 links (400 compile).
+- `var G<i> S<i>` and `type S<i> struct { a [len(G<i+1>.a)]int8 }`: at 3,000.
+- `var V<i> = W<i>` and `var W<i> [2][len(V<i+1>[0])]int8`, ending `var V<n> [3][3]int8`: at 1,000 (700 compile).
+  V<i+1>'s initializer, a name, has no head (mayHaveHead), so it has no chain (varHasNoChain), and `V<i+1>[0]` is
+  no indexed variable the walk reads (varIndexNamed is false through lenVarNamed).
+
+Each link is resolved where the next one's length is evaluated, a level of recursion per link.  Not traced further.
+Fix (needs investigation): read ahead what such a field and such an element read, as the walk reads `len(W<i>[0])`
+and `len(S<i>{}.a)` in a constant chain.  Test: none yet; a deep unit test crashes the package's test binary, so a
+generated conformance chain (`.xfail.all`) would do.
+
 ### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — ⏸ BACK-BURNERED (2026-12-16, temp-5, self-drive batch of 12: larger than a batch item, findings below); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
 
 With `type GX[E any] struct { a E }`, `const K<i> = 1 + sizeof(GX[T<i>])` and `type T<i> struct { a [K<i+1>]int8 }`
