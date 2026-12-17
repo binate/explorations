@@ -3834,7 +3834,7 @@ result: likely each read follows the rest of the chain again (not traced), and b
 batch 3, a generic type whose length needs a constraint is resolved for its type arguments and that is kept
 (lenChainGenericFor): linear at 30 (TestNeedChainsAreLinear).
 
-### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
+### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
 
 In a `.bni` read by an importer (`var z [q.K]int`), `const K = len(G0[A]())` with, for each i, `func Gi[T any]()
 [len(G(i+1)[T]()) + len(G(i+1)[T]()) - 3]int8 { var r [3]int8; return r }` and the last generic's result `[3]int8`
