@@ -4915,7 +4915,7 @@ remains: actual big-endian byte-EMISSION (object writers, `ir.DataGlobal` int te
 target. `SetTarget` currently `panic`s on a big-endian target, so there is no
 silent-wrong-code risk meanwhile; do this when such a target is actually needed.
 
-### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — 🔴 OPEN (found 2026-11-14, work-3)
+### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — 🔴 NEEDS DECISION (found 2026-11-14, work-3; options and a recommendation in the last bullet)
 
 - The LLVM backend names a function's DISubprogram by its qualified name (`name: "main.add"`, linkageName
   `bn_F1_4_main1_3_add`).  lldb resolves `breakpoint set -n main.add` (and `-F main.add`) to nothing, and `-n add`
@@ -4933,6 +4933,9 @@ silent-wrong-code risk meanwhile; do this when such a target is actually needed.
   mangled form of the qualified name, which does not match the symbol -- qualified lookup may then work, at the cost
   of a linkage name tools cannot map to the symbol (not tried); (c) leave it.  gdb not checked: the binate-ci image
   has neither gdb nor lldb.
+- Recommendation (2026-12-16, work-3): (a).  It is what lldb gives a C function -- `b add` resolves, `b -s prog
+  add` picks the program's -- and the namespace keeps the package for a debugger that reads it; (b) puts a
+  name that matches no symbol where tools expect the symbol's, for a lookup not shown to work.
 
 ### DWARF debug info — finer-grained source positions (open-ended, low priority) — 🟡 OPEN
 
