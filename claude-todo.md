@@ -1971,6 +1971,22 @@ compiles on main (binate `9cf7b1c18` dropped its test's stale xfail).  Root caus
 the copy is made when its read of the instance's layout cannot wait.  Fix: to design, with unit tests.  Test:
 conformance regressions/generic-method-size-through-instance, xfailed since binate `aa74464a4`.
 
+### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
+
+```
+func (b Box[X]) Get() [len(BB.Sz())]int { var r [len(BB.Sz())]int; return r }
+func (b Box[X]) Sz() [3]X { var r [3]X; return r }
+var BB Box[int]
+type Box[X any] struct { a [2]X }
+type T struct { r Box[int8] }
+```
+with a main printing `len(BB.Get())` and `len(t.r.Get())` (`var t T`) reports "undefined: Sz (in Box[int],
+instantiated at ... via Box[int8])" at Get's `BB.Sz()`; it compiles without T, or with T holding a Box[int].  Each
+Get's result is [3]int, so the program is valid.  Cause not traced: T's field builds Box[int8], whose copy of Get reads
+BB's Box[int] before Sz is on it, and a `.bn` copies a method selected before its turn only in a `.bni`'s declaration
+order (copyMethodOnDemand, GenericMethodEntry.DeclOrder).  Fix: to trace; a unit test of the program in each order of
+the declarations.  Test: none yet (the review's probe, h5.bn).
+
 ### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
