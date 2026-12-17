@@ -3749,7 +3749,7 @@ and "cyclic type definition involving `Ifc`", where with `var bw` declared first
 variable's type being resolved): defining `bw` on demand forms Ifc[X], whose G reads X's layout.  The same with a
 generic struct (`var bw Box[X]`) is 19 in either order.
 
-### Which member a const group's named-type cycle is reported at depends on declaration order — 🔴 OPEN (minor: the cycle is reported once, at one member or the other; found 2026-12-11, work-6, a review of self-drive batch 3's constant-type cycle change, which has not landed)
+### Which member a const group's named-type cycle is reported at depends on declaration order — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: the cycle is reported once, at one member or the other; found 2026-12-11, work-6, a review of self-drive batch 3's constant-type cycle change, which has not landed)
 
 With `type W[T any] int8`, `const ( E R = 1; A )` and `type R W[[A]int8]` (A repeats `R = 1`, so its type is
 R, whose definition reads A), the cycle is "constant definition cycle involving `E`" when the group or R is
