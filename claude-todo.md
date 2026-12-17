@@ -959,6 +959,16 @@ reports "constant definition cycle involving `K`".  Fix: to trace -- form the in
 while declarations are collected, without its methods, as a parent readied for a member read is (ReadyingParents),
 and report a cycle through an alias being resolved as the cycle it is; unit tests of both forms, `.bn` and `.bni`.
 
+### A generic interface listing a parent twice, the parent closing a cycle, reports the cycle twice and not the duplicate — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: a wrong and a repeated diagnostic in a program rejected anyway; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3`)
+
+`interface G[T any] : H[T], H[T] {}` with `interface H[T any] : G[T] {}` reports "interface extension cycle: `G`
+(instantiated) transitively extends itself via `H`" at both of G's entries (and, before the batch 6 change "check: a
+cycle through generic interfaces is reported once", `H` via `G` besides), and never "duplicate parent"; the non-generic
+twin (`interface G : H, H {}`, `interface H : G {}`) reports "duplicate parent interface `H` in interface G" and the
+cycle once.  resolveInterfaceParents (check_iface_extends.bn) drops a parent that closes a cycle before recording it
+as listed, so the second entry naming it is not a duplicate and closes the cycle again.  Fix: record a parent that
+closes a cycle as listed too; a unit test of the generic and the non-generic forms.
+
 ### A cycle through two generic interfaces is reported twice: `interface G[T any] : H[T]`, `interface H[T any] : G[T]` — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6); was 🔴 OPEN (minor: two errors for one mistake; found 2026-12-16, work-1, testing the fix for a member read through an interface whose parent is an error; on main at binate `519a22113`)
 
 `interface G[T any] : H[T] { P() S }`, `interface H[T any] : G[T] { Q() S }` and `type S struct { a [3]int }`, with
