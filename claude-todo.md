@@ -1054,7 +1054,7 @@ ifaceHeadSource then finds nothing.  The own-method form passes because H is cop
 check after both), or let the head search find a waiting instance's method through its generic's declaration, as
 instanceGetsMember does, its result resolved for the instance's type arguments through the parent chain.
 
-### A method read through an interface whose parent instance is being formed is a false cycle, though the instance already has the method: `interface I : GI[int] {}`, `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-16, a review of work-1's self-drive batch; on main at binate `fe0d2446d`)
+### A method read through an interface whose parent instance is being formed is a false cycle, though the instance already has the method: `interface I : GI[int] {}`, `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-16, a review of work-1's self-drive batch; on main at binate `fe0d2446d`)
 
 `var IV *I`, `interface I : GI[int] {}` and `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }`, with a main
 printing `len(IV.Q())`, report "cyclic type definition involving `I`" in a `.bn`; through `var GV *GI[int]`
