@@ -3821,7 +3821,7 @@ next level again.  Fix: find what makes a result read while an instance is built
 the instance being built) and keep those that read none of it; test: the chain at 30 for a generic type's field
 length, of functions and of methods.
 
-### A constant read through generic types whose lengths each read two instances of the next takes time exponential in the chain — 🔴 OPEN (found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
+### A constant read through generic types whose lengths each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
 `const K = len(GB0[int8]{})` with, for each i, `type GBi[E any] [sizeof(E) + len(GB(i+1)[int8]{}) +
 len(GB(i+1)[int16]{})]uint8` and the last generic `[sizeof(E)]uint8` compiles in 0.5 s of user time at 14 generics,
