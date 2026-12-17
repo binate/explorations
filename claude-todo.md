@@ -1032,7 +1032,7 @@ cannot wait for it and the cycle is reported (parentsNotBuilt) -- though the in-
 Fix: to design -- let such a layout wait when the inner resolution is redone in its turn, or resolve the clause the
 read needs outside the layout; a unit test of both orders against the `.bni`'s value.
 
-### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
+### A method `len` head on a variable whose declared type is a generic interface's instance, the method a parent's, is a false cycle when the interface has a member of its own taking the instance's size — ⏸ BACK-BURNERED (2026-12-16, work-1 self-drive batch: traced, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-7, the review of the fix for "A method `len` head on a variable whose own resolution builds its instance type"; pre-existing, bnc-0.0.17 alike; narrowed 2026-12-11, work-1 self-drive batch, binate `88c9fe37c` fixing the alias and own-method forms)
 
 With `interface PG[V any] { H(x int) [3]int }`, `interface Ifc[U any] : PG[U] { G(u [sizeof(U)]uint8) int }`,
 `var bw *Ifc[X]`, `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))` is "constant definition cycle
@@ -1042,6 +1042,19 @@ the method among the parents' declarations in resolvingVarMethod (tried in the b
 closes elsewhere, not traced -- likely where Ifc[X]'s instance takes its parents' methods while X is laid out.  (A
 non-generic alias, `type BA = Box[X]` with `var bw BA`, reported "invalid recursive type alias BA" beside the cycle;
 not rechecked.)  Fix: to trace; a unit test of the form beside TestResolvingVarMethodHeadAliasAndIface.
+
+Back-burnered 2026-12-16 (work-1 self-drive batch), traced in two parts.  (1) The by-name walk's resolvingVarMethod
+(check_var_resolving_head.bn) looks only at the interface's own methods, so the walk reads the call's argument, K,
+and reports K's cycle; a search of the declaration's parents as the parent search reads them (parentRefOf, aliases
+followed) finds H while `bw`'s type is resolved -- kept, with a test of six forms, on the local branch
+archive/20261216-len-head-inherited-method-walk.  (2) With it the program is still K's cycle: a later walk of K,
+once `bw`'s resolution has ended, meets Ifc[X] in progress with no methods and no parents.
+populateInstantiatedInterface resolves an interface instance's methods before its parents, and G's
+`[sizeof(U)]uint8` waits for X's layout, which reads K, so the parents are never reached; methodHeadDecl's
+ifaceHeadSource then finds nothing.  The own-method form passes because H is copied onto Ifc[X] before G waits.  Fix
+(a design choice with a wide reach): resolve an interface instance's parents before its methods (the method-conflict
+check after both), or let the head search find a waiting instance's method through its generic's declaration, as
+instanceGetsMember does, its result resolved for the instance's type arguments through the parent chain.
 
 ### A method read through an interface whose parent instance is being formed is a false cycle, though the instance already has the method: `interface I : GI[int] {}`, `interface GI[T any] { P() [3]T; Q() [len(IV.P())]T }` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-16, a review of work-1's self-drive batch; on main at binate `fe0d2446d`)
 
@@ -3715,6 +3728,13 @@ as (a pointer to) an instance of the batch's generic interface, gives the method
 ancestor's, generic parents included) and its result is resolved alone with the type parameters bound to the
 written arguments -- with aliases of the instance and `.bni` variables to cover.  The code it changes
 (calleeResult, ifaceHeadSource) is where several sessions' `len` head work is in flight (3419, 3482, 3491).
+
+So, found 2026-12-16 (work-1 self-drive batch):
+`interface Ifc[U any] { H(x int) [3]int; G(u [sizeof(U)]uint8) int }`, `type X struct { b [K]uint8 }`,
+`const K = 16 + len(bw.H(K))` and `var bw *Ifc[X]` declared after K are "constant definition cycle involving `K`"
+and "cyclic type definition involving `Ifc`", where with `var bw` declared first K is 19 (resolvingVarMethod, the
+variable's type being resolved): defining `bw` on demand forms Ifc[X], whose G reads X's layout.  The same with a
+generic struct (`var bw Box[X]`) is 19 in either order.
 
 ### Which member a const group's named-type cycle is reported at depends on declaration order — 🔴 OPEN (minor: the cycle is reported once, at one member or the other; found 2026-12-11, work-6, a review of self-drive batch 3's constant-type cycle change, which has not landed)
 
