@@ -4114,6 +4114,21 @@ methods (copyMethodOnDemand from each copied signature).  Fix: walk the chain by
 (bniChainResult resolves what a chain reads ahead, with no recursion).  Test: a generated chain of 2,000 links of
 each form, as the other chain entries' tests.
 
+Split (2026-12-16, work-3): this entry is the `.bn` form; the `.bni` form, a different path (the copy of the
+instance's methods at the end of the `.bni`'s build), is its own entry, next.
+
+### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-16, work-3, self-drive batch 6) (minor: a crash on a deep program; split from the entry above; pre-existing)
+
+`type Box[X any] struct { x X }`, `func (b Box[X]) Mi() [len(RV.Mi+1())]uint8 { ... }` for i < n, `func (b Box[X])
+Mn() [3]uint8` and `var RV Box[int]` in a package's `.bni` (its `.bn` defining RV), read by an importer printing
+`len(chain.RV.M0())`, compile at 1,000 links and crash bnc (SIGSEGV) at 2,000.  The `.bni`'s build ends by copying
+its generics' methods onto their instances (endBniBuild -> copyBniInstanceMethods -> copyPlaceholderMethods): M0's
+copied signature reads its `len` head RV.M1() (bniLenHead -> calleeResult -> findMethod), which copies M1 onto
+Box[int] on demand (copyMethodOnDemand -> copyLaterMethod -> copyGenericMethod), whose signature reads M2's, and so
+on: a level of recursion per link (23,000 frames at 2,000 links).  Fix: copy an instance's methods in the order their
+signatures read each other -- the method reads a copied signature makes on the same instance read ahead, with a work
+list, as the by-name walk defines a `.bn`'s chain last first -- with a test of the chain at the walk's 4,000 links.
+
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
 `func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()
