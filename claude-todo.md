@@ -3736,6 +3736,16 @@ constant's value stop where its evaluation would (a call outside a `len` operand
 poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
 decl.var.type-acyclic and type.named).  Test: the program above as an error test.
 
+Also (found 2026-12-16, temp-5, a review of the self-drive batch of 12; the same with a bnc built from main): an
+instance of a generic whose own length is in error reports a constant cycle through a type argument its length does
+not read.  With `func P[T any]() T`, `type GY[F any, E any] [len(P[F]())]E` (`len` of a type parameter) and `const K
+= 3 + len(GY[[2]int8, [K]int8]{})`, bnc reports `len argument must be slice or array` at GY, right, and then
+`constant definition cycle involving `K``.  So it is with a type argument written as a field
+selection (`P[v.G[[sizeof(F)]int8]]()`: `v is not a package`), and with a call giving fewer type arguments than the
+generic has (`PP[[sizeof(F)]int8](0)` with `func PP[T any, U any](u U) T`: "wrong number of type arguments to generic
+function", right: spec gen.instantiate, no type inference).  Likely cause (not traced): the length's reads cannot
+be found once it is in error, so every type argument is taken as read, E's `[K]int8` among them.
+
 ### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — ⏸ BACK-BURNERED (2026-12-08, work-1 self-drive batch: forming the instance is the cycle, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
 
 `const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] { M(x int) [3]T; N() Box[T] }`, `type Box[T any]
@@ -3996,6 +4006,14 @@ collectTypeExprNames (7 callers) and headLayoutNames; and the third paragraph's 
 turn are another path again (nothing is read ahead inside a build).  The `len` head no-array fix's alias layout read
 (pushAliasLayoutFrom, not landed yet) reads an alias's layout through the type it is bound to, resolved; an instance
 has no such resolved type before its build, which is why this needs the declarations' analysis.
+
+Also (found 2026-12-16, temp-5, a review of the self-drive batch of 12; main overflows the same way): a chain whose
+links read past such an instance, `var V<i> [sizeof(GS[S]) * 0 + 1 + len(V<i+1>)]int8` with `type GS[E any] struct {
+e E }` and `type S struct { x int8 }`, overflows the stack at 6,000 links.  The instance's own layout takes S's, so
+it is a stop (collectInstanceLayoutReads: an argument the declared type holds by value may hold no type of the
+package), and each later link nests a level.  The fix above, reading S's layout ahead through the instance where its
+layout is taken, would read it flat; a chain through `sizeof(GB[S])` with `type GB[E any] [sizeof(E)]uint8`, whose
+length takes S's layout, already compiles that way.
 
 ### A chain of constants each reading the next through a type argument a generic's length reads only through a function literal's call, where the length takes no layout, overflows the stack — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-14, temp-5, a review of the `len` head change binding the type arguments a length takes the layout of; pre-existing, on main)
 
