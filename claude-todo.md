@@ -4229,7 +4229,7 @@ genericLenParams, go on through a generic declared as its type parameter (generi
 at that index, as lenChainInstance's chain does; test: the programs above in check's tests (K 20), in a `.bn` and a
 `.bni`.
 
-### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
+### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — ⏸ BACK-BURNERED (2026-12-16, temp-5, self-drive batch of 12: traced, a first fix broke other bound follows, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
 
 With `type GA[E any, F any] [sizeof(F)]E`, `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }`, `type A
 struct { y GY[int32] }` and `const K = 16 + len(GA[[K]uint8, GY[int32]]{})`, K is 16 + sizeof(GY[int32]) = 24 -- b's
@@ -4241,6 +4241,21 @@ alone, as a constant's length reads it, would not.  Not traced: confirm where th
 on the program above).  Fix, if so: evaluate a field length's `len` operand along its head chain in an instance's
 build as a constant's is (lenChainType), resolving it in full only where the chain does not reach the length; test:
 this program (K 24) in check's tests, in a `.bn` and a `.bni`.
+
+Back-burnered 2026-12-16 (temp-5, self-drive batch of 12).  Traced: the instance's build does not check the operand
+in full.  K is read while A is collected: building GY[int32] for A's field (buildNewInstance) first resolves GY's
+own declaration abstractly (resolveGenericTypeDeclAbstract), whose b reads `len(GA[[K]uint8, E]{})` with E standing
+for itself, and followBound (check_len_chain_follow.bn) gives up on a bound type argument naming a type parameter
+(typesNameTypeParam: nil, the instance resolved in full), so `GA[[K]uint8, E]` is resolved in full and `[K]uint8`
+reads K, being found.  A first fix -- followBound following the generic's declaration over such type arguments
+(lenChainGenericDecl with the bound types, a length dependent on a type parameter accepted) -- made the program
+compile in a `.bn` (K 24) but not in a `.bni` (still K's cycle), and broke three of check's tests:
+TestBoundFollowNeedingConstraint ("result type cycle involving `G1` (in G1[F, U], ...)"),
+TestBoundFollowHoldingInstanceInProgress ("cyclic type definition involving `S`" where GA's is pinned), and
+TestLenChainLayoutChainOfGenerics, which did not finish within the package run's 50 minutes (not traced; a chain of
+generics followed again at each level is likely).  A fix needs the follow over type parameters to keep a
+constraint's need (chainNeedKept) and an instance being built as followBound's other paths do, to keep each
+generic's follow (as keepInstanceChain does over concrete types), and the `.bni` path traced too.
 
 ### A type parameter whose constraint is a mistake cascades: a method call on its value is "undefined" — 🔴 NEEDS DECISION (back-burnered 2026-12-07 by work-6's self-drive batch; its fix is not landed); was 🔴 OPEN (minor: extra diagnostics for an invalid program; found 2026-12-07, work-6, review of the batch's "a value of a type declared over a mistake reports nothing more" change; pre-existing)
 
