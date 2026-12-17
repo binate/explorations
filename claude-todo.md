@@ -3880,7 +3880,7 @@ and 500 to 4,000 last to first, run past 120 s.  With temp-5's self-drive batch 
 it is 0.6 s at 20 and 0.5 s at 50; at 200 forward and 500 last to first it reports "generic instantiation nested
 too deeply" (gen.mono.nesting allows a bound of 128), but 4,000 last to first takes 74 s before reporting it.
 
-### A chain of types or variables whose lengths read a generic type's instance before the next link overflows the stack: `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
+### A chain of types or variables whose lengths read a generic type's instance before the next link overflows the stack: `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
 
 With `type GB[E any] [sizeof(E)]uint8` and, for each i, `type Ai [len(GB[int8]{}) + len(A(i+1){})]uint8`, bnc
 crashes with no message (SIGSEGV) at 6,000 links; with the operands the other way round (`len(A(i+1){}) +
