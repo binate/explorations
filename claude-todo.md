@@ -4211,7 +4211,7 @@ lacks -- or (b) a rule naming one member whatever the reading order (the one dec
 too: a decision, moving the `.bn` tests' expected positions as well.  Probes: the session scratch's a5/e3966
 (probe.sh; not durable).
 
-### A `len` head's function literal whose result's length is in error has its whole signature resolved: "invalid recursive type alias T" beside the length's error — 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; pre-existing, bnc-0.0.17 the same; split 2026-12-16 from the entry on a `len` head reaching a struct, fixed by binate `b75630732`)
+### A `len` head's function literal whose result's length is in error has its whole signature resolved: "invalid recursive type alias T" beside the length's error — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; pre-existing, bnc-0.0.17 the same; split 2026-12-16 from the entry on a `len` head reaching a struct, fixed by binate `b75630732`)
 
 When a function literal's chain length is itself an error, its whole signature is resolved (funcLitResult), which
 can add "invalid recursive type alias T" for a cycle running T -> K -> T: `type T = [K]int` with `const K =
