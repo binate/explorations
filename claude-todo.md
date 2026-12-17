@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A generic type's array length reading an alias whose length calls a method of a variable of the type's instance: the checker reports nothing and IR-gen panics — 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: main at binate `bf2152eba`)
+### A generic type's array length reading an alias whose length calls a method of a variable of the type's instance: the checker reports nothing and IR-gen panics — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: main at binate `bf2152eba`)
 
 ```
 type A0 = [3 + len(B.G3())]int
