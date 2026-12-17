@@ -3881,7 +3881,7 @@ V<i+1> on demand, a level of recursion per link.  Not traced.  Fix: read ahead t
 type is inferred as its type is read (collectExprReads on it, in both walks); test: the three shapes at byNameLevels
 links in check's tests, in a `.bn` and a `.bni`.
 
-### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
+### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-16, temp-5, self-drive batch of 12; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
 
 With `type GX[E any] struct { a E }`, `const K<i> = 1 + sizeof(GX[T<i>])` and `type T<i> struct { a [K<i+1>]int8 }`
 for each i, ending in `const K<n> = 1`, crashes bnc (SIGSEGV, a stack overflow) on main at 700 links in a `.bn` (400
