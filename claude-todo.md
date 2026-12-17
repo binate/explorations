@@ -1209,7 +1209,7 @@ declaration; read a generic alias's declaration as a generic type's, once temp-5
 `len` head lands -- and add the watch's generic-alias tests then (user, 2026-12-13: "Drop mine, test later
 (Recommended)").
 
-### The stand-in watch loses a reader in the argument of an instance a generic's declaration writes, read from the variable directly: `sizeof(GS1[T1])` for `type GS1[F any] GP[[sizeof(F)]int8]` — 🔴 OPEN (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-14, work-7, the review of the stand-in watch's chain-end change; pre-existing, the same on main at binate `412e7b093`)
+### The stand-in watch loses a reader in the argument of an instance a generic's declaration writes, read from the variable directly: `sizeof(GS1[T1])` for `type GS1[F any] GP[[sizeof(F)]int8]` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-14, work-7, the review of the stand-in watch's chain-end change; pre-existing, the same on main at binate `412e7b093`)
 
 With `type T1 [len(V)]uint8`, `type GP[U any] struct { u U }`, `type GS1[F any] GP[[sizeof(F)]int8]` and `var V =
 [1][sizeof(GS1[T1])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
