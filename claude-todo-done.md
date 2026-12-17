@@ -1,3 +1,16 @@
+### An alias's walk frame resolves none of its constants ahead: its calls carry no constant list — DONE (stale; binate `a0381e788` fixed it; found 2026-12-16, temp-5); was 🔴 OPEN 🟢 LOW (found 2026-11-25 by the review of the batch's constant index; pre-existing)
+
+check/check_pending_alias.bn pushes an alias's by-name call with empty constant lists (`byNamePush(byNameAlias, ...,
+noNames, noDecls)`), and the calls it makes inherit them (byNameCallFrom), so startConstByName's findConstDecl finds
+none of the constants an alias's target reads, and resolving them ahead does nothing: each is resolved on demand where
+it is read (batchConstOnDemand).  No wrong output seen; a 20,000-link chain alternating aliases and constants (`type
+Ai = [Ci]int8` / `const Ci = sizeof(Ai+1)`) compiles in 2.2 s.  Fix: pass the batch's lists (b.ConstNames /
+b.ConstDecls) as the other batch walks do, or say why the alias walk must not resolve constants ahead.
+
+Resolution (binate `a0381e788`, 2026-12-08): check_pending_alias.bn pushes an alias's by-name call with
+byNamePushHere, which gives it the batch's constant lists, or the `.bni`'s, so the calls its reads start find the
+constants an alias's target reads and resolve them ahead.
+
 ### Which member a const group's named-type cycle is reported at depends on declaration order — DONE (binate `c847ad12c`, 2026-12-17, temp-5, self-drive batch of 12; landed on "wait 4 minutes, then land (taking up to 15 minutes for any validation)"); was 🟡 IN PROGRESS (claimed 2026-12-16; user: "go ahead and do a self-drive bug fix batch of 12 bugs"); was 🔴 OPEN (minor: the cycle is reported once, at one member or the other; found 2026-12-11, work-6, a review of self-drive batch 3's constant-type cycle change, which has not landed)
 
 With `type W[T any] int8`, `const ( E R = 1; A )` and `type R W[[A]int8]` (A repeats `R = 1`, so its type is

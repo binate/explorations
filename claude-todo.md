@@ -403,6 +403,11 @@ Each needs the chain read where the gate now gives up -- an alias instance's arg
 resolved on demand (see "Resolve every package-level declaration on demand").  Tests to add with a fix: each
 program above, compiling, as a check unit test (check_len_var_gate_test.bn) and a conformance test.
 
+2026-12-17 (temp-5): the first bullet's program (`type A [3]J; type J = [len(V)]int8; var V A`) and
+the generic alias's (`type GA[T any] = [4]T; type J = [len(V)]int8; var V GA[J]`) compile with bnc built from main
+at binate `b8ad88a35`, and with one built from the self-drive batch since landed (binate `4cf492e11`..`c847ad12c`);
+the other bullets were rejected by a compiler built from main on 2026-12-16 (not re-checked since).
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED again 2026-12-10 (user: "Let's go with (a)."): a typed float constant's arithmetic is IEEE at its type, as at run time (an overflow is ±Inf, `x / 0.0` ±Inf or NaN, no error); untyped float arithmetic stays checked (an overflow or a division by zero is an error); a literal that rounds to ±Inf is an error, as is an untyped constant past float32's range at a float32 type; a `bit_cast` of an integer constant makes any value, its bits kept; a NaN an operation or conversion makes is the canonical quiet NaN; DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
@@ -4201,15 +4206,6 @@ checker checks the operand at once, so the inner `len(V)` reads T's array, as a 
 says the needs of each `len` inside a headless operand are the operand's too (the checker's behaviour; no code
 change); (b) such an inner `len` needs nothing for the outer value, and the checker reads only what the outer
 `len` needs (a change: the body's own `len`s would be checked later, as a head's arguments are).  Recommended: (a).
-
-### An alias's walk frame resolves none of its constants ahead: its calls carry no constant list — 🔴 OPEN 🟢 LOW (found 2026-11-25 by the review of the batch's constant index; pre-existing)
-
-check/check_pending_alias.bn pushes an alias's by-name call with empty constant lists (`byNamePush(byNameAlias, ...,
-noNames, noDecls)`), and the calls it makes inherit them (byNameCallFrom), so startConstByName's findConstDecl finds
-none of the constants an alias's target reads, and resolving them ahead does nothing: each is resolved on demand where
-it is read (batchConstOnDemand).  No wrong output seen; a 20,000-link chain alternating aliases and constants (`type
-Ai = [Ci]int8` / `const Ci = sizeof(Ai+1)`) compiles in 2.2 s.  Fix: pass the batch's lists (b.ConstNames /
-b.ConstDecls) as the other batch walks do, or say why the alias walk must not resolve constants ahead.
 
 ### A chain of aliases over containers of the next (`type S0 = @[]S1`) is checked in time quadratic in its length — ⏸ BACK-BURNERED (2026-12-10, work-1 self-drive batch: see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-11-23, work-1; user: "Yes, add it to the list") 🟢 LOW (compile time; found 2026-11-23, work-1, review of the unsafe_cast retype change; pre-existing)
 
