@@ -3848,6 +3848,23 @@ already.  Fix: a read that builds the instance (or instantiates the call) ahead,
 reads, in the batch walk (pushReadFrom) and the `.bni` walk; the walk reads ahead all the build reads, so the build
 adds no nesting.  Test to add: an expected-fail unit test of the first program.
 
+### In a `.bni` variable, and in a constant, an instance's own errors come after what is read ahead after it — 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing "An instance's own errors in a `var` or `type` length come after what the length reads after the instance"; pre-existing: the same with a bnc built before binate `859d048ad`)
+
+With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [cast(int, sizeof(GB[int8])) + len(W)]int8` and `var W [2 /
+0]int8` in a `.bni`, W's error is reported before GB[int8]'s, where a `.bn` reports GB[int8]'s first (with the fix
+of that entry, not landed yet).  stepBniVar (check/bni_by_name_walk.bn) defines the constants and variables a
+variable's type names (its deps) before it reads anything ahead, so W is defined before the instance is formed; with
+`var W [len(A)]int8`, A's cycle is reported beside GB[int8]'s error.  A constant reads a type ahead of its
+instances: `const K = cast(int, sizeof(GB[int8])) + len(W{})` with `type W [2 / 0]int8` reports W's error first in a
+`.bn` (a `.bni` not probed), since a constant's walk leaves its instances where its evaluation makes them
+(pushInstanceRead): a bare member's copy of its group's initializer forms them with the member's `iota`, which the
+walk does not bind.  Fix: in a `.bni` variable's walk, read the constants and variables its type names in place
+among its other reads (pushBniReadFrom reads both), keeping the chain of variables the lengths name
+(bniVarVisiting); in a constant's walk, read an instance ahead where it does not depend on `iota`, or bind the
+member's `iota` in the walk.  Tests: the `.bni` forms of TestInstanceErrorBeforeLaterReads
+(check_by_name_instance_order_test.bn) that read W as a variable, TestInstanceErrorStopsReadsAhead in a `.bni`, and
+a constant reading a type W.
+
 ### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
 
 Three chains of variables crash bnc (SIGSEGV, a stack overflow), on main and with the self-drive batch of 12 (whose
