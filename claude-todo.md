@@ -1960,7 +1960,7 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail, with batch 7's fix (not yet landed).
 
-### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
+### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
 
 ```
 func (b Box[X]) Get() [len(BB.Sz())]int { var r [len(BB.Sz())]int; return r }
