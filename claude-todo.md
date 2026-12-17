@@ -3870,7 +3870,7 @@ already.  Fix: a read that builds the instance (or instantiates the call) ahead,
 reads, in the batch walk (pushReadFrom) and the `.bni` walk; the walk reads ahead all the build reads, so the build
 adds no nesting.  Test to add: an expected-fail unit test of the first program.
 
-### In a `.bni` variable, and in a constant, an instance's own errors come after what is read ahead after it — 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing "An instance's own errors in a `var` or `type` length come after what the length reads after the instance"; pre-existing: the same with a bnc built before binate `859d048ad`)
+### In a `.bni` variable, and in a constant, an instance's own errors come after what is read ahead after it — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing "An instance's own errors in a `var` or `type` length come after what the length reads after the instance"; pre-existing: the same with a bnc built before binate `859d048ad`)
 
 With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [cast(int, sizeof(GB[int8])) + len(W)]int8` and `var W [2 /
 0]int8` in a `.bni`, W's error is reported before GB[int8]'s, where a `.bn` reports GB[int8]'s first (with the fix
