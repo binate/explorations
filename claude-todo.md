@@ -1896,7 +1896,7 @@ before `type U struct { p *A }`) compiles on main (claude-todo-done.md).  Fix: n
 resolved, reached through a distinct type, a constant or a variable, is not a cycle.  Test: conformance
 regressions/alias-through-interface-alias-in-length, expected to fail since binate `c480b4288`.
 
-### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
+### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7: the generic method chain walk fixes it); was 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
 
 ```
 func (b Box[X]) Get() [len(BB.Sz())]int { var r [len(BB.Sz())]int; return r }
