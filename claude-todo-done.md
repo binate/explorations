@@ -1,3 +1,112 @@
+### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — DONE (binate `6cb398478`, 2026-12-18, work-3, landed on "wait 20 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
+
+`type Box[X any] struct { x X }`, `func (b Box[X]) Mi() [len(RV.Mi+1())]uint8 { ... }` for i < n, `func (b Box[X])
+Mn() [3]uint8` and `var RV Box[int]` in a package's `.bni` (its `.bn` defining RV), read by an importer printing
+`len(chain.RV.M0())`, compile at 1,000 links and crash bnc (SIGSEGV) at 2,000.  The `.bni`'s build ends by copying
+its generics' methods onto their instances (endBniBuild -> copyBniInstanceMethods -> copyPlaceholderMethods): M0's
+copied signature reads its `len` head RV.M1() (bniLenHead -> calleeResult -> findMethod), which copies M1 onto
+Box[int] on demand (copyMethodOnDemand -> copyLaterMethod -> copyGenericMethod), whose signature reads M2's, and so
+on: a level of recursion per link (23,000 frames at 2,000 links).  Fix: copy an instance's methods in the order their
+signatures read each other -- the method reads a copied signature makes on the same instance read ahead, with a work
+list, as the by-name walk defines a `.bn`'s chain last first -- with a test of the chain at the walk's 4,000 links.
+
+Sketch (2026-12-16, work-3, not built): copyPlaceholderMethods copies each method through a work list -- before a
+method, the methods of the generic its signature calls on the instance through a variable of it (a scan of the
+signature's array lengths for `V.M()`, V a variable of the instance or a pointer to it, not a receiver binder; the
+copy loop's own eligibility), theirs before them, last first: the order the nested copies finish in.  A cycle among
+them copies the first method alone, where the nested copies report it, as today.
+
+Resolution (binate `6cb398478`, 2026-12-18): copyPlaceholderMethods copies each method after the methods its signature
+calls on the instance through a variable of it, theirs before them, with a work list (copyCalledFirst,
+check_copy_order.bn), each method's callees found once; a cycle among them copies the first method alone, where the
+nested copies report it.  Test: TestDeepBniGenericMethodChain (4,000 links).  Still nesting a level a link, in other
+paths: receivers other than a variable (listed in the `.bn` entry "A chain of a generic type's methods whose result
+lengths each call the next through a variable crashes the checker"), and a `.bni` constant reading the chain's head
+(its own entry, "A `.bni` constant reading a chain of a generic type's methods through a variable of its instance
+overflows the stack").
+
+### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — DONE (binate `6cb398478`, 2026-12-18, work-3, landed on "wait 20 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
+
+```
+func (b Box[X]) Get() [len(BB.Sz())]int { var r [len(BB.Sz())]int; return r }
+func (b Box[X]) Sz() [3]X { var r [3]X; return r }
+var BB Box[int]
+type Box[X any] struct { a [2]X }
+type T struct { r Box[int8] }
+```
+with a main printing `len(BB.Get())` and `len(t.r.Get())` (`var t T`) reports "undefined: Sz (in Box[int],
+instantiated at ... via Box[int8])" at Get's `BB.Sz()`; it compiles without T, or with T holding a Box[int].  Each
+Get's result is [3]int, so the program is valid.  Cause not traced: T's field builds Box[int8], whose copy of Get reads
+BB's Box[int] before Sz is on it, and a `.bn` copies a method selected before its turn only in a `.bni`'s declaration
+order (copyMethodOnDemand, GenericMethodEntry.DeclOrder).  Fix: to trace; a unit test of the program in each order of
+the declarations.  Test: none yet (the review's probe, h5.bn).
+
+The generic method chain walk (the back-burnered entry "A chain of a generic type's methods whose result lengths each
+call the next through a variable crashes the checker", archived on binate branch
+`archive/20261217-generic-method-chain-walk`) makes the program above compile (2026-12-17, work-3; checked in the order
+above).
+
+Resolution (binate `6cb398478`, 2026-12-18): the same order -- an instance's methods copied after those their signatures
+call on the instance through a variable -- copies Get onto Box[int8], built for T's field, after Sz is on Box[int].
+Test: TestGenericMethodCopiedAfterItsCalleeOnVarInstance, in every order of Get, Sz, BB and Box with T first or last
+(without the order, 12 of the orders with T last fail).
+
+### A generic type's array length reading an alias whose length calls a method of a variable of the type's instance: the checker reports nothing and IR-gen panics — DONE (binate `d79c59918`, 2026-12-18, work-3, landed on "wait 20 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: main at binate `bf2152eba`)
+
+```
+type A0 = [3 + len(B.G3())]int
+type Box[X any] struct { a [1 + len(A0{})]X }
+var B Box[int]
+func (b Box[X]) G3() [1]X { var r [1]X; return r }
+```
+with a main printing `len(A0{})` and `len(B.a)` makes bnc panic: "internal error: IR-gen has no type for the checker's
+<error> (compiler bug)", the checker having reported nothing.  The non-generic twin (`type Box struct { a [1 +
+len(A0{})]int }`, `func (b Box) G3() [1]int`) prints `4 5`.  With a method `func (b Box[X]) G1() [len(B.G3())]X`
+declared first, main reports a false "invalid recursive type alias A0 (in Box[int], ...)" instead.  So an expression is
+left with the error type and no error reported (a report dropped, e.g. made in a frame that waits and is not done
+again, or a check giving the error type without one).  Cause: not traced.  Fix: to trace -- the program must compile,
+in each order of its declarations.  Test: conformance regressions/generic-alias-length-reads-instance-method
+(`.xfail.all`).
+
+Resolution (binate `d79c59918`, 2026-12-18): B, read ahead of A0, builds Box[int], whose declaration is resolved abstractly
+in a layout frame; the field's `len(A0{})` follows the `len` head chain (lenChainType) into A0's type expression, whose
+length checks `B.G3()` while B is not bound yet, so the frame waits and its report is dropped.  Undoing the frame
+cleared Box's annotations only, so the error type stayed on `B.G3()` in A0's syntax and A0's own collection took it as
+found.  lenChainType now clears the type expressions of the aliases and named types it followed when the resolution
+waits, as finishHeadAlias, finishHeadNamed and keepVarChain do.  Tests: TestLenChainThroughWaitingLayoutKeepsNothing
+(check_len_chain_wait_test.bn: every order, A0 an alias, a distinct type, an alias of an alias or of a distinct type,
+or read through GI[A0] / GIA[A0]); conformance regressions/generic-alias-length-reads-instance-method prints `4 5`.
+The orders with Box and G3 first are a false "invalid recursive type alias A0": noted in the entry "An interface alias
+whose target's length reads a variable typed through the alias is a \"recursive alias\"" (its -box-first test is
+expected to fail).
+
+### A generic alias whose length calls a method of a variable of a generic type whose layout reads the alias's instance: the instance is kept as the error type with nothing reported, and IR-gen panics — DONE (binate `0915bfdfd`, 2026-12-18, work-3, landed on "wait 20 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: bnc-0.0.17 the same)
+
+```
+type GA[E any] = [3 + len(B.G3())]E
+type Box[X any] struct { a [1 + len(GA[int]{})]X }
+func (b Box[X]) G3() [1]X { var r [1]X; return r }
+var B Box[int]
+```
+with a main printing `len(GA[int]{})` and `len(B.a)` makes bnc panic: "internal error: IR-gen has no type for the
+checker's <error> (compiler bug)", the checker having reported nothing (bnc-0.0.17, and the batch's tree before and
+after its fix for the non-generic alias).  It panics in the 12 of 24 declaration orders where G3 precedes B; `var g
+GA[int]; var s bool = g` reports no mismatch either.  B.a is right (5), and a main reading GA[int8] prints 4: the
+instance GA[int], formed while Box[int]'s layout waits (B not bound yet), is kept as the error type.  The same
+through a non-generic alias (`type A0 = [3 + len(B.G3())]int`) left the error type on A0's syntax, which batch 7's
+fix clears (lenChainType clears the declarations it followed when the resolution waits); an instance is kept in the
+instance cache, which that does not reach.  The `.bni` form compiles in every order.  Fix: to trace -- an instance
+formed in a resolution that waits is not to be kept, or is dropped with the frame, so that it is formed again; a
+unit test in each order of the declarations.  Test: none yet (the review's probes, gal1.bn / gal5.bn).
+
+Resolution (binate `0915bfdfd`, 2026-12-18): instantiateGenericAlias clears the kept copy's target when the resolution
+waits, and keeps no result from such a resolution (GenericInstantiation.Result), which a `len` head reads as the
+built instance (boundInstanceBuilt): with GA's length also taking sizeof(E) (a review's probe), the head took the
+waiting resolution's length -- a wrong length printed before the clear, an internal error ("a len operand's type
+differs from its head's") with the clear alone.  Tests: the waiting-layout test's generic alias forms (GA[int];
+sizeof(E) over int16, directly and through a generic alias GA2); conformance
+regressions/generic-alias-instance-length-reads-instance-method prints `4 5`.
+
 ### A `.bni` names an imported generic's instance without its package beside a generic of its own of the same name: an error naming it is reported twice — DONE (binate `caafa088b`, 2026-12-18, work-1, landed on "wait 4 minutes, then land (take up to 15 minutes for reverification)"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: one error reported twice; found 2026-12-16, a review of work-1's fix for a member read through an interface whose parent is an error; on main at binate `fe0d2446d`)
 
 Resolution: a `.bni`'s generic binds no name in its scope (it is stashed for its instances), so nameRebound, which

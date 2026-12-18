@@ -90,42 +90,6 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A generic type's array length reading an alias whose length calls a method of a variable of the type's instance: the checker reports nothing and IR-gen panics — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: main at binate `bf2152eba`)
-
-```
-type A0 = [3 + len(B.G3())]int
-type Box[X any] struct { a [1 + len(A0{})]X }
-var B Box[int]
-func (b Box[X]) G3() [1]X { var r [1]X; return r }
-```
-with a main printing `len(A0{})` and `len(B.a)` makes bnc panic: "internal error: IR-gen has no type for the checker's
-<error> (compiler bug)", the checker having reported nothing.  The non-generic twin (`type Box struct { a [1 +
-len(A0{})]int }`, `func (b Box) G3() [1]int`) prints `4 5`.  With a method `func (b Box[X]) G1() [len(B.G3())]X`
-declared first, main reports a false "invalid recursive type alias A0 (in Box[int], ...)" instead.  So an expression is
-left with the error type and no error reported (a report dropped, e.g. made in a frame that waits and is not done
-again, or a check giving the error type without one).  Cause: not traced.  Fix: to trace -- the program must compile,
-in each order of its declarations.  Test: conformance regressions/generic-alias-length-reads-instance-method
-(`.xfail.all`).
-
-### A generic alias whose length calls a method of a variable of a generic type whose layout reads the alias's instance: the instance is kept as the error type with nothing reported, and IR-gen panics — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN MAJOR (a valid program crashes bnc; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing: bnc-0.0.17 the same)
-
-```
-type GA[E any] = [3 + len(B.G3())]E
-type Box[X any] struct { a [1 + len(GA[int]{})]X }
-func (b Box[X]) G3() [1]X { var r [1]X; return r }
-var B Box[int]
-```
-with a main printing `len(GA[int]{})` and `len(B.a)` makes bnc panic: "internal error: IR-gen has no type for the
-checker's <error> (compiler bug)", the checker having reported nothing (bnc-0.0.17, and the batch's tree before and
-after its fix for the non-generic alias).  It panics in the 12 of 24 declaration orders where G3 precedes B; `var g
-GA[int]; var s bool = g` reports no mismatch either.  B.a is right (5), and a main reading GA[int8] prints 4: the
-instance GA[int], formed while Box[int]'s layout waits (B not bound yet), is kept as the error type.  The same
-through a non-generic alias (`type A0 = [3 + len(B.G3())]int`) left the error type on A0's syntax, which batch 7's
-fix clears (lenChainType clears the declarations it followed when the resolution waits); an instance is kept in the
-instance cache, which that does not reach.  The `.bni` form compiles in every order.  Fix: to trace -- an instance
-formed in a resolution that waits is not to be kept, or is dropped with the frame, so that it is formed again; a
-unit test in each order of the declarations.  Test: none yet (the review's probes, gal1.bn / gal5.bn).
-
 ### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main (3bd84f131) and bnc-0.0.17 for a method of a composite literal or of a call's result; batch 3's `len` head change, not landed, makes main's imported-generic form fail the same way)
 
 `const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
@@ -1882,28 +1846,7 @@ A0 reached through another alias (`type A0 = A1`), a distinct type (`type A0 = N
 generics, `type A0 = [len(A1{})]int8` and `type A1 = [3 + len(B.G3())]int8` with B of a struct type whose field
 takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orders (the batch's tree before and
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
-to fail, with batch 7's fix (not yet landed).
-
-### A generic method whose result's length selects another method of a package variable's instance is "undefined" when a type field builds another instance first — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7); was 🔴 OPEN (a valid program rejected; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing, bnc before the batch the same)
-
-```
-func (b Box[X]) Get() [len(BB.Sz())]int { var r [len(BB.Sz())]int; return r }
-func (b Box[X]) Sz() [3]X { var r [3]X; return r }
-var BB Box[int]
-type Box[X any] struct { a [2]X }
-type T struct { r Box[int8] }
-```
-with a main printing `len(BB.Get())` and `len(t.r.Get())` (`var t T`) reports "undefined: Sz (in Box[int],
-instantiated at ... via Box[int8])" at Get's `BB.Sz()`; it compiles without T, or with T holding a Box[int].  Each
-Get's result is [3]int, so the program is valid.  Cause not traced: T's field builds Box[int8], whose copy of Get reads
-BB's Box[int] before Sz is on it, and a `.bn` copies a method selected before its turn only in a `.bni`'s declaration
-order (copyMethodOnDemand, GenericMethodEntry.DeclOrder).  Fix: to trace; a unit test of the program in each order of
-the declarations.  Test: none yet (the review's probe, h5.bn).
-
-The generic method chain walk (the back-burnered entry "A chain of a generic type's methods whose result lengths each
-call the next through a variable crashes the checker", archived on binate branch
-`archive/20261217-generic-method-chain-walk`) makes the program above compile (2026-12-17, work-3; checked in the order
-above).
+to fail since binate `d79c59918`.
 
 ### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
@@ -3827,6 +3770,17 @@ through, when the two walks agree and neither nests; (b) read ahead past a stop 
 making the two agree now (with the `.bni`'s order and its extra reports past an erroring stop in both); (c) both,
 (b) now and (a) as it comes.
 
+### Generic types each reading one instance whose length reads every type's variable take check time cubic in their number — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
+
+m generic types `type Box_j[X any] struct { a [1 + len(GA[int]{})]X }`, each with a method `func (b Box_j[X]) G3()
+[1]X`, m variables `var B_j Box_j[int]`, and `type GA[E any] [3 + len(B0.G3()) - 1 + ... + len(B_m-1.G3()) - 1]E` (a
+generic distinct type) take 0.53 s to check at m = 100, 3.95 s at 200 and 7.16 s at 250, about m^3; a generic alias
+GA the same once batch 7 made its instance be resolved again after a layout that waits (before, it reused a stale
+error type, then IR-gen panicked).  A non-generic distinct type of that shape takes 0.19 s at m = 200, and GA's
+length reading one variable stays flat (0.07 s at m = 400).  Likely each Box_j's layout, waiting on the variables
+not bound yet, resolves GA[int]'s length (m reads) again for each variable bound.  Fix: to trace.  Probe: the
+review's nmulti.py (`nmulti.py <m> gnamed all <out>`).
+
 ### A chain of generic types each reading the next one's instance, the last one's length a constant, takes time worse than linear to check: 500 generics declared last to first take about 40 s — 🔴 OPEN (minor: compile time on an invalid deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 `type G<i>[E any] [len(G<i+1>[E]{})]uint8`, declared last to first, the last one `[1]uint8`: 250 generics take 6 s
@@ -4017,24 +3971,6 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 `SV.b.M()`, `(*PV).M()`, `(&RV).M()`) crash at 2,000.  A fix must keep the order a cycle is met in: define ahead only a
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
-
-### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
-
-`type Box[X any] struct { x X }`, `func (b Box[X]) Mi() [len(RV.Mi+1())]uint8 { ... }` for i < n, `func (b Box[X])
-Mn() [3]uint8` and `var RV Box[int]` in a package's `.bni` (its `.bn` defining RV), read by an importer printing
-`len(chain.RV.M0())`, compile at 1,000 links and crash bnc (SIGSEGV) at 2,000.  The `.bni`'s build ends by copying
-its generics' methods onto their instances (endBniBuild -> copyBniInstanceMethods -> copyPlaceholderMethods): M0's
-copied signature reads its `len` head RV.M1() (bniLenHead -> calleeResult -> findMethod), which copies M1 onto
-Box[int] on demand (copyMethodOnDemand -> copyLaterMethod -> copyGenericMethod), whose signature reads M2's, and so
-on: a level of recursion per link (23,000 frames at 2,000 links).  Fix: copy an instance's methods in the order their
-signatures read each other -- the method reads a copied signature makes on the same instance read ahead, with a work
-list, as the by-name walk defines a `.bn`'s chain last first -- with a test of the chain at the walk's 4,000 links.
-
-Sketch (2026-12-16, work-3, not built): copyPlaceholderMethods copies each method through a work list -- before a
-method, the methods of the generic its signature calls on the instance through a variable of it (a scan of the
-signature's array lengths for `V.M()`, V a variable of the instance or a pointer to it, not a receiver binder; the
-copy loop's own eligibility), theirs before them, last first: the order the nested copies finish in.  A cycle among
-them copies the first method alone, where the nested copies report it, as today.
 
 ### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
 
