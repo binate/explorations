@@ -3749,7 +3749,7 @@ table from an instance's result type (and from the entry) to its place, so addin
 constant time (a taken one's place left empty, or filled from the end); test: a deep test (`TestDeep...`, run on the
 compiled lanes) of the chain at a size the list takes past the unit-test timeout, or a count of the work done.
 
-### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
+### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
 
 `var V S0[int8]` with `type S<i>[T any] struct { x T; p *S<i+1>[T] }` for each i, the last `struct { x T }`,
 compiles and runs at 100 links and is rejected at 200 (and 4,000) with one "generic instantiation nested too deeply
