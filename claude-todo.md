@@ -1177,22 +1177,6 @@ to find each method's declaration in the generic's body; or at the use everywher
 (the field and variable forms, or the body form), so which is the user's choice.  Test 269 stays expected to fail;
 the field, variable and body forms go into check's tests with the fix.
 
-### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
-
-`batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
-its errors but not the generic-function instances (`FuncInstance`s) or queued instance work the check built.
-`type B [len(tbl)]uint8`, `var tbl = gf[int]()`, then `func gf[T any]() [<a length negative for T=int>]T`: the
-instance's signature error defers the check and is dropped; `recheckDeferredVars` then hits the cached instance and
-reports a misleading "declare its type" at tbl, while the real error surfaces only from the instance's body check.
-The program is rejected either way.  The REPL undoes such caches (`markInstCaches` / `dropInstCaches`,
-`discardInstWork`), but dropping them mid-collection could leave a function defined on demand meanwhile with a
-signature naming a dropped instance type, so the fix needs care.  Also noted by that review, with no concrete case:
-a lookup made from an imported generic's instance-signature scope (which sets `c.curPkgPath` to the generic's home)
-could define a same-named local function on demand, and `enterPackageDecl` does not reset `curPkgPath`.
-2026-12-11 (work-3): the first case no longer reproduces on main at binate `9abda284c`: `type B [len(tbl)]uint8`,
-`var tbl = gf[int]()`, `func gf[T any]() [sizeof(T) - 9]T` reports gf[int]'s signature and body errors ("array
-length is too large (in gf[int], instantiated at ...)"), and no "declare its type".  The second has no case.
-
 ### asm Mach-O writer: init / fini / preinit arrays are rejected — map them to `__mod_init_func` / `__mod_term_func`? — 🔴 NEEDS DECISION (found 2026-10-15, work-2, review of the section-flags change)
 
 The Mach-O writer (`machoSectionsOk`, pkg/binate/asm/macho/macho_sect.bn) rejects a section named

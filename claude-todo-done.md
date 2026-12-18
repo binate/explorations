@@ -1,3 +1,23 @@
+### A deferred early read of a variable leaves the function instances its check built cached — DONE (stale: does not reproduce on binate main `0915bfdfd`, 2026-12-18, work-3); was 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
+
+`batchVarOnDemand` (check/check_decl_batch.bn), deferring a variable's check read while types are collected, drops
+its errors but not the generic-function instances (`FuncInstance`s) or queued instance work the check built.
+`type B [len(tbl)]uint8`, `var tbl = gf[int]()`, then `func gf[T any]() [<a length negative for T=int>]T`: the
+instance's signature error defers the check and is dropped; `recheckDeferredVars` then hits the cached instance and
+reports a misleading "declare its type" at tbl, while the real error surfaces only from the instance's body check.
+The program is rejected either way.  The REPL undoes such caches (`markInstCaches` / `dropInstCaches`,
+`discardInstWork`), but dropping them mid-collection could leave a function defined on demand meanwhile with a
+signature naming a dropped instance type, so the fix needs care.  Also noted by that review, with no concrete case:
+a lookup made from an imported generic's instance-signature scope (which sets `c.curPkgPath` to the generic's home)
+could define a same-named local function on demand, and `enterPackageDecl` does not reset `curPkgPath`.
+2026-12-11 (work-3): the first case no longer reproduces on main at binate `9abda284c`: `type B [len(tbl)]uint8`,
+`var tbl = gf[int]()`, `func gf[T any]() [sizeof(T) - 9]T` reports gf[int]'s signature and body errors ("array
+length is too large (in gf[int], instantiated at ...)"), and no "declare its type".  The second has no case.
+
+Closed 2026-12-18 (work-3): on binate main `0915bfdfd`, `type B [len(tbl)]uint8`, `var tbl = gf[int]()` and `func
+gf[T any]() [sizeof(T) - 9]T` report gf[int]'s two "array length is too large (in gf[int], instantiated at ...)"
+errors and nothing at tbl, as on 2026-12-11.  The second item names no case to test.
+
 ### A `.bni`'s chain of a generic type's methods whose result lengths each call the next through a variable crashes when its instance's methods are copied (stack overflow) — DONE (binate `6cb398478`, 2026-12-18, work-3, landed on "wait 20 minutes, then land; then continue"); was 🟡 IN PROGRESS (claimed 2026-12-17, work-3, self-drive batch 7; the fix sketched in the last paragraph) (minor: a crash on a deep program; split from the entry above; pre-existing)
 
 `type Box[X any] struct { x X }`, `func (b Box[X]) Mi() [len(RV.Mi+1())]uint8 { ... }` for i < n, `func (b Box[X])
