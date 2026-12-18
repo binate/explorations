@@ -3778,6 +3778,25 @@ a re-entry (headGenericReentered), so each read follows the rest of the chain ag
 from a re-entry in what lenChainGenericDecl returns, and keep the first; test: a timing test like
 TestFollowedGVChainIsLinear with a constant last link.
 
+### A chain of generic types each reading the next one's instance in its length overflows the stack at 4,000 links: following an instance over the generic's own type parameters counts toward no nesting bound — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, temp-5, self-drive batch 3, testing the fix of "A chain of generic types each reading the next one's instance, the last one's length a constant"; pre-existing: main the same)
+
+`type G<i>[E any] [len(G<i+1>[E]{})]uint8` for i = 0 .. n-1 and `type G<n>[E any] [1]uint8`: bnc exits 139
+(SIGSEGV) at 4,000 links declared first to last -- alone, with `var V G0[int8]`, and with `const K =
+len(G0[int8]{})` -- and declared last to first with V (at 1,200 already); declared last to first alone or with K, it
+reports "generic instantiation nested too deeply" 3,873 times, with no crash.  Check's unit-test binary overflows at
+about 200 links with V (checkSrcResolved).  Past 128 links the chain is invalid (gen.mono.nesting: a generic
+declaration checked with its type parameters as its arguments starts a chain, and G<i>'s length needs G<i+1>[E]
+worked out), and bnc reports that from 140 links on in each form; the crash is the stack running out first.  The
+backtrace (V, last to first, 4,000): V's type builds G0[int8], whose build resolves G0's declaration abstractly
+(resolveGenericTypeDeclAbstractNow); evaluating its length reads `G1[E]{}`'s head over G0's own type parameter, a
+follow with no type bound (lenChainInstance -> instanceChain -> lenChainGeneric), and lenChainGenericDecl evaluates
+G1's length in place, which follows G2, and so on -- 1,172 levels of about 20 frames when it crashed.  A follow
+with types bound (followBound) counts toward MAX_BUILD_NESTING (Generics.BoundFollows), as the build it stands for
+would; one over type parameters counts toward nothing.  Fix: count each follow of a generic's instance toward the
+bound -- gen.mono.nesting counts an instantiation whose type arguments contain type parameters -- and report it
+where a bound follow does; test: a deep test (`TestDeep...`, run on the compiled lanes) of the chain at 4,000 links
+declared first to last, rejected for gen.mono.nesting with no crash, and the forms above.
+
 ### A generic type whose head reads an instance of itself, its element a constant reading its instance, reports its own type parameter as failing its own constraint — 🔴 OPEN (false rejection of a valid program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 With `interface Arr { Items() [3]int }`, `type A struct { x int }` with `func (a A) Items() [3]int` and `impl A :
