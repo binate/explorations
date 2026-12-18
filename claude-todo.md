@@ -3682,7 +3682,7 @@ takes 0.15 s at 30.  lenChainGenericFor keeps an instance's type along the chain
 the chain again.  Fix: keep those for the `.bni`'s build too (BniBuild, as keepChainNeed keeps the needs); test: the
 chain at 30 in check's tests.
 
-### A chain of 16,000 generics each naming the next crashes the checker (stack overflow) in the expansion graph's cycle search, which also builds that graph in time quadratic in it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, timing the fix of "A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential"; pre-existing: the same with the graph as main has it)
+### A chain of 16,000 generics each naming the next crashes the checker (stack overflow) in the expansion graph's cycle search, which also builds that graph in time quadratic in it — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, timing the fix of "A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential"; pre-existing: the same with the graph as main has it)
 
 With `var V S0[int8]` and `type S<i>[T any] struct { p *S<i+1>[T] }` for each i, the last `struct { x T }`, the
 checker crashes (SIGSEGV, a stack overflow) at 16,000 links declared first to last (in expandSccVisit, by the
