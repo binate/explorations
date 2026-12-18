@@ -410,7 +410,7 @@ AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to 
 lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
 type arguments out in its label" is time exponential in one alias's depth, a different shape.
 
-### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🔴 OPEN; the `.bni` bullet (`var W [2]J; var V [len(W)]int8; type J = [len(V)]int8`) 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12, with the `.bni` variable read order) (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
+### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🔴 OPEN (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
 
 Spec decl.var.type-acyclic: `len(V)` needs only the array V's length is read from.  Binate `add32e6d9` types V along
 that chain (check_len_var_chain.bn) where a gate (check_len_var_gate.bn) finds that reading it cannot re-enter a
@@ -430,12 +430,8 @@ declaration being resolved; otherwise V's read is the ordinary one, V typed in f
   blocks on J.
 - A call of a method whose parameter reads the length: `func (t T) m(a [len(V)]int8) [3]int8`, `var V [len(V1)]J`,
   `var V1 = W.m(Z)`, `type J = [len(V)]int8` -- the gate blocks while m is being defined (gateMethodHead).
-- In a `.bni`, a variable whose length reads another variable's: `var W [2]J; var V [len(W)]int8; type J =
-  [len(V)]int8` (and with `const K = len(V)` first, `type J = [K]int8`) compiles in a `.bn`; in a `.bni` stepBniVar
-  defines every variable a variable's length names in full (`byNameBniVar`), not along its chain.  Declaring J
-  first compiles.
 Each needs the chain read where the gate now gives up -- an alias instance's arguments along their chains, a
-`.bni` variable's length along its chain, a declaration started in full by another read -- or the declarations
+declaration started in full by another read -- or the declarations
 resolved on demand (see "Resolve every package-level declaration on demand").  Tests to add with a fix: each
 program above, compiling, as a check unit test (check_len_var_gate_test.bn) and a conformance test.
 
@@ -1162,29 +1158,6 @@ when such a result may be kept -- one that only holds types built outside the di
 `70ff35cf9`'s design to settle.  Experiment scripts and compilers: the session scratchpad's a5/f198 (exp1.sh,
 count.sh, bisect.sh; not durable).
 
-### An instance over a generic's own stand-ins can be taken for the generic's declared structure (abstractInstanceOf) — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (found 2026-12-13, work-7, checking the stand-in watch change after rebasing it onto binate `c23f8164d`; on main)
-
-Since binate `c23f8164d` a type parameter standing for itself (typeParamsAsThemselves, a `len` head resolving a
-generic not defined yet) is a type of its own (TpStandIn) that keeps its generic's owner and index, and an instance
-formed over stand-ins is cached apart from the one over the generic's own type parameters.  abstractInstanceOf
-(check_opaque_inst.bn), which looks for a generic's abstract instance among `c.Generics.Instantiations`, and
-abstractAliasTarget (among AliasInstantiations) take the first entry whose arguments pass argsAreOwnParams
-(impl_private.bn), which checks the owner and index only.  So an instance over the generic's OWN stand-ins, formed
-while its head was resolved, is taken for its declared structure when it was cached first -- and it can hold the
-error type, nothing reported, where a length needed a stand-in's constraint.  A probe listing the cached instances
-shows it: with `type G[E any, U Arr] [0*sizeof(*G[E, U]) + sizeof(E) + len(zero[U]().Items())]uint8` declared after
-`type T1 [len(V)]uint8` and `var V = [1][len(G[T1, A]{})]int8{}[0]` (Arr, A and zero as in
-check_member_read_iface_test.bn's constraintHeadDecls), entry 0 is G over its own stand-ins, its structure in error,
-and entry 1 G over its own type parameters.
-- With the stand-in watch (item 7 above, not on main yet), that program reports that V's type was needed while the
-  package's types were collected, where without the `*G[E, U]` term it reports V's type cycle.
-- The opaque checks (instanceStructure and the other abstractInstanceOf callers) are not probed: they would walk the
-  stand-in instance's structure, the error type where the generic's has a part, and could miss what that part holds.
-- Fix: skip an entry whose arguments are stand-ins in those two searches, or make argsAreOwnParams reject stand-ins
-  -- it has a dozen other callers (generic expansion, alias targets, postponement, impl binding), each to check.
-  Tests: a conformance test of the program above expecting V's cycle (once the stand-in watch is on main), and a
-  probe of the opaque checks over such an instance.
-
 ### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: a new `len` head form, in files other sessions' claimed `len` head entries are changing, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
 
 With `func rf() [len(V)]uint8 { var r [len(V)]uint8; return r }`, `var arr [2][3]int8` and `var V =
@@ -1227,23 +1200,6 @@ Fix: read a call as decl.var.type-acyclic does (its result's type); follow a sel
 declaration; read a generic alias's declaration as a generic type's, once temp-5's work on generic aliases at a
 `len` head lands -- and add the watch's generic-alias tests then (user, 2026-12-13: "Drop mine, test later
 (Recommended)").
-
-### The stand-in watch loses a reader in the argument of an instance a generic's declaration writes, read from the variable directly: `sizeof(GS1[T1])` for `type GS1[F any] GP[[sizeof(F)]int8]` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-14, work-7, the review of the stand-in watch's chain-end change; pre-existing, the same on main at binate `412e7b093`)
-
-With `type T1 [len(V)]uint8`, `type GP[U any] struct { u U }`, `type GS1[F any] GP[[sizeof(F)]int8]` and `var V =
-[1][sizeof(GS1[T1])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
-decl.var.type-acyclic V needs GS1[T1]'s size, which needs T1's, which reads V: V's type cycle.  So too with GS1
-declared as `struct { g GP[[sizeof(F)]int8] }`, and with `type GV1[F any] GU[[sizeof(F)]int8]` (`type GU[U any] U`)
-read as `len(GV1[T1]{})`, as `sizeof(GV1[T1])` or in a struct's field; with `type GV2[E any, F any]
-GU[[sizeof(F)][2]E]` and `var V = [1][len(GV2[Bad, T1]{})]int8{}[0]` (`type Bad [undefinedThing]int8`) only Bad's
-error is reported, also with `[2]*E`.  `GP[[2]F]`, `struct { g [sizeof(F)]int8 }`, `GP[[sizeof(T1)]int8]` written in
-V's initializer, and the same generics read inside another generic's array length (paramRead) report the cycle.  Not
-traced; the review's reading: the walk over GS1[T1] steps into its structure, and at a part the declaration writes
-as an instance (`GP[[sizeof(F)]int8]`) pushInstanceParts pushes that instance, whose argument's length is in error,
-so T1 is no longer named; judging such a part by the declaration (pushReadArgs on the owner with the part's type
-expression, as the ArrayLenDependent branch does) would find F, and so T1.  Probes (session scratch, not durable):
-m39/review/s8, s2, s3, s4.  Test: conformance spec/09 268_err_len_reader_written_instance_arg_reads_var
-(`.xfail.all`).
 
 ### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the trace above is wrong, and the fix picks one position for every phase, a choice: see the last paragraph); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
@@ -1981,7 +1937,7 @@ call the next through a variable crashes the checker", archived on binate branch
 `archive/20261217-generic-method-chain-walk`) makes the program above compile (2026-12-17, work-3; checked in the order
 above).
 
-### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN; the shapes whose `.bni` reports the constant's cycle where the `.bn` reports the variable's (`const K = len(V)` with `var V [K]int`, either order; `var A [len(B)]int; const K = len(A); var B [K]int`) 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12, with the `.bni` variable read order) (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
+### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
 [3]int) [3]int`, `const K = len(f(V))`, `var V [K]int` (either order) was "constant definition cycle involving `K`"
@@ -2084,6 +2040,10 @@ errors), nor a constant read by a type in such a cycle -- `const K = len(T{})` w
 `type T struct { a [K]int8; b [K]int8 }` is "cyclic type definition involving `T`" and a length error at each `[K]`,
 where the `.bn` reports the cycle alone: defineBniConst turns K's NOT_KNOWN (T's layout is not known) into
 NOT_CONST, "a reference that never resolves in this .bni".
+
+2026-12-18 (temp-5): since binate `906ec51d7`, `const K = len(V)` with `var V [K]int` (either order) and `var A
+[len(B)]int; const K = len(A); var B [K]int` report the variable's cycle in a `.bni`, as their `.bn` twins do
+(claude-todo-done.md); conformance 1507_err_xpkg_bni_const_len_cycle expects V's.  The rest above stands.
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
@@ -3711,7 +3671,7 @@ section-relative reloc in a KEPT section.
 
 ## bnfmt (self-hosted formatter)
 
-### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
+### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report — 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
 
 ```
 func g(x int) int { return x }
@@ -3729,16 +3689,6 @@ variable whose type is inferred reads the same way.  Fix: needs investigation --
 constant's value stop where its evaluation would (a call outside a `len` operand's head; after an operand that can
 poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
 decl.var.type-acyclic and type.named).  Test: the program above as an error test.
-
-Also (found 2026-12-16, temp-5, a review of the self-drive batch of 12; the same with a bnc built from main): an
-instance of a generic whose own length is in error reports a constant cycle through a type argument its length does
-not read.  With `func P[T any]() T`, `type GY[F any, E any] [len(P[F]())]E` (`len` of a type parameter) and `const K
-= 3 + len(GY[[2]int8, [K]int8]{})`, bnc reports `len argument must be slice or array` at GY, right, and then
-`constant definition cycle involving `K``.  So it is with a type argument written as a field
-selection (`P[v.G[[sizeof(F)]int8]]()`: `v is not a package`), and with a call giving fewer type arguments than the
-generic has (`PP[[sizeof(F)]int8](0)` with `func PP[T any, U any](u U) T`: "wrong number of type arguments to generic
-function", right: spec gen.instantiate, no type inference).  Likely cause (not traced): the length's reads cannot
-be found once it is in error, so every type argument is taken as read, E's `[K]int8` among them.
 
 ### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — ⏸ BACK-BURNERED (2026-12-08, work-1 self-drive batch: forming the instance is the cycle, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
 
@@ -3797,49 +3747,13 @@ length needs with the by-name read walk, so `[K]int` in such a body stays K's cy
 whose type is being built wait for it inside a body being checked -- no such wait exists.  Probes: the session
 scratch's a5/e3582 (not durable).
 
-### A chain of functions whose result types each call the next, read in a generic type's array length, crashes the checker at 2,000 links when the instance is built — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN 🟢 LOW (found 2026-11-28, temp-5, review of plan-placeholder-reads.md step 2's stage (b); reproduced on binate main `2a8626bea`; pre-existing)
+### A generic type's field length read through generic functions' or methods' results that each read two of the next takes time exponential in the chain in a `.bni` — 🔴 OPEN (minor: compile time on a deep program; the `.bn` forms fixed by binate `3071cfadf`, 2026-12-18; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
 
-`type Box[T any] struct { a [len(f0())]T }`, `var bx Box[int]`, `func f0() [len(f1())]int8 { ... }`, ..., `func
-fN() [3]int8 { ... }` crashes bnc (SIGSEGV) at 2,000 links (the review found it compiling at 1,000).  Read from a
-variable's length instead (`var V [len(f0())]int`), 20,000 links compile: the by-name walk resolves each result type
-ahead of the one reading it.  It does not while an instance is built (buildingInstances), so Box[int]'s build
-resolves f0's result type where its length is checked (definingFuncResult), which resolves f1's, and so on, a few
-frames per link.  Fix (needs investigation): resolve such a chain without recursion inside a build too.  Test: none
-yet; a deep unit test would crash the package's test binary, and a generated conformance chain (`.xfail.all`) would
-do.
-
-### A generic type's field length read through generic functions' or methods' results that each read two of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing: the same with a bnc built from main before it)
-
-`type Bx[X any] struct { a [len(G0[int8]())]X }` and `var P Bx[int]`, with `func Gi[T any]() [len(G(i+1)[int8]()) +
-len(G(i+1)[int16]()) - 1]T` for each i and the last generic's result `[1]T`, compiles in about 4 s of user time at
-20 generics, doubling per level, with a bnc built from main before batch 3 and with one built from it; with batch 3
-the same chain read by a variable's or a non-generic type's length takes 0.13 s at 30 (the entry "A variable's or a
-type's length read through generic functions' results").  The same with a generic type's methods each reading two
-calls of the next through `var B Bx[int8]`.  Read while an instance is built, a result resolved alone is not kept
-(resultKeepable in check_by_name_results.bn refuses under buildingInstances), so each level's two reads resolve the
-next level again.  Fix: find what makes a result read while an instance is built unsafe to keep (what it may read of
-the instance being built) and keep those that read none of it; test: the chain at 30 for a generic type's field
-length, of functions and of methods.
-
-### A constant read through generic types whose lengths each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before the len head chain change)
-
-`const K = len(GB0[int8]{})` with, for each i, `type GBi[E any] [sizeof(E) + len(GB(i+1)[int8]{}) +
-len(GB(i+1)[int16]{})]uint8` and the last generic `[sizeof(E)]uint8` compiles in 0.5 s of user time at 14 generics,
-1.5 s at 16 and 5.1 s at 18 (a bnc built before the len head chain change; the review's runs with one built from it
-agree).  Each length takes its type parameter's layout, so each head's instance is resolved in full; a generic's
-instances are cached by their type arguments, so the time likely goes to work done per head and not kept -- not
-traced.  The generic functions' form is the entry above.  Fix: trace where the time goes (`sample` at 20 generics);
-test: the chain at 30 in check's tests.
-
-With no layout (found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes): `var V [len(G0[A]{})]int8`
-with, for each i, `type Gi[T any] [len(G(i+1)[T]{}) + len(G(i+1)[T]{}) - 3]int8` and the last generic `[3]int8`
-takes 2.7 s of user time at 18 generics and 10.7 s at 20 with a bnc built before batch 3's `len` head commits, and
-about three times that with them (8.5 s and 33.8 s).  No length here depends on a type parameter, so each head
-follows the next generic with its type parameters standing for themselves (lenChainGeneric,
-check_len_chain_named.bn), and nothing keeps what that gives, as keepInstanceChain keeps a generic function's
-result: likely each read follows the rest of the chain again (not traced), and batch 3 follows it more times.  With
-batch 3, a generic type whose length needs a constraint is resolved for its type arguments and that is kept
-(lenChainGenericFor): linear at 30 (TestNeedChainsAreLinear).
+The `.bn` forms are fixed (binate `3071cfadf`; claude-todo-done.md): 0.03 s at 30 links.  In a `.bni` the chain is
+as slow as they were: a `.bni` generic's result type is not kept even outside a build (bniInstanceResult), so each
+read resolves the rest of the chain again (from 3071cfadf's message; not traced further).  Fix: keep a `.bni`
+generic's result type as a `.bn`'s is kept (keepInstanceChain, under resultKeepable's conditions); test: the chain
+at 30 links in a `.bni`, of functions and of methods.
 
 ### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
 
@@ -3862,30 +3776,6 @@ takes 0.15 s at 30.  lenChainGenericFor keeps an instance's type along the chain
 (keepInstanceChain, keptInstanceChain read `c.Batch`), so in a `.bni` each read of an instance resolves the rest of
 the chain again.  Fix: keep those for the `.bni`'s build too (BniBuild, as keepChainNeed keeps the needs); test: the
 chain at 30 in check's tests.
-
-### A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential in the chain to declare — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, temp-5, self-drive batch, testing the fix of "A `len` head's instance of a generic type whose length takes one type parameter's layout"; pre-existing, slower with a bnc built before that fix)
-
-With `type GA[E any, F any] [sizeof(F)]E` and, for each i, `type GVi[T any] [len(GV(i+1)[T]{}) + len(GA[uint8,
-T]{})]uint8`, the last generic `[len(GA[uint8, T]{})]uint8` and `const K = 16 + len(GV0[int8]{})`, bnc takes 6.3 s
-of user time at 16 generics and 78 s at 20 (built from the self-drive batch; built before it, 8.0 s at 16 and over
-120 s at 20).  Where each generic is declared, its length's `len` head follows the next generic's instance along
-its chain (lenChainGeneric) with the type parameter standing for itself, and when the length comes out depending
-on it, resolves the instance in full, which takes the next length's `len` head the same way: likely both do the
-rest of the chain, so the work doubles at each level (not traced for this shape).  With `sizeof(T)` in place of
-`len(GA[uint8, T]{})` (`type GQi[T any] [len(GQ(i+1)[T]{}) + sizeof(T)]uint8`) it took 3.3 s at 16 and 55 s at 20
-before the fix above and 0.3 s at 24 with it: the fix does not follow an instance whose bound type arguments name a
-type parameter, and taking that out timed its 40-generic unit test out.  But it binds only where a generic's
-length is seen to take a layout (lenTakesLayoutOf), and `len` of an instance is not ("A `len` head's type argument
-formed through another generic's length is not resolved" above).  Fix: keep, while a declaration is checked, what
-following a generic with its type parameters standing for themselves gave (it depends on the generic alone), or
-do not follow an instance that names a type parameter; test: the GV chain at 30 in check's tests.
-
-The plain chain `type G<i>[E any] [len(G<i+1>[E]{})]uint8`, the last `[sizeof(E)]uint8`, declared first to last,
-takes 0.7 s of user time at 12 generics, 3.2 s at 16 and 31 s at 20 with main of 2026-12-16; 50 and 200 forward,
-and 500 to 4,000 last to first, run past 120 s.  With temp-5's self-drive batch of 2026-12-16 (not landed yet: a
-`len` of a generic type's instance literal now shows the layout the other generic's length takes, lenLayoutParam),
-it is 0.6 s at 20 and 0.5 s at 50; at 200 forward and 500 last to first it reports "generic instantiation nested
-too deeply" (gen.mono.nesting allows a bound of 128), but 4,000 last to first takes 74 s before reporting it.
 
 ### A chain of 16,000 generics each naming the next crashes the checker (stack overflow) in the expansion graph's cycle search, which also builds that graph in time quadratic in it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, timing the fix of "A generic type whose length reads the next one's instance at its type parameter, in a chain, takes time exponential"; pre-existing: the same with the graph as main has it)
 
@@ -3995,31 +3885,6 @@ governs.  Options: (a) an instance's body is checked where it is instantiated, s
 own package's `.bn` -- accept, and say so in the spec; (b) a `.bni` generic's body is read through the `.bni`, where
 Box is opaque -- keep rejecting, and say so in the spec.
 
-### An instance's own errors in a `var` or `type` length come after what the length reads after the instance — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, a review of the self-drive batch; from binate `859d048ad`, which reads an instance's type arguments' layouts ahead but not the instance itself)
-
-With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [sizeof(GB[int8]) + len(W)]int8` and `var W [2 / 0]int8`,
-the checker reports W's error before GB[int8]'s, where bnc built from main before `859d048ad` reported GB[int8]'s first.
-So do a generic's own declaration error met at its first instance (`type GL[E any] [len(E{})]uint8`), an instance at
-a `len` head (`len(GE[int8]{})`), a generic call (`len(H[S]())` with `func H[T any]() [1 / (sizeof(T) - 1)]int8`),
-another package's generic and an array of instances (`sizeof([2]GB[int8])`); with a real cycle (`var V
-[sizeof(GE[int8]) + len(W)]int8`, `var W [len(V)]int8`) the cycle is reported beside the instance's error, where
-main reported the instance's alone.  A constant's length (`const K = sizeof(GB[int8]) + len(W)`) was ordered so
-already.  Fix: a read that builds the instance (or instantiates the call) ahead, after its type arguments' layout
-reads, in the batch walk (pushReadFrom) and the `.bni` walk; the walk reads ahead all the build reads, so the build
-adds no nesting.  Test to add: an expected-fail unit test of the first program.
-
-### In a `.bni` variable, an instance's own errors come after what is read ahead after it — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing "An instance's own errors in a `var` or `type` length come after what the length reads after the instance"; pre-existing: the same with a bnc built before binate `859d048ad`; its constant's part split off 2026-12-17 into the entry after this one)
-
-With `type GB[E any] [1 / (sizeof(E) - 1)]uint8`, `var A [cast(int, sizeof(GB[int8])) + len(W)]int8` and `var W [2 /
-0]int8` in a `.bni`, W's error is reported before GB[int8]'s, where a `.bn` reports GB[int8]'s first.  stepBniVar
-(check/bni_by_name_walk.bn) defines the constants and variables a variable's type names (its deps) before it reads
-anything ahead, so W is defined before the instance is formed; with `var W [len(A)]int8`, A's cycle is reported
-beside GB[int8]'s error; and with `type T [2 / 0]int8`, `var A [cast(int, sizeof(T)) + len(W)]int8` reports W's
-error before T's.  Fix: in a `.bni` variable's walk, read the constants and variables its type names in place among
-its other reads (pushBniReadFrom reads both), as a `.bn` variable's walk does.  Tests: the `.bni` forms of
-TestInstanceErrorBeforeLaterReads (check_by_name_instance_order_test.bn) that read W as a variable,
-TestInstanceErrorStopsReadsAhead in a `.bni`.
-
 ### A constant's walk resolves its `len` operands' heads and the names it reads before its other reads, so a type's or an instance's error comes after theirs — ⏸ BACK-BURNERED (2026-12-17, temp-5, self-drive batch 2: the fix restructures both constants' walks, see the last paragraph) (minor: diagnostic order; found 2026-12-17, temp-5, self-drive batch 2, fixing the entry before this one, of which it was a part; pre-existing)
 
 With `type GB[E any] [1 / (sizeof(E) - 1)]uint8` and `type W [2 / 0]int8`, `const K = cast(int, sizeof(GB[int8])) +
@@ -4042,39 +3907,6 @@ and the names still come first.  Tests: the constant forms of TestInstanceErrorB
 (check_by_name_instance_order_test.bn) -- W read as a `len` head and by `sizeof`, a `len` head of GB[int8] and of a
 generic function's instance, and a const group member whose instance's type argument uses `iota` -- in a `.bn` and a
 `.bni`.
-
-### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
-
-Three chains of variables crash bnc (SIGSEGV, a stack overflow), on main and with the self-drive batch of 12 (whose
-fix for the entry above makes `var V<i> = W<i>`, `var W<i> [len(V<i+1>)]int8` compile):
-
-- `var V<i> = G<i>.a`, `var G<i> S<i>` and `type S<i> struct { a [len(V<i+1>)]int8 }`: at 500 links (400 compile).
-- `var G<i> S<i>` and `type S<i> struct { a [len(G<i+1>.a)]int8 }`: at 3,000.
-- `var V<i> = W<i>` and `var W<i> [2][len(V<i+1>[0])]int8`, ending `var V<n> [3][3]int8`: at 1,000 (700 compile).
-  V<i+1>'s initializer, a name, has no head (mayHaveHead), so it has no chain (varHasNoChain), and `V<i+1>[0]` is
-  no indexed variable the walk reads (varIndexNamed is false through lenVarNamed).
-
-Each link is resolved where the next one's length is evaluated, a level of recursion per link.  Not traced further.
-Fix (needs investigation): read ahead what such a field and such an element read, as the walk reads `len(W<i>[0])`
-and `len(S<i>{}.a)` in a constant chain.  Test: none yet; a deep unit test crashes the package's test binary, so a
-generated conformance chain (`.xfail.all`) would do.
-
-### A chain through a selection the by-name walk does not read ahead overflows the stack: a nested field (`G<i>.b.c`), a variable of a type defined as another (`type P<i> Q<i>`), or one behind a pointer (`var G<i> *P<i>`) — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing past the fix for the entry above; pre-existing, main the same)
-
-Each of these chains crashes bnc (SIGSEGV, a stack overflow) at 6,000 links, in a `.bn` and in a `.bni`, built from
-main (binate `c847ad12c`) and with the fix for the entry above:
-
-- `var G<i> P<i>`, `type P<i> struct { b Q<i> }` and `type Q<i> struct { c [len(G<i+1>.b.c)]int8 }`;
-- `var G<i> P<i>`, `type P<i> Q<i>` and `type Q<i> struct { a [len(G<i+1>.a)]int8 }`;
-- `var G<i> *P<i>` and `type P<i> struct { a [len(G<i+1>.a)]int8 }`.
-
-That fix reads a variable ahead where a field is selected on it (varPathNamed), and in a `.bni` the types the
-selection readies when the variable's declared type names a struct (addFieldBaseReads, readFieldBase); a `.bn`
-variable's read collects its declared type ahead (typeBatchVar).  Not traced further: the nested field's second type
-(Q<i>) is readied where `.c` is selected, a defined type's collection collects the type it is defined as in its place,
-and a pointer's pointee is readied where the field is selected through it.  Fix (needs investigation): read ahead,
-from the declarations, every type a selection path readies (through each field's declared type, a pointer's pointee,
-the type a defined type names), in both walks.  Test: none yet; a deep unit test crashes the package's test binary.
 
 ### A chain of constants each laying out a type through a generic's instance that holds it by value overflows the stack: `const K<i> = 1 + sizeof(GX[T<i>])`, `type T<i> struct { a [K<i+1>]int8 }` — ⏸ BACK-BURNERED (2026-12-16, temp-5, self-drive batch of 12: larger than a batch item, findings below); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing)
 
@@ -4366,15 +4198,6 @@ types' methods' declarations abstractly, as the `.bn` does -- a large change, wh
 lacks -- or (b) a rule naming one member whatever the reading order (the one declared first, say), for the `.bn`
 too: a decision, moving the `.bn` tests' expected positions as well.  Probes: the session scratch's a5/e3966
 (probe.sh; not durable).
-
-### A `len` head's function literal whose result's length is in error has its whole signature resolved: "invalid recursive type alias T" beside the length's error — 🟡 IN PROGRESS (claimed 2026-12-17, temp-5, self-drive batch 2 of 12; user: "go ahead and do another batch"); was 🔴 OPEN (minor: an extra diagnostic for an invalid program; found 2026-12-07, temp-5, a review of the self-drive batch; pre-existing, bnc-0.0.17 the same; split 2026-12-16 from the entry on a `len` head reaching a struct, fixed by binate `b75630732`)
-
-When a function literal's chain length is itself an error, its whole signature is resolved (funcLitResult), which
-can add "invalid recursive type alias T" for a cycle running T -> K -> T: `type T = [K]int` with `const K =
-len(func() [Undef]T { ... }())` reports it beside "undefined: Undef".  Trade-off for a fix: resolving the whole
-signature reports the parameters' and the element's errors, which nothing else reports (the operand is never checked
-again: lenQueuedHead), but it reads the constant being resolved.  Fix: resolve only the result's chain and report
-the rest's errors without resolving what the result reads.
 
 ### A `len` operand in a generic's field length is checked in full when an instance is built, so a constant it does not need makes a false cycle: `type GY[E any] struct { a E; b [len(GA[[K]uint8, E]{})]int8 }` — ⏸ BACK-BURNERED (2026-12-16, temp-5, self-drive batch of 12: traced, a first fix broke other bound follows, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-11, temp-5, the second review of the self-drive batch's bound `len` follow; pre-existing, main the same)
 
