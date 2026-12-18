@@ -1145,6 +1145,21 @@ declaration; read a generic alias's declaration as a generic type's, once temp-5
 `len` head lands -- and add the watch's generic-alias tests then (user, 2026-12-13: "Drop mine, test later
 (Recommended)").
 
+### A generic type's cycle met while a deferred variable's check is done again is never reported: the "needed" message, or another declaration's error, stands alone — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a program rejected without its own error; found 2026-12-18, temp-5, probing the stand-in watch's selection walk; pre-existing: main the same)
+
+With `type T1 [len(V)]uint8` (V's check deferred and done again), `type GC[U any] GC2[U]`, `type GC2[U any]
+GC[U]`, `type HF[E any, F any] struct { p *E; x [len(GC[*E]{}.f) + sizeof(F)]uint8 }` and `var V =
+[1][sizeof(HF[int8, int8])]int8{}[0]`, bnc reports only "the type of `V` is needed while the package's types are
+collected ...: declare its type", not "cyclic type definition involving `GC`", which it reports once T1 is gone.
+With `type Bad [undefinedThing]int8` beside them, Bad's error is reported alone, and so it is with `sizeof(HF[Bad,
+T1])` in V.  The same with GC reached through a field (`type GS[U any] struct { g GC[U] }`, `len(GS[*E]{}.g.f)`)
+and with `type GD[U any] GD[U]` (`len(GD[*E]{}.f)`); the alias form (`type GA[U any] = GB[U]`, `type GB[U any] =
+GA[U]`) reports its cycles.  A bnc built from main (binate `dc8ea7ac8`) the same.  Each program is rejected, but
+not for its own error, a declaration's.  Cause: not traced; likely the cycle is first met inside V's deferred check
+or an instance build it makes, whose errors are held or dropped, and the declaration is not checked again where
+its error would be reported.  Fix: report a declaration's own cycle where the declaration is, whatever check meets
+it first; tests: the programs above in check's tests, the cycle reported.
+
 ### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the trace above is wrong, and the fix picks one position for every phase, a choice: see the last paragraph); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
