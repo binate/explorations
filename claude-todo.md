@@ -3778,7 +3778,7 @@ a re-entry (headGenericReentered), so each read follows the rest of the chain ag
 from a re-entry in what lenChainGenericDecl returns, and keep the first; test: a timing test like
 TestFollowedGVChainIsLinear with a constant last link.
 
-### A chain of generic types each reading the next one's instance in its length overflows the stack at 4,000 links: following an instance over the generic's own type parameters counts toward no nesting bound — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, temp-5, self-drive batch 3, testing the fix of "A chain of generic types each reading the next one's instance, the last one's length a constant"; pre-existing: main the same)
+### A chain of generic types each reading the next one's instance in its length overflows the stack at 4,000 links: following an instance over the generic's own type parameters counts toward no nesting bound — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, temp-5, self-drive batch 3, testing the fix of "A chain of generic types each reading the next one's instance, the last one's length a constant"; pre-existing: main the same)
 
 `type G<i>[E any] [len(G<i+1>[E]{})]uint8` for i = 0 .. n-1 and `type G<n>[E any] [1]uint8`: bnc exits 139
 (SIGSEGV) at 4,000 links declared first to last -- alone, with `var V G0[int8]`, and with `const K =
