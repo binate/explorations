@@ -5150,6 +5150,17 @@ Fix: keys that keep an instance's type arguments, and a conversion's miss keyed 
 receiver kind table, receiverAssignable in check/check_method.bn), as a constraint's is.  Test: none yet (check's
 unit tests have no expected-fail marker); the fix adds each session above to check's REPL tests.
 
+### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
+
+With `type RB = readonly Bx`, `func (b readonly Bx) Size() int` and `impl readonly Bx : Sizer`, the checker rejects
+`func f(b readonly RB) int { return b.Size() }` ("cannot call method Size: receiver type readonly RB not assignable
+to readonly Bx"), the same call through `b *readonly RB`, and `var q *Sizer = b` for `b *readonly RB` ("cannot
+assign *readonly RB to *Sizer").  receiverShape (check/check_method.bn) peels one outer `readonly`, then aliases
+only, so a `readonly` reached through an alias under another is left in place and no shape is found.  Fix: peel
+aliases and `readonly` repeatedly at both levels (the object, and a pointer's pointee), as peelAliasReadonly
+(check/check_pending_impl.bn) does.  Test: conformance 1810_readonly_alias_receiver (`.xfail.all`; binate commit
+"conformance: a readonly receiver through a readonly alias (xfail)", not yet landed).
+
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
 Inside `func f[T lang.Orderable](t T)`, `g[readonly T](r)` (for `func g[U lang.Orderable]`) is rejected ("type
