@@ -5250,7 +5250,7 @@ Fix: keys that keep an instance's type arguments, and a conversion's miss keyed 
 receiver kind table, receiverAssignable in check/check_method.bn), as a constraint's is.  Test: none yet (check's
 unit tests have no expected-fail marker); the fix adds each session above to check's REPL tests.
 
-### REPL: a parked declaration whose miss a redefinition takes away is never checked again — 🔴 OPEN (minor: the declaration stays unresolved, though the same declaration typed again resolves; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+### REPL: a parked declaration whose miss a redefinition takes away is never checked again — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: the declaration stays unresolved, though the same declaration typed again resolves; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 A group is checked again only once its MissingNames are declared or provided by the group (groupReady,
 check/check_pending_groups.bn); a redefinition of a name the declaration uses can make a miss go away without
