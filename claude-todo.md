@@ -4995,6 +4995,15 @@ with an impl resolves, the pass ends and the groups are formed again.  That repl
 group only while its members are unchanged (dropped), and the "bound" clause of the spare-member rule (dropped: a
 key bound at check time was bound when the groups were formed).
 
+Decided (2026-12-18, user: "wait 13 minutes, then land part (2); then continue"), after a review found part (1)
+regressing sessions main resolves -- a bound `impl @Crate : Base` counts as serving a parked method's `*Crate ->
+*Base` (keyBound is shape-blind), so the method loses its edge to the parked `impl *Crate : Sizer` and fails for
+good: part (2) lands alone; then the entry "REPL: impl keys drop a generic interface's type arguments and a
+conversion's receiver shape ..." is fixed, and part (1) with the regroup after an impl resolves goes on top of it
+(the whole commit is archived on binate branch archive/20261218-repl-q3-served-impl-keys-no-edge).  A subset that
+checks but does not load is recorded as it is (user: "Keep; document it (Recommended)"): the member left out is
+checked once the rest loads.
+
 ### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🟡 IN PROGRESS (claimed 2026-12-16, work-7/session ff6d76c5: part (1) of REPL Q3's second commit; user: "Both parts, one commit (Recommended)"); was 🔴 OPEN (minor: the session sticks, short of `:drop`; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
