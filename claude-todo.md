@@ -3723,6 +3723,16 @@ read resolves the rest of the chain again (from 3071cfadf's message; not traced 
 generic's result type as a `.bn`'s is kept (keepInstanceChain, under resultKeepable's conditions); test: the chain
 at 30 links in a `.bni`, of functions and of methods.
 
+Keeping alone does not fix it (2026-12-18, work-1, merging the `.bni` generic-chains fix -- the entry "A `.bni`
+constant read through the `.bni`'s generic functions' results" -- onto 3071cfadf).  That fix keeps a `.bni`
+generic's result type outside a build (BniBuild.GenericChains, genericChains).  Keeping it while an instance is
+built too, in the scope of the `.bni` build's buildChains a head read opens (keptInstanceChain reading and
+keepInstanceChain keeping through headChains, as the batch's BuildChains), left the test this entry asks for --
+genericChainTwoSrc(30, methods) with its package changed to `pkg/q`, loaded by loadChainBni, both forms -- running
+past 60 s, so that part was not landed.  Something else re-resolves the chain while the instance is built (not
+traced): look at whether a `.bni` head read opens a scope at all there (openHeadScope from initHeadType), and at
+bniInstanceResult's skipDemand and bniBoundCallResult, which keeps nothing.
+
 ### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
 
 In a `.bni` read by an importer (`var z [q.K]int`), `const K = len(G0[A]())` with, for each i, `func Gi[T any]()
