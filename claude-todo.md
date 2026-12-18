@@ -318,6 +318,32 @@ of results only): a question for the user before the fix.  Likely cause (not tra
 G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
 the constraint once the result is known; tests: the three forms in check's tests.
 
+### What a call through a type parameter means in a concrete instance's signature or fields: the type argument's own method, or the generic's constraint's? Types and functions answer differently — 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
+
+A generic's signature or field may call a method through a type parameter at a `len` head (spec gen.mono.constraint-call):
+`func G[T I[[3]int]]() [len(make(T).Get())]int8` with `interface I[X any] { Get() X }`.  In a concrete instance
+(`G[A]`) the call is either (a) **substitution**: the generic's text with A put in (gen.instantiate.type), so `make(A).Get()`
+is A's own method and no constraint is read; or (b) **decided once**: the call's type is what the generic's declaration
+gives it, from the constraint (gen.mono.constraint-call "type-checked against the constraint ... at body-check time",
+gen.mono.check "decides every other rule once").  bnc follows (a) for generic types and (b) for generic functions, and
+the two disagree on real programs: two type parameters each constrained by `H[other]{}.a`, H's field calling through
+its T, is rejected as a cycle for a generic type (the review's p10: "V does not satisfy I[[3]int]") and accepted for a
+generic function (p26); `func G[U I[[len(G[A]())]int]]() [len(make(U).Get())]int8` (p6) is valid under (a), a cycle
+under (b) -- bnc accepts it (it crashed before binate's gen.satisfy.order change).  gen.satisfy.order is worded so as
+to hold in both.  Decision: which model the spec states; then make types and functions agree, a test of each probe.
+Probes: the review's r309/p6, p7, p10, p10b, p13, p13b, p26, p26b (work-3's scratchpad).
+
+### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
+
+gen.mono.instances's per-instantiation list (signature, body, fields, methods, impls, interface methods and parents) and
+gen.mono.nesting's chain list both leave out constraints.  bnc rejects a chain growing through a constraint:
+`type B[V any, T I[[len(B[[1]V, A]{}.a)]int]] struct { a [3]int; t T }` used as `B[int, A]` is "generic
+instantiation nested too deeply" (the review's p19); with no use it is accepted (p21).  By the spec as written p19
+looks valid: working out `B[[1]int, A]` is finite, and gen.mono.check says a type argument built from type parameters
+"is not re-established".  Decision: add "and, for a generic of any kind, in its type parameters' constraints" to
+gen.mono.instances' second way (p19 then an infinite-set error, as bnc reports), or state that a constraint's
+instantiations are worked out but not checked (p19 then valid).
+
 ### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
