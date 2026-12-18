@@ -374,7 +374,7 @@ AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to 
 lookupAliasInstantiation -> entryByArgs, may be scanned per instance).  The entry "The checker spells an instance's
 type arguments out in its label" is time exponential in one alias's depth, a different shape.
 
-### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🔴 OPEN (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
+### False cycles the `len` variable chain still leaves: a variable read as a `len` operand is typed in full where its chain is not read — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (false rejection of valid programs; pre-existing, main before binate `add32e6d9` rejects them the same way; split out when that fix landed, 2026-12-10, temp-5; user: "Land, keep in todo")
 
 Spec decl.var.type-acyclic: `len(V)` needs only the array V's length is read from.  Binate `add32e6d9` types V along
 that chain (check_len_var_chain.bn) where a gate (check_len_var_gate.bn) finds that reading it cannot re-enter a
