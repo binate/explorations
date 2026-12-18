@@ -5063,7 +5063,9 @@ conversion's receiver shape ..." is fixed, and part (1) with the regroup after a
 checks but does not load is recorded as it is (user: "Keep; document it (Recommended)"): the member left out is
 checked once the rest loads.
 
-### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🟡 IN PROGRESS (claimed 2026-12-16, work-7/session ff6d76c5: part (1) of REPL Q3's second commit; user: "Both parts, one commit (Recommended)"); was 🔴 OPEN (minor: the session sticks, short of `:drop`; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+Part (2) landed: binate be599eeca (2026-12-18).
+
+### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🟡 IN PROGRESS (claimed 2026-12-16, work-7/session ff6d76c5: part (1) of REPL Q3's second commit; user: "Both parts, one commit (Recommended)"; waits on the entry "REPL: impl keys drop ...", as keyBound counts a bound impl of another shape or instance as serving the key -- user, 2026-12-18: part (1) after that fix; the change is archived on binate branch archive/20261218-repl-q3-served-impl-keys-no-edge); was 🔴 OPEN (minor: the session sticks, short of `:drop`; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
 check/check_pending_groups.bn), bound by then or not.  For a name that is a redefinition; for a conversion's impl
@@ -5088,7 +5090,7 @@ from a missed impl key a bound impl serves (keyBound) -- with the next entry's k
 conversion.  Test: none yet (check's unit tests have no expected-fail marker); the fix adds the session above to
 check's TestRegroup* tests.
 
-### REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape — a parked impl is superseded by another instance's, and a bound impl that serves no conversion counts as serving it — 🔴 OPEN (minor: a parked impl silently lost, or a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+### REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape — a parked impl is superseded by another instance's, and a bound impl that serves no conversion counts as serving it — 🟡 IN PROGRESS (claimed 2026-12-18, work-7/session ff6d76c5; user: "wait 13 minutes, then land part (2); then continue" -- fixed before part (1) of REPL Q3's second commit); was 🔴 OPEN (minor: a parked impl silently lost, or a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 ifaceKey (check/check_pending_impl.bn) names an instance of a generic interface by its generic declaration's name --
 by design, its doc saying "a mismatch is then reported when the impl resolves" -- and a conversion's miss is the key
