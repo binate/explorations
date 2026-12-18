@@ -3765,7 +3765,7 @@ length reading one variable stays flat (0.07 s at m = 400).  Likely each Box_j's
 not bound yet, resolves GA[int]'s length (m reads) again for each variable bound.  Fix: to trace.  Probe: the
 review's nmulti.py (`nmulti.py <m> gnamed all <out>`).
 
-### A chain of generic types each reading the next one's instance, the last one's length a constant, takes time worse than linear to check: 500 generics declared last to first take about 40 s — 🔴 OPEN (minor: compile time on an invalid deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
+### A chain of generic types each reading the next one's instance, the last one's length a constant, takes time worse than linear to check: 500 generics declared last to first take about 40 s — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: compile time on an invalid deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 `type G<i>[E any] [len(G<i+1>[E]{})]uint8`, declared last to first, the last one `[1]uint8`: 250 generics take 6 s
 and 500 about 40 s (user time), with bnc built from main and with the expansion-graph fix (the chain whose last one
