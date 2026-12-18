@@ -3563,28 +3563,6 @@ past 60 s, so that part was not landed.  Something else re-resolves the chain wh
 traced): look at whether a `.bni` head read opens a scope at all there (openHeadScope from initHeadType), and at
 bniInstanceResult's skipDemand and bniBoundCallResult, which keeps nothing.
 
-### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
-
-In a `.bni` read by an importer (`var z [q.K]int`), `const K = len(G0[A]())` with, for each i, `func Gi[T any]()
-[len(G(i+1)[T]()) + len(G(i+1)[T]()) - 3]int8 { var r [3]int8; return r }` and the last generic's result `[3]int8`
-takes 0.6 s of user time at 16 generics and 7.6 s at 20 (built before batch 3's `len` head commits; 8.4 s with
-them).  The `.bn` form, a variable's length, takes 0.14 s at 20 with batch 3 (the entry "A variable's or a type's
-length read through generic functions' results").  bniInstanceResult (bni_len_chain.bn) resolves an instance's
-result with the type parameters standing for themselves, then for the type arguments (bniResultBound), and keeps
-neither, as keepInstanceChain keeps the batch's: likely each read resolves the rest of the chain again (not traced).
-Fix: keep them for the `.bni`'s build (BniBuild), as keepInstanceChain does for the batch; test: the chain at 30 in
-check's tests, as for the `.bn`.
-
-The same holds for a `.bni` chain of generic types whose last length needs its type parameter's constraint, read
-by an importer: `type Gi[T Arr] [len(G(i+1)[T]{}) + len(G(i+1)[T]{}) - 3]int8`, the last `[len(zero[T]().Items())]
-int8`, and `const K = len(G0[A]{})` take 0.64 s of user time at 16 generics, 2.2 s at 18 and 8.8 s at 20 with the
-`len` head change that resolves a head needing a constraint for its type arguments (found 2026-12-12, work-6, a
-review of that change, not yet landed; main rejects the program with a false `undefined: Items`).  The `.bn` form
-takes 0.15 s at 30.  lenChainGenericFor keeps an instance's type along the chain for a batch alone
-(keepInstanceChain, keptInstanceChain read `c.Batch`), so in a `.bni` each read of an instance resolves the rest of
-the chain again.  Fix: keep those for the `.bni`'s build too (BniBuild, as keepChainNeed keeps the needs); test: the
-chain at 30 in check's tests.
-
 ### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — ⏸ BACK-BURNERED (2026-12-18, temp-5, self-drive batch 3: the spec allows the bound as written; lifting it is a language decision, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-18, temp-5); was 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
 
 `var V S0[int8]` with `type S<i>[T any] struct { x T; p *S<i+1>[T] }` for each i, the last `struct { x T }`,

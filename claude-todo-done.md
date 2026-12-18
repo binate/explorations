@@ -1,3 +1,17 @@
+### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — DONE (binate `68bef8af6`, 2026-12-18, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
+
+Resolution: bniInstanceResult resolved an instance's result with the function's type parameters standing for
+themselves (bniResultBound) and kept nothing, so each of the two reads of the next generic resolved the rest of the
+chain again.  A `.bni` build now keeps it as the batch does, in BniBuild.GenericChains: keptInstanceChain and
+keepInstanceChain use the batch's table or, outside a batch, the `.bni` build's (genericChains), under
+resultKeepable's conditions; one made while an instance is built goes only into the scope a batch's head read opens,
+so the `.bni` form read in a generic type's field length as its instance is built is still exponential (the entry "A
+generic type's field length read through generic functions' or methods' results ... in a `.bni`").  The `.bni`'s
+chain of generic types whose last length needs its type parameter's constraint is kept the same way
+(lenChainGenericFor): 8.5 s at 20 generics before, 0.2 s at 30.  A cycle through such a kept type is reported once,
+where three more reports of it followed.  Tests: TestBniGenericFuncChainTwoReadsLinear,
+TestBniGenericTypeChainNeedsConstraintLinear (each at 30; without the `.bni` build's table each runs past a minute).
+
 ### A package-qualified name in an array length stops the by-name walk, so a `.bn` chain of variables each reading the next past one overflows the stack: `var A<i> [qk.Z + len(A<i+1>)]int8` — DONE (binate `1c7c7a182`, 2026-12-18, temp-5, self-drive batch 3 of 12; landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-18; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: bnc built from main binate `c847ad12c` crashes the same)
 
 With `pkg/qk` declaring `const Z = 0`, a main package's `.bn` of 6,000 variables `var A<i> [qk.Z + len(A<i+1>)]int8`
