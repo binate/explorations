@@ -3833,7 +3833,7 @@ length reading one variable stays flat (0.07 s at m = 400).  Likely each Box_j's
 not bound yet, resolves GA[int]'s length (m reads) again for each variable bound.  Fix: to trace.  Probe: the
 review's nmulti.py (`nmulti.py <m> gnamed all <out>`).
 
-### Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the cubic entry above, which batch 3's kept follows fix; pre-existing)
+### Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the cubic entry above, which batch 3's kept follows fix; pre-existing)
 
 The cubic entry's program -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X }`, each with
 a method `func (r Box<j>[X]) G3() [1]X`, a variable `var B<j> Box<j>[int]`, and `type GA[E any] [3 + len(B0.G3()) -
