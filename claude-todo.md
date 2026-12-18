@@ -3777,7 +3777,7 @@ abstract ones are (the entry "A pointer to an alias of a generic type's instance
 postponement to concrete instances as its fix too); test: conformance 1808_generic_pointer_chain_instance (expected
 to fail in every mode, `.xfail.all`).
 
-### A package-qualified name in an array length stops the by-name walk, so a `.bn` chain of variables each reading the next past one overflows the stack: `var A<i> [qk.Z + len(A<i+1>)]int8` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: bnc built from main binate `c847ad12c` crashes the same)
+### A package-qualified name in an array length stops the by-name walk, so a `.bn` chain of variables each reading the next past one overflows the stack: `var A<i> [qk.Z + len(A<i+1>)]int8` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: bnc built from main binate `c847ad12c` crashes the same)
 
 With `pkg/qk` declaring `const Z = 0`, a main package's `.bn` of 6,000 variables `var A<i> [qk.Z + len(A<i+1>)]int8`
 crashes bnc (SIGSEGV, a stack overflow); without `qk.Z + ` the chain is flat.  (In a package whose `.bni` declares
