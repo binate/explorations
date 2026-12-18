@@ -1145,20 +1145,42 @@ declaration; read a generic alias's declaration as a generic type's, once temp-5
 `len` head lands -- and add the watch's generic-alias tests then (user, 2026-12-13: "Drop mine, test later
 (Recommended)").
 
-### A generic type's cycle met while a deferred variable's check is done again is never reported: the "needed" message, or another declaration's error, stands alone — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a program rejected without its own error; found 2026-12-18, temp-5, probing the stand-in watch's selection walk; pre-existing: main the same)
+### A declaration's own cycle, found inside a variable's check on demand while the package's types are collected, is never reported: the "needed" message, or another declaration's error, stands alone — ⏸ BACK-BURNERED (2026-12-18, temp-5, self-drive batch 3: needs a decision on how a dropped check's errors are attributed); was 🟡 IN PROGRESS (claimed 2026-12-18, temp-5); was 🔴 OPEN (minor: a program rejected without its own error; found 2026-12-18, temp-5, probing the stand-in watch's selection walk; pre-existing: main the same)
 
-With `type T1 [len(V)]uint8` (V's check deferred and done again), `type GC[U any] GC2[U]`, `type GC2[U any]
-GC[U]`, `type HF[E any, F any] struct { p *E; x [len(GC[*E]{}.f) + sizeof(F)]uint8 }` and `var V =
-[1][sizeof(HF[int8, int8])]int8{}[0]`, bnc reports only "the type of `V` is needed while the package's types are
-collected ...: declare its type", not "cyclic type definition involving `GC`", which it reports once T1 is gone.
-With `type Bad [undefinedThing]int8` beside them, Bad's error is reported alone, and so it is with `sizeof(HF[Bad,
-T1])` in V.  The same with GC reached through a field (`type GS[U any] struct { g GC[U] }`, `len(GS[*E]{}.g.f)`)
-and with `type GD[U any] GD[U]` (`len(GD[*E]{}.f)`); the alias form (`type GA[U any] = GB[U]`, `type GB[U any] =
-GA[U]`) reports its cycles.  A bnc built from main (binate `dc8ea7ac8`) the same.  Each program is rejected, but
-not for its own error, a declaration's.  Cause: not traced; likely the cycle is first met inside V's deferred check
-or an instance build it makes, whose errors are held or dropped, and the declaration is not checked again where
-its error would be reported.  Fix: report a declaration's own cycle where the declaration is, whatever check meets
-it first; tests: the programs above in check's tests, the cycle reported.
+With `type T1 [len(V)]uint8` first (V is checked on demand while T1 is collected), `type N1 N2`, `type N2 N1`
+and `var V = [1][sizeof(N1)]int8{}[0]`, bnc reports only "the type of `V` is needed while the package's types are
+collected ...: declare its type"; with N1 and N2 declared before T1 it reports "cyclic type definition involving
+`N2`".  Lost the same way: `type N1 struct { n N1 }`, `type N1 [sizeof(N1)]int8`, `type N1 [2]N1`, a constant cycle
+(`type N1 [K]int8`, `const K = K2`, `const K2 = K`), an alias cycle (`type A1 = A2`, `type A2 = A1`, `sizeof(A1)`),
+a generic holding itself by value (`type GR[U any] struct { g GR[U] }` or `[2]GR[U]`, `sizeof(GR[int])`), and the
+generic cycle `type GC[U any] GC2[U]`, `type GC2[U any] GC[U]` reached through `len(GC[*E]{}.f)` in a generic's
+field length.  Kept: a generic alias's cycle, an interface extension cycle, and errors that are no cycle (later
+passes report them again).  A bnc built from main (binate `dc8ea7ac8`) the same.
+
+Cause: endVarOnDemand (check_decl_batch_var.bn) drops all V's check on demand reported when it has errors of its
+own, reporting again only what stands (variable and result type cycles, ConstErrs, NestCuts, InstErrs); a type
+collected, an alias or a constant resolved inside the check stays so, and its cycle is never found again.  ConstErrs
+misses a constant's cycle: errConstCycle reports it at the start step of the re-entered constant's read, outside every
+finishConstByName window.  V's check done again then finds a length left without a value by the error type, a
+silent poison, and with nothing reported since the batch began, reportUnpaidPoisons reports the "needed" error.
+Related, the same cause: with `type N1 struct { x int; x int }` the duplicate field is reported and so is a
+spurious "needed" -- the error found inside V's check counts as V's own (ownChecksSince), V is deferred, and its
+check done again reports nothing and meets no poison.
+
+Tried: recording the cycles errCyclicType, errConstCycle, errRecursiveAlias and the by-value report make while types
+are collected as standing, reported again where a check is dropped.  Each form above then reports its declaration's
+error alone, but 38 stand-in tests fail: a cycle found inside V's check can run through V -- T1, being collected,
+read again (`cyclic type definition involving `T1``), or a generic whose chain reaches T1 (`HF`, `GB`) -- and V's
+type cycle, found when its check is done again, stands for it.
+
+Decision needed: (a) undo what a dropped check collected or resolved -- a type's underlying cleared and its
+TypesCollected / TypesPrepared entries and annotations removed, as collectTypeOnDemand does when a frame waits; an
+alias reopened; a constant unresolved -- so that collection does it again in its turn, where a cycle through V
+reads V's stand-in and reports nothing (it answers the duplicate-field form too); or (b) count a cycle as standing
+only when what it re-enters was not in progress when the check began (TypesCollecting, ConstResolving, an alias's
+state, a generic's chain, below the check's marks), which each cycle-reporting site must then tell.  Tests: the
+forms above in check's tests, each reporting its declaration's error alone (the generic GC form reports GC's and
+GC2's cycles).
 
 ### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the trace above is wrong, and the fix picks one position for every phase, a choice: see the last paragraph); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
