@@ -382,6 +382,37 @@ type, its result walked alone (gateResult), the call's arguments passed over as 
 (pushMethodHeadFrom) -- in a `.bni` too, and an imported type's method with nothing to walk.  Tests: each form
 compiling, as check unit tests (check_len_var_gate_test.bn) and a conformance test.
 
+### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value, a generic instance or a struct whose field has the method's name: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
+
+With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "invalid recursive type alias J"
+though `len(V)` is 3, when W is:
+- an interface value, `interface I { m() [3]int8 }` and `var W @I`: the package's own interface or another
+  package's (`var W @lib.I`), in a `.bn` and a `.bni`;
+- a generic type's instance, `type Box[X any] struct { v X }`, `func (b Box[X]) Get() [3]X` and `var W Box[int]`:
+  the package's own generic or another package's, in a `.bn` and a `.bni`;
+- a struct with a function-valued field of the method's name, `type T struct { m *func() [4]int8 }` (the field is
+  called, spec expr.member).
+Cause: the `len` variable gate (check_len_var_gate.bn) follows a method head only on a variable of a named type that
+is not generic; the batch's chain reads an interface's method through ifaceHeadSource (its parents searched in their
+declarations while collection has not reached them), an instance's through instanceMethodResult /
+instanceEntryResult, and stops at a field (pushMethodReadFrom); a `.bni`'s chain stops at an interface value and an
+imported instance (pushBniMethodReadFrom).  Fix: follow each as the chain reads it -- for an interface, the method
+found through the interface's declaration and its parents, its result walked while collection has not reached it;
+for an instance, its result as the instance's; for a field, the field's type, complete once W is read -- and give the
+`.bni` chain the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
+
+### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
+
+That entry's program (claude-todo-done.md) -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X
+}`, each with `func (r Box<j>[X]) G3() [1]X` and `var B<j> Box<j>[int]` -- with GA a generic alias takes 15.9 s of user
+time at m = 2,000 (20.4 s before that fix), where GA a distinct type takes 0.48 s.  A generic alias's target is
+resolved again at each use, as if written there, so m uses of an m-term target stay about m^2 (5 resolutions per
+use).  Not sampled since that fix; before it, instanceInProgress (since indexed) and lenLeftToCheck under
+walkDimValidation, from resolveAliasTarget's evalArrayLen, were the largest parts.  Fix: unknown -- sample it first;
+one direction is keeping an alias instance's resolved target per type-argument list, as an instance is kept, where
+the target reads nothing that depends on the use.  Test: the program at m = 2,000, timed (too slow for a unit test
+on the VM lanes).
+
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED again 2026-12-10 (user: "Let's go with (a)."): a typed float constant's arithmetic is IEEE at its type, as at run time (an overflow is ±Inf, `x / 0.0` ±Inf or NaN, no error); untyped float arithmetic stays checked (an overflow or a division by zero is an error); a literal that rounds to ±Inf is an error, as is an untyped constant past float32's range at a float32 type; a `bit_cast` of an integer constant makes any value, its bits kept; a NaN an operation or conversion makes is the canonical quiet NaN; DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
 `var y float64 = 1e400`, `var f float32 = 1e39` and `x := -1e400` compile, and print +Inf, +Inf and -Inf (LLVM;
