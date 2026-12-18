@@ -3810,7 +3810,7 @@ bound -- gen.mono.nesting counts an instantiation whose type arguments contain t
 where a bound follow does; test: a deep test (`TestDeep...`, run on the compiled lanes) of the chain at 4,000 links
 declared first to last, rejected for gen.mono.nesting with no crash, and the forms above.
 
-### A generic type whose head reads an instance of itself, its element a constant reading its instance, reports its own type parameter as failing its own constraint — 🔴 OPEN (false rejection of a valid program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
+### A generic type whose head reads an instance of itself, its element a constant reading its instance, reports its own type parameter as failing its own constraint — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (false rejection of a valid program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 With `interface Arr { Items() [3]int }`, `type A struct { x int }` with `func (a A) Items() [3]int` and `impl A :
 Arr`, `func zero[U any]() U`, `const KC = len(G[int, A]{})`, `type G[T any, U Arr] [0*sizeof(*G[T, U]) +
