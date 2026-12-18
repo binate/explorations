@@ -1027,26 +1027,6 @@ ancestor -- `interface I : J { N() [3]int }`, `interface J : G[int] {}` with G a
 : M) -- is "cyclic type definition involving `J`" (`M`), where it was "undefined: P"; the fix and its tests should
 take those forms too.
 
-### A `.bni` interface whose parent is a generic interface's instance reports a constant cycle through it as "undefined" — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, a review of work-1's self-drive batch; on main, a bnc built from it)
-
-`var IV *I`, `const K = 16 + len(IV.P()[0])`, `interface I : GI[int] { N() [3]int }`,
-`interface GI[T any] : G2[[K][3]T] {}` and `interface G2[T any] { P() T }` -- a real cycle, P's result being
-`[K][3]int` -- is "undefined: P" in a package whose `.bni` declares them, where a `.bn` reports "cyclic type
-definition involving `I`"; with the instance an ancestor (`interface I : J`, `interface J : GI[int] {}`) the `.bn`
-says "... `J`" since binate `519a22113` and the `.bni` still "undefined: P".  Not traced.  Fix: to trace -- the
-`.bni`'s readying through an instance parent (readyBniParents, bniInstanceParentMethod) or its not-built handling;
-unit tests of both forms, `.bn` and `.bni`.
-
-### A `.bni` names an imported generic's instance without its package beside a generic of its own of the same name: an error naming it is reported twice — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: one error reported twice; found 2026-12-16, a review of work-1's fix for a member read through an interface whose parent is an error; on main at binate `fe0d2446d`)
-
-A `.bni` of package rq with `import "pkg/sq"`, `interface I : sq.Box[int] {}` and `type Box[T any] struct { a T }`
--- sq's `.bni` declaring `type Box[T any] struct { a T }` too -- reports "interface extension target must be an
-interface, got Box[int]" and "... got pkg/sq.Box[int]" at the same position; the same in a `.bn` is one error,
-naming pkg/sq.Box[int].  The `.bni`'s load names the instance without its package, the package's own check with it,
-and the two messages differ.  Likely: a `.bni`'s generic binds no name (it is stashed), so the check whether the
-bare name would be ambiguous misses the `.bni`'s own Box.  Fix: to trace (the naming of an instance in a `.bni`); a
-unit test of the `.bni` form against the `.bn`'s one error.
-
 ### A member read inside a layout that waits, through an interface whose other parent's clause is resolved within that layout, is a false cycle in a `.bn` — 🔴 OPEN (minor: a valid program rejected; found 2026-12-15, a review of work-1's self-drive batch; rejected on main too)
 
 `var IV *I`, `var IW *W`, `interface A : H[Box[int]] {}`, `type Box[T any] struct { a [KB]T }`,
@@ -1232,18 +1212,6 @@ instantiated at ...)`, as other instance errors are, gen.mono.check), which need
 to find each method's declaration in the generic's body; or at the use everywhere.  Either moves existing diagnostics
 (the field and variable forms, or the body form), so which is the user's choice.  Test 269 stays expected to fail;
 the field, variable and body forms go into check's tests with the fix.
-
-### An instance formed by a variable read while the package's types are collected is named at the layout that read it, not at the variable's use — 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: an error names the wrong instantiation site; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3` the same)
-
-With conformance spec/09 270_err_waiting_var_check_instance_error's declarations and `var V = [1][sizeof(H9[int8,
-int8])]int8{}[0]`, H9[int8, int8]'s "array length is too large" says `instantiated at <file>:10:8 via Box[X]` -- N's
-field, whose Box[X] build reads X's length, which reads V -- where the plain program (`type X [8]uint8`) says
-`instantiated at <file>:23:22`, V's use.  A nesting cut is named so too (per the review, not rechecked): with `func
-G[T any]() [len(G[*T]())]T` and V reading `len(G[int]())` early, it is reported at N's field as "Box[X] names
-G[int]", where the plain program reports it at V's use as "G[int] names G[*int]".  enterDemandFrame
-(check_layout_wait.bn) says what is resolved on demand names no instance (it pushes an empty naming), yet the
-instance's error is named for Box[X].  Not traced.  Fix: to trace -- a variable's check on demand names the
-instances it forms at its own uses; a unit test of both forms against their plain twins.
 
 ### A deferred early read of a variable leaves the function instances its check built cached — 🔴 OPEN (minor: a misleading diagnostic; found 2026-10-19, work-5, review of the on-demand functions change; by reasoning)
 

@@ -1,3 +1,34 @@
+### A `.bni` names an imported generic's instance without its package beside a generic of its own of the same name: an error naming it is reported twice — DONE (binate `caafa088b`, 2026-12-18, work-1, landed on "wait 4 minutes, then land (take up to 15 minutes for reverification)"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: one error reported twice; found 2026-12-16, a review of work-1's fix for a member read through an interface whose parent is an error; on main at binate `fe0d2446d`)
+
+Resolution: a `.bni`'s generic binds no name in its scope (it is stashed for its instances), so nameRebound, which
+writes another package's type with its package where the bare name names something else, found nothing bound to the
+name and wrote it bare, and so did diagGenericName in an instance's label.  Both now also ask whether the package
+being checked declares a generic of the name that the code checked there can see (pkgGenericNamed:
+findGenericDeclKeyed under curPkgPath, less one only the package's `.bn` declares, hiddenFromBniView).  Tests:
+TestDiagNameBniOwnGenericSameName, TestDiagNameBniViewHidesBnGeneric.
+
+### A `.bni` interface whose parent is a generic interface's instance reports a constant cycle through it as "undefined" — DONE (binate `d2a55c5ad`, 2026-12-18, work-1, landed on "wait 4 minutes, then land (take up to 15 minutes for reverification)"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: a cycle misreported; found 2026-12-15, a review of work-1's self-drive batch; on main, a bnc built from it)
+
+Resolution: K's read of P readies I's parents; building GI[int] reads K in its clause, and in a `.bni` a read of a
+constant being resolved makes a build entered after that resolution began wait for it (bniDeclReadWaits), so
+GI[int]'s build is undone, with no parents yet, when K's read looks P up through I.  memberMissingNotBuilt now also
+asks parentInstanceNotBuilt: a parent of the interface, or of an ancestor, that is an instance being built or
+waiting to be, whose generic gives it the method (instanceGetsMember), makes the read wait for that build or reports
+its cycle -- here "cyclic type definition involving `GI`".  Two valid `.bn` programs reading a method through a
+parent instance whose build waits for a layout reading that method now compile, where they were "undefined: P".
+Tests: TestMemberReadThroughParentInstanceInProgress, TestMemberReadThroughParentInstanceWaits.
+
+### An instance formed by a variable read while the package's types are collected is named at the layout that read it, not at the variable's use — DONE (binate `dc8ea7ac8`, 2026-12-18, work-1, landed on "wait 4 minutes, then land (take up to 15 minutes for reverification)"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: an error names the wrong instantiation site; found 2026-12-16 by a review of work-3's self-drive batch 6; pre-existing: main at binate `e5d8d52b3` the same)
+
+Resolution: a demand frame named no instance but left InstanceState.Current, the build's, so an instance the
+on-demand check formed chained to it (newUnlabeledInstWork takes Current as its parent).  A demand frame
+(enterDemandFrame) now clears Current until it ends (layoutFrame.Current, Cleared), so what a declaration resolved
+on demand forms is named at its own use, as when nothing reads it early.  A resolution that is part of the build it
+is made in keeps it (enterBuildDemandFrame): a method's signature copied onto an instance other than as the instance
+is built (enterCopyFrame's not-own branch, merged in the landing rebase with binate `bf2152eba`'s copy frame), an
+impl's probe for an instance, and a function instance's signature -- all three as before, with no test telling them
+apart.  Test: TestDemandFrameNamesNoInstance.
+
 ### A chain through a struct variable's field, or an inferred variable's indexed element, overflows the stack: `var V<i> = G<i>.a`, `var G<i> S<i>`, `type S<i> struct { a [len(V<i+1>)]int8 }` — DONE (binate `ed0606994`, 2026-12-18, temp-5, self-drive batch 2 of 12; landed on "Land it (Recommended)"); was 🟡 IN PROGRESS (claimed 2026-12-17; user: "go ahead and do another batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-16, temp-5, a review of the self-drive batch of 12; pre-existing, the same with main)
 
 Three chains of variables crash bnc (SIGSEGV, a stack overflow), on main and with the self-drive batch of 12 (whose
