@@ -3749,7 +3749,7 @@ table from an instance's result type (and from the entry) to its place, so addin
 constant time (a taken one's place left empty, or filled from the end); test: a deep test (`TestDeep...`, run on the
 compiled lanes) of the chain at a size the list takes past the unit-test timeout, or a count of the work done.
 
-### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
+### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — ⏸ BACK-BURNERED (2026-12-18, temp-5, self-drive batch 3: the spec allows the bound as written; lifting it is a language decision, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-18, temp-5); was 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
 
 `var V S0[int8]` with `type S<i>[T any] struct { x T; p *S<i+1>[T] }` for each i, the last `struct { x T }`,
 compiles and runs at 100 links and is rejected at 200 (and 4,000) with one "generic instantiation nested too deeply
@@ -3763,6 +3763,24 @@ do not count a pointer's element instance toward the depth bound, or postpone co
 abstract ones are (the entry "A pointer to an alias of a generic type's instance is a false cycle" names extending
 postponement to concrete instances as its fix too); test: conformance 1808_generic_pointer_chain_instance (expected
 to fail in every mode, `.xfail.all`).
+
+Looked at 2026-12-18 (temp-5, self-drive batch 3): the paragraph above misreads the rule.  gen.mono.nesting leaves a
+pointer's element type out only among the instantiations whose type arguments contain type parameters ("It counts an
+instantiation whose type arguments contain type parameters, as a generic declaration's own fields and signatures name
+it ..., except an instantiation of a generic type other than an interface as the element type of a raw or managed
+pointer"; docs `794b6b0`, "gen.mono.nesting counts what the implementation nests").  S1[int8], named in S0[int8]'s
+fields, counts, so rejecting the 200-link chain conforms -- and conformance 1808's comment says otherwise, its
+`.xfail.all` marking as a failure what the spec allows.  Tried: postponing a concrete instance named behind a pointer
+while another instance is built, as abstract ones are, and building the ones a build postponed one after another
+once the outermost build ends (counted against its build budget, before its layout waits and deferred checks are
+flushed).  The builds are then no longer nested, but the chain of instance checks is bounded as well
+(MAX_INSTANCE_DEPTH, check_instance_drain.bn): 1,000 links are rejected with "generic instantiation nested too deeply
+(polymorphic recursion?): S1[int8] names S2[int8], and so on through 128 levels"; and TestUnnamedBuildKeepsLimits
+reaches the nesting limit through such a chain (C[[100]uint8] naming C[[99]uint8] behind a pointer), which no longer
+reached it.  Decision needed: (a) keep the bound as the spec words it -- make 1808 a test of the rejection
+(`.error`, its comment corrected) and close this; or (b) leave a pointer's element type out of the chain for every
+instantiation (a spec change), then postpone concrete instances behind a pointer as tried, leave those names out of
+the instance-check chain too, and move TestUnnamedBuildKeepsLimits to a chain held by value.
 
 ### A package-qualified name in an array length stops the by-name walk, so a `.bn` chain of variables each reading the next past one overflows the stack: `var A<i> [qk.Z + len(A<i+1>)]int8` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: bnc built from main binate `c847ad12c` crashes the same)
 
