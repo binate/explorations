@@ -3956,7 +3956,7 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
 
-### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
+### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
 
 The chain of the entry above in a `.bni` -- `type Box[X any] struct { x X }`, `func (b Box[X]) Mi()
 [len(RV.Mi+1())]uint8 { ... }`, `func (b Box[X]) Mn() [3]uint8`, `var RV Box[int]` -- with `const K = 16 +
