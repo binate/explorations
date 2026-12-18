@@ -3699,7 +3699,7 @@ and its next edge), and the table and vecs; test: a deep test (`TestDeep...`, ru
 declared first to last with no instance named (TestPostponedChainsAccepted's form, `v T; next *S<i+1>[T]`, not
 probed at this size), at a size the linear search takes past the unit-test timeout.
 
-### The checker keeps its postponed instances in a list it scans and copies, so a chain of generics each holding a pointer to the next takes time quadratic in its length -- 9.5 s at 64,000 links — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "A chain of 16,000 generics each naming the next crashes the checker"; pre-existing: main the same)
+### The checker keeps its postponed instances in a list it scans and copies, so a chain of generics each holding a pointer to the next takes time quadratic in its length -- 9.5 s at 64,000 links — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "A chain of 16,000 generics each naming the next crashes the checker"; pre-existing: main the same)
 
 `type S<i>[T any] struct { v T; next *S<i+1>[T] }` for each i, the last `struct { v T }`, declared first to last
 with no instance named (TestPostponedChainsAccepted's form): with the expansion graph's walk and index fixed, bnc
