@@ -1,3 +1,18 @@
+### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — DONE (binate `1d3a9f7d1`, 2026-12-18, work-1, landed on "yes"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "Let's take on 2. It's probably acceptable to impose a fairly arbitrary implementation-defined limit, if that's simpler."); was ⏸ BACK-BURNERED (2026-12-16, work-1 self-drive batch: traced, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"; still crashes at 3,000 links on binate `b8ad88a35`); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
+
+Resolution: an implementation limit, as the user allowed ("It's probably acceptable to impose a fairly arbitrary
+implementation-defined limit, if that's simpler.").  Each link nested 20 frames (a `len` operand's head ->
+calleeResult -> ifaceHeadResult -> definingFuncResult -> resolveResultAlone -> evalArrayLen -> the next head), so
+bnc overflowed at about 1,150 links.  Now at most MAX_RESULT_NESTING (128) functions' and methods' result types are
+worked out alone one inside another (Checker.ResultNesting, in resolveResultAlone and resolveBniResultAlone); the
+next is refused, the error type, and the first refused in a check is reported once (firstNestCut), standing in a
+layout frame that waits (ReportsStand), kept in a build whose reports are dropped or held (keepReports) and reported
+again by a dropped variable check (noteNestCut) -- those three reached by no test.  Chains the by-name walk works
+out (functions', types' methods') do not nest and stay unbounded.  Spec: decl.order.nesting (section 9.8, docs
+`bb1a99a`), with its row in 21.4, at least 128.  Tests: TestDeepIfaceMethodHeadChainCut,
+TestDeepIfaceMethodHeadChainAtLimit; conformance 271_decl_result_nesting_at_limit, 272_err_decl_result_nesting.  A
+chain of methods read through the next variable's field still overflows (another recursion): filed as its own entry.
+
 ### A `.bni` constant read through the `.bni`'s generic functions' results that each read two instances of the next takes time exponential in the chain — DONE (binate `68bef8af6`, 2026-12-18, work-1, landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"); was 🔴 OPEN (minor: compile time on a deep program; found 2026-12-11, work-6, self-drive batch 3, timing review 8's fixes; pre-existing: the same with a bnc built before batch 3's `len` head commits)
 
 Resolution: bniInstanceResult resolved an instance's result with the function's type parameters standing for

@@ -746,27 +746,6 @@ all (check_generic_own.bn: "The size limit is judged where an instance is used")
 on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
 body is rejected; that too is the user's call (it rejects programs that compile now).
 
-### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "Let's take on 2. It's probably acceptable to impose a fairly arbitrary implementation-defined limit, if that's simpler."); was ⏸ BACK-BURNERED (2026-12-16, work-1 self-drive batch: traced, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"; still crashes at 3,000 links on binate `b8ad88a35`); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
-
-`interface I<i> { M() [len(V<i+1>.M())]int8 }`, `var V<i> *I<i>`, `const Z = len(V0.M())` crashes bnc (stack overflow)
-at 6000 links, in a `.bn` and in a `.bni`.  Rechecked 2026-12-07 (work-1) with a bnc built from the batch landed at
-binate main `b95356b0c`, where such a call has a head (binate `b05fbd053`): in a `.bn`, 1,000 links compile and 3,000
-crash, as before it.  The by-name walk should read the head ahead, as it reads a declared method's (methodHeadMaybe,
-pushMethodHeadFrom, pushBniMethodHeadFrom); a deep unit test of both.
-
-Back-burnered 2026-12-16 (work-1 self-drive batch), traced.  The stack overflows in a recursion of about 19 frames a
-link that never passes through the by-name walk: a variable's type resolved on demand (resolveBatchVarType) leads to
-an interface method's result resolved alone (calleeResult -> ifaceHeadResult -> definingFuncResult ->
-resolveResultAlone), whose length `len(V<i+1>.M())` is evaluated (evalArrayLen -> constval -> checkerEnv.Len ->
-lenQueuedHead -> initHeadType) and reaches the next variable's head (calleeResult) the same way.  The same chain
-through a struct type's declared methods (`func (r *R<i>) M() [len(V<i+1>.M())]int8`, `var V<i> *R<i>`) compiles at
-6,000 links: a variable of a struct type is resolved without its methods, and the walk reads each method's result
-ahead.  Letting the walk read an interface method's result ahead unless its own interface is being collected
-(methodHeadDecl skips it while any interface is) changed nothing -- the walk is not on the path; kept on the local
-branch archive/20261216-iface-method-head-chain-guard, with a 6,000-link unit test.  Fix: to design -- resolve the
-chain bottom-up before the outer length is evaluated (a walk over the interface method heads a length reads), or
-make the head evaluation iterative.
-
 ### A chain of struct types' methods read through the next variable's field overflows the stack: `func (s S<i>) M() [len(V<i+1>.s.M())]int8`, `var V<i> W<i>` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, a review of work-1's bound on result types worked out one inside another; pre-existing: the same with a bnc built from main before it)
 
 `type S<i> struct { x int }`, `type W<i> struct { s S<i> }`,
