@@ -366,7 +366,7 @@ done, or on use (then an instance only an alias names, never used, would not be 
 extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
 REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
-### Independent declarations of nested generic alias instances take time quadratic in their number — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main the same)
+### Independent declarations of nested generic alias instances take time quadratic in their number — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-08, temp-5, a review of the `sizeof(*E)` change; pre-existing, main the same)
 
 With `type G[E any] struct { p *E }` and `type AL[E any] = G[E]`, 3,000 declarations `type T<i>
 AL[AL[AL[AL[[<i>]int]]]]`, each independent of the others, take 2.6 s of CPU to check and 6,000 take 9.5 s;
