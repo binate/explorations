@@ -5442,6 +5442,12 @@ declaration; the first such check that passes resolves those members in the same
 skipped for the rest of the sweep only while its members are unchanged, so part (1)'s regrouping takes effect in
 the same sweep.
 
+Decided (2026-12-18, user: "Regroup after impl resolves (Recommended)"), as a group formed before an impl resolved
+in the pass was checked whole and reported failing, then split in the next pass and reported again: after a group
+with an impl resolves, the pass ends and the groups are formed again.  That replaces the change to skip a failed
+group only while its members are unchanged (dropped), and the "bound" clause of the spare-member rule (dropped: a
+key bound at check time was bound when the groups were formed).
+
 ### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — 🟡 IN PROGRESS (claimed 2026-12-16, work-7/session ff6d76c5: part (1) of REPL Q3's second commit; user: "Both parts, one commit (Recommended)"); was 🔴 OPEN (minor: the session sticks, short of `:drop`; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
