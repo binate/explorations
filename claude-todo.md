@@ -1869,7 +1869,7 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail since binate `d79c59918`.
 
-### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
+### A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: cycles reported with other or extra errors, and a valid program rejected; found 2026-10-31, work-7, review of the constant-variable length cycle fix; reproduced on main at binate `3fdd773a9`; pre-existing)
 
 In a `.bni` (an importer building the package's scope), against a `.bn` twin of the same declarations: `func f(x
 [3]int) [3]int`, `const K = len(f(V))`, `var V [K]int` (either order) was "constant definition cycle involving `K`"
