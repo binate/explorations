@@ -3804,7 +3804,7 @@ through, when the two walks agree and neither nests; (b) read ahead past a stop 
 making the two agree now (with the `.bni`'s order and its extra reports past an erroring stop in both); (c) both,
 (b) now and (a) as it comes.
 
-### Generic types each reading one instance whose length reads every type's variable take check time cubic in their number — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
+### Generic types each reading one instance whose length reads every type's variable take check time cubic in their number — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
 
 m generic types `type Box_j[X any] struct { a [1 + len(GA[int]{})]X }`, each with a method `func (b Box_j[X]) G3()
 [1]X`, m variables `var B_j Box_j[int]`, and `type GA[E any] [3 + len(B0.G3()) - 1 + ... + len(B_m-1.G3()) - 1]E` (a
