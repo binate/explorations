@@ -1122,7 +1122,7 @@ element, which a head's array holds as `void` now (lenChainType) -- with the ind
 (collectLenChainReads) and the `.bni` drain (drainBniLenChecks) need it too.  The `len` head files are what the `len`
 head chain entries temp-5 has claimed (2026-12-16) are changing, so this is better done after those land.
 
-### The stand-in watch counts readers a length does not read: a call or a function literal in it, a field selected through an argument's pointer, a generic alias's instance — 🔴 OPEN 🟢 LOW (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-13, work-7, reviews of binate `412e7b093`)
+### The stand-in watch counts readers a length does not read: a call or a function literal in it, a field selected through an argument's pointer, a generic alias's instance — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN 🟢 LOW (minor: the needed message, or another declaration's error alone, in place of the variable's type cycle; found 2026-12-13, work-7, reviews of binate `412e7b093`)
 
 When a deferred variable's check done again finds an array length left without a value, the watch
 (check_stand_in_params.bn) reads the type arguments of an instance in error that the length may take the type of.
