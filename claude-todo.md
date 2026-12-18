@@ -3699,6 +3699,19 @@ and its next edge), and the table and vecs; test: a deep test (`TestDeep...`, ru
 declared first to last with no instance named (TestPostponedChainsAccepted's form, `v T; next *S<i+1>[T]`, not
 probed at this size), at a size the linear search takes past the unit-test timeout.
 
+### The checker keeps its postponed instances in a list it scans and copies, so a chain of generics each holding a pointer to the next takes time quadratic in its length -- 9.5 s at 64,000 links — 🔴 OPEN (minor: compile time on a deep program; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "A chain of 16,000 generics each naming the next crashes the checker"; pre-existing: main the same)
+
+`type S<i>[T any] struct { v T; next *S<i+1>[T] }` for each i, the last `struct { v T }`, declared first to last
+with no instance named (TestPostponedChainsAccepted's form): with the expansion graph's walk and index fixed, bnc
+takes 0.74 s at 16,000 links, 2.50 s at 32,000 and 9.51 s at 64,000 (user time).  A sample at 64,000 puts nearly all
+of it in postponeInstance (check_generic_postpone.bn) and its `slices.Append` of the entry to InstanceState.Postponed,
+which copies the list each time; postponedEntryOf finds an entry by a linear scan of the list (`same(...Result, t)`),
+and buildPostponed finds its entry the same way and takes it out with withoutEntry, a copy; dropInstCaches
+(check_inst_cache_drop.bn) rebuilds the list by `slices.Append` too.  Fix: keep the postponed entries in a vec with a
+table from an instance's result type (and from the entry) to its place, so adding, finding and taking one out take
+constant time (a taken one's place left empty, or filled from the end); test: a deep test (`TestDeep...`, run on the
+compiled lanes) of the chain at a size the list takes past the unit-test timeout, or a count of the work done.
+
 ### A concrete instance of a chain of generic structs, each holding a pointer to the next, is rejected as "generic instantiation nested too deeply" at 200 links — 🔴 OPEN (minor: a false rejection of a deep program; found 2026-12-17, temp-5, self-drive batch 2, probing the expansion graph's crash above; pre-existing on main)
 
 `var V S0[int8]` with `type S<i>[T any] struct { x T; p *S<i+1>[T] }` for each i, the last `struct { x T }`,
