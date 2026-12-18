@@ -306,7 +306,7 @@ names the type parameters on purpose ("It names no instance, as every one on the
 result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
 `bn` / `bni` N; not durable).
 
-### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7; user: a cycle -- "go ahead and do that (and get a focused review of the proposed spec revision)"); was 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
+### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7; decided 2026-12-18: valid, as for a generic type, whose own-instance constraint reads already compile -- a function instance's constraints checked once its result is known; user: "For 309, I guess 3 is fine."); was 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
 With `interface I[X any] { Get() [3]int }`, A implementing `I[[3]int]` and `var V [len(G1[A]())]int8`, or with
 `len(G1[A]())` in main's body and no V, bnc crashes (SIGSEGV) -- with batch 3, and on main (`9abda284c`; the first
