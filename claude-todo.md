@@ -3813,18 +3813,20 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
 
-### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
+### A `.bni` constant's generic method chain still nests a level a link over two instances, while an instance is built, and with a cycle at its end — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
 
-The chain of the entry above in a `.bni` -- `type Box[X any] struct { x X }`, `func (b Box[X]) Mi()
-[len(RV.Mi+1())]uint8 { ... }`, `func (b Box[X]) Mn() [3]uint8`, `var RV Box[int]` -- with `const K = 16 +
-len(RV.M0())` beside it, read by an
-importer, compiles at 1,000 links (K is 19) and crashes bnc at 2,000, with that entry's copy order (which makes the
-chain without K compile at 4,000).  K's `len` head resolves M0's result alone for Box[int] (bniLenHead -> calleeResult
--> instanceEntryResult -> resolveMethodResultFor -> resolveInstanceResult -> lenChainType -> evalArrayLen), which
-reads M1's head the same way, a level of recursion per link, before the instance's methods are copied.  The `.bn` form
-compiles at 2,000 (its by-name walk defines the methods last first).  Fix: resolve such a chain of results alone with
-no recursion -- read ahead what a result's length reads, last first, as the by-name walk does for a `.bni`'s plain
-methods (bniChainResult); a test of the chain at the walk's 4,000 links with the constant.
+binate `d4ceec8d7` resolves a `.bni` constant's `len` head on a chain of a generic type's methods
+(`func (b Box[X]) Mi() [len(RV.Mi+1())]uint8`, `var RV Box[int]`) last first, with no recursion; each of these still
+crashes bnc (exit 139) at 2,000 links, before and after: (1) a chain alternating between Box[int] and Box[int8], or
+whose links each call both (the walk follows one instance's callees; the two-instance form took 9.85 s of CPU before
+overflowing with the first version of the walk); (2) the head read while an instance is built (`type W[Y any] struct
+{ a [K]uint8; y Y }` and `var RW W[int]` declared before K): no result is kept while an instance is built, and there is
+no build-scope keep for these as resolveBniResultAlone has (BuildChains); (3) a chain whose last link cycles back into
+it (3,000 links, the last calling M1500): the walk stops at the cycle, so the acyclic part is resolved nested.
+Receivers other than a variable are in the entry "A chain of a generic type's methods whose result lengths each call
+the next through a variable crashes the checker".  Fix: walk each instance named (key the work list by method and
+instance), keep in the build's scope as resolveBniResultAlone does, and on a cycle resolve ahead the part below it.
+Probes: the review's rv/p/alt2000, two2000, build, cycend (work-3's scratchpad).
 
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 

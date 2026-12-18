@@ -1,3 +1,29 @@
+### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — DONE (binate `d4ceec8d7`, 2026-12-18, work-3, landed on "wait 4 minutes, then land."); was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
+
+The chain of the entry above in a `.bni` -- `type Box[X any] struct { x X }`, `func (b Box[X]) Mi()
+[len(RV.Mi+1())]uint8 { ... }`, `func (b Box[X]) Mn() [3]uint8`, `var RV Box[int]` -- with `const K = 16 +
+len(RV.M0())` beside it, read by an
+importer, compiles at 1,000 links (K is 19) and crashes bnc at 2,000, with that entry's copy order (which makes the
+chain without K compile at 4,000).  K's `len` head resolves M0's result alone for Box[int] (bniLenHead -> calleeResult
+-> instanceEntryResult -> resolveMethodResultFor -> resolveInstanceResult -> lenChainType -> evalArrayLen), which
+reads M1's head the same way, a level of recursion per link, before the instance's methods are copied.  The `.bn` form
+compiles at 2,000 (its by-name walk defines the methods last first).  Fix: resolve such a chain of results alone with
+no recursion -- read ahead what a result's length reads, last first, as the by-name walk does for a `.bni`'s plain
+methods (bniChainResult); a test of the chain at the walk's 4,000 links with the constant.
+
+Resolution (binate `d4ceec8d7`, 2026-12-18): instanceEntryResult resolves, before a method's result for an instance
+along a `len` chain, the results its chain reads -- the `len` heads of its outer array length that call a method on the
+instance through a variable of it -- last first, with a work list (resolveEntryCalleesFirst,
+check_entry_result_order.bn), each kept in the `.bni` build (BniBuild.EntryChains; no error-typed result, so a cycle
+is reported at each read as before).  Only a method whose length, and whose callees', read nothing but such heads
+and integer literals is resolved ahead, so a cycle through a constant, a variable or a type is met where the nested
+resolutions meet it.  varOfInstance (shared with the copy order of binate `6cb398478`) now skips a name the receiver
+binds and sees through an alias.  Tests: TestDeepBniConstGenericMethodChain (4,000 links, a variable and an alias's),
+TestBniResultChainWalksOuterLength, TestBniResultChainCycleThroughConstantStays,
+TestBniResultChainCycleReportedAtEachRead, TestVarOfInstanceSkipsBinderSeesAlias; a three-way fuzz of 450 random
+`.bni` chain programs gave main's diagnostics.  Forms still recursing are filed ("A `.bni` constant's generic method
+chain still nests ...").
+
 ### A long chain of interfaces whose methods' result lengths each call the next variable's method crashes bnc (stack overflow) — DONE (binate `1d3a9f7d1`, 2026-12-18, work-1, landed on "yes"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "Let's take on 2. It's probably acceptable to impose a fairly arbitrary implementation-defined limit, if that's simpler."); was ⏸ BACK-BURNERED (2026-12-16, work-1 self-drive batch: traced, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-16, work-1, self-drive batch; user: "then work on the newly-filed bug as part of a 10-bug self-drive batch"; still crashes at 3,000 links on binate `b8ad88a35`); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the `.bni` method-head walk; the same on main)
 
 Resolution: an implementation limit, as the user allowed ("It's probably acceptable to impose a fairly arbitrary
