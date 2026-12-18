@@ -3815,6 +3815,26 @@ length reading one variable stays flat (0.07 s at m = 400).  Likely each Box_j's
 not bound yet, resolves GA[int]'s length (m reads) again for each variable bound.  Fix: to trace.  Probe: the
 review's nmulti.py (`nmulti.py <m> gnamed all <out>`).
 
+### Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the cubic entry above, which batch 3's kept follows fix; pre-existing)
+
+The cubic entry's program -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X }`, each with
+a method `func (r Box<j>[X]) G3() [1]X`, a variable `var B<j> Box<j>[int]`, and `type GA[E any] [3 + len(B0.G3()) -
+1 + ... ]E` (its terms grouped in parentheses by 50, under the 512-level expression cap) -- takes 0.38 s of user time
+at m = 500, 1.25 s at 1,000 and 4.76 s at 2,000 with a bnc built with batch 3 on main 0915bfdfd; with GA a generic
+alias, 1.17 s, 4.67 s and 20.4 s.  Samples at m = 2,000 (not traced further):
+- GA a distinct type: most of the time is in the instantiation cache's index being made again
+  (syncedCacheIndex, from lookupCachedInstantiationEntry <- instanceNamingFor <- resolveMethodResultFor, for each
+  `B<j>.G3()` read): each instance's underlying type set again after its layout waits (setUnderlying) counts as a
+  type changed in place (noteTypeGraphChanged), and the next lookup makes the whole index again.  A named type's
+  underlying type is in neither instTypeHash nor its identity, so such a change may not need it; the counter's other
+  readers (FuncIndex, BodyPos, the opaque-free types) would need the same look.
+- GA an alias: spread out -- instanceInProgress (16%, from readyMemberBase in each `B<j>.G3()` head read) scans
+  InstanceState.Populating, LayoutWaiting and LayoutRound, which hold the m waiting instances; lenLeftToCheck under
+  walkDimValidation (from resolveAliasTarget's evalArrayLen) about 7%; LayoutWaiting itself grows by slices.Append
+  (check_layout_wait.bn).
+Fix: index the in-progress instances by result type, keep the cache index across a named type's underlying type
+being set, and grow LayoutWaiting as a vec; test: the program at m = 2,000 in check's tests.
+
 ### A chain of generic types each reading the next one's instance, the last one's length a constant, takes time worse than linear to check: 500 generics declared last to first take about 40 s — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, self-drive batch 3 of 12; user: "go ahead and do another batch of 12"); was 🔴 OPEN (minor: compile time on an invalid deep program; found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 `type G<i>[E any] [len(G<i+1>[E]{})]uint8`, declared last to first, the last one `[1]uint8`: 250 generics take 6 s
