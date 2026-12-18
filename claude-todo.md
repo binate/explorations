@@ -318,6 +318,42 @@ of results only): a question for the user before the fix.  Likely cause (not tra
 G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
 the constraint once the result is known; tests: the three forms in check's tests.
 
+### A type parameter named in its own constraint as a call's type argument is accepted: `func G[V I[[len(H[V]())]int]]` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+
+gen.constraint.self rejects a type parameter its own constraint names, and the check (typeExprNames /
+exprNamesType, check_constraint_self.bn) finds it in a written type -- `sizeof(V)`, `I[V]`, `S[V]{}` are "the constraint
+of type parameter V names V itself" -- but not as a type argument written as an expression, an identifier: `func
+G[V I[[len(H[V]())]int]]` with H a plain generic is accepted, before and after.  With 309's re-entry guard, `func G[U
+any, V I[[len(G[U, V]())]int]]` called as `G[A, A]` goes from a crash to accepted (the review's s2, d7).  Fix: in a
+constraint, an identifier of the parameter's name is the parameter (it shadows any other there,
+gen.typeparams.scope), so exprNamesType counts it; tests: the call forms in check's gen.constraint.self tests.
+
+### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+
+Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
+A]`, and so on: no depth cap on that path, and bnc segfaults (before and after 309's guard, which keys on the type
+arguments).  The generic-type form (`type B[V any, T I[[len(B[[1]V, A]{}.a)]int]] ...`) is "generic instantiation
+nested too deeply".  Whichever way the entry "Are the instantiations a type parameter's constraint names part of what
+an instantiation names" is decided, this must not crash: count a constraint's instantiation toward the nesting bound
+(gen.mono.nesting) as a type's is.  Probe: the review's rv248/c1.bn (work-3's scratchpad).
+
+### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+
+`type L[T any] = [len(G1[A]())]int` and `func G1[U I[[len(L[A]{})]int]]() [3]int8` (with `interface I[X any] { Get()
+[3]int }`, `impl A : I[[3]int]`) is "invalid recursive type alias L", in either order; L's target needs G1[A]'s result,
+which needs no constraint check (gen.satisfy.order), so the program is valid.  A non-generic alias in its place
+compiles, and so does a generic alias whose target reads another generic.  Fix: to trace -- likely L[A] is being
+resolved (AliasResolving) when G1[A]'s check reaches it again through the constraint.  Probes: the review's
+rv248/j1.bn, j5.bn.
+
+### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+
+`func G1[U I[[len(F())]int]]() [3]int8` with `var F = G1[A]` is "variable type cycle involving `F`", in either order.
+F's type is G1[A]'s signature, which needs no constraint check (gen.satisfy.order), so the program is valid; `var X =
+G1[A]()` with `I[[len(X)]int]`, `const K = len(G1[A]())` and `var V [len(G1[A]())]int8` all compile.  Fix: to trace --
+likely the variable's type is taken from the instance's whole instantiation, constraint check included.  Probes: the
+review's rv248/h9.bn, h5.bn.
+
 ### What a call through a type parameter means in a concrete instance's signature or fields: the type argument's own method, or the generic's constraint's? Types and functions answer differently — 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 
 A generic's signature or field may call a method through a type parameter at a `len` head (spec gen.mono.constraint-call):
