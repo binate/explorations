@@ -324,7 +324,7 @@ compiles, and so does a generic alias whose target reads another generic.  Fix: 
 resolved (AliasResolving) when G1[A]'s check reaches it again through the constraint.  Probes: the review's
 rv248/j1.bn, j5.bn.
 
-### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 `func G1[U I[[len(F())]int]]() [3]int8` with `var F = G1[A]` is "variable type cycle involving `F`", in either order.
 F's type is G1[A]'s signature, which needs no constraint check (gen.satisfy.order), so the program is valid; `var X =
