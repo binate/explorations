@@ -310,16 +310,17 @@ result resolved alone to carry the instance whose site named it.  Probes: the se
 
 `func mk[T any]() T { return T{} }` compiles, and its instances run when the type argument is a struct, array or
 slice (`mk[[3]int]()`; `T{v}` with `mk2[S](5)` or `mk2[@[]int](6)`).  An instance with any other type argument
-(`mk[int]()`) reaches IR-gen, which panics: "IR-gen met a composite literal of a kind it does not build".  Spec
-expr.composite says a composite literal builds a struct, array, slice or string type, and gen.mono.check does not
-list a composite literal among the dependent constructs, so as written `T{}` is an error at the declaration.  The
-fix for composite literals of other kinds (the entry below) leaves a type parameter's literal as it is, with a
-`TODO` in check_expr_composite.bn, until this is decided.  Options:
+(`mk[int]()`) reached IR-gen, which panicked: "IR-gen met a composite literal of a kind it does not build".  With the
+fix for composite literals of other kinds (the entry below), the check of the instance's body, with T bound, rejects
+it there: "invalid composite literal type int (...) (in mk[int], instantiated at ...)" -- option (b) below, with a
+`TODO` in check_expr_composite.bn until this is decided.  Spec expr.composite says a composite literal builds a
+struct, array, slice or string type, and gen.mono.check does not list a composite literal among the dependent
+constructs, so as written `T{}` is an error at the declaration.  Options:
 - (a) An error at the declaration, as the spec reads.  Nothing in the tree, the stdlib, examples, conformance, e2e
   or perf relies on it (a review's sweep, 2026-12-18); one checker unit test helper writes `type GL[E any]
   [len(E{})]uint8`, which would report the error too.
 - (b) Dependent (gen.mono.check): judged per instance with T bound, so `mk[int]()` is an error at its
-  instantiation and `mk[[3]int]()` stays valid.  A spec change.
+  instantiation and `mk[[3]int]()` stays valid -- what the fix does.  A spec change: list it in gen.mono.check.
 Also: expr.composite's "or string type" names no type Binate has (string literals are `@[]readonly char`, a slice);
 the rejection's message names struct, array and slice.  Whether the spec's wording changes is part of this.
 
@@ -394,6 +395,18 @@ looks valid: working out `B[[1]int, A]` is finite, and gen.mono.check says a typ
 "is not re-established".  Decision: add "and, for a generic of any kind, in its type parameters' constraints" to
 gen.mono.instances' second way (p19 then an infinite-set error, as bnc reports), or state that a constraint's
 instantiations are worked out but not checked (p19 then valid).
+
+Also part of this (found 2026-12-18 by a review of work-3's self-drive batch 8): the batch's fix for "A function whose
+constraint names an instance of itself with a growing type argument crashes bnc" counts a function constraint's
+resolution toward the nesting bound with the instantiations being worked out (MAX_BUILD_NESTING), cutting a chain
+that grows through constraints with "generic instantiation nested too deeply", as bnc does for a generic type's
+(p19).  So a chain of 128 functions each constrained by the next, all written with concrete type arguments (`func
+G0[U I[[len(G1[A]())]int]]()` ... G127, main naming G0[A]), compiled with a bnc built from main at 3090166f2 and
+is cut with the fix -- while gen.mono.nesting's chain names no constraint, and gen.satisfy.order says working out
+checks none.  1,000 such functions crash bnc without a cut (exit 139), so the spec needs a bound either way:
+constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or a constraint check's chain gets a
+bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
+the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
 
 ### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
