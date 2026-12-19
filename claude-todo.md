@@ -324,13 +324,25 @@ compiles, and so does a generic alias whose target reads another generic.  Fix: 
 resolved (AliasResolving) when G1[A]'s check reaches it again through the constraint.  Probes: the review's
 rv248/j1.bn, j5.bn.
 
-### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — ⏸ BACK-BURNERED (2026-12-18, work-3, self-drive batch 8: cause traced, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 `func G1[U I[[len(F())]int]]() [3]int8` with `var F = G1[A]` is "variable type cycle involving `F`", in either order.
 F's type is G1[A]'s signature, which needs no constraint check (gen.satisfy.order), so the program is valid; `var X =
 G1[A]()` with `I[[len(X)]int]`, `const K = len(G1[A]())` and `var V [len(G1[A]())]int8` all compile.  Fix: to trace --
 likely the variable's type is taken from the instance's whole instantiation, constraint check included.  Probes: the
 review's rv248/h9.bn, h5.bn.
+
+Traced 2026-12-18 (work-3, lldb on a bnc from main at binate `3090166f2`): checkMain -> recheckDeferredVars ->
+checkVarDecl(F) -> checkExpr(`G1[A]`) -> instantiateGenericFunc -> instanceConstraint -> resolving `I[[len(F())]int]`
+-> evalArrayLen -> F, still its placeholder -> notePoisonedLen -> placeholderPoisoned -> errVarTypeCycle.  So F's type
+is taken from its initializer checked in full, constraint check included, while F is typed.  A fix: resolve a
+function instance's constraint speculatively (reports held) when it is formed while a variable is typed, and when the
+resolution read a placeholder (placeholderSince), throw it away and check the constraint once the variables are typed
+(as deferFuncConstraintCheck defers a resolved one, but deferring the resolution too).  What makes it more than a
+guard: a placeholder read is not undone by dropping its report -- placeholderPoisoned appends to the batch's
+PoisonedBy and the resolution leaves instances over an error length (`I[[<error>]int]`) in the caches -- so the
+speculative attempt needs those rolled back, or the placeholder read detected before the resolution (the constraint's
+reads of variables being typed, a walk like lenVarHead's).
 
 ### What a call through a type parameter means in a concrete instance's signature or fields: the type argument's own method, or the generic's constraint's? Types and functions answer differently — 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 
