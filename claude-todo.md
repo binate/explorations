@@ -306,28 +306,6 @@ names the type parameters on purpose ("It names no instance, as every one on the
 result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
 `bn` / `bni` N; not durable).
 
-### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7; decided 2026-12-18: valid, as for a generic type, whose own-instance constraint reads already compile -- a function instance's constraints checked once its result is known; user: "For 309, I guess 3 is fine."); was 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
-
-With `interface I[X any] { Get() [3]int }`, A implementing `I[[3]int]` and `var V [len(G1[A]())]int8`, or with
-`len(G1[A]())` in main's body and no V, bnc crashes (SIGSEGV) -- with batch 3, and on main (`9abda284c`; the first
-form through check's unit-test harness) -- and so it does when two generics' constraints read each other's instance
-(G1's reads `G2[A]`, G2's `G1[A]`).  Naming G1[A] checks that A satisfies U's constraint, whose type argument's
-length reads G1[A]'s result.  The spec does not say whether that is valid -- G1[A]'s result type, `[3]int8`, reads
-no constraint -- or a cycle (gen.constraint and gen.typeparams.scope say nothing of it; func.result.acyclic speaks
-of results only): a question for the user before the fix.  Likely cause (not traced): the constraint check forms
-G1[A] again, with nothing marking it as being formed.  Fix: once the question is settled, report the cycle, or check
-the constraint once the result is known; tests: the three forms in check's tests.
-
-### A type parameter named in its own constraint as a call's type argument is accepted: `func G[V I[[len(H[V]())]int]]` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
-
-gen.constraint.self rejects a type parameter its own constraint names, and the check (typeExprNames /
-exprNamesType, check_constraint_self.bn) finds it in a written type -- `sizeof(V)`, `I[V]`, `S[V]{}` are "the constraint
-of type parameter V names V itself" -- but not as a type argument written as an expression, an identifier: `func
-G[V I[[len(H[V]())]int]]` with H a plain generic is accepted, before and after.  With 309's re-entry guard, `func G[U
-any, V I[[len(G[U, V]())]int]]` called as `G[A, A]` goes from a crash to accepted (the review's s2, d7).  Fix: in a
-constraint, an identifier of the parameter's name is the parameter (it shadows any other there,
-gen.typeparams.scope), so exprNamesType counts it; tests: the call forms in check's gen.constraint.self tests.
-
 ### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
