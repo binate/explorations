@@ -306,7 +306,7 @@ names the type parameters on purpose ("It names no instance, as every one on the
 result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
 `bn` / `bni` N; not durable).
 
-### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
 A]`, and so on: no depth cap on that path, and bnc segfaults (before and after 309's guard, which keys on the type
