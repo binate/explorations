@@ -306,12 +306,30 @@ names the type parameters on purpose ("It names no instance, as every one on the
 result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
 `bn` / `bni` N; not durable).
 
+### Is a composite literal of a type parameter (`T{}`) an error at the generic's declaration? — ⚪ NEEDS DECISION (raised 2026-12-18, work-3, self-drive batch 8)
+
+`func mk[T any]() T { return T{} }` compiles, and its instances run when the type argument is a struct, array or
+slice (`mk[[3]int]()`; `T{v}` with `mk2[S](5)` or `mk2[@[]int](6)`).  An instance with any other type argument
+(`mk[int]()`) reaches IR-gen, which panics: "IR-gen met a composite literal of a kind it does not build".  Spec
+expr.composite says a composite literal builds a struct, array, slice or string type, and gen.mono.check does not
+list a composite literal among the dependent constructs, so as written `T{}` is an error at the declaration.  The
+fix for composite literals of other kinds (the entry below) leaves a type parameter's literal as it is, with a
+`TODO` in check_expr_composite.bn, until this is decided.  Options:
+- (a) An error at the declaration, as the spec reads.  Nothing in the tree, the stdlib, examples, conformance, e2e
+  or perf relies on it (a review's sweep, 2026-12-18); one checker unit test helper writes `type GL[E any]
+  [len(E{})]uint8`, which would report the error too.
+- (b) Dependent (gen.mono.check): judged per instance with T bound, so `mk[int]()` is an error at its
+  instantiation and `mk[[3]int]()` stays valid.  A spec change.
+Also: expr.composite's "or string type" names no type Binate has (string literals are `@[]readonly char`, a slice);
+the rejection's message names struct, array and slice.  Whether the spec's wording changes is part of this.
+
 ### A composite literal of an alias of a pointer type is accepted: `type P = *S; P{}` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's self-drive batch 8; pre-existing)
 
 `type S struct { a [3]int }`, `type P = *S` and `var n int = len(P{}.a)` compiles and prints 3.  A composite literal
 builds a value of a struct, array, slice or string type (spec expr.composite), so `P{}` -- of a pointer type -- is an
-error.  Likely the literal's type is resolved through the alias and its pointer looked through.  Fix: to trace; reject a composite literal whose type, through aliases, is no struct, array, slice or string
-type; tests: the alias form, and an alias of a managed pointer and of a function type.
+error.  Likely the literal's type is resolved through the alias and its pointer looked through.  Fix: to
+trace; reject a composite literal whose type, through aliases, is no struct, array, slice or string type;
+tests: the alias form, and an alias of a managed pointer and of a function type.
 
 ### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
