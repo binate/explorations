@@ -306,6 +306,13 @@ names the type parameters on purpose ("It names no instance, as every one on the
 result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
 `bn` / `bni` N; not durable).
 
+### A composite literal of an alias of a pointer type is accepted: `type P = *S; P{}` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's self-drive batch 8; pre-existing)
+
+`type S struct { a [3]int }`, `type P = *S` and `var n int = len(P{}.a)` compiles and prints 3.  A composite literal
+builds a value of a struct, array, slice or string type (spec expr.composite), so `P{}` -- of a pointer type -- is an
+error.  Likely the literal's type is resolved through the alias and its pointer looked through.  Fix: to trace; reject a composite literal whose type, through aliases, is no struct, array, slice or string
+type; tests: the alias form, and an alias of a managed pointer and of a function type.
+
 ### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
