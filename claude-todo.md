@@ -5129,26 +5129,22 @@ check's TestRegroup* tests.
 ### REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape — a parked impl is superseded by another instance's, and a bound impl that serves no conversion counts as serving it — 🟡 IN PROGRESS (claimed 2026-12-18, work-7/session ff6d76c5; user: "wait 13 minutes, then land part (2); then continue" -- fixed before part (1) of REPL Q3's second commit); was 🔴 OPEN (minor: a parked impl silently lost, or a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 ifaceKey (check/check_pending_impl.bn) names an instance of a generic interface by its generic declaration's name --
-by design, its doc saying "a mismatch is then reported when the impl resolves" -- and a conversion's miss is the key
-`T:I`, for an impl "in any receiver shape" (noteMissingImplOf, which asks implBound; a constraint's miss is `impl R :
-I`, which keeps the shape).  At the prompt that rejects valid sessions, or loses a declaration:
+by design, its doc saying "a mismatch is then reported when the impl resolves".  At the prompt that rejects valid
+sessions, or loses a declaration:
 - (b) An impl of another instance serves a conversion.  With `interface G[T any] { }`, `interface Sizer { Size()
   int }`, `type Bin struct { n int }`, `impl *Bin : G[int], Sizer, Namer` (parks) and `func (b *Bin) Size() int {
-  var q *G[int] = b; _ = q; return b.n }` (parks on `Bin:G`), typing `interface Namer { Name() int }`, `impl Bin :
+  var q *G[int] = b; _ = q; return b.n }` (parks on `*Bin:G`), typing `interface Namer { Name() int }`, `impl Bin :
   G[int8]` and `func (b *Bin) Name() int { return 0 }` leaves Bin.Size failing, "cannot assign *Bin to *G[int]",
   never waiting for the parked impl of `G[int]`.
 - (c) An impl of another instance supersedes a parked one.  With the same G, Sizer and Bin, `var bb Bin = Bin{n:
   5}`, and `impl *Bin : G[int], Sizer, Namer` parked, typing `impl *Bin : G[int8]` drops it with no message (both
   have the direct key `impl *Bin : G`: directKeys, dropPendingWithKeys), though a package may declare both; `var w
-  *Sizer = &bb` then parks on `Bin:Sizer`, which nothing provides.
-- (d) An impl of another receiver shape serves a conversion.  With `interface Base { Tag() int }`, `interface Sizer
-  : Base { Size() int }`, `type Bin struct { n int }`, `func (b Bin) Tag() int { return 9 }`, `func (b *Bin) Size()
-  int { return b.n }`, `impl @Bin : Base` and `impl *Bin : Sizer, Namer` (parks on Namer), `func use(b *Bin) int {
-  var q *Base = b; return q.Tag() }` is rejected at the prompt ("cannot assign *Bin to *Base"); without `impl @Bin :
-  Base` it parks on `Bin:Base` and resolves with the parked impl once Namer and Bin.Name are declared.
-Fix: keys that keep an instance's type arguments, and a conversion's miss keyed by its source's receiver shape (the
-receiver kind table, receiverAssignable in check/check_method.bn), as a constraint's is.  Test: none yet (check's
-unit tests have no expected-fail marker); the fix adds each session above to check's REPL tests.
+  *Sizer = &bb` then parks on `*Bin:Sizer`, which nothing provides.
+Fix: keys that keep an instance's type arguments, spelled alike from a conversion's resolved instance and from a
+parked impl's written one (not yet landed: the instance its check resolved, read back from the checker's record of
+the type expression).  The conversion half -- a conversion's miss keyed by its source's receiver shape, the entry's
+item (d) -- landed as binate `fc209a508` (claude-todo-done.md).  Test: the fix adds sessions (b) and (c) to check's
+REPL tests.
 
 ### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
 
@@ -5158,8 +5154,8 @@ to readonly Bx"), the same call through `b *readonly RB`, and `var q *Sizer = b`
 assign *readonly RB to *Sizer").  receiverShape (check/check_method.bn) peels one outer `readonly`, then aliases
 only, so a `readonly` reached through an alias under another is left in place and no shape is found.  Fix: peel
 aliases and `readonly` repeatedly at both levels (the object, and a pointer's pointee), as peelAliasReadonly
-(check/check_pending_impl.bn) does.  Test: conformance 1810_readonly_alias_receiver (`.xfail.all`; binate commit
-"conformance: a readonly receiver through a readonly alias (xfail)", not yet landed).
+(check/check_pending_impl.bn) does.  Test: conformance 1810_readonly_alias_receiver (`.xfail.all`, binate
+`c71b71921`).
 
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 

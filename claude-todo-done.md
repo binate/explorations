@@ -1,3 +1,22 @@
+### REPL: a conversion's impl key ignores its source's receiver shape, so a bound impl of another shape counts as serving it — DONE (binate `fc209a508`, 2026-12-18, work-7, landed on "Land both now (Recommended)"; the conversion half, item (d), of the todo entry "REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape ..."); was 🟡 IN PROGRESS (claimed 2026-12-18, work-7/session ff6d76c5); was 🔴 OPEN (minor: a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing)
+
+A conversion's miss was the key `T:I`, for an impl "in any receiver shape" (noteMissingImplOf, which asked implBound),
+so a bound impl of I for T counted as serving it whatever its receiver.  With `interface Base { Tag() int }`,
+`interface Sizer : Base { Size() int }`, `type Bin struct { n int }`, `func (b Bin) Tag() int { return 9 }`, `func (b
+*Bin) Size() int { return b.n }`, `impl @Bin : Base` and `impl *Bin : Sizer, Namer` (parks on Namer), `func use(b
+*Bin) int { var q *Base = b; return q.Tag() }` was rejected at the prompt ("cannot assign *Bin to *Base").
+
+Resolution: a conversion waits on `S:I`, S its source's receiver shape (`Bin`, `readonly Bin`, `*Bin`, `*readonly
+Bin`, `@Bin` or `@readonly Bin`: convShape, check/check_pending_impl_conv.bn); a parked impl provides `S:I` for each
+shape its receiver takes (appendConvKeys), and a bound one serves it when its receiver takes S (convBound).  `use`
+now parks on `*Bin:Base` and resolves with the parked impl.  A conversion that a bound impl of another shape does not
+serve now waits for one that does, where main reported the error (a review's session: with `impl @Bx : Sizer` bound,
+`func f(b Bx)` converting b parks on `Bx:Sizer`).  An impl whose receiver no shape spells (`**T`, a package's type)
+provides `impl R : I` as written, not `T:I`.  Tests: check_pending_impl_conv_test.bn
+(TestPendingConvWaitsPastAnotherShape is the session above), the REPL e2e's keys respelled.  The review also found a
+readonly receiver through a readonly alias rejected, filed as its own entry with conformance 1810 (binate
+`c71b71921`).
+
 ### A `.bni` constant reading a chain of a generic type's methods through a variable of its instance overflows the stack: each method's result is resolved alone inside the previous one's — DONE (binate `d4ceec8d7`, 2026-12-18, work-3, landed on "wait 4 minutes, then land."); was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17, work-3, self-drive batch 7, testing the entry above; pre-existing)
 
 The chain of the entry above in a `.bni` -- `type Box[X any] struct { x X }`, `func (b Box[X]) Mi()
