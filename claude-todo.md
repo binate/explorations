@@ -839,7 +839,7 @@ all (check_generic_own.bn: "The size limit is judged where an instance is used")
 on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
 body is rejected; that too is the user's call (it rejects programs that compile now).
 
-### A chain of struct types' methods read through the next variable's field overflows the stack: `func (s S<i>) M() [len(V<i+1>.s.M())]int8`, `var V<i> W<i>` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, a review of work-1's bound on result types worked out one inside another; pre-existing: the same with a bnc built from main before it)
+### A chain of struct types' methods read through the next variable's field overflows the stack: `func (s S<i>) M() [len(V<i+1>.s.M())]int8`, `var V<i> W<i>` — 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "let's to the first one"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, a review of work-1's bound on result types worked out one inside another; pre-existing: the same with a bnc built from main before it)
 
 `type S<i> struct { x int }`, `type W<i> struct { s S<i> }`,
 `func (s S<i>) M() [len(V<i+1>.s.M())]int8 { var r [len(V<i+1>.s.M())]int8; return r }` and `var V<i> W<i>`, the
