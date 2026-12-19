@@ -315,7 +315,7 @@ nested too deeply".  Whichever way the entry "Are the instantiations a type para
 an instantiation names" is decided, this must not crash: count a constraint's instantiation toward the nesting bound
 (gen.mono.nesting) as a type's is.  Probe: the review's rv248/c1.bn (work-3's scratchpad).
 
-### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 `type L[T any] = [len(G1[A]())]int` and `func G1[U I[[len(L[A]{})]int]]() [3]int8` (with `interface I[X any] { Get()
 [3]int }`, `impl A : I[[3]int]`) is "invalid recursive type alias L", in either order; L's target needs G1[A]'s result,
