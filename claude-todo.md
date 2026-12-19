@@ -881,18 +881,6 @@ all (check_generic_own.bn: "The size limit is judged where an instance is used")
 on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
 body is rejected; that too is the user's call (it rejects programs that compile now).
 
-### A chain of struct types' methods read through the next variable's field overflows the stack: `func (s S<i>) M() [len(V<i+1>.s.M())]int8`, `var V<i> W<i>` — 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "let's to the first one"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, a review of work-1's bound on result types worked out one inside another; pre-existing: the same with a bnc built from main before it)
-
-`type S<i> struct { x int }`, `type W<i> struct { s S<i> }`,
-`func (s S<i>) M() [len(V<i+1>.s.M())]int8 { var r [len(V<i+1>.s.M())]int8; return r }` and `var V<i> W<i>`, the
-last M's result `[3]int8`, with `const Z = len(V0.s.M())`, compile at 700 links (Z is 3) and crash bnc (SIGSEGV, no
-message) at 1,000.  The same chain read on the variable itself (`var V<i> S<i>`, `len(V<i+1>.M())`) compiles at
-5,000: the by-name walk reads a method of a variable's type ahead, but not one selected through the variable's
-field.  lldb shows check's resolveDeclOnDemand at the crash; not traced further -- it is not the recursion of result
-types worked out alone (resolveResultAlone), which the bound on those cuts at 128.  Fix: let the walk read a method
-selected through a variable's field ahead as it reads one on the variable; a deep unit test of the chain, `.bn` and
-`.bni`.
-
 ### A 128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are heavy — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, work-3, validating the gen.mono.nesting bound)
 
 The nesting bound (MAX_INSTANCE_DEPTH for signatures and results resolved alone, MAX_BUILD_NESTING for type builds;

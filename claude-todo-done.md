@@ -1,3 +1,17 @@
+### A chain of struct types' methods read through the next variable's field overflows the stack: `func (s S<i>) M() [len(V<i+1>.s.M())]int8`, `var V<i> W<i>` — DONE (binate `3ec589968`, 2026-12-19, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "let's to the first one"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, a review of work-1's bound on result types worked out one inside another; pre-existing: the same with a bnc built from main before it)
+
+Resolution: collectMethodRecvReads reads ahead a method selected through a variable's fields (`V.s`, `V.w.s`): the
+selection's reads (the variable, then the types the selection readies), then the method of the field's declared type
+(readMethodOfType, as on a composite literal of it), so the by-name walk defines each M ahead, link by link.  The
+field's type is followed through parentheses, pointers and the package's aliases (fieldRecvTypeExpr,
+recvNamedTypeExpr), and the selection is read ahead only when each value it selects from is reached through at most
+one pointer level, as its check dereferences one (fieldBasePointerLevels): read ahead through two (`var V **W`), the
+method's signature reported a false cycle beside the selection's own error, which a review found.  A field typed
+through an instance, a qualified type or an index on the way stops the reads as before.  One invalid program with
+two true cycles now reports both where it reported one.  Tests: TestDeepFieldMethodChain (6,000 links: a struct
+field, a pointer field, two fields, an alias field, a pointer to an alias), TestDeepBniFieldMethodChain,
+TestFieldMethodPastOnePointerNotReadAhead.
+
 ### A generic whose type parameter's constraint reads an instance of the same generic crashes bnc: `func G1[U I[[len(G1[A]())]int]]() [3]int8` — DONE (binate `cac2598ef`, 2026-12-18, work-3, landed on "wait 4 minutes, then land; then take on the newly-filed issues as a self-drive batch"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 7; decided 2026-12-18: valid, as for a generic type, whose own-instance constraint reads already compile -- a function instance's constraints checked once its result is known; user: "For 309, I guess 3 is fine."); was 🔴 OPEN (minor: a crash; found 2026-12-11 by a review of work-6's self-drive batch 3; pre-existing)
 
 With `interface I[X any] { Get() [3]int }`, A implementing `I[[3]int]` and `var V [len(G1[A]())]int8`, or with
