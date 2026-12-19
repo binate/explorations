@@ -408,6 +408,20 @@ constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or 
 bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
 the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
 
+### An instance check state's class compares its chain root, and no test needs it — 🔴 OPEN (minor: possibly dead code, or a missed check untested; found 2026-12-18, work-3, self-drive batch 8)
+
+An instance's check states are per class (instStateFor): its lenders, the root of the chain naming it (ChainRoot,
+chain_root.bn) and its view root (VRoot).  With the chain root taken out of that comparison, the check package's
+whole suite (3151 tests) and conformance 189_err_bn_only_members_own_pkg_instance and
+224_err_satisfy_private_impl_in_iface_instance_chain pass (2026-12-18, work-3, main at binate `3090166f2` with batch
+8's unlanded changes).  The chain root joined the class with binate `c985aca4c` (2026-11-08, conformance 189
+its test); the view root joined it with `ed737493f` (2026-11-13), and a chain rooted in a generic's own package may
+always have that package as its view root, so the chain root may tell no two classes apart now.  Batch 8's function
+constraint keep (not landed yet) compares the same class through the same helper.  Fix: find two namings of one
+instance with the same lenders and view root and different chain roots whose checks differ (a generic type's `.bn`-only
+member reached through another package's generic, say) and add it as a test; if none exists, take the chain root out
+of the class (it stays in the namings: chainRootFor, bindInstanceIn).
+
 ### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
 `type GB[E any] [K]int8`, `type T9 = GB[int]` and `const K = 16 + sizeof(*T9)` is "invalid recursive type alias
