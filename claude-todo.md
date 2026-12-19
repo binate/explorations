@@ -1344,7 +1344,8 @@ relocations need no GOT slot or import (collectDynGotSlots, gotBaseRelocated, cl
 landed binate `a43a84a01` (2026-12-15).  Stage 7c2, arm32's TLS descriptors rewritten into GNU ld's
 local-exec form for every symbol, the Thumb call's nop chosen from the build attributes (user
 2026-12-15: "continue with 7c2 (where you can go with your recs)") — landed binate `571c471e2`
-(2026-12-15); stage 7 is complete.  Next: stage 8 (scripted layouts) as plan-tls.md has it.
+(2026-12-15); stage 7 is complete.  Stage 8 (scripted layouts, as plan-tls.md has it) — started 2026-12-19
+(user: "go ahead with stage 8").
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
