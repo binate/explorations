@@ -3865,7 +3865,7 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
 
-### A `.bni` constant's generic method chain still nests a level a link over two instances, while an instance is built, and with a cycle at its end — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
+### A `.bni` constant's generic method chain still nests a level a link over two instances, while an instance is built, and with a cycle at its end — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8: the two-instance and build forms); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
 
 binate `d4ceec8d7` resolves a `.bni` constant's `len` head on a chain of a generic type's methods
 (`func (b Box[X]) Mi() [len(RV.Mi+1())]uint8`, `var RV Box[int]`) last first, with no recursion; each of these still
