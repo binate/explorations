@@ -324,14 +324,6 @@ constructs, so as written `T{}` is an error at the declaration.  Options:
 Also: expr.composite's "or string type" names no type Binate has (string literals are `@[]readonly char`, a slice);
 the rejection's message names struct, array and slice.  Whether the spec's wording changes is part of this.
 
-### A composite literal of an alias of a pointer type is accepted: `type P = *S; P{}` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's self-drive batch 8; pre-existing)
-
-`type S struct { a [3]int }`, `type P = *S` and `var n int = len(P{}.a)` compiles and prints 3.  A composite literal
-builds a value of a struct, array, slice or string type (spec expr.composite), so `P{}` -- of a pointer type -- is an
-error.  Likely the literal's type is resolved through the alias and its pointer looked through.  Fix: to
-trace; reject a composite literal whose type, through aliases, is no struct, array, slice or string type;
-tests: the alias form, and an alias of a managed pointer and of a function type.
-
 ### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
@@ -3906,21 +3898,15 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
 
-### A `.bni` constant's generic method chain still nests a level a link over two instances, while an instance is built, and with a cycle at its end — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8: the two-instance and build forms); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
+### A `.bni` constant's generic method chain whose last link cycles back into it still nests a level a link — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing; the two-instance and build forms DONE, binate `a588991e9`, 2026-12-19)
 
-binate `d4ceec8d7` resolves a `.bni` constant's `len` head on a chain of a generic type's methods
-(`func (b Box[X]) Mi() [len(RV.Mi+1())]uint8`, `var RV Box[int]`) last first, with no recursion; each of these still
-crashes bnc (exit 139) at 2,000 links, before and after: (1) a chain alternating between Box[int] and Box[int8], or
-whose links each call both (the walk follows one instance's callees; the two-instance form took 9.85 s of CPU before
-overflowing with the first version of the walk); (2) the head read while an instance is built (`type W[Y any] struct
-{ a [K]uint8; y Y }` and `var RW W[int]` declared before K): no result is kept while an instance is built, and there is
-no build-scope keep for these as resolveBniResultAlone has (BuildChains); (3) a chain whose last link cycles back into
-it (3,000 links, the last calling M1500): the walk stops at the cycle, so the acyclic part is resolved nested.
-Receivers other than a variable are in the entry "A chain of a generic type's methods whose result lengths each call
-the next through a variable crashes the checker".  Fix: walk each instance named (key the work list by method and
-instance), keep in the build's scope as resolveBniResultAlone does, and on a cycle resolve ahead the part below it.
-Probes: the review's rv/p/alt2000, two2000, build, cycend (work-3's scratchpad).
-
+binate `d4ceec8d7` resolves a `.bni` constant's `len` head on a chain of a generic type's methods (`func (b Box[X]) Mi()
+[len(RV.Mi+1())]uint8`, `var RV Box[int]`) last first, with no recursion, and binate `a588991e9` follows the chain on
+every instance its receivers hold, and keeps its results while an instance is built.  A chain whose last link cycles
+back into it (3,000 links, the last calling M1500) crashed bnc (exit 139) before both: the walk stops at the cycle, so
+the acyclic part is resolved nested, a level a link.  Receivers other than a variable are in the entry "A chain of a
+generic type's methods whose result lengths each call the next through a variable crashes the checker".  Fix: on a
+cycle, resolve ahead the part of the chain below it.  Probe: the review's rv/p/cycend (work-3's scratchpad).
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
 `func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()

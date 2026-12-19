@@ -1,3 +1,38 @@
+### A composite literal of an alias of a pointer type is accepted: `type P = *S; P{}` — DONE (binate `8084e71a0`, 2026-12-19, work-3, landed on "wait 4 minutes, then land; then start on E"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's self-drive batch 8; pre-existing)
+
+`type S struct { a [3]int }`, `type P = *S` and `var n int = len(P{}.a)` compiles and prints 3.  A composite literal
+builds a value of a struct, array, slice or string type (spec expr.composite), so `P{}` -- of a pointer type -- is an
+error.  Likely the literal's type is resolved through the alias and its pointer looked through.  Fix: to
+trace; reject a composite literal whose type, through aliases, is no struct, array, slice or string type;
+tests: the alias form, and an alias of a managed pointer and of a function type.
+
+Resolution (binate `8084e71a0`, 2026-12-19): checkCompositeLit checked the elements of a struct, array or slice literal
+and let a literal of any other type through, so `var p P = P{}` -- like `N{}` for `type N = int`, a named pointer type's
+literal and a managed pointer alias's -- reached IR-gen, which panicked ("IR-gen met a composite literal of a kind it
+does not build").  It now reports "invalid composite literal type T (a composite literal is of a struct, array or slice
+type)", once, for a type that is none of them through its aliases and named types.  A type parameter's literal (`T{}`)
+is judged in each instance: `mk[int]()` is rejected there (it reached the same IR-gen panic), and `mk[[3]int]()` builds.
+Whether `T{}` is an error at the generic's declaration instead is the entry "Is a composite literal of a type parameter
+(`T{}`) an error at the generic's declaration?".  Tests: TestCompositeLitOfNoCompositeType (an alias of a pointer and of
+a managed pointer, a named pointer type, an alias of int, `T{}` in mk[int]), conformance
+074_err_composite_lit_pointer_type.
+
+### A `.bni` constant's generic method chain over two instances, or read while an instance is built, nests a level a link — DONE (binate `a588991e9`, 2026-12-19, work-3, landed on "wait 4 minutes, then land; then start on E"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8: the two-instance and build forms); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing)
+
+The chain's form with a cycle at its end stays open in the todo file ("A `.bni` constant's generic method chain whose
+last link cycles back into it still nests a level a link").
+
+Resolution (binate `a588991e9`, 2026-12-19): the walk of the chain (check_entry_result_order.bn) followed only the
+callees on the head's instance, and kept nothing while an instance is built, so a chain alternating between two
+instances (RV a Box[int], RW a Box[int8]), or whose links each call both, and a head read while an instance is built
+(`type W[Y any] struct { a [K]uint8; y Y }` with `var RW W[int]` declared before K) resolved the rest nested and crashed
+bnc at 2,000 links.  The walk's frames now carry their instance, and a callee is followed on the instance its receiver
+variable holds (instanceOfVar, through varType in check_copy_order.bn); a callee already on the walk's stack for the
+same instance is a cycle, as before.  While an instance is built, the results are kept in the build's chains scope
+(BniBuild.BuildChains, where resolveBniResultAlone keeps its own: keepsWhileBuilding).  Tests:
+TestDeepBniConstGenericMethodChainTwoInstances, TestDeepBniConstGenericMethodChainWhileBuilt (each crashes without its
+part).
+
 ### A chain of struct types' methods read through the next variable's field overflows the stack: `func (s S<i>) M() [len(V<i+1>.s.M())]int8`, `var V<i> W<i>` — DONE (binate `3ec589968`, 2026-12-19, work-1, landed on "yes, go ahead"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-1; user: "let's to the first one"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-18, a review of work-1's bound on result types worked out one inside another; pre-existing: the same with a bnc built from main before it)
 
 Resolution: collectMethodRecvReads reads ahead a method selected through a variable's fields (`V.s`, `V.w.s`): the
