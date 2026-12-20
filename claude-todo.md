@@ -497,7 +497,7 @@ found through the interface's declaration and its parents, its result walked whi
 for an instance, its result as the instance's; for a field, the field's type, complete once W is read -- and give the
 `.bni` chain the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
 
-### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
+### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
 
 That entry's program (claude-todo-done.md) -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X
 }`, each with `func (r Box<j>[X]) G3() [1]X` and `var B<j> Box<j>[int]` -- with GA a generic alias takes 15.9 s of user
@@ -3898,7 +3898,7 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
 
-### A `.bni` constant's generic method chain whose last link cycles back into it still nests a level a link — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing; the two-instance and build forms DONE, binate `a588991e9`, 2026-12-19)
+### A `.bni` constant's generic method chain whose last link cycles back into it still nests a level a link — 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing; the two-instance and build forms DONE, binate `a588991e9`, 2026-12-19)
 
 binate `d4ceec8d7` resolves a `.bni` constant's `len` head on a chain of a generic type's methods (`func (b Box[X]) Mi()
 [len(RV.Mi+1())]uint8`, `var RV Box[int]`) last first, with no recursion, and binate `a588991e9` follows the chain on
