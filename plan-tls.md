@@ -540,6 +540,38 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   descriptor kinds stay unlinked.  Open (asked 2026-12-15): whether 7b1's small-model ADRP and ADD must go
   through x0 too (both linkers write x0 at the ADRP; lld takes any register).
 
+## Stage 8 design: scripted layouts (surveyed 2026-12-19, lld 21, GNU ld 2.46 aarch64 / x86-64, 2.45.50 arm-none-eabi, clang 21)
+
+- Placement: `.tdata` and `.tbss` are output sections with SF_TLS (BeginSection's flags, a SectionSpec's Flags),
+  placed as a GNU ld script writes them (`.tdata : { *(.tdata .tdata.*) }`, `.tbss : { *(.tbss .tbss.*) }`); no
+  TLS-specific call or script item (user 2026-12-19: "ALIGNOF only (Recommended)").  A new AlignOf(sec) (ALIGNOF)
+  gives an output section's alignment, for a runtime's alignment symbol; the template's other symbols are the
+  driver's (SymbolAtDot, LoadAddrOf, DefineSymbol), as a script's are (picolibc's `__tls_base`, `__tls_align`, ...).
+- A section with SF_TLS and no bytes (`.tbss`) takes no room: the location counter returns to where the section
+  began (both linkers; a symbol defined in its body after its inputs is its end), and a region it is routed to
+  keeps its cursor (GNU ld; user 2026-12-19: "No, as GNU ld (Recommended)" -- lld advances the region's cursor,
+  though not the location counter).  A second such section after one starts at the first one's end (lld; GNU ld
+  overlaps them, two variables at one offset).
+- PT_TLS over the template when the program headers are derived: p_vaddr its start, p_paddr the LMA of that
+  start (both linkers, for `.tdata : { ... } >ram AT>flash`), flags R.  The first thread-local section's start is
+  not aligned up to the template's alignment (lld; GNU ld raises it): the offsets follow the template's start
+  modulo its alignment either way.  Offsets as stage 5 (lld and GNU ld agree on these layouts; GNU ld writes the
+  same ones with no PT_TLS).
+- Explicit segments (user 2026-12-19: "Declared, as lld (Recommended)"): the driver declares DefineSegment(name,
+  PT_TLS, flags) and assigns each thread-local section to it, besides `.tdata`'s PT_LOAD (a section may be in one
+  PT_LOAD and the PT_TLS; `.tbss` needs no PT_LOAD).  Errors: thread-local storage and no PT_TLS (lld: "has an
+  STT_TLS symbol but doesn't have a PT_TLS segment"; GNU ld links with none), a PT_TLS that leaves out a
+  thread-local section or holds another section (both linkers then write a PT_TLS over part of the template),
+  two PT_TLS.
+- Rejected: an input placed in an output section whose SF_TLS differs from its own (lld: "incompatible section
+  flags"; GNU ld makes the output section thread-local, `.data` with it); a section that is not thread-local
+  between thread-local ones in layout order, among those not empty (GNU ld: "TLS sections are not adjacent";
+  lld's PT_TLS covers it); a thread-local section with bytes after one without (lld's PT_TLS misses the `.tbss`,
+  GNU ld overlaps them).
+- drivers/staticelf.bn, which lays out what Link does, places `.tdata` and `.tbss` at the start of its writable
+  group; e2e/bnld-tls-linux.sh's static programs link through it too, and arm32's through a driver of the e2e's.
+- 8a: the builder with derived program headers, AlignOf, the driver and the e2e; 8b: explicit segments.
+
 ## Scope decision
 
 All three arches (user, 2026-10-17: "All three arches (Recommended)"): stages 3 and 4 (the x86-64 and arm32
