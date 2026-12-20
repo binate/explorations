@@ -3898,7 +3898,7 @@ struct's field still crashes at 2,000, and receivers other than a variable (`Box
 method whose signature's reads reach nothing being defined, by any path, or keep the recursion's order with no
 recursion.
 
-### A `.bni` constant's generic method chain whose last link cycles back into it still nests a level a link — 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing; the two-instance and build forms DONE, binate `a588991e9`, 2026-12-19)
+### A `.bni` constant's generic method chain whose last link cycles back into it still nests a level a link — ⏸ BACK-BURNERED (2026-12-20, work-3, self-drive batch 9: two nested paths, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-17 by a review of work-3's self-drive batch 7; pre-existing; the two-instance and build forms DONE, binate `a588991e9`, 2026-12-19)
 
 binate `d4ceec8d7` resolves a `.bni` constant's `len` head on a chain of a generic type's methods (`func (b Box[X]) Mi()
 [len(RV.Mi+1())]uint8`, `var RV Box[int]`) last first, with no recursion, and binate `a588991e9` follows the chain on
@@ -3907,6 +3907,24 @@ back into it (3,000 links, the last calling M1500) crashed bnc (exit 139) before
 the acyclic part is resolved nested, a level a link.  Receivers other than a variable are in the entry "A chain of a
 generic type's methods whose result lengths each call the next through a variable crashes the checker".  Fix: on a
 cycle, resolve ahead the part of the chain below it.  Probe: the review's rv/p/cycend (work-3's scratchpad).
+
+Back-burnered (2026-12-20, work-3, self-drive batch 9): two paths nest, not one.  (1) The constant's head, the walk
+(check_entry_result_order.bn).  A prototype, kept on the local branch archive/20261220-bni-entry-walk-meets-cycles, lets
+the walk go on past a cycle: from the first, the methods on its work list are marked resolving
+(genericState.EntryResults) with their instances named (pushInstanceNaming), as in the nested resolutions; a method
+whose chain closes a cycle, or reads one that did, is resolved once its callees are; and its result, the error type, is
+handed to the resolution that reads it (an error is not kept: TestBniResultChainCycleReportedAtEachRead).  On seven
+short forms -- the cycle closing midway, at the entry, at a self-call, over two instances, with another chain read
+before it, after it, or from a link above it -- its output is main's, byte for byte.  It must still stop where a callee
+follows the read that closes the cycle: bnc prints errors in report order, and the nested resolution reports the cycle
+before that callee's errors (an element type's error is reported along the chain, deepest first).  (2) Even so, every
+deep form still crashes, in the copies at the `.bni` build's end: copyBniInstanceMethods copies an instance's methods
+called first (copyCalledFirst, check_copy_order.bn), which on a cycle copies its entry alone, and each copy's full
+signature resolution copies the next method on demand (copyMethodOnDemand), a level a link; a method being copied is
+read through copyingMethodEntry and instanceEntryResult, whose walk does not run inside a copy (Speculative).  Fix: the
+copy order meeting a cycle as the nested copies do (the methods on its list marked being copied), and result walks that
+run inside a copy, together with the prototype; the prototype alone fixes no crash.  Probes: work-3's scratchpad
+b9/mkcyc.py (`mkcyc.py <lin|two|root|self|late|early|both> <n> <dir>`).
 ### A chain of generic functions declared first to last, each one's result length calling the next, overflows the stack at 1,000 links with no head reading it — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-07, temp-5, a review of the len head generic-result change; pre-existing, the same with a bnc built before it)
 
 `func G0[T any]() [len(G1[int8]())]T { ... }`, `func G1[T any]() [len(G2[int8]())]T`, ..., `func G1000[T any]()
