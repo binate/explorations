@@ -497,7 +497,7 @@ found through the interface's declaration and its parents, its result walked whi
 for an instance, its result as the instance's; for a field, the field's type, complete once W is read -- and give the
 `.bni` chain the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
 
-### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
+### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — ⏸ BACK-BURNERED (2026-12-20, work-3, self-drive batch 9: an alias instantiation needs an instance's waiting state, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
 
 That entry's program (claude-todo-done.md) -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X
 }`, each with `func (r Box<j>[X]) G3() [1]X` and `var B<j> Box<j>[int]` -- with GA a generic alias takes 15.9 s of user
@@ -508,6 +508,21 @@ walkDimValidation, from resolveAliasTarget's evalArrayLen, were the largest part
 one direction is keeping an alias instance's resolved target per type-argument list, as an instance is kept, where
 the target reads nothing that depends on the use.  Test: the program at m = 2,000, timed (too slow for a unit test
 on the VM lanes).
+
+Back-burnered (2026-12-20, work-3, self-drive batch 9): keeping a resolved target cannot make it linear.  Counted at m =
+100 and 200 (lldb hit counts; a bnc built from binate `3090166f2` with the changes since landed as `a588991e9` and
+`8084e71a0`): 5m + 2 resolutions of GA[int]'s target, 3m - 2 of which wait (ClearTypeExprAnnotations), and 3m instance
+builds -- a constant count a use; the m^2 is the m terms read at each.  The waits come from the program's order: each
+term reads its variable on demand (batchVarOnDemand -> startReadWaits -> waitForLayoutHere), Box<j>'s instance is built
+while B<j> is defined, before the later variables are, and is built again in later rounds.  With GA a distinct type the
+waiting is GA[int]'s instance's, built once a round while its readers wait on it; an alias target, resolved again at
+each use as if written there, has no such state, so each use reads all m terms and waits again.  A prototype keeping,
+for later uses, a target that waited for nothing and reported nothing (the local branch
+archive/20261220-alias-target-reuse-probe, for measuring only: it ignores the use's view, lenders and the REPL) took
+3.23 s at m = 1,000 (4.55 s without it) and 13.65 s at 2,000.  Fix: give an alias instantiation, per use context, an
+instance's build-and-wait state -- with what its target's resolution reads at its use (the view, the lenders and view
+root, attribution, reports, the REPL's redefinitions) pinned down first, as that state's key.  Probe: work-3's
+scratchpad b9/ga.py (`ga.py <m> <alias|named> <out.bn>`).
 
 ### A float constant past its type's largest finite value is accepted as an infinity: `var y float64 = 1e400` is +Inf — 🟡 IN PROGRESS (claimed 2026-12-10, work-6); DECIDED again 2026-12-10 (user: "Let's go with (a)."): a typed float constant's arithmetic is IEEE at its type, as at run time (an overflow is ±Inf, `x / 0.0` ±Inf or NaN, no error); untyped float arithmetic stays checked (an overflow or a division by zero is an error); a literal that rounds to ±Inf is an error, as is an untyped constant past float32's range at a float32 type; a `bit_cast` of an integer constant makes any value, its bits kept; a NaN an operation or conversion makes is the canonical quiet NaN; DECIDED 2026-12-10 (user: "For 6: (b).": float constant arithmetic is defined -- each operation rounded to float64, a float32 target rounding the result -- folded in constval, and every float constant checked); was ⏸ BACK-BURNERED (2026-12-08, work-6, self-drive batch 2: how a float constant expression is evaluated is undecided, below); was 🔴 OPEN, DECIDED 2026-12-08 (user: "Overflow error, underflow ok": a float constant that rounds past its type's largest finite value is an error, one that rounds to zero is allowed); was 🔴 NEEDS DECISION (a spec question; found 2026-11-30, temp-5, by a review of the untyped-receiver fix, which only inherits it; reproduced with binate main `e355fc980` plus that fix, which does not touch float constants; pre-existing)
 
