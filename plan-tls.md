@@ -570,7 +570,22 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   GNU ld overlaps them).
 - drivers/staticelf.bn, which lays out what Link does, places `.tdata` and `.tbss` at the start of its writable
   group; e2e/bnld-tls-linux.sh's static programs link through it too, and arm32's through a driver of the e2e's.
-- 8a: the builder with derived program headers, AlignOf, the driver and the e2e; 8b: explicit segments.
+- One commit, 8a and 8b together.  The review (2026-12-20) refined: with SectionAlign a `.tbss`'s
+  start is aligned, and the location counter and its run region's cursor return to that aligned
+  start (GNU ld; lld returns the location counter to before the alignment) -- the region
+  decision's rule carried to the location counter; a stacked `.tbss` starts at the template's
+  end aligned for it (lld); PT_TLS's p_offset is in the load segment holding every thread-local
+  section with bytes, and a template no one segment holds so is rejected; a `.tbss` assigned to
+  an explicit PT_LOAD takes no room in it (GNU ld; lld 21 counts it when it is the PT_LOAD's last
+  section) but has its static base (lld's R_ARM_SBREL32); a thread-local relocation reaching a
+  layout's symbol is rejected as reaching one that is not thread-local.
+- Residual differences from lld (2026-12-20): lld treats thread-local sections as RELRO, so by
+  default (-z relro) the section after the template starts a new PT_LOAD -- an R_ARM_SBREL32 in
+  it measures from there, and an empty one has no static base -- where bnld's segments run on, as
+  they do after a `.got`, which lld treats as RELRO too; a declared PT_TLS with no thread-local
+  section is left out, where lld writes an empty one; and the builder starts every output section
+  at the location counter, padding inside it, where both linkers align its start to its inputs'
+  largest alignment (a symbol at a section's start can sit below lld's).
 
 ## Scope decision
 
