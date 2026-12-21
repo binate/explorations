@@ -1300,7 +1300,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c, 7c1 and 7c2 2026-12-15, completing stage 7, in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c, 7c1 and 7c2 2026-12-15, completing stage 7, in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); stage 8 landed 2026-12-20; user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -1351,8 +1351,11 @@ relocations need no GOT slot or import (collectDynGotSlots, gotBaseRelocated, cl
 landed binate `a43a84a01` (2026-12-15).  Stage 7c2, arm32's TLS descriptors rewritten into GNU ld's
 local-exec form for every symbol, the Thumb call's nop chosen from the build attributes (user
 2026-12-15: "continue with 7c2 (where you can go with your recs)") — landed binate `571c471e2`
-(2026-12-15); stage 7 is complete.  Stage 8 (scripted layouts, as plan-tls.md has it) — started 2026-12-19
-(user: "go ahead with stage 8").
+(2026-12-15); stage 7 is complete.  Stage 8, thread-local storage in scripted layouts (user 2026-12-19:
+"go ahead with stage 8"; a layout declaring its segments declares PT_TLS: "Declared, as lld
+(Recommended)"; a `.tbss` leaves its region's cursor alone: "No, as GNU ld (Recommended)"; AlignOf the one
+new call: "ALIGNOF only (Recommended)") — landed binate `4bc3c6625` (2026-12-20).  Next: stage 9, Mach-O
+TLV.
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
@@ -3569,6 +3572,42 @@ or 2026-12-10:
    reads 0 at 4 KiB pages), where bnld's first segment, writable, backs up over them (0x1000).
 All four change images' layout: decide them with "a gap of 4 KiB between sections starts a new
 ELF segment" and "segments are aligned to 4 KiB" above.
+
+### bnld writes no PT_GNU_RELRO, and a writable segment runs on past the RELRO sections where lld ends one — 🔴 NEEDS DECISION (found 2026-12-20, work-2, TLS stage 8's review)
+
+bnld (pkg/binate/link) writes no PT_GNU_RELRO in any image, static or dynamic, so nothing makes the
+sections a loader relocates read-only afterwards: `.got`, and the `.data.rel.ro` the native backend routes
+relocatable read-only data to, expecting PT_GNU_RELRO to cover it (claude-todo-done.md, "rodata_relro").
+lld 21 treats the thread-local sections and `.got` as RELRO and by default (-z relro) ends a PT_LOAD where
+they end, starting a new one for what follows (probed 2026-12-20, an arm32 script placing `.tdata` /
+`.tbss`, then `.data` and `.bss`; with -z norelro `.bss` joins the writable PT_LOAD).  bnld's segment runs
+on, there and after a `.got`.  Besides the protection, this moves R_ARM_SBREL32's static base: lld measures
+one in the section after the template from the new PT_LOAD, and an empty section there has no static base,
+where bnld measures from the segment it continues.  Options: (a) as lld: PT_GNU_RELRO over the RELRO
+sections and a PT_LOAD ending where they end, in Link's images and in a scripted layout's derived
+segments; (b) PT_GNU_RELRO in dynamic images only, static layouts' segments kept; (c) leave it.
+Recommendation: (a), bnld following lld; decide it with "a gap of 4 KiB between sections starts a new ELF
+segment" and the R_ARM_SBREL32 entry above.
+
+### bnld: a declared PT_TLS that no section is assigned to is left out of the image; lld writes it empty — 🔴 OPEN (found 2026-12-20, work-2, TLS stage 8)
+
+A scripted layout that declares its segments (DefineSegment) can declare a PT_TLS.  When no thread-local
+section is assigned to it -- the program has no thread-local data -- bnld writes no PT_TLS, where lld 21
+writes the declared one with nothing in it.  Fix: write the declared PT_TLS empty, with the fields lld
+gives an empty one (probe its address and alignment).
+
+### bnld's scripted layouts start an output section at the location counter and pad inside it; lld and GNU ld align its start — 🔴 NEEDS DECISION (found 2026-12-20, work-2, TLS stage 8's review)
+
+The LayoutBuilder (pkg/binate/link) starts a section where the location counter stands at its first
+content op and aligns each input inside it, so the padding before an input with a larger alignment is part
+of the section; lld 21 and GNU ld 2.46 align an output section's start to the largest alignment of its
+inputs, the padding before it.  A symbol a driver defines at a section's start (SymbolAtDot before its
+first input) can therefore sit below lld's, as can the section's address.  It predates the TLS work and
+applies to every section; stage 8's review met it with `.tdata` / `.tbss`.  Options: (a) as both linkers:
+align a section's start to its inputs' largest alignment -- the builder learns that only as inputs are
+placed, so a section's start, and the symbols defined in it, would be fixed only once its inputs are known;
+(b) keep it, a driver aligning a section with SectionAlign where it matters.  Recommendation: (a), bnld
+following both linkers.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 

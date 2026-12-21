@@ -54,7 +54,8 @@ sequences that are not whole — landed binate `8870a1011` (2026-12-11; below). 
 the design below, with the block's aligned start where GNU ld adds 16).  Stage 7b3b — landed binate
 `46beaa2d5` (2026-12-15; the design below), its x0 follow-up binate `8f7c9d224` and stage 7b3c binate
 `03e624646` (2026-12-15; below).  Stage 7c1 — landed binate `5dff9a940` (2026-12-15; below).  Stage
-7c2 — landed binate `571c471e2` (2026-12-15; below), completing stage 7.  Next: stage 8.
+7c2 — landed binate `571c471e2` (2026-12-15; below), completing stage 7.  Stage 8 — landed binate
+`4bc3c6625` (2026-12-20; the design below).  Next: stage 9.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
