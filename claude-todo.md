@@ -112,7 +112,7 @@ the operand in full once the method is defined (lenChecksQueue) -- the mechanism
 result type's length calls it through a receiver other than a package variable" gives a method being defined.
 Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
 
-### check's unit tests that read a main's declarations check it as a REPL session, not as bnc does — 🔴 OPEN (test accuracy: a checker difference under bnc can pass them; found 2026-12-12, work-6, a review of self-drive batch 3)
+### check's unit tests that read a main's declarations check it as a REPL session, not as bnc does — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (test accuracy: a checker difference under bnc can pass them; found 2026-12-12, work-6, a review of self-drive batch 3)
 
 checkSrcResolved, checkSrcImportingResolved and checkBniPkgThenMain (about 170 uses in pkg/binate/check's tests) and
 the tests calling CheckMainPersistent directly check the main file with checkMainPersistent, which marks a REPL
