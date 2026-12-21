@@ -588,6 +588,62 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
   at the location counter, padding inside it, where both linkers align its start to its inputs'
   largest alignment (a symbol at a section's start can sit below lld's).
 
+## Stage 9 design: Mach-O thread-local variables (surveyed 2026-12-21, ld64-1266.8, ld64.lld 22.1.5, Apple clang 21, arm64 macOS 26)
+
+- What exists: bnld's one Mach-O link is arm64's dynamic one (LinkDynMacho; `-target macos-arm64
+  -dynamic`, bnc's `--linker bnld` on arm64 Darwin).  Its reader rejects a thread-local section, and an
+  x86-64 Mach-O object with relocations; bnld has no x86-64 Mach-O link (decision 1 below), and no static
+  Mach-O link (macOS arm64 runs none; ld64 -static links descriptors when the program defines
+  `__tlv_bootstrap`).
+- clang's objects (C `__thread`, C++ `thread_local`): `__thread_data` (S_THREAD_LOCAL_REGULAR) and
+  `__thread_bss` (S_THREAD_LOCAL_ZEROFILL, the `.tbss` directive) hold each variable's initial bytes,
+  `_x$tlv$init` (not external); `__thread_vars` (S_THREAD_LOCAL_VARIABLES, alignment 1 in the object)
+  holds the external `_x`, a 24-byte descriptor: an UNSIGNED naming `__tlv_bootstrap`, a zero key word,
+  an UNSIGNED naming `_x$tlv$init`.  Code reaches it by ARM64_RELOC_TLVP_LOAD_PAGE21 / PAGEOFF12 on `adrp
+  x0` / `ldr x0, [x0, #]` and calls through its first word; C++ adds a call to `__tlv_atexit`.  No
+  compiler writes S_THREAD_LOCAL_VARIABLE_POINTERS or S_THREAD_LOCAL_INIT_FUNCTION_POINTERS, which stay
+  rejected.
+- Both linkers, with the same bytes on every probe that links: `__thread_vars` aligned to 8; the template
+  `__thread_data` then `__thread_bss`, each section's alignment raised to the template's largest,
+  `__thread_bss` taking room in __DATA right after `__thread_data`; a descriptor's third word its
+  variable's offset from the template's start, not rebased; its first word bound to `__tlv_bootstrap` in
+  libSystem; MH_HAS_TLV_DESCRIPTORS in the header; the ADRP taking the descriptor's page and `ldr xD, [xN,
+  _x@TLVPPAGEOFF]` becoming `add xD, xN, #` the descriptor's page offset (the descriptor is in the image).
+- Section order: lld places `__thread_vars` among __DATA's sections by input order, then the template last
+  among the sections with bytes, `__thread_bss` first among the zero-fill ones; ld64 orders `__data` and
+  `__thread_vars` otherwise for some inputs.  Layout merges into fixed kinds, so `__thread_vars` follows
+  `.data` (lld's order when an object's `__data` comes first) -- a residual difference.
+- Where the two differ, bnld rejects with lld, and follows ld64 where lld writes nonsense:
+  - lld rejects, ld64 links: a TLVP relocation reaching a symbol outside `__thread_vars`, and any other
+    reaching one in it (PAGE21 / PAGEOFF12, GOT_LOAD, BRANCH26, an UNSIGNED in `__data`) -- lld's
+    "relocation requires that symbol _x (not) be thread-local".
+  - lld writes nonsense: a descriptor's first word naming a symbol of the image (lld writes its address
+    less the template's start; ld64 its address, rebased) -- bnld as ld64; a third word naming a symbol
+    outside the template (lld writes its address less the template's start; ld64: "thread-locals too
+    large") -- rejected; a relocation on the key word (lld links it; ld64 fails an assertion) --
+    rejected.
+  - Both reject: TLVP_LOAD_PAGEOFF12 on an instruction that is not an LDR, and an addend (clang rejects
+    `_x@TLVPPAGE+8`); bnld rejects an ADDEND entry before a TLVP one, as before a GOT_LOAD.
+  - Both take `ldr w0, [x0, _x@TLVPPAGEOFF]` and write a 64-bit `add`: nonsense (the descriptor's
+    pointer is 64 bits; bnas rejects the form), rejected.
+  - Both take a reference to `_x$tlv$init` from ordinary code or data (the address of its initial
+    bytes); so does bnld.
+- A variable from a library (a TLVP reference to a name no input defines) needs a `__thread_ptrs` slot
+  (S_THREAD_LOCAL_VARIABLE_POINTERS) bound to the library's descriptor.  bnld links only libSystem,
+  which defines no thread-local variable (the SDK's libSystem.B.tbd lists none; ncurses' libraries do),
+  so it rejects one, as the ELF link rejects a thread-local relocation to a name no needed library
+  defines; both linkers report the name undefined.
+- The descriptor's first word is an UNSIGNED in __DATA naming a libSystem symbol, which both linkers
+  bind in place; bnld's Mach-O link binds only its `__got` slots and rejects such a word
+  (classifyImports: "dynamic import reached by an unsupported (direct) relocation") -- decision 2.
+- Commits: 9a, the binds; 9b, the template, the descriptors and the TLVP relocations, with unit tests
+  and cases in e2e/bnld-macho-dynamic.sh (bnas's objects and clang's, a second thread seeing its own
+  copies), run on this host.
+- Decisions (asked 2026-12-21): (1) x86-64: (a) stage 9 arm64 only, X86_64_RELOC_TLV with an x86-64
+  Mach-O link, a todo entry of its own; (b) an x86-64 Mach-O link first, in this series.  (2) Binds:
+  (a) any pointer-sized UNSIGNED in __DATA naming a libSystem symbol, as both linkers (C data holding
+  `&abort` links too); (b) descriptors' first words only.
+
 ## Scope decision
 
 All three arches (user, 2026-10-17: "All three arches (Recommended)"): stages 3 and 4 (the x86-64 and arm32
