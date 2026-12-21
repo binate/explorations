@@ -3883,7 +3883,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
+### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
 The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
 walk, and a `.bni`'s since the batch), but read ahead only what the initializer reads (collectExprReads(c, k.init,
