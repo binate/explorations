@@ -3365,7 +3365,7 @@ full design in [`plan-build-constraints.md`](plan-build-constraints.md), archive
 
 ## Standard library — pkg/stdx/fmt
 
-### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 OPEN
+### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch, the mangleTypeArg gate only; user: "do 10 items in self-drive mode"); was 🟡 OPEN
 
 Printf/Sprintf/Fprintf are complete for the common path — the verb-directed core,
 width/precision/flags, `#`/string-hex/`*`/`%q`, and custom `lang.Stringer`
