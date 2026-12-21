@@ -112,19 +112,16 @@ the operand in full once the method is defined (lenChecksQueue) -- the mechanism
 result type's length calls it through a receiver other than a package variable" gives a method being defined.
 Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
 
-### check's unit tests that read a main's declarations check it as a REPL session, not as bnc does — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (test accuracy: a checker difference under bnc can pass them; found 2026-12-12, work-6, a review of self-drive batch 3)
+### Why a REPL session hid the false cycle a `len` head's method lookup gave under bnc is not traced — 🔴 OPEN (minor: the REPL may check a program otherwise than bnc; what is left of "check's unit tests that read a main's declarations check it as a REPL session, not as bnc does" (claude-todo-done.md); found 2026-12-12, work-6, a review of self-drive batch 3)
 
-checkSrcResolved, checkSrcImportingResolved and checkBniPkgThenMain (about 170 uses in pkg/binate/check's tests) and
-the tests calling CheckMainPersistent directly check the main file with checkMainPersistent, which marks a REPL
-session (markReplSession) -- the form the REPL keeps its scope with -- where bnc checks it with CheckProgram
-(checkMain, no session).  So a program that checks differently as a session is not tested as bnc checks it.  It hid
-one: with batch 3's `len` head change before its fix (batchMethodOnDemand looking a generic type up by name in the
-package whose code selects the method), `const K = len(q.GA[q.Box[int]]{})` with the importer's own `type Box[T
-any]` and `func (b Box[T]) Items() [K]int` reported a false "cyclic type definition involving `GA`" under bnc and
-none through these helpers; TestBatchMethodNotOfImportedSameNamedGeneric now uses checkSrcImporting (checkMain).
-Why the session made the difference is not traced.  Fix: give the helpers a form that checks main as bnc does and
-keeps its package scope readable afterwards (the tests read K), move the tests to it -- keeping the session form
-only where a test is about the REPL -- and trace the difference this one showed.
+With batch 3's `len` head change before its fix (batchMethodOnDemand looking a generic type up by name in the
+package whose code selects the method), `const K = len(q.GA[q.Box[int]]{})` with the importer's own
+`type Box[T any]` and `func (b Box[T]) Items() [K]int` reported a false "cyclic type definition involving `GA`"
+under bnc (checkMain) and none when the same main was checked as a REPL session (checkMainPersistent,
+markReplSession).  check's unit-test helpers now check as bnc does (binate `b360a1dcc`), so they no longer hide such
+a difference; but why the session made it is not known, and the REPL may still check some program otherwise than bnc
+does.  Fix: rebuild the false cycle (batch 3's change without its fix, on a scratch branch) and trace both checks to
+where they part; if the REPL can still differ from bnc on a program, fix that, with a REPL test.
 
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
@@ -399,20 +396,6 @@ checks none.  1,000 such functions crash bnc without a cut (exit 139), so the sp
 constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or a constraint check's chain gets a
 bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
 the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
-
-### An instance check state's class compares its chain root, and no test needs it — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: possibly dead code, or a missed check untested; found 2026-12-18, work-3, self-drive batch 8)
-
-An instance's check states are per class (instStateFor): its lenders, the root of the chain naming it (ChainRoot,
-chain_root.bn) and its view root (VRoot).  With the chain root taken out of that comparison, the check package's
-whole suite (3151 tests) and conformance 189_err_bn_only_members_own_pkg_instance and
-224_err_satisfy_private_impl_in_iface_instance_chain pass (2026-12-18, work-3, main at binate `3090166f2` with batch
-8's unlanded changes).  The chain root joined the class with binate `c985aca4c` (2026-11-08, conformance 189
-its test); the view root joined it with `ed737493f` (2026-11-13), and a chain rooted in a generic's own package may
-always have that package as its view root, so the chain root may tell no two classes apart now.  Batch 8's function
-constraint keep (not landed yet) compares the same class through the same helper.  Fix: find two namings of one
-instance with the same lenders and view root and different chain roots whose checks differ (a generic type's `.bn`-only
-member reached through another package's generic, say) and add it as a test; if none exists, take the chain root out
-of the class (it stays in the namings: chainRootFor, bindInstanceIn).
 
 ### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
@@ -1948,33 +1931,28 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail since binate `d79c59918`.
 
-### A `.bni` constant whose initializer names an undefined name makes each length reading it report again: `const K = Undef1 + 1` read by `type A [K]int8` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: extra errors after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
-
-`type A = [K]int8`, `type B [K]int8` and `const K = Undef1 + 1` in a `.bni` report "array length must be a constant
-integer" at each `[K]` and then "undefined: Undef1" in a whole build, where the `.bn` twin reports the undefined
-name alone.  The importer's load evaluates K (defineBniConst) with no report of a name that resolves to nothing: K
-is no constant, and each length reading it reports again; the package's own check reports the name.  An array
-length's own unbound name is reported where it is read (reportUnbound: dimNameUndefined, which in a `.bni` build
-takes a name the `.bni` does not declare).  Fix: report such a name in any evaluation of a `.bni` build, as a
-length's is, poisoning the constant -- one report with the package's own (same position and message); a unit test
-against the `.bn` twin.
-
-### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, a struct read by its own constant, and two constant cycles as the package's own check reads them — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`)
+### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, and a generic read as a constant's value — 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`)
 
 Each against its `.bn` twin, which reports the first error alone:
 - With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8`
   and `func G0[T Arr]() [len(GA[T]{})]int8 { ... }`: `type GA[U Arr] [len(zero[U]().Items()) + len(G0[A]())]int8`
   is "result type cycle involving `G0`", then "undefined: G0", GA's cycle and a length error; `type GA[U Arr] [3 +
   len(G0[A]())]int8` the cycle, GA's cycle and a length error.
-- `type T struct { a [K]int8; b [K]int8 }` with `const K = len(T{})` adds "array length must be a constant
-  integer" at each `[K]` before the `.bn`'s one error ("len argument must be slice or array"): defineBniConst
-  turns K's NOT_KNOWN (T's layout not known) into NOT_CONST (from the old entry; not traced again).
+  Traced (2026-12-21, work-1) as far as the importer's load of the `.bni`, after the result cycle: how a `.bni` type
+  still being built answers `len` there.
 - In a whole build of an importer, with `type N struct { v int64; p *Box[X] }`, `type Box[T any] struct { a
   [sizeof(T)]uint8 }`, `type T2 struct { d [J]uint8 }` and `type X struct { b [K]uint8 }`: `const J = 16 + K`
   with `const K = J` reports J's cycle besides K's, and `var V [K]uint8`, `type T1 struct { c [sizeof(N)]uint8
   }` with `const K = cast(int, sizeof(T1)) + cast(int, sizeof(T2))` T2's cycle besides K's.  The importer's
   build of the `.bni` reports each once (TestBniLenHeadCycleReportedOnce, check); the extra one comes from
   the package's own check of its `.bni` (traced for the first).
+  Traced further (2026-12-21, work-1): the importer's load and the package's own check both find the one cycle but
+  report it under different names, so the deduplication by position and message keeps both; how each picks the name
+  is not traced.
+- `type Box[E any] struct { a E }`, `const N = Box + 1` and `type D [N]int8` report "array length must be a constant
+  integer" at `[N]` besides "Box is a type, not a value" (found 2026-12-21 by a review of binate `24c9f46fa`,
+  checked with a bnc built from that batch): the importer's load reports nothing for a name the `.bni` declares, so
+  N is no constant there, and each length reading it reports again.
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
 
@@ -3237,17 +3215,6 @@ One goal remains genuinely unbuilt:
   syscall-backed allocator so a truly libc-free bare-metal image (no `__c_call`
   into libc) can allocate. Matters most for the native-arm32 bare-metal path.
 
-### `pkg/std/os/process` — v1.1 residual: exec-failure precision — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🟡 OPEN (low, post-1.0)
-
-The `bootstrap.Exec` → `pkg/std/os/process` migration is **fully landed** (Phase A
-`0d0b3a62`, Commit 3 `786f8feb`, Commit 2 `62b4a828`, Commit 4 `91f56d47`; see the
-done log — `bootstrap.Exec` is gone from the tree). Remaining is a v1.1 quality
-gap (design §6): a `+x` non-executable/bad-format file passes the parent-side
-`sys.Accessible` (`access` X_OK) check, then execve fails child-side and surfaces
-as the child's `_exit(127)` rather than a typed start error; a self-pipe (write
-end `O_CLOEXEC`) would report the exact errno. Also `access(X_OK)` accepts a
-searchable directory.
-
 ### aarch64-linux **native** conformance mode (e2e for the aarch64 ELF relocs) — 🟢 MODE LANDED (`e8c99290`, 2026-07-09); residuals below
 
 The native aarch64 **ELF** data + GOT relocations (`ADD_ABS_LO12_NC`,
@@ -3367,25 +3334,21 @@ full design in [`plan-build-constraints.md`](plan-build-constraints.md), archive
 
 ## Standard library — pkg/stdx/fmt
 
-### fmt Printf — residual verb/flag gaps + two inert latent edges — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch, the mangleTypeArg gate only; user: "do 10 items in self-drive mode"); was 🟡 OPEN
+### fmt Printf — residual verb/flag gaps + an inert latent edge — 🟡 OPEN
 
 Printf/Sprintf/Fprintf are complete for the common path — the verb-directed core,
 width/precision/flags, `#`/string-hex/`*`/`%q`, and custom `lang.Stringer`
 formatting all landed (see the done log). What's left: small verb/flag gaps (below),
-plus two inert latent edges carried over from the struct-reflection layer.
+plus an inert latent edge carried over from the struct-reflection layer.
 
 Struct/default reflection (`%v`/`%+v` of an aggregate without a `String()`) is also
-complete (per-phase summary in `claude-todo-done.md`). Two genuinely-inert deferred
-edges remain from it — both confirmed unreachable in an adversarial review, so
-nothing renders wrong today; tracked only so they aren't forgotten:
+complete (per-phase summary in `claude-todo-done.md`). One genuinely-inert deferred
+edge remains from it — confirmed unreachable in an adversarial review, so
+nothing renders wrong today; tracked only so it isn't forgotten:
 - A `readonly`-bearing anon-struct FIELD's assert-identity would use the stripped
   form (`mergeQualifiedReadonly` doesn't recurse struct fields).  Inert because
   anon-struct assert TARGETS are parser-rejected, so anon-struct record identity is
   used only for fmt rendering, where `readonly @[]char` and `@[]char` render alike.
-- `mangleTypeArg`'s struct arm gates on the `__anon_` prefix while `typeNameImpl`'s
-  anon arm also accepts an EMPTY name; an empty-name struct reaching `mangleTypeArg`
-  would fall to the (linker-unsafe) named leaf.  Unreached — IR-gen always stamps
-  `__anon_<N>` before mangle time.  A one-line defensive gate alignment would close it.
 
 Still deferred (small verb/flag gaps — all render as visible error verbs /
 documented divergences, never silently):
@@ -3908,47 +3871,17 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### In a `.bni`, an alias named as an instance's type argument is not read ahead: `const A<i> W[R<i>] = 1`, `type R<i> = [sizeof(S<i>)]int8` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-21, a review of work-1's self-drive batch (the constant declared-type read-ahead); pre-existing)
+### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
 
-With `type W[T any] int8` and, for each i, `type R<i> = [sizeof(S<i>)]int8`, `const A<i> W[R<i>] = 1` and
-`type S<i> struct { a [A<i+1>]int8 }`, the last `const A<n> W[R<n>] = 1` with `type R<n> = [1]int8`, a `.bni` read
-by an importer crashes bnc (SIGSEGV, a stack overflow) at 1,500 links, before the batch's change and with it; the
-same declarations in a `.bn` compile with the change (A0 is 1).  The `.bni`'s type walk has the same gap:
-`type T<i> W[R<i>]` with `type S<i> struct { a [sizeof(T<i+1>)]int8; b [len(R<i+1>{})]int8 }` crashes in a `.bni`
-and compiles in a `.bn`, before the change (checked 2026-12-21 with a bnc built before it).  So the `.bni` walks'
-reads ahead of an instance's type arguments do not reach through an alias the argument names to what its target's
-lengths read; not traced further.  Fix: read through such an alias as the batch's walk does, in both `.bni` walks;
-deep tests of the two forms in a `.bni`.
-
-### A constant whose declared type is an instance over an erroneous type argument also reports its initializer: "cannot assign W[[2]int8] to W[<error>]" — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
-
-`type W[T any] int8` and `const A W[[Undef1]int8] = cast(W[[2]int8], 3)` report "undefined: Undef1" and then "cannot
-assign W[[2]int8] to W[<error>]" at the initializer (main, and with the batch); the same with `[sizeof(S)]` for a
-struct S whose length names an undefined constant.  An instance whose type argument is the error type should stand
-for its error, as the error type does: nothing assigned to it reported again.  Fix: treat an instance with an
-error-typed argument as erroneous in the assignment check (or give it the error type when it is formed); a unit test
+With `type W[T any] int8`, `var p *W[[Undef1]int8]` and `var w *readonly W[[2]int8] = p` report "undefined: Undef1"
+and then "cannot assign *W[<error>] to *readonly W[[2]int8]"; `var p @[]W[[Undef1]int8]` and
+`var w *[]W[[2]int8] = p` likewise "cannot assign @[]W[<error>] to *[]W[[2]int8]" (checked 2026-12-21 with a bnc
+built from the batch that landed binate `2f83a4012`).  undecidedPair (check/check_cascade.bn) takes a pointer or
+slice pair as undecided only when both are of one kind and their element types are an undecided pair, so the
+conversions AssignableTo allows besides -- a `readonly` added at the pointee, a managed-slice to a raw slice --
+reach the plain rules, which reject the pair.  Fix: take a pair as undecided wherever AssignableTo's own rules would
+accept it with the mistake read as what it could have been (those conversions over an undecided pair); a unit test
 of both forms, one error each.
-
-### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
-
-The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
-walk, and a `.bni`'s since the batch), but read ahead only what the initializer reads (collectExprReads(c, k.init,
-...) in check_by_name_walk.bn; collectBniConstTypeNames(c, k.init, ...) in stepBniConst): not the types a `sizeof` in
-the declared type lays out, nor the results of the functions its `len` heads call.  `type W[T any] int8`, `const A0
-W[[sizeof(S0)]int8] = 1`, `type S0 struct { a [A1]int8 }`, ... crashes bnc at 1,500 links (checked 2026-12-09 with a
-bnc built from the batch), where the same chain through the initializer (`const A0 = sizeof(S0)`) compiles; the review
-found the same of `W[[len(F0())]int8]` with `func F0() [A1]int` and of `W[[len(S0{}.a)]int8]`, in a `.bn` and a
-`.bni`.  This is the cause of the `const Ci W[[sizeof(Ti)]int8] = 1` chain in the entry above.  Fix: read ahead what
-the declared type's lengths read too (collectTypeExprReads on constWalkTypeRef(k)), in both walks; deep unit tests of
-each form.
-
-Back-burnered 2026-12-09 (work-1 self-drive batch): collecting the declared type's reads in the constant's walk is not
-enough.  A constant's type is scalar, so an array length in it is inside a generic's type argument
-(`W[[sizeof(S0)]int8]`), and collectTypeExprReads (check_by_name_reads.bn), shared by every declaration's walk,
-appends a stop at an instance before its type arguments -- an instance is built where it is resolved.  The fix reads
-an instance's type arguments ahead (they are resolved before it is built), either in that shared walk -- reaching
-every type, signature and alias walk, where temp-5's `len` head work is in flight -- or in a constant-only variant;
-and the `.bni` walk's counterpart (collectTypeExprNames / collectBniConstTypeNames on the declared type).
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
@@ -5277,17 +5210,6 @@ parked impl's written one (not yet landed: the instance its check resolved, read
 the type expression).  The conversion half -- a conversion's miss keyed by its source's receiver shape, the entry's
 item (d) -- landed as binate `fc209a508` (claude-todo-done.md).  Test: the fix adds sessions (b) and (c) to check's
 REPL tests.
-
-### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
-
-With `type RB = readonly Bx`, `func (b readonly Bx) Size() int` and `impl readonly Bx : Sizer`, the checker rejects
-`func f(b readonly RB) int { return b.Size() }` ("cannot call method Size: receiver type readonly RB not assignable
-to readonly Bx"), the same call through `b *readonly RB`, and `var q *Sizer = b` for `b *readonly RB` ("cannot
-assign *readonly RB to *Sizer").  receiverShape (check/check_method.bn) peels one outer `readonly`, then aliases
-only, so a `readonly` reached through an alias under another is left in place and no shape is found.  Fix: peel
-aliases and `readonly` repeatedly at both levels (the object, and a pointer's pointee), as peelAliasReadonly
-(check/check_pending_impl.bn) does.  Test: conformance 1810_readonly_alias_receiver (`.xfail.all`, binate
-`c71b71921`).
 
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 

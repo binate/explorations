@@ -1,3 +1,110 @@
+### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — DONE (binate `37c595d86`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
+
+Resolution: receiverShape (check/check_method.bn), behind every receiver match, peels aliases and `readonly` however
+they alternate (ElemHasConst), at the receiver and at a pointer's pointee, so an object `readonly` anywhere in that
+run makes the object const, as one written out does; a `readonly` on a pointer still does not (`readonly RP`, with
+`type RP = readonly *Bx`, reaches a `*Bx` method as `readonly *Bx` does).  Only receivers that had no base before
+are affected.  Tests: conformance 1810_readonly_alias_receiver (its expected-fail marker removed; a managed
+pointer's form added) and 1812_readonly_alias_receiver_shapes (mutating methods through a read-only handle, method
+values, impls spelled through the aliases); TestMethodReadonlyAliasReceiver and
+TestImplReadonlyAliasValueReceiverPointerMethod (check).
+
+### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — DONE (binate `662684c61`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
+
+Resolution: both constant walks -- the batch's (stepConstByName) and a `.bni`'s (stepBniConst) -- read ahead what
+the declared type reads (collectTypeExprReads on constWalkTypeRef), as the `.bni`'s type and variable walks read
+their declared types; the shared read walk already reads an instance's type arguments ahead, so a length inside
+`W[...]` is reached.  The type's reads follow the initializer's in one list, as the check resolves the type after
+the initializer: a review found a first version in which a stop in the declared type dropped the initializer's
+reads, and one that reported the type's cycle before the initializer's.  A group's `iota` is the spec's index (spec
+decl.const.iota), so neither walk reads a package's `iota` for it (groupIota), which the review also found as a
+false constant cycle through the declared type (and already through the initializer).  Tests
+(check_const_type_reads_test.bn): TestDeepConstTypeLengthChain (6,000 links, `.bn` and `.bni`: a struct's size, a
+function's result, a field off a literal, a group member, an alias), TestDeepConstTypeStopKeepsInitReads,
+TestConstGroupIotaReadIsIndex, TestConstInitErrorsBeforeTypes.
+
+### In a `.bni`, an alias named as an instance's type argument is not read ahead: `const A<i> W[R<i>] = 1`, `type R<i> = [sizeof(S<i>)]int8` chains overflow the stack — DONE (binate `4935c8980`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-21, a review of work-1's self-drive batch (the constant declared-type read-ahead); pre-existing)
+
+Resolution: a `.bni` alias is resolved by the pending aliases' walk (stepAlias), which read ahead with the batch's
+read (pushReadFrom) -- and that stops at every read in a `.bni`'s build, so the target was resolved where the alias
+is, the next link's layout readied by a walk of its own (stepAlias -> finishAlias -> resolveBniTypeByName): a level
+of recursion per link.  Now an alias walked in a `.bni`'s build reads ahead as the `.bni`'s walks do
+(pushAliasReadAhead: pushBniReadFrom, check_by_name_alias.bn), and such chains resolve last link first.  Test:
+TestDeepBniAliasTypeArgChain (check): both chains, and one through the alias's size, at 6,000 links in a `.bni` and
+a `.bn`.
+
+### `pkg/std/os/process` — v1.1 residual: exec-failure precision — DONE (binate `c2303b870`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🟡 OPEN (low, post-1.0)
+
+Resolution: execWait (os/process/run.bn) opens a pipe whose ends are close-on-exec (sys.ExecPipe: pipe(2), fcntl(2)
+F_SETFD FD_CLOEXEC); the child writes a failed exec's errno to it before _exit(127) (sys.ChildExecOrExit, still
+allocation-free), and an exec that succeeds closes it, so the parent reads end-of-input (sys.ExecReported).  A
+reported errno is Run's start error (sys.ExecFailure: "exec <path>: ...", ENOEXEC Unsupported, EACCES
+PermissionDenied), the child reaped -- so a `+x` file in no executable format, a searchable directory (which passes
+access(X_OK)) and a path gone since its check are start errors, not exit status 127.  Tests: TestRunExecFailsInChild
+and TestRunClosesItsPipe (os/process), TestExecPipeCloseOnExec (os/sys); conformance
+stdlib/os/process/002_exec_fails (both failures, and 300 runs of /usr/bin/true, which a pipe left open each run
+would run out of descriptors for; expected to fail on LLVM arm32 bare metal, which has no processes).
+
+### A `.bni` constant whose initializer names an undefined name makes each length reading it report again: `const K = Undef1 + 1` read by `type A [K]int8` — DONE (binate `24c9f46fa`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: extra errors after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
+
+Resolution: reportUnbound (check_constval.bn) reports a name that resolves to nothing in any evaluation of a
+`.bni`'s build, as a length's is (a `.bni` constant's initializer resolves against the `.bni` alone, spec
+pkg.bni.self-contained) -- a name the `.bni` declares is not (dimNameUndefined) -- and a poisoned composite
+literal's written length poisons the literal's `len` (compositeLitArrayLen), which a review found coming back "no
+constant".  So the constant is poisoned, and the one report is deduplicated with the package's own (same position
+and message).  Test: TestBniConstUndefinedNameReportedOnce (check).  A generic read as a value (`const N = Box + 1`)
+still makes each length reading N report again: filed in "A `.bni` still reports more errors than its `.bn` twin"
+(claude-todo.md).
+
+### An instance check state's class compares its chain root, and no test needs it — DONE (binate `635663c73`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: possibly dead code, or a missed check untested; found 2026-12-18, work-3, self-drive batch 8)
+
+Resolution: the chain root is needed, and now a test shows it (no code change): conformance
+spec/12-generics/249_err_bn_only_member_names_own_chain.  A method only the generic's own package's `.bn` declares
+(`pq`'s `priv`, invalid for `W[int64]`) is checked for an instance in that package's chains alone; another package,
+`pr`, names the same instance in its `.bni` and its `.bn`, with the same lenders and view root.  With the chain root
+out of the class the error read "in W[int64].priv, instantiated at pq.bn; in W[int64].priv, instantiated at pr.bn",
+naming `pr`'s instantiation, which cannot see `priv`; with it, `pq`'s alone (the test's error line ends at `pq`'s
+site).
+
+### A constant whose declared type is an instance over an erroneous type argument also reports its initializer: "cannot assign W[[2]int8] to W[<error>]" — DONE (binate `2f83a4012`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
+
+Resolution: AssignableTo takes a pair as undecided when it could match whatever the mistake was (undecidedPair,
+check_cascade.bn), as a type declared over a mistake is undecided beside what it could have been: through aliases,
+instances of one generic whose type arguments pair up each identical or undecided -- one the error type, or such a
+pair of instances, recursively -- one pair undecided at least; and pointers, managed pointers, slices,
+managed-slices and arrays of one length over such a pair.  A pair that could not match is still an error (another
+generic or named type, an argument that differs otherwise, a named type over a mistake as an argument, a dropped
+`readonly`): a first version, taking any instance over a mistake as undecided, hid two such errors, which a review
+found.  Test: TestCheckInstanceOverMistakeOneError (check).  Two forms still report the assignment (a `readonly`
+added at a pointee, a managed-slice taken as a raw one), filed open in claude-todo.md.
+
+### check's unit tests that read a main's declarations check it as a REPL session, not as bnc does — DONE (binate `b360a1dcc`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (test accuracy: a checker difference under bnc can pass them; found 2026-12-12, work-6, a review of self-drive batch 3)
+
+Resolution (the helpers): checkMain keeps the main program's package scope (Checker.mainScope), and
+checkSrcResolved, checkSrcImportingResolved, checkBniPkgThenMain and checkSrcKeepingScope (some 280 uses) check with
+Check, then leave the checker inside the package (checkMainKeepingScope: its scope and path), where a test reads its
+symbols; the direct CheckMainPersistent callers not about the REPL moved too, so the session path is run by the
+REPL's own tests alone.  The suite passed unchanged but for TestKeptUnboundFollowNestsInNothing, which needed the
+package path the helper now sets.  Why the session hid the false cycle was not traced: left open in claude-todo.md.
+
+### A `.bni` struct read by its own constant through `len` made each length reading the constant report again: `type T struct { a [K]int8; b [K]int8 }`, `const K = len(T{})` — DONE (binate `a5f32f8ea`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was part of "A `.bni` still reports more errors than its `.bn` twin" (claude-todo.md; claimed 2026-12-21, work-1, self-drive batch)
+
+Resolution: an importer's load evaluates a `.bni` constant unchecked (compositeLitArrayLen), and answered `len` of a
+struct literal "no constant" without a report, so every length reading K reported again besides the package's own
+"len argument must be slice or array".  Now the load reports that error itself and poisons the length
+(lenOfStructLit, check_constval_len.bn), the one report deduplicated with the package's own (same position and
+message); the same for a struct resolved already, another package's struct and an instance of a generic struct.  A
+review found a first version rejecting a valid program through another package's array of the struct's name; the
+resolved type alone decides now.  Tests: TestBniLenOfStructLiteralReportedOnce,
+TestBniLenOfStructLiteralNamesItsPackage; TestLenChainNamedStructNoCycle expects the `.bn`'s one error.
+
+### `mangleTypeArg`'s struct arm took an anonymous struct by its `__anon_` name alone, where an empty-named one is anonymous too — DONE (binate `90f598c0c`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was part of "fmt Printf — residual verb/flag gaps" (claude-todo.md; claimed 2026-12-21, work-1, self-drive batch)
+
+Resolution: MangleTypeArg (irutil/util.bn) mangles an empty-named struct structurally, over its field names and
+types, as an `__anon_<N>` one -- types' type names take both spellings as anonymous -- where it would have fallen to
+the named leaf and spelled an empty name no linker takes.  IR-gen stamps `__anon_<N>` before mangling, so no program
+reached it.  Test: TestMangleTypeArgAnonStruct (irgen) gains an empty-named case.
+
 ### A method called on a variable in a length on a variable's `len` chain is a false cycle: `var V [len(W.m())]J` with `type J = [len(V)]int8` — DONE (binate `ca9de630b`, 2026-12-20, temp-5; landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-18, after self-drive batch 3; user, on landing the batch with this proposed next: "yes, go ahead"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18 by a review of self-drive batch 3; pre-existing, main before it rejects them the same way)
 
 With `type T struct { x int }`, `var W T`, `func (t T) m() [3]int8`, `type J = [len(V)]int8` and `var V
