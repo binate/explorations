@@ -400,7 +400,7 @@ constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or 
 bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
 the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
 
-### An instance check state's class compares its chain root, and no test needs it — 🔴 OPEN (minor: possibly dead code, or a missed check untested; found 2026-12-18, work-3, self-drive batch 8)
+### An instance check state's class compares its chain root, and no test needs it — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: possibly dead code, or a missed check untested; found 2026-12-18, work-3, self-drive batch 8)
 
 An instance's check states are per class (instStateFor): its lenders, the root of the chain naming it (ChainRoot,
 chain_root.bn) and its view root (VRoot).  With the chain root taken out of that comparison, the check package's
