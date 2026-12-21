@@ -5232,7 +5232,7 @@ the type expression).  The conversion half -- a conversion's miss keyed by its s
 item (d) -- landed as binate `fc209a508` (claude-todo-done.md).  Test: the fix adds sessions (b) and (c) to check's
 REPL tests.
 
-### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
+### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
 
 With `type RB = readonly Bx`, `func (b readonly Bx) Size() int` and `impl readonly Bx : Sizer`, the checker rejects
 `func f(b readonly RB) int { return b.Size() }` ("cannot call method Size: receiver type readonly RB not assignable
