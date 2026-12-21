@@ -639,10 +639,10 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
 - Commits: 9a, the binds; 9b, the template, the descriptors and the TLVP relocations, with unit tests
   and cases in e2e/bnld-macho-dynamic.sh (bnas's objects and clang's, a second thread seeing its own
   copies), run on this host.
-- Decisions (asked 2026-12-21): (1) x86-64: (a) stage 9 arm64 only, X86_64_RELOC_TLV with an x86-64
-  Mach-O link, a todo entry of its own; (b) an x86-64 Mach-O link first, in this series.  (2) Binds:
-  (a) any pointer-sized UNSIGNED in __DATA naming a libSystem symbol, as both linkers (C data holding
-  `&abort` links too); (b) descriptors' first words only.
+- Decided 2026-12-21: (1) x86-64: stage 9 links arm64; X86_64_RELOC_TLV waits for an x86-64 Mach-O
+  link, a todo entry of its own (user: "arm64 now, x86-64 later (Recommended)").  (2) Binds: any
+  pointer-sized UNSIGNED in __DATA naming a libSystem symbol is bound in place, as both linkers bind
+  it (user: "Any data word (Recommended)").
 
 ## Scope decision
 

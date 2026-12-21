@@ -1352,7 +1352,9 @@ local-exec form for every symbol, the Thumb call's nop chosen from the build att
 "go ahead with stage 8"; a layout declaring its segments declares PT_TLS: "Declared, as lld
 (Recommended)"; a `.tbss` leaves its region's cursor alone: "No, as GNU ld (Recommended)"; AlignOf the one
 new call: "ALIGNOF only (Recommended)") — landed binate `4bc3c6625` (2026-12-20).  Stage 9, Mach-O TLV
-(as plan-tls.md has it) — started 2026-12-21 (user, asked whether to start it: "yes").
+(as plan-tls.md has it) — started 2026-12-21 (user, asked whether to start it: "yes"); arm64 only,
+x86-64's waiting for an x86-64 Mach-O link, an entry of its own (user 2026-12-21: "arm64 now, x86-64
+later (Recommended)").
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
@@ -3616,6 +3618,18 @@ align a section's start to its inputs' largest alignment -- the builder learns t
 placed, so a section's start, and the symbols defined in it, would be fixed only once its inputs are known;
 (b) keep it, a driver aligning a section with SectionAlign where it matters.  Recommendation: (a), bnld
 following both linkers.
+
+### bnld: no x86-64 Mach-O link — macos-arm64 is its only Mach-O target, so x86-64's thread-local variables wait on one — 🔴 OPEN (found 2026-12-21, work-2, TLS stage 9's survey; user 2026-12-21: "arm64 now, x86-64 later (Recommended)")
+
+bnld's Mach-O reader (pkg/binate/link, parse_macho.bn) takes an x86-64 object only when it has no
+relocations ("non-arm64 Mach-O relocations not yet supported"), LinkDynMacho links arm64 alone ("dynamic
+Mach-O linking supports arm64 only"), bnld's `-target` offers macos-arm64 alone, and bnc's `--linker bnld`
+turns down x86-64 Darwin, so bnc's x86-64 Darwin programs link only through clang and ld64.  Needed: the
+reader's X86_64_RELOC_* relocations (a numbering of their own: UNSIGNED, SIGNED and SIGNED_1 / 2 / 4,
+BRANCH, GOT_LOAD, GOT, SUBTRACTOR, TLV), x86-64 stubs, and the writer's x86-64 header and load commands;
+then X86_64_RELOC_TLV (`movq _x@TLVP(%rip)`, which the linkers may rewrite to a `leaq` for a descriptor
+in the image) on the arm64 thread-local support (TLS series stage 9, plan-tls.md).  Check against ld64 and
+ld64.lld on this host: clang -arch x86_64 builds the objects, and Rosetta runs the images.
 
 ### bnld's Mach-O reader has no general section-relative (non-extern) reloc support — 🟢 ENHANCEMENT
 
