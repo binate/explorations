@@ -3883,6 +3883,27 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
+### In a `.bni`, an alias named as an instance's type argument is not read ahead: `const A<i> W[R<i>] = 1`, `type R<i> = [sizeof(S<i>)]int8` chains overflow the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-21, a review of work-1's self-drive batch (the constant declared-type read-ahead); pre-existing)
+
+With `type W[T any] int8` and, for each i, `type R<i> = [sizeof(S<i>)]int8`, `const A<i> W[R<i>] = 1` and
+`type S<i> struct { a [A<i+1>]int8 }`, the last `const A<n> W[R<n>] = 1` with `type R<n> = [1]int8`, a `.bni` read
+by an importer crashes bnc (SIGSEGV, a stack overflow) at 1,500 links, before the batch's change and with it; the
+same declarations in a `.bn` compile with the change (A0 is 1).  The `.bni`'s type walk has the same gap:
+`type T<i> W[R<i>]` with `type S<i> struct { a [sizeof(T<i+1>)]int8; b [len(R<i+1>{})]int8 }` crashes in a `.bni`
+and compiles in a `.bn`, before the change (checked 2026-12-21 with a bnc built before it).  So the `.bni` walks'
+reads ahead of an instance's type arguments do not reach through an alias the argument names to what its target's
+lengths read; not traced further.  Fix: read through such an alias as the batch's walk does, in both `.bni` walks;
+deep tests of the two forms in a `.bni`.
+
+### A constant whose declared type is an instance over an erroneous type argument also reports its initializer: "cannot assign W[[2]int8] to W[<error>]" — 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
+
+`type W[T any] int8` and `const A W[[Undef1]int8] = cast(W[[2]int8], 3)` report "undefined: Undef1" and then "cannot
+assign W[[2]int8] to W[<error>]" at the initializer (main, and with the batch); the same with `[sizeof(S)]` for a
+struct S whose length names an undefined constant.  An instance whose type argument is the error type should stand
+for its error, as the error type does: nothing assigned to it reported again.  Fix: treat an instance with an
+error-typed argument as erroneous in the assignment check (or give it the error type when it is formed); a unit test
+of both forms, one error each.
+
 ### What a constant's declared type's array lengths read is not resolved ahead: `const A0 W[[sizeof(S0)]int8] = 1` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was ⏸ BACK-BURNERED (2026-12-09, work-1 self-drive batch: the shared read walk stops at an instance, see the last paragraph); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-09, work-1, a review of the self-drive batch's `.bni` declared-type walk; pre-existing)
 
 The by-name walks resolve ahead the constants a constant's declared type's lengths name (constWalkTypeRef: the batch's
