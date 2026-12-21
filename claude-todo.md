@@ -1351,8 +1351,8 @@ local-exec form for every symbol, the Thumb call's nop chosen from the build att
 (2026-12-15); stage 7 is complete.  Stage 8, thread-local storage in scripted layouts (user 2026-12-19:
 "go ahead with stage 8"; a layout declaring its segments declares PT_TLS: "Declared, as lld
 (Recommended)"; a `.tbss` leaves its region's cursor alone: "No, as GNU ld (Recommended)"; AlignOf the one
-new call: "ALIGNOF only (Recommended)") — landed binate `4bc3c6625` (2026-12-20).  Next: stage 9, Mach-O
-TLV.
+new call: "ALIGNOF only (Recommended)") — landed binate `4bc3c6625` (2026-12-20).  Stage 9, Mach-O TLV
+(as plan-tls.md has it) — started 2026-12-21 (user, asked whether to start it: "yes").
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
