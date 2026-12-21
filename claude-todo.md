@@ -3871,7 +3871,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
+### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
 
 With `type W[T any] int8`, `var p *W[[Undef1]int8]` and `var w *readonly W[[2]int8] = p` report "undefined: Undef1"
 and then "cannot assign *W[<error>] to *readonly W[[2]int8]"; `var p @[]W[[Undef1]int8]` and
