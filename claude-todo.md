@@ -3883,7 +3883,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### In a `.bni`, an alias named as an instance's type argument is not read ahead: `const A<i> W[R<i>] = 1`, `type R<i> = [sizeof(S<i>)]int8` chains overflow the stack — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-21, a review of work-1's self-drive batch (the constant declared-type read-ahead); pre-existing)
+### In a `.bni`, an alias named as an instance's type argument is not read ahead: `const A<i> W[R<i>] = 1`, `type R<i> = [sizeof(S<i>)]int8` chains overflow the stack — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-21, a review of work-1's self-drive batch (the constant declared-type read-ahead); pre-existing)
 
 With `type W[T any] int8` and, for each i, `type R<i> = [sizeof(S<i>)]int8`, `const A<i> W[R<i>] = 1` and
 `type S<i> struct { a [A<i+1>]int8 }`, the last `const A<n> W[R<n>] = 1` with `type R<n> = [1]int8`, a `.bni` read
