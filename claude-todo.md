@@ -112,7 +112,7 @@ the operand in full once the method is defined (lenChecksQueue) -- the mechanism
 result type's length calls it through a receiver other than a package variable" gives a method being defined.
 Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
 
-### Why a REPL session hid the false cycle a `len` head's method lookup gave under bnc is not traced — 🔴 OPEN (minor: the REPL may check a program otherwise than bnc; what is left of "check's unit tests that read a main's declarations check it as a REPL session, not as bnc does" (claude-todo-done.md); found 2026-12-12, work-6, a review of self-drive batch 3)
+### Why a REPL session hid the false cycle a `len` head's method lookup gave under bnc is not traced — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: the REPL may check a program otherwise than bnc; what is left of "check's unit tests that read a main's declarations check it as a REPL session, not as bnc does" (claude-todo-done.md); found 2026-12-12, work-6, a review of self-drive batch 3)
 
 With batch 3's `len` head change before its fix (batchMethodOnDemand looking a generic type up by name in the
 package whose code selects the method), `const K = len(q.GA[q.Box[int]]{})` with the importer's own
