@@ -1946,6 +1946,17 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail since binate `d79c59918`.
 
+### A `.bni` constant whose initializer names an undefined name makes each length reading it report again: `const K = Undef1 + 1` read by `type A [K]int8` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: extra errors after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
+
+`type A = [K]int8`, `type B [K]int8` and `const K = Undef1 + 1` in a `.bni` report "array length must be a constant
+integer" at each `[K]` and then "undefined: Undef1" in a whole build, where the `.bn` twin reports the undefined
+name alone.  The importer's load evaluates K (defineBniConst) with no report of a name that resolves to nothing: K
+is no constant, and each length reading it reports again; the package's own check reports the name.  An array
+length's own unbound name is reported where it is read (reportUnbound: dimNameUndefined, which in a `.bni` build
+takes a name the `.bni` does not declare).  Fix: report such a name in any evaluation of a `.bni` build, as a
+length's is, poisoning the constant -- one report with the package's own (same position and message); a unit test
+against the `.bn` twin.
+
 ### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, a struct read by its own constant, and two constant cycles as the package's own check reads them — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`)
 
 Each against its `.bn` twin, which reports the first error alone:
