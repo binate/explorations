@@ -1,3 +1,40 @@
+### A method called on a variable in a length on a variable's `len` chain is a false cycle: `var V [len(W.m())]J` with `type J = [len(V)]int8` — DONE (binate `ca9de630b`, 2026-12-20, temp-5; landed on "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-18, after self-drive batch 3; user, on landing the batch with this proposed next: "yes, go ahead"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18 by a review of self-drive batch 3; pre-existing, main before it rejects them the same way)
+
+With `type T struct { x int }`, `var W T`, `func (t T) m() [3]int8`, `type J = [len(V)]int8` and `var V
+[len(W.m())]J`, V is "invalid recursive type alias J" (or V's type cycle, by order) in every order, though `len(V)`
+is 3: decl.var.type-acyclic types the call by its head.  So are `var V = [len(W.m())]J{}`, `var V [len(W.m()) +
+1]J`, a method whose result's length calls another (`func (t T) m() [len(W.m2())]J` with `var V = W.m()`), the
+`.bni` form (`func (t T) m() [3]J` and `var V [len(W.m())]J`, with a second error after the cycle) and a receiver of
+an imported type (`var W q.T`, `var U [len(W.M())]K`, `type K = [len(U)]int8`).  The function form (`var V
+[len(mk())]J`) and the constant form (`const K = len(W.m())`, `var V [K]J`) compile.  Cause: the gate
+(check_len_var_gate.bn) follows a method head only where it types a variable (gateMethodHead), not as a length's
+`len` operand (gateFollows refuses readMethodHead), in a `.bni` neither, and never a method of a type another
+package declares.  Fix: follow such a head as gateMethodHead does -- the method found by its receiver's declared
+type, its result walked alone (gateResult), the call's arguments passed over as the chain passes over them
+(pushMethodHeadFrom) -- in a `.bni` too, and an imported type's method with nothing to walk.  Tests: each form
+compiling, as check unit tests (check_len_var_gate_test.bn) and a conformance test.
+
+Resolution (binate `ca9de630b`): the `len` variable gate finds a method called on a variable in a length from the
+declarations alone (gateMethodOf, check_len_var_gate_method.bn), as the chain reads it: on the batch's named type,
+the method by its name, its result walked when the chain resolves it alone, the call's arguments passed over; in a
+`.bni`, a method defined already read as any call; another package's type's method a head with nothing to walk; and
+a function-valued field the call selects (it wins over a method of its name) followed with nothing to walk.  Finding
+the method needs the receiver's type, so the gate walks what resolving it would read (appendRecvTypeReads,
+check_len_var_gate_recv.bn), and a receiver type that reads the variable back is a cycle in every order (user:
+"Cycle, as written"); a receiver whose walk asks nothing is kept and not walked again (varChains.RecvsPlain), so
+3000 variables calling a method on one 3000-field struct compile to LLVM IR in 0.20-0.22 s against main's 0.19 s.
+Every form above compiles, and an argument reading the alias or the variable; a method whose result reads the
+variable is still a cycle.  Tests (check): TestLenVarGateMethodHeadInLength, TestLenVarGateBniMethodHeadInLength,
+TestLenVarGateMethodHeadArgs, TestLenVarGateImportedMethodHead, TestLenVarGateMethodHeadNotOneResult,
+TestLenVarGateFieldCall, TestLenVarGateMethodHeadCycleAsFunction, TestLenVarGateMethodHeadCycle,
+TestLenVarGateBniMethodDefinedOrKept, TestLenVarGateMethodRecvTypeCycle, TestLenVarGateMethodRecvTypeFollowed,
+TestLenVarGateRecvCycleOrders, TestLenVarGateRecvFollowedNames, TestLenVarGateRecvInitFollowed,
+TestLenVarGateRecvSelfEnds, TestLenVarGateRecvNameFixed, TestLenVarGateRecvPlain, TestLenVarGateRecvRedeclaredAlias,
+TestBatchDeclaresName; conformance 1811_len_var_method_head.  Still open: "A method selected while the package's
+declarations are resolved does not ready its receiver's type" (a method selected on a receiver whose type is not
+complete yet), and interface-value and generic-instance receivers: "A method called in a length on a variable's
+`len` chain is still a false cycle when its receiver is an interface value or a generic instance".
+
 ### A composite literal of an alias of a pointer type is accepted: `type P = *S; P{}` — DONE (binate `8084e71a0`, 2026-12-19, work-3, landed on "wait 4 minutes, then land; then start on E"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (an invalid program accepted; found 2026-12-18 by a review of work-3's self-drive batch 8; pre-existing)
 
 `type S struct { a [3]int }`, `type P = *S` and `var n int = len(P{}.a)` compiles and prints 3.  A composite literal

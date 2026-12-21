@@ -462,40 +462,37 @@ done, or on use (then an instance only an alias names, never used, would not be 
 extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
 REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
-### A method called on a variable in a length on a variable's `len` chain is a false cycle: `var V [len(W.m())]J` with `type J = [len(V)]int8` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5, after self-drive batch 3; user, on landing the batch with this proposed next: "yes, go ahead"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18 by a review of self-drive batch 3; pre-existing, main before it rejects them the same way)
+### A method selected while the package's declarations are resolved does not ready its receiver's type: `var V = W.m()`, with W's type reading V through a function's result, compiles in some orders — 🟡 IN PROGRESS (claimed 2026-12-20, temp-5; user, asked whether readying the receiver for a method selection goes into the `len` gate's commit or the next: "Next commit (Recommended)"); was 🔴 OPEN (a cycle accepted in some declaration orders; found by a review of binate `ca9de630b`; pre-existing, main accepts the same orders)
 
-With `type T struct { x int }`, `var W T`, `func (t T) m() [3]int8`, `type J = [len(V)]int8` and `var V
-[len(W.m())]J`, V is "invalid recursive type alias J" (or V's type cycle, by order) in every order, though `len(V)`
-is 3: decl.var.type-acyclic types the call by its head.  So are `var V = [len(W.m())]J{}`, `var V [len(W.m()) +
-1]J`, a method whose result's length calls another (`func (t T) m() [len(W.m2())]J` with `var V = W.m()`), the
-`.bni` form (`func (t T) m() [3]J` and `var V [len(W.m())]J`, with a second error after the cycle) and a receiver of
-an imported type (`var W q.T`, `var U [len(W.M())]K`, `type K = [len(U)]int8`).  The function form (`var V
-[len(mk())]J`) and the constant form (`const K = len(W.m())`, `var V [K]J`) compile.  Cause: the gate
-(check_len_var_gate.bn) follows a method head only where it types a variable (gateMethodHead), not as a length's
-`len` operand (gateFollows refuses readMethodHead), in a `.bni` neither, and never a method of a type another
-package declares.  Fix: follow such a head as gateMethodHead does -- the method found by its receiver's declared
-type, its result walked alone (gateResult), the call's arguments passed over as the chain passes over them
-(pushMethodHeadFrom) -- in a `.bni` too, and an imported type's method with nothing to walk.  Tests: each form
-compiling, as check unit tests (check_len_var_gate_test.bn) and a conformance test.
+With `type T struct { b [len(f())]int8 }`, `var W T`, `func f() [len(V)]int8`, `func (t T) m() [3]J`, `type J =
+[len(V)]int8` and `var V = W.m()`, V's type needs m, found on T (spec decl.var.type-acyclic), and T reads f's
+result, `[len(V)]int8`: a cycle.  The checker accepts the program in 30 of its 120 declaration orders, as main does,
+and reports the cycle in the rest.  Without V the same holds: with `type T [len(X)]int8`, `var W T`, `func (t T) m()
+[3]int8` and `var X [len(W.m())]int8`, both accept 16 of the 24 orders.
 
-### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value, a generic instance or a struct whose field has the method's name: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
+Cause: a selector readies the type it reads a member from through readyMemberBase (check_member_read.bn), which,
+while the package's types are collected, readies a type only when its declaration gives it a field of the name
+(fieldPath, readyFieldPath).  A method is not a field, so `W.m()` is selected on T before T is complete, and in the
+orders where T's collection has not reached the cycle yet the selection succeeds.  Fix: a method selected while the
+package's declarations are resolved readies its receiver's base type in full, in a `.bn` and in a `.bni`
+(readyBniMemberBase), as for a field's.  Tests: both programs in every order as check unit tests, and a conformance
+error test.
+
+### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "invalid recursive type alias J"
 though `len(V)` is 3, when W is:
 - an interface value, `interface I { m() [3]int8 }` and `var W @I`: the package's own interface or another
   package's (`var W @lib.I`), in a `.bn` and a `.bni`;
 - a generic type's instance, `type Box[X any] struct { v X }`, `func (b Box[X]) Get() [3]X` and `var W Box[int]`:
-  the package's own generic or another package's, in a `.bn` and a `.bni`;
-- a struct with a function-valued field of the method's name, `type T struct { m *func() [4]int8 }` (the field is
-  called, spec expr.member).
-Cause: the `len` variable gate (check_len_var_gate.bn) follows a method head only on a variable of a named type that
-is not generic; the batch's chain reads an interface's method through ifaceHeadSource (its parents searched in their
-declarations while collection has not reached them), an instance's through instanceMethodResult /
-instanceEntryResult, and stops at a field (pushMethodReadFrom); a `.bni`'s chain stops at an interface value and an
-imported instance (pushBniMethodReadFrom).  Fix: follow each as the chain reads it -- for an interface, the method
-found through the interface's declaration and its parents, its result walked while collection has not reached it;
-for an instance, its result as the instance's; for a field, the field's type, complete once W is read -- and give the
-`.bni` chain the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
+  the package's own generic or another package's, in a `.bn` and a `.bni`.
+Cause: the `len` variable gate (check_len_var_gate.bn) follows a method head only on a variable of a named type that is
+not generic; the batch's chain reads an interface's method through ifaceHeadSource (its parents searched in their
+declarations while collection has not reached them), an instance's through instanceMethodResult / instanceEntryResult; a
+`.bni`'s chain stops at an interface value and an imported instance (pushBniMethodReadFrom).  Fix: follow each as the
+chain reads it -- for an interface, the method found through the interface's declaration and its parents, its result
+walked while collection has not reached it; for an instance, its result as the instance's -- and give the `.bni` chain
+the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
 
 ### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — ⏸ BACK-BURNERED (2026-12-20, work-3, self-drive batch 9: an alias instantiation needs an instance's waiting state, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
 
