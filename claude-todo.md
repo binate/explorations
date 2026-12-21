@@ -3895,7 +3895,7 @@ reads ahead of an instance's type arguments do not reach through an alias the ar
 lengths read; not traced further.  Fix: read through such an alias as the batch's walk does, in both `.bni` walks;
 deep tests of the two forms in a `.bni`.
 
-### A constant whose declared type is an instance over an erroneous type argument also reports its initializer: "cannot assign W[[2]int8] to W[<error>]" — 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
+### A constant whose declared type is an instance over an erroneous type argument also reports its initializer: "cannot assign W[[2]int8] to W[<error>]" — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; pre-existing)
 
 `type W[T any] int8` and `const A W[[Undef1]int8] = cast(W[[2]int8], 3)` report "undefined: Undef1" and then "cannot
 assign W[[2]int8] to W[<error>]" at the initializer (main, and with the batch); the same with `[sizeof(S)]` for a
