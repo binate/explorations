@@ -3224,7 +3224,7 @@ One goal remains genuinely unbuilt:
   syscall-backed allocator so a truly libc-free bare-metal image (no `__c_call`
   into libc) can allocate. Matters most for the native-arm32 bare-metal path.
 
-### `pkg/std/os/process` — v1.1 residual: exec-failure precision — 🟡 OPEN (low, post-1.0)
+### `pkg/std/os/process` — v1.1 residual: exec-failure precision — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🟡 OPEN (low, post-1.0)
 
 The `bootstrap.Exec` → `pkg/std/os/process` migration is **fully landed** (Phase A
 `0d0b3a62`, Commit 3 `786f8feb`, Commit 2 `62b4a828`, Commit 4 `91f56d47`; see the
