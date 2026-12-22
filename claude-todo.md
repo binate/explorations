@@ -292,7 +292,7 @@ names the type parameters on purpose ("It names no instance, as every one on the
 result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
 `bn` / `bni` N; not durable).
 
-### Is a composite literal of a type parameter (`T{}`) an error at the generic's declaration? — ⚪ NEEDS DECISION (raised 2026-12-18, work-3, self-drive batch 8)
+### Is a composite literal of a type parameter (`T{}`) an error at the generic's declaration? — 🟢 DECIDED 2026-12-22: (a), see the last paragraph (user: "(a) sounds fine"); was ⚪ NEEDS DECISION (raised 2026-12-18, work-3, self-drive batch 8)
 
 `func mk[T any]() T { return T{} }` compiles, and its instances run when the type argument is a struct, array or
 slice (`mk[[3]int]()`; `T{v}` with `mk2[S](5)` or `mk2[@[]int](6)`).  An instance with any other type argument
@@ -309,6 +309,12 @@ constructs, so as written `T{}` is an error at the declaration.  Options:
   instantiation and `mk[[3]int]()` stays valid -- what the fix does.  A spec change: list it in gen.mono.check.
 Also: expr.composite's "or string type" names no type Binate has (string literals are `@[]readonly char`, a slice);
 the rejection's message names struct, array and slice.  Whether the spec's wording changes is part of this.
+
+Decided (2026-12-22; user: "(a) sounds fine"): (a), an error at the declaration, as expr.composite reads: a constraint
+promises methods, not a literal, and `var t T` gives any T's zero value (decl.var.zero-init).  To do: reject a composite
+literal of a type parameter at the generic's declaration (the TODO in check_expr_composite.bn), rewrite the checker test
+helper that writes `type GL[E any] [len(E{})]uint8` (check_by_name_instance_order_test.bn), and drop expr.composite's
+"or string type".
 
 ### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
