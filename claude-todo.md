@@ -1940,7 +1940,7 @@ package's own check), and with IA declared before N the `.bn` does too.  Fix: to
 demand, or bind its name for the read, as the batch does for a type alias (`type TA = T` read before its declaration
 reports "TA is a type, not a value"); a unit test of the forward read.
 
-### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, and a generic read as a constant's value — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, the generic read as a constant's value, `len` of a type name and an interface alias read before its declaration only; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`)
+### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, and a generic read as a constant's value — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, the generic read as a constant's value, `len` of a type name, an interface alias read before its declaration, and `len` of a function or a constant only; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`)
 
 Each against its `.bn` twin, which reports the first error alone:
 - With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8`
@@ -1972,6 +1972,10 @@ Each against its `.bn` twin, which reports the first error alone:
   review): a `.bni` build binds an interface alias in its second pass, so the importer's load finds IA unbound and
   takes it as an undefined name the `.bni` declares, reporting nothing.  (Its `.bn` twin reports "undefined: IA",
   filed apart.)
+- `func F() int`, `const N = len(F)` and `type D [N]int8` report "array length must be a constant integer" at
+  `[N]` besides "len argument must be slice or array", which the `.bn` twin reports alone; so with `const K = 3`
+  and `len(K)` (found 2026-12-21 by a review of work-1's self-drive batch 29; pre-existing): the importer's load
+  types a `len` operand's name only when it is a variable (lenOperand), so N has no value and no report.
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
 
