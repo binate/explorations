@@ -3894,7 +3894,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types and a string literal's array only; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
+### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
 
 AssignableTo retries a pair it rejects with each mistake already reported read as the other side's part, where its
 conversions line the two up (fillMistakes, check/check_cascade.bn: `readonly`, pointers, slices, interface values
