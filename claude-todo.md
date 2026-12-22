@@ -456,10 +456,15 @@ and reports the cycle in the rest.  Without V the same holds: with `type T [len(
 Cause: a selector readies the type it reads a member from through readyMemberBase (check_member_read.bn), which,
 while the package's types are collected, readies a type only when its declaration gives it a field of the name
 (fieldPath, readyFieldPath).  A method is not a field, so `W.m()` is selected on T before T is complete, and in the
-orders where T's collection has not reached the cycle yet the selection succeeds.  Fix: a method selected while the
-package's declarations are resolved readies its receiver's base type in full, in a `.bn` and in a `.bni`
-(readyBniMemberBase), as for a field's.  Tests: both programs in every order as check unit tests, and a conformance
-error test.
+orders where T's collection has not reached the cycle yet the selection succeeds.  Fix, decided 2026-12-22: a
+field or a method selected on a package variable while the package's declarations are resolved readies the
+variable's type with the types it holds by value -- its layout, as `sizeof` readies it (prepareLayout) --, in a
+`.bn` and in a `.bni`, and the by-name walk reads that layout ahead; a pointer variable's pointee is not readied for
+a method (user: "Value only (Recommended)", "Include them now").  So with `type T struct { u U }`, `type U
+[len(V)]int8` and `var W T`, `var V = W.m()` and the field form `var V = W.b` (T also holding `b [3]int8`), which
+main accepts in every order, become cycles too, and with `var p *Z` a method read through it still does not ready
+Z (TestMemberReadFieldOrMethod).  Tests: these programs in every order as check unit tests, and a conformance error
+test.
 
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
 
