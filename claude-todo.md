@@ -881,7 +881,7 @@ result lengths each call the next variable's method crashes bnc" and "A chain of
 result lengths each call the next through a variable crashes the checker".  Options: run the checker on a larger
 stack, a guard on the stack used that reports, or cheaper levels; no decision yet.
 
-### Does populateInstantiatedInterface's speculative (`userFacing` false) path still have a valid-program case? — 🔴 OPEN (cleanup question; found 2026-10-16, work-5, review of the generic-type method-signature sizing)
+### Does populateInstantiatedInterface's speculative (`userFacing` false) path still have a valid-program case? — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (cleanup question; found 2026-10-16, work-5, review of the generic-type method-signature sizing)
 
 The split exists so an impl-match probe that instantiates an interface (`Consumer[Wrap[Op]]` probing `Wrap[Op]`'s
 impl `Sink[K]`) does not report Sink[Op]'s by-value method on valid code.  Now that a generic type's instance
