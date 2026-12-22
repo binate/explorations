@@ -1931,7 +1931,7 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail since binate `d79c59918`.
 
-### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, and a generic read as a constant's value — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, the generic read as a constant's value and `len` of a type name only; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`)
+### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, and a generic read as a constant's value — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, the generic read as a constant's value, `len` of a type name and an interface alias read before its declaration only; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`)
 
 Each against its `.bn` twin, which reports the first error alone:
 - With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8`
@@ -1958,6 +1958,11 @@ Each against its `.bn` twin, which reports the first error alone:
   review of work-1's self-drive batch 29; pre-existing): the importer's load takes a type name as `len`'s operand
   as no constant with no report (lenOperand's identifier path), so K has no value and each length reading it reports
   again.
+- `const N = IA + 1` and `type D [N]int8` before `interface I { M() }` and `interface IA = I` report "array length
+  must be a constant integer" at `[N]` besides "IA is an interface, not a value" (found 2026-12-21 by the same
+  review): a `.bni` build binds an interface alias in its second pass, so the importer's load finds IA unbound and
+  takes it as an undefined name the `.bni` declares, reporting nothing.  (Its `.bn` twin reports "undefined: IA",
+  filed apart.)
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
 
