@@ -112,17 +112,6 @@ the operand in full once the method is defined (lenChecksQueue) -- the mechanism
 result type's length calls it through a receiver other than a package variable" gives a method being defined.
 Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
 
-### Why a REPL session hid the false cycle a `len` head's method lookup gave under bnc is not traced — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: the REPL may check a program otherwise than bnc; what is left of "check's unit tests that read a main's declarations check it as a REPL session, not as bnc does" (claude-todo-done.md); found 2026-12-12, work-6, a review of self-drive batch 3)
-
-With batch 3's `len` head change before its fix (batchMethodOnDemand looking a generic type up by name in the
-package whose code selects the method), `const K = len(q.GA[q.Box[int]]{})` with the importer's own
-`type Box[T any]` and `func (b Box[T]) Items() [K]int` reported a false "cyclic type definition involving `GA`"
-under bnc (checkMain) and none when the same main was checked as a REPL session (checkMainPersistent,
-markReplSession).  check's unit-test helpers now check as bnc does (binate `b360a1dcc`), so they no longer hide such
-a difference; but why the session made it is not known, and the REPL may still check some program otherwise than bnc
-does.  Fix: rebuild the false cycle (batch 3's change without its fix, on a scratch branch) and trace both checks to
-where they part; if the REPL can still differ from bnc on a program, fix that, with a REPL test.
-
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
@@ -885,15 +874,6 @@ levels could overflow bnc before the bound reports.  The same class as "A long c
 result lengths each call the next variable's method crashes bnc" and "A chain of a generic type's methods whose
 result lengths each call the next through a variable crashes the checker".  Options: run the checker on a larger
 stack, a guard on the stack used that reports, or cheaper levels; no decision yet.
-
-### Does populateInstantiatedInterface's speculative (`userFacing` false) path still have a valid-program case? — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (cleanup question; found 2026-10-16, work-5, review of the generic-type method-signature sizing)
-
-The split exists so an impl-match probe that instantiates an interface (`Consumer[Wrap[Op]]` probing `Wrap[Op]`'s
-impl `Sink[K]`) does not report Sink[Op]'s by-value method on valid code.  Now that a generic type's instance
-methods are sized, a `Wrap[Op]` whose impl names `Sink[Op]` with a by-value `Op` method has the same method itself
-and is rejected, so the scenario TestSpeculativeIfaceInstNoOpaqueByValueLeak was written for no longer has a valid
-form.  Find whether any valid program still reaches the speculative path with a method the user-facing check
-would reject; if none, the split (and requireInstantiatedIfaceMethodsSized's re-check) can go.
 
 ### A member read is a cycle when another member of its type depends on the reader — the checker judges it per type, not per member — 🔴 NEEDS DECISION (found 2026-10-27, work-7, review of the member-read fix; pre-existing, before binate `f7e99b80b` as "cannot access field on this type")
 
@@ -1938,16 +1918,7 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail since binate `d79c59918`.
 
-### A `.bn` constant reading an interface alias declared after it is "undefined": `const N = IA + 1` before `interface IA = I` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: a misleading error; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
-
-`const N = IA + 1`, `interface I { M() }` and `interface IA = I` in a `.bn` report "undefined: IA" at N's
-initializer, where IA is declared: an interface alias read before its declaration resolves to nothing, as no
-on-demand resolution reaches it.  The same declarations in a `.bni` report "IA is an interface, not a value" (the
-package's own check), and with IA declared before N the `.bn` does too.  Fix: to trace -- resolve the alias on
-demand, or bind its name for the read, as the batch does for a type alias (`type TA = T` read before its declaration
-reports "TA is a type, not a value"); a unit test of the forward read.
-
-### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, and a generic read as a constant's value — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, the generic read as a constant's value, `len` of a type name, an interface alias read before its declaration, and `len` of a function or a constant only; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`)
+### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, a failed interface alias, a selector on no package and `len` of a string constant — 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`; a name that is no value read as a constant's value done 2026-12-22, binate `fcb53e48f`, `5086c9538`, `a005e5606`, see claude-todo-done.md)
 
 Each against its `.bn` twin, which reports the first error alone:
 - With `interface Arr { Items() [3]int }`, A implementing it, `func zero[U any]() U`, `var V [len(G0[A]())]int8`
@@ -1965,26 +1936,37 @@ Each against its `.bn` twin, which reports the first error alone:
   Traced further (2026-12-21, work-1): the importer's load and the package's own check both find the one cycle but
   report it under different names, so the deduplication by position and message keeps both; how each picks the name
   is not traced.
-- `type Box[E any] struct { a E }`, `const N = Box + 1` and `type D [N]int8` report "array length must be a constant
-  integer" at `[N]` besides "Box is a type, not a value" (found 2026-12-21 by a review of binate `24c9f46fa`,
-  checked with a bnc built from that batch): the importer's load reports nothing for a name the `.bni` declares, so
-  N is no constant there, and each length reading it reports again.
-- `type T struct { a int }`, `const K = len(T)` and `type D [K]int8` report "array length must be a constant
-  integer" at `[K]` besides "T is a type, not a value", which the `.bn` twin reports alone (found 2026-12-21 by a
-  review of work-1's self-drive batch 29; pre-existing): the importer's load takes a type name as `len`'s operand
-  as no constant with no report (lenOperand's identifier path), so K has no value and each length reading it reports
-  again.
-- `const N = IA + 1` and `type D [N]int8` before `interface I { M() }` and `interface IA = I` report "array length
-  must be a constant integer" at `[N]` besides "IA is an interface, not a value" (found 2026-12-21 by the same
-  review): a `.bni` build binds an interface alias in its second pass, so the importer's load finds IA unbound and
-  takes it as an undefined name the `.bni` declares, reporting nothing.  (Its `.bn` twin reports "undefined: IA",
-  filed apart.)
-- `func F() int`, `const N = len(F)` and `type D [N]int8` report "array length must be a constant integer" at
-  `[N]` besides "len argument must be slice or array", which the `.bn` twin reports alone; so with `const K = 3`
-  and `len(K)` (found 2026-12-21 by a review of work-1's self-drive batch 29; pre-existing): the importer's load
-  types a `len` operand's name only when it is a variable (lenOperand), so N has no value and no report.
+- A failed interface alias read as a value: `const N = IA + 1` and `type D [N]int8` before `interface IA = Nope`
+  report "IA is an interface, not a value" and "IA is a type, not a value" at one position, besides "undefined:
+  Nope" (found 2026-12-21 by a review of work-1's self-drive batch 29; pre-existing; checked 2026-12-22 with a bnc
+  built from binate main `a005e5606`): N is evaluated twice in the `.bni`'s build, first from D's length before IA
+  is bound, reporting the declaration's kind, then after IA's failed resolution, which binds it as a type over the
+  error type (bni_scope_iface.bn, `defineType(..., types.TypError())`), and the reports, deduplicated by position
+  and message, keep both.  The `.bn` twin says "interface" with N declared first and "type" with IA first, one error
+  each.  Fix: bind a failed interface alias so that a value read reports the declaration's kind, in both orders.
+- A selector on a type, a constant or an interface alias as a constant's value: `type T struct { X int }` with
+  `const N = T.X + 1`, `const K = 3` with `K.X + 1`, or `interface IA = I` with `IA.X + 1`, each with
+  `type D [N]int8`, report "the initializer of constant `N` is not a constant expression" besides the selector's own
+  error ("undefined: X", "cannot access field on this type", "IA is an interface, not a value"), which the `.bn`
+  twin reports alone (found 2026-12-21 by the same review; pre-existing; checked as above): checkConstInitConstant
+  reports the operand as no constant, as reportBniNotAValue reports nothing for a selector whose qualifier is no
+  package.
+- `len` of a string constant: `const S = "abc"`, `const N = len(S)` and `type D [N]int8` report "len argument must
+  be slice or array" at S's read besides the `.bn` twin's two errors ("const `S` requires a scalar type" and N's
+  "not a constant expression"); an interface-only load (no `.bn` files) reports the same three (found 2026-12-21 by
+  the same review; checked as above; before binate `a005e5606` the extra error was at D's length).  Cause not
+  traced.
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
+
+### A constant taking `len` of a function whose signature reads the constant: the `.bn` reports "undefined: F" though F is declared, the `.bni` three errors — 🔴 OPEN (minor: a misleading error, and extra ones; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
+
+`const N = len(F)`, `func F(x [N]int8) int` and `type D [N]int8` in a `.bn` report "undefined: F" at `len`'s
+operand, where F is declared: N's resolution reads F, whose signature reads N, so F is not defined when N reads it.
+The same declarations in a `.bni` report, in an importer's build, "array length must be a constant integer" at F's
+parameter and at D's length besides "len argument must be slice or array" (checked 2026-12-22 with a bnc built from
+binate main `a005e5606`).  Fix: to trace -- one error in both, either `len` of a function, as the `.bni` reports it
+alone without the cycle, or the cycle through F's signature; a unit test of each form against its twin.
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
@@ -3645,25 +3627,6 @@ section-relative reloc in a KEPT section.
 
 ## bnfmt (self-hosted formatter)
 
-### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
-
-```
-func g(x int) int { return x }
-type B [g(V2)]int
-var V2 [len(B{})]int
-```
-reports `5:14: cyclic type definition involving `B`` before `4:10: array length must be a constant integer`.
-B's length is a call, so its evaluation (constval) stops there, not constant, without reading V2; but the walk that
-resolves ahead what B's collection reads also reads a call's arguments (collectExprReads,
-check/check_by_name_reads.bn), so it resolves V2's type inside B's collection, and V2's `len(B{})` finds B being
-collected.  The same holds for a name read after an operand whose evaluation poisons the length: `[len(fv) +
-len(V2)]int` with a function value fv, or `[len(t) + len(V2)]int` with a variable t that is no array or has the
-error type.  Main reports it with t or fv declared with a type; once the inferred-variable read-ahead lands, a bound
-variable whose type is inferred reads the same way.  Fix: needs investigation -- the reads of an array length or a
-constant's value stop where its evaluation would (a call outside a `len` operand's head; after an operand that can
-poison the length), or the spec says a name read only past the length's first error counts toward a cycle (check
-decl.var.type-acyclic and type.named).  Test: the program above as an error test.
-
 ### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — ⏸ BACK-BURNERED (2026-12-08, work-1 self-drive batch: forming the instance is the cycle, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
 
 `const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] { M(x int) [3]T; N() Box[T] }`, `type Box[T any]
@@ -3901,7 +3864,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
+### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"; mistakes given an identity of their own first, see the last paragraph -- user, offered that, landing the attempt with its leftover forms filed, or dropping it: "yes, go ahead; let's do (b) for bug 7"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
 
 AssignableTo retries a pair it rejects with each mistake already reported read as the other side's part, where its
 conversions line the two up (fillMistakes, check/check_cascade.bn: `readonly`, pointers, slices, interface values
@@ -3923,17 +3886,50 @@ pointer to a generic type over a mistake taken as an interface value (`impl *B[T
 `interface IE = Undef1`, `var p *IE` to `*int` reports nothing more, though an interface alias's `*IE` can only be
 an interface value.
 
-### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
+Attempt (2026-12-21, work-1, self-drive batch 29; not landed): AssignableTo's retry walks function values'
+parameters and results and structs' fields as it walks elements, and a string literal beside an array over a mistake
+(a fill walk, memoized so a DAG-shaped type is walked once), and reads each alias of the error type as one type: one
+reading per alias, which a second must match exactly (IdenticalStrict), aliases standing beside each other tied into
+one, and a reading that holds its own mistake a conflict, which decides the pair as written.  An earlier version
+tried each of several readings in turn (binate branch `archive/20261221-mistake-readings-pinned`); a review found it
+crashing on a reading that held its own alias.  Three review rounds each found genuine errors hidden, and the last
+round's trace to a root no walk can fix: mistakes have no identity.  Every mistake is the one error type
+(TYP_ERROR), so Identical and IdenticalStrict take any two mistakes as one type, and instance interning
+(lookupCachedInstantiationEntry) makes `W[E]` and `W[F]`, for `type E = Undef1` and `type F = Undef2`, one instance.
+So with two mistakes the walk hides a "cannot assign" main reports -- `@func(W[E], E, F)` to
+`@func(W[F], int, bool)`: reading E as int and F as bool, `W[E]` and `W[F]` differ (main's message prints both as
+`W[E]`) -- and gives one main does not, `@func(W[E], W[F])` to `@func(W[bool], W[int])`.
 
-With `type W[T any] int8`, `var p *W[[Undef1]int8]` and `var w *readonly W[[2]int8] = p` report "undefined: Undef1"
-and then "cannot assign *W[<error>] to *readonly W[[2]int8]"; `var p @[]W[[Undef1]int8]` and
-`var w *[]W[[2]int8] = p` likewise "cannot assign @[]W[<error>] to *[]W[[2]int8]" (checked 2026-12-21 with a bnc
-built from the batch that landed binate `2f83a4012`).  undecidedPair (check/check_cascade.bn) takes a pointer or
-slice pair as undecided only when both are of one kind and their element types are an undecided pair, so the
-conversions AssignableTo allows besides -- a `readonly` added at the pointee, a managed-slice to a raw slice --
-reach the plain rules, which reject the pair.  Fix: take a pair as undecided wherever AssignableTo's own rules would
-accept it with the mistake read as what it could have been (those conversions over an undecided pair); a unit test
-of both forms, one error each.
+The last round also found: the occurs check is cubic in a chain of readings (4,000 aliases 18.7 s, against 0.40 s on
+main); a DAG-shaped type over a mistake runs Identical's exponential walk after the fill (32 levels past 120 s,
+against 0.01 s on main, which rejects it at once); and a named type ending the occurs check is wrong where it holds
+the mistake by value or is declared over it.
+
+Decided (2026-12-22; user: "yes, go ahead; let's do (b) for bug 7"): fix the root first -- each mistake gets an
+identity of its own in the type model (a distinct error type per failed alias or undefined name), which Identical,
+IdenticalStrict and instance interning keep apart -- then land the walk over it, with its occurs check's and the
+DAG's costs fixed.
+
+### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
+
+With `type W[T any] int8`, `var v W[@func(readonly int)]` and `var w W[@func(int)] = v` report "cannot assign
+W[@func(readonly int)] to W[@func(int)]", where `var g @func(int) = f` for `f @func(readonly int)` compiles (checked
+2026-12-22 with a bnc built from binate main `a005e5606`): a parameter's outermost `readonly` is not part of a
+function's type (spec type.readonly.param-signature), but an instance's identity compares its type arguments
+strictly, and the strict comparison of a signature (signatureStep, types/types_identical_walk.bn) keeps each
+parameter's outermost `readonly`.  Fix: the strict comparison ignores a parameter's outermost `readonly` in a
+signature, as the spec says (check its other callers); a unit test of the assignment.
+
+### Compiling an instance over a DAG-shaped unnamed type takes time exponential in its depth: `var v W[*A0]` with `type A<i> = struct { a *A<i+1>; b *A<i+1> }` — 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing, bnc-0.0.17 alike)
+
+With `type W[T any] int8`, a chain of aliases of structs, each with two fields pointing to the next level and the
+last `struct { a W[[2]int8]; b int }`, and `var v W[*A0]`, a build takes user time doubling per level: 0.61 s at 16
+levels, 2.12 s at 18, 8.93 s at 20 and 36.6 s at 22 (a bnc built from binate main `a005e5606`; bnc-0.0.17 9.10 s at
+20).  A sample puts the time in IR-gen spelling the instance's type argument out (irutil.MangleTypeArg,
+irTypeFromChecker, iriface.CanonicalIfaceType); the emitted IR stays small.  With a mistake in the last struct
+(`W[[Undef1]int8]`), where the build stops after the check, the check doubles too: 0.04 s at 16 levels, 1.42 s at
+22.  Fix: to trace -- what IR-gen and the check build per instance that grows with the type spelled as a tree rather
+than as a graph; a test at a depth exponential today.
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 

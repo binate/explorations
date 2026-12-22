@@ -1,3 +1,70 @@
+### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — DONE (binate `69738a82f`, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
+
+Resolution: AssignableTo decides a pair by its rules and retries a rejected one with each mistake read as what it
+could have been (fillMistakes, check/check_cascade.bn): the two types are walked in parallel through the parts its
+conversions line up -- a `readonly` on either side; the elements of pointers, slices and interface values, raw or
+managed, and of arrays whose lengths can be one; a named type at the top, decayed through its chain of names to an
+unnamed composite -- each mistake (an alias of the error type, or an instance undecidedPair takes) replaced by the
+other side's part, and AssignableTo's rules decide the filled pair.  So a genuine error stays one: a `readonly`
+dropped or added below a pointee, raw to managed, another generic or named type, arrays of other lengths.
+undecidedPair compares type arguments with `readonly` significant, as an instance's identity does (argsAlike), peels
+a `readonly` both sides have, and pairs interface values.  Test: TestCheckInstanceOverMistakeOneError
+(check_cascade_instance_test.bn).  What the walk leaves -- function values, struct types, a string literal's array,
+and reading an alias of the error type once -- is "An assignment over a mistake still reports beside a function
+value, ..." (claude-todo.md).
+
+### A `.bni` constant reading a name that is no value reports more errors than its `.bn` twin: a generic or a type as its value, `len` of a type, a function or a constant, an interface alias read before its declaration — DONE (binate `fcb53e48f`, `5086c9538`, `a005e5606`, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was part of "A `.bni` still reports more errors than its `.bn` twin" (claude-todo.md), 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: extra errors after the right one; found 2026-12-21, a review of binate `24c9f46fa` and reviews of work-1's self-drive batch 29; pre-existing)
+
+Resolution: an importer's load evaluates a `.bni` constant's initializer unchecked (defineBniConst), and a name that
+is no value was no constant, with no report, so each length reading the constant reported again.  Now, in a `.bni`
+build outside an array length, checkerEnv.Const reports a name that is no value as checkIdent does and poisons the
+evaluation, the one report deduplicated with the package's own check's: a type, an interface, a package, a generic,
+a qualified name naming nothing (binate `fcb53e48f`; checkConstInitConstant reports such an operand whether or not
+the evaluation reached it, and a composite literal's written length is evaluated as an array length,
+bniLitArrayLen).  lenOperand's identifier path reports a name that is no value, and a type or interface the `.bni`
+declares and has not bound yet is no value (`5086c9538`: `len(T)`, `len(Box)`, and `IA + 1` before
+`interface IA = I`, which a `.bni` build binds in its second pass).  And a function's or a constant's name in `len`
+is typed by its symbol, so `len` of it is no operand of `len`; a constant whose own value failed poisons with
+nothing more (`a005e5606`).  Tests (bni_scope_const_test.bn): TestBniConstNotAValueReportedOnce and
+TestBniConstLenOfFuncOrConstReportedOnce, each form in an importer's load against its `.bn` twin.
+
+### Why a REPL session hid the false cycle a `len` head's method lookup gave under bnc is not traced — DONE (binate `fb722d733`, a test, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: the REPL may check a program otherwise than bnc; what is left of "check's unit tests that read a main's declarations check it as a REPL session, not as bnc does" (claude-todo-done.md); found 2026-12-12, work-6, a review of self-drive batch 3)
+
+Resolution: traced.  batchMethodDecl matches a batch method's receiver base (main's `Box[T]`) with the batch's
+package scope current, and the unqualified generic lookup (lookupGenericTypeDeclPkg) reads the name through the REPL
+session's binding when the scope being checked is the session's (sessionGenericBinding), through the current package
+otherwise.  Before binate `70ff35cf9` made the batch's package current there, the current package was `pkg/q`, whose
+code selected the method, so bnc took main's `Items` for `q.Box[int]`'s and a session did not.  With a marker error
+wherever the session's binding decides while another package is current, check's (3178), repl's (211) and
+e2e/repl.sh's (212) tests reported none, so no such difference is left.  Test:
+TestBatchMethodNotOfImportedSameNamedGeneric checks its program as a REPL session too.
+
+### Does populateInstantiatedInterface's speculative (`userFacing` false) path still have a valid-program case? — DONE (binate `47aa75495`, comments and a test, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (cleanup question; found 2026-10-16, work-5, review of the generic-type method-signature sizing)
+
+Resolution: one remains, so the split stays.  `func g[T any](s **Sink[T]) [3]uint8` read in `len(g[Arr](nil))` forms
+`Sink[Arr]`, whose method's eight `[1 << 58]int64` results are too large together, and nothing uses it: with the
+gate gone, TestDerivedRecordNotSized fails, and nothing else in check's suite or conformance spec 11 and 12.  The
+comments now name that program rather than an impl-match probe's opaque by-value parameter, which per-instance
+method checks and the opaque rules have since made invalid.  Test: TestDerivedThenUsedIfaceInstSized -- a use of
+`@Sink[Arr]` after the derived instance is one error at the use, none without requireInstantiatedIfaceMethodsSized's
+re-check, which had no test.
+
+### A `.bn` constant reading an interface alias declared after it is "undefined": `const N = IA + 1` before `interface IA = I` — DONE (binate `bd0de16dd`, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: a misleading error; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
+
+Resolution: a non-generic interface alias binds no name before its declaration (collection defines it in order,
+where a type alias binds a placeholder).  checkIdent now reports such a read as the misuse of an interface ("IA is
+an interface, not a value") from the pending-alias registry (pendingIfaceAliasRead), without resolving the alias --
+resolving it there would start its target's walk inside the reader's resolution, a cycle report in some orders --
+and an array length reading it takes it as no undefined name (dimNameUndefined), reporting its own error, as with
+the alias declared first.  Tests: TestPendingIfaceAliasReadAsValue (check_pending_alias_test.bn); the `.bn` twins of
+TestBniConstNotAValueReportedOnce's alias forms.
+
+### The by-name walk resolves ahead what an array length reads past where its evaluation stops: an erroneous program gets an extra cycle report — DONE (binate `4e180b6a0`, tests only, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN, unclaimed (minor: an extra diagnostic in a program rejected anyway; found 2026-12-07, work-1, review of the inferred-variable read-ahead; pre-existing, bnc from binate main `a9ae8d2c6` alike)
+
+Resolution: already fixed on main by changes to the by-name walk (not traced to one commit): each form reports the
+length's own error alone, where bnc-0.0.17 reports two errors for five of the six.  Test:
+TestLengthReadsPastEvaluationNoCycle (check_by_name_reads_test.bn), each form in each order, one error.
+
 ### A `readonly` receiver through a `readonly` alias is rejected: `readonly RB`, RB = readonly Bx, takes no `readonly Bx` method or impl — DONE (binate `37c595d86`, 2026-12-21, work-1, landed on "yes, go ahead, and do another batch afterwards"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch; user: "do 10 items in self-drive mode"); was 🔴 OPEN (minor: valid code rejected; found 2026-12-18, work-7, a review of the REPL conversion-key change; pre-existing, compiled programs alike)
 
 Resolution: receiverShape (check/check_method.bn), behind every receiver match, peels aliases and `readonly` however
