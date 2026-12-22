@@ -363,7 +363,7 @@ under (b) -- bnc accepts it (it crashed before binate's gen.satisfy.order change
 to hold in both.  Decision: which model the spec states; then make types and functions agree, a test of each probe.
 Probes: the review's r309/p6, p7, p10, p10b, p13, p13b, p26, p26b (work-3's scratchpad).
 
-### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
+### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🟢 DECIDED 2026-12-22: (a) + (i), see the last paragraph (user: "I think (a) + (i) is fine."); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 
 gen.mono.instances's per-instantiation list (signature, body, fields, methods, impls, interface methods and parents) and
 gen.mono.nesting's chain list both leave out constraints.  bnc rejects a chain growing through a constraint:
@@ -385,6 +385,18 @@ checks none.  1,000 such functions crash bnc without a cut (exit 139), so the sp
 constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or a constraint check's chain gets a
 bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
 the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
+
+Decided (2026-12-22; user: "I think (a) + (i) is fine."): (a) the instantiations a type parameter's constraint names,
+with the type parameters bound to the type arguments, are named: gen.mono.instances' second way lists a generic's
+constraints, so p19 and the function chain growing through its own constraint are infinite-set errors.  Otherwise an
+instantiation written in a constraint through a type parameter would be worked out and never checked, while the same one
+written with concrete type arguments is named by the first way and checked.  The forms gen.satisfy.order makes valid (a
+constraint reading the instantiation it checks) stay valid; their set is finite.  (i) A constraint's resolution joins
+gen.mono.nesting's chain under its one bound, as bnc counts a generic type's and the fix above counts a function's;
+gen.mono.nesting's list gains constraints.  Not (ii), a bound of its own (a chain alternating the two could nest to the
+product of the bounds), nor (iii), no nesting (a work list of constraint checks; not scoped).  To do: the spec text
+(§12.3), then the final review of the fix for "A function whose constraint names an instance of itself with a growing
+type argument" and of the alias fix stacked on it, then landing them.
 
 ### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 
