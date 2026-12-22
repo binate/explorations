@@ -56,7 +56,9 @@ the design below, with the block's aligned start where GNU ld adds 16).  Stage 7
 `03e624646` (2026-12-15; below).  Stage 7c1 — landed binate `5dff9a940` (2026-12-15; below).  Stage
 7c2 — landed binate `571c471e2` (2026-12-15; below), completing stage 7.  Stage 8 — landed binate
 `4bc3c6625` (2026-12-20; the design below).  Stage 9a — landed binate `ea6f0680c` (2026-12-22; the
-design below).  Next: 9b.
+design below).  Stage 9b — landed binate `9df9fc7f7` (2026-12-22; the design below), after the Mach-O
+reader's relocation half moved to a file of its own (binate `ffee5b0ba`); stage 9 is complete.  Next:
+stage 10.
 
 1. **Assembler: thread-local sections and symbols** (all arches, both formats).  ELF: SHF_TLS (the `T`
    flag; `.tdata*` / `.tbss*` imply it, `.tbss*` NOBITS), `%tls_object` / `@tls_object` → STT_TLS, a symbol
@@ -619,16 +621,33 @@ dropped, __tls_get_addr then no definition).  TCB = 16: the TLS block starts 16 
     reaching one in it (PAGE21 / PAGEOFF12, GOT_LOAD, BRANCH26, an UNSIGNED in `__data`) -- lld's
     "relocation requires that symbol _x (not) be thread-local".
   - lld writes nonsense: a descriptor's first word naming a symbol of the image (lld writes its address
-    less the template's start; ld64 its address, rebased) -- bnld as ld64; a third word naming a symbol
-    outside the template (lld writes its address less the template's start; ld64: "thread-locals too
-    large") -- rejected; a relocation on the key word (lld links it; ld64 fails an assertion) --
-    rejected.
+    less the template's start; ld64 its address, rebased) -- bnld as ld64; a relocation on the key
+    word (lld links it; ld64 fails an assertion) -- rejected.
+  - A third word naming a symbol outside the template: lld writes its address less the template's
+    start; ld64 does the same for one after the template and rejects one before it ("thread-locals
+    too large") -- rejected, both (9b's review, 2026-12-22; the survey had ld64 rejecting both).
   - Both reject: TLVP_LOAD_PAGEOFF12 on an instruction that is not an LDR, and an addend (clang rejects
     `_x@TLVPPAGE+8`); bnld rejects an ADDEND entry before a TLVP one, as before a GOT_LOAD.
   - Both take `ldr w0, [x0, _x@TLVPPAGEOFF]` and write a 64-bit `add`: nonsense (the descriptor's
     pointer is 64 bits; bnas rejects the form), rejected.
   - Both take a reference to `_x$tlv$init` from ordinary code or data (the address of its initial
     bytes); so does bnld.
+- Found by 9b's review (probed 2026-12-22, the same tools):
+  - A `__thread_vars` an object aligns past 8 (hand-written; clang's ask 1): ld64 aligns it to 8; lld
+    keeps the alignment and pads between two objects' descriptors, an image dyld refuses ("size (56)
+    of thread-locals section __thread_vars is not a multiple of 24") -- bnld aligns it to 8, as ld64.
+  - A TLVP load of a symbol inside a descriptor: ld64 warns ("fixed-size symbol '_mid' is located
+    within another atom") and uses the descriptor's start; lld writes the symbol's address, so the
+    code calls through the key word (SIGBUS) -- rejected, as is one past the last descriptor.
+  - An addend on a descriptor's thunk or offset word: ld64 drops it; lld keeps it, and so does bnld.
+  - Zero-size variables: both keep a zero-size `__thread_bss` at the template's end, a variable in it
+    taking the template's end as its offset; so does bnld.
+  - Binds: ld64 and lld list an import's bind sites in ascending address order (ADD_ADDR or the
+    implicit +8 between them); bnld lists them in its relocations' order (descending for bnas's
+    objects) -- the same binds, a different opcode stream.
+  - `xcrun dyld_info -fixups` misreads, or crashes on, a classic bind stream with consecutive binds
+    of one import -- ld64's and lld's as well as bnld's; dyld binds them right.  Read such an image
+    with `dyld_info -opcodes`.
 - A variable from a library (a TLVP reference to a name no input defines) needs a `__thread_ptrs` slot
   (S_THREAD_LOCAL_VARIABLE_POINTERS) bound to the library's descriptor.  bnld links only libSystem,
   which defines no thread-local variable (the SDK's libSystem.B.tbd lists none; ncurses' libraries do),

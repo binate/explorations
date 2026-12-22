@@ -1283,7 +1283,7 @@ as it was before, its functions would silently never run.  The Mach-O equivalent
 init_array / fini_array to them (and keep rejecting preinit and suffixed arrays), or keep rejecting.  Also
 open: note sections (note*) — SHT_NOTE on ELF — are ordinary sections on Mach-O, which has no notes.
 
-### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c, 7c1 and 7c2 2026-12-15, completing stage 7, in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); stage 8 landed 2026-12-20, 9a 2026-12-22; user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
+### Thread-local storage in the assembler and bnld (the TLS series) — 🟡 IN PROGRESS (claimed 2026-10-17, work-2; stages 4–5 and 6a landed 2026-12-08, 6b and 7a1 2026-12-10, 7a2, 7b1 and 7b2 2026-12-11, 7b3a 2026-12-14, 7b3b, the x0 follow-up, 7b3c, 7c1 and 7c2 2026-12-15, completing stage 7, in work-2's 2026-12-07 self-drive batch (user: "roll it in with another self-drive batch (of 10 total?)"); stage 8 landed 2026-12-20, 9a and 9b 2026-12-22; user: "let's continue with the items on the list"; scope user 2026-10-09: "All, staged"; 2026-10-17: "All three arches (Recommended)")
 
 Nothing handles TLS today: the assembler rejects `.tdata` / `.tbss`, `%tls_object` and every TLS operator;
 bnld reads `.tdata` / `.tbss` as plain data / bss and rejects every TLS relocation, so no C object using
@@ -1342,7 +1342,11 @@ new call: "ALIGNOF only (Recommended)") — landed binate `4bc3c6625` (2026-12-2
 x86-64's waiting for an x86-64 Mach-O link, an entry of its own (user 2026-12-21: "arm64 now, x86-64
 later (Recommended)").  Stage 9a, a pointer-sized data word naming a libSystem symbol bound where it
 sits, as both linkers bind it (user 2026-12-21: "Any data word (Recommended)") — landed binate
-`ea6f0680c` (2026-12-22).  Next: 9b, the template, the descriptors and the TLVP relocations.
+`ea6f0680c` (2026-12-22).  Stage 9b, the template, the descriptors and the TLVP relocations, after the
+Mach-O reader's relocation half moved to a file of its own (binate `ffee5b0ba`) — landed binate
+`9df9fc7f7` (2026-12-22; what its review found ld64 and lld do is in plan-tls.md); stage 9 is complete.
+Next: stage 10, the e2e runs (C `__thread` linked by bnld and run on each target, checked against clang
++ lld).
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
