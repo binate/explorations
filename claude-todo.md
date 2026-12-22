@@ -5255,11 +5255,20 @@ sessions, or loses a declaration:
   5}`, and `impl *Bin : G[int], Sizer, Namer` parked, typing `impl *Bin : G[int8]` drops it with no message (both
   have the direct key `impl *Bin : G`: directKeys, dropPendingWithKeys), though a package may declare both; `var w
   *Sizer = &bb` then parks on `*Bin:Sizer`, which nothing provides.
-Fix: keys that keep an instance's type arguments, spelled alike from a conversion's resolved instance and from a
-parked impl's written one (not yet landed: the instance its check resolved, read back from the checker's record of
-the type expression).  The conversion half -- a conversion's miss keyed by its source's receiver shape, the entry's
-item (d) -- landed as binate `fc209a508` (claude-todo-done.md).  Test: the fix adds sessions (b) and (c) to check's
-REPL tests.
+Fix: keys that keep an instance's type arguments.  The conversion half -- a conversion's miss keyed by its source's
+receiver shape, the entry's item (d) -- landed as binate `fc209a508` (claude-todo-done.md).  Test: the fix adds
+sessions (b) and (c) to check's REPL tests.
+- A first design (archived on binate branch `archive/20261222-repl-instance-keys-stamp-currency`) spelled a parked
+  impl's instance from the checker's record of its type expression while current, else from the written text.  Its
+  review found 7 bugs, 5 regressions against main: a use waits on its exact key until something binds it, so every
+  difference between the two spellings parks it for good (function-type and generic-alias arguments, an argument
+  whose package is imported later spelled `<error>`, `G[T]` in a generic function).
+- Decided 2026-12-22 (user chose "One spelling, re-resolved (Recommended)"): keys are only ever spelled from
+  resolved types.  A use captures an instance key only when every argument spells (no error type, no type
+  parameter); otherwise it waits on its other missing names or errs now, as on main.  A parked impl's interface
+  list is re-resolved quietly (snapshot, tentative, rollback) after each prompt input and after each group a retry
+  sweep resolves, so it reflects current bindings; an interface that does not resolve yet provides no key, since
+  no use can name it either until its name is declared.
 
 ### `readonly T` does not satisfy T's constraint, though `readonly int` satisfies `int`'s — 🔴 NEEDS DECISION (found 2026-10-16, work-6, review of the Self-constraint proposal; reproduced; pre-existing)
 
