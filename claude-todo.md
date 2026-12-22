@@ -1348,7 +1348,10 @@ sits, as both linkers bind it (user 2026-12-21: "Any data word (Recommended)") �
 Mach-O reader's relocation half moved to a file of its own (binate `ffee5b0ba`) — landed binate
 `9df9fc7f7` (2026-12-22; what its review found ld64 and lld do is in plan-tls.md); stage 9 is complete.
 Next: stage 10, the e2e runs (C `__thread` linked by bnld and run on each target, checked against clang
-+ lld).
++ lld) — 🟡 started 2026-12-22 (user: "yes, go ahead and start stage 10"), after a 9b follow-up, in
+progress: the Mach-O bind stream lists an import's sites in ascending address order, as ld64 and lld
+list them (user 2026-12-22: "listing bind sites in ascending order seems fairly standard, so maybe we
+should?").
 
 ### bnld: the firmware-arm and script-arm drivers do not place arm32's unwind index — 🔴 NEEDS DECISION (found 2026-10-16, work-2, the `.ARM.exidx` change)
 
