@@ -452,26 +452,28 @@ done, or on use (then an instance only an alias names, never used, would not be 
 extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
 REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
-### A method selected while the package's declarations are resolved does not ready its receiver's type: `var V = W.m()`, with W's type reading V through a function's result, compiles in some orders — 🟡 IN PROGRESS (claimed 2026-12-20, temp-5; user, asked whether readying the receiver for a method selection goes into the `len` gate's commit or the next: "Next commit (Recommended)"); was 🔴 OPEN (a cycle accepted in some declaration orders; found by a review of binate `ca9de630b`; pre-existing, main accepts the same orders)
+### A method selected on a package variable is a false cycle in some declaration orders when its type reads the caller: `var V = W.m()`, with W's type reading V through a function's result — 🟡 IN PROGRESS (claimed 2026-12-20, temp-5; DECIDED 2026-12-22, user: "Declaration only (Recommended)": the 2026-11-01 rule holds); was 🔴 OPEN (filed as a cycle accepted in some declaration orders; found by a review of binate `ca9de630b`; pre-existing, main the same)
 
 With `type T struct { b [len(f())]int8 }`, `var W T`, `func f() [len(V)]int8`, `func (t T) m() [3]J`, `type J =
-[len(V)]int8` and `var V = W.m()`, V's type needs m, found on T (spec decl.var.type-acyclic), and T reads f's
-result, `[len(V)]int8`: a cycle.  The checker accepts the program in 30 of its 120 declaration orders, as main does,
-and reports the cycle in the rest.  Without V the same holds: with `type T [len(X)]int8`, `var W T`, `func (t T) m()
-[3]int8` and `var X [len(W.m())]int8`, both accept 16 of the 24 orders.
+[len(V)]int8` and `var V = W.m()`, V's type is m's result, `[3]J`, and m is found on T by T's declaration alone (user,
+2026-11-01, on `V.M()` in T's own length: "For 3, I think it is valid, since all that's required for f's type
+(signature) is the forward decl of T, not the definition of T."; binate `9250bf678`): `len(V)` is 3, and the program
+is valid.  The checker rejects it in 90 of its 120 declaration orders ("variable type cycle involving `V`"), as main
+does.  Without V the same holds: with `type T [len(X)]int8`, `var W T`, `func (t T) m() [3]int8` and `var X
+[len(W.m())]int8`, both reject 8 of the 24 orders ("variable type cycle involving `X`").  The constant form (`type T
+[K]int8`, `const K = len(W.m())`) and the initializer form (`type T [len(V)]int8`, `var V = W.m()`) compile in every
+order, as do forms where T holds by value a type reading V (`type T struct { u U }`, `type U [len(V)]int8`, with `var
+V = W.m()`, or with T also holding `b [3]int8`, `var V = W.b`).
 
-Cause: a selector readies the type it reads a member from through readyMemberBase (check_member_read.bn), which,
-while the package's types are collected, readies a type only when its declaration gives it a field of the name
-(fieldPath, readyFieldPath).  A method is not a field, so `W.m()` is selected on T before T is complete, and in the
-orders where T's collection has not reached the cycle yet the selection succeeds.  Fix, decided 2026-12-22: a
-field or a method selected on a package variable while the package's declarations are resolved readies the
-variable's type with the types it holds by value -- its layout, as `sizeof` readies it (prepareLayout) --, in a
-`.bn` and in a `.bni`, and the by-name walk reads that layout ahead; a pointer variable's pointee is not readied for
-a method (user: "Value only (Recommended)", "Include them now").  So with `type T struct { u U }`, `type U
-[len(V)]int8` and `var W T`, `var V = W.m()` and the field form `var V = W.b` (T also holding `b [3]int8`), which
-main accepts in every order, become cycles too, and with `var p *Z` a method read through it still does not ready
-Z (TestMemberReadFieldOrMethod).  Tests: these programs in every order as check unit tests, and a conformance error
-test.
+Decided 2026-12-22 (user: "Declaration only (Recommended)"), after a first attempt went the other way: a method or
+field selected on a package variable needs only its type's declaration (a field, the declarations it is defined
+through: readyMemberBase), not the types it holds.  The attempt (binate branch
+`archive/20261222-member-selection-readies-layout`) readied the variable's type with its layout, as `sizeof` does,
+from choices made on questions that omitted the 2026-11-01 decision; it made all these forms cycles and failed 25
+check tests pinning that rule.  Fix: make the rejecting orders compile -- find what needs T's definition when V's (X's)
+chain reads `W.m()` in those orders -- and state the rule in spec decl.var.type-acyclic (its "for a method, the
+variable's type is needed" does not say how much of it).  Tests: each form compiling in every order, as check unit
+tests, and a conformance test.
 
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
 
