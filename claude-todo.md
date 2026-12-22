@@ -3886,6 +3886,13 @@ is lost (`type E = readonly Undef1` resolves to the bare error type, so `@[]E` t
 fields as fillMistakes walks elements; read each mistake once (one stand-in per alias) and keep a `readonly` written
 around an undefined name; a unit test of each form, one error each, or two for the hidden ones.
 
+More forms (2026-12-21, a re-review of the same batch; each the same before it): an upcast through a generic parent
+(`interface I[T any] : J, P[T]`, `*I[[Undef1]int8]` to `*P[[2]int8]`; a non-generic parent's is undecided); a
+pointer to a generic type over a mistake taken as an interface value (`impl *B[T] : I[T]`, `*B[[Undef1]int8]` to
+`*I[[2]int8]`; and `type E = Undef1`, `*E` to `*I[[2]int8]` where some `*S` implements it).  And hidden:
+`interface IE = Undef1`, `var p *IE` to `*int` reports nothing more, though an interface alias's `*IE` can only be
+an interface value.
+
 ### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
 
 With `type W[T any] int8`, `var p *W[[Undef1]int8]` and `var w *readonly W[[2]int8] = p` report "undefined: Undef1"
