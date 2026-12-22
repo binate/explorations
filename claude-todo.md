@@ -3871,6 +3871,21 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
+### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
+
+AssignableTo retries a pair it rejects with each mistake already reported read as the other side's part, where its
+conversions line the two up (fillMistakes, check/check_cascade.bn: `readonly`, pointers, slices, interface values
+and arrays, a named side at the top).  It walks nothing else, so these still report "cannot assign" after the
+mistake (with `type W[T any] int8`, as before the batch): function values (`@func(W[[Undef1]int8])` to
+`@func(W[[2]int8])` or to `*func(...)`, and a function reference to `*func(W[[2]int8])`); anonymous struct types
+over such an instance; and `"abc"` to `[3]E` with `type E = Undef1`.  Two forms it reads too loosely, hiding a
+genuine error: one alias of the error type is any type at each place it stands (`type E = Undef1`, `*W2[E, E]` to
+`*readonly W2[int, bool]`; so it was at the top level before the batch), and a `readonly` around an undefined name
+is lost (`type E = readonly Undef1` resolves to the bare error type, so `@[]E` to `*[]int` is accepted, where a
+`readonly` element never borrows as a writable one).  Fix: walk function values' parameters and results and structs'
+fields as fillMistakes walks elements; read each mistake once (one stand-in per alias) and keep a `readonly` written
+around an undefined name; a unit test of each form, one error each, or two for the hidden ones.
+
 ### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
 
 With `type W[T any] int8`, `var p *W[[Undef1]int8]` and `var w *readonly W[[2]int8] = p` report "undefined: Undef1"
