@@ -18,25 +18,35 @@ or one as two (an extra error).
 
 ## Stage 1: mistakes with an identity (types, check)
 
-- types: two error types are identical only when they are the same object (identicalStep returns at `a == b`; the
-  TYP_ERROR leaf otherwise answers false, not "same kind").  `types.NewMistake()` makes a fresh one, printed
-  `<error>` as the singleton is, so messages do not change.  TypError() stays the anonymous mistake: an expression's
-  error, a composite written over a mistake (`*Undef1`, `[Undef1]int8`, which resolve_type collapses to it);
-  anonymous ones are one object, identical to each other as today.
-- check: a keyed mistake for
-  - a type name that fails to resolve (undefined, no type, a generic without arguments): the mistake of that
-    spelling in that package -- a table on the checker keyed by (package path, name), qualified names by (the
-    qualifier's package, name) -- so every use of `Undef1` is one mistake, `type E = Undef1` and `type G = Undef1`
-    included;
-  - an alias whose target resolves to the anonymous error (`type E = [Undef1]int8`, `type E = *Undef1`): a mistake
-    of its own, so each such alias is one mistake wherever it is used.
-- Substitution keeps a leaf as the same object (substLeaf), so an instance's parts keep their mistakes.
-- Risk: code comparing types by identity without an error guard may report more where two distinct mistakes meet, or
-  treat them otherwise.  Found by check's and repl's suites, the conformance error tests, and the cascade probes of
-  the walk's reviews, run before and after.
-- Tests: identity of two mistakes and of one mistake's uses (Identical, IdenticalStrict); instances over distinct
-  mistakes kept apart, over one mistake shared; messages unchanged.
-- Lands alone if its validation and review are clean.
+First version (2026-12-22, not landed): Identical and IdenticalStrict took two mistakes as two types.  Its review
+found every identity check then reporting where two mistakes meet -- function-value and struct assignments,
+comparisons, `same`, casts, switch cases, an impl's signatures, interface parents, constraints, the
+`.bni`-against-`.bn` checks (`f: parameter 0 type mismatch: .bni has A but .bn has A`) -- and an alias over a
+mistake made a new one at each of its resolutions (a `.bni`'s two).  Decided (2026-12-22; user, offered that, fixing
+every check, or stopping: "Third mode"; and, offered one mistake per alias or per written type: "One per written
+type"):
+
+- types: identity gets a third mode, IdenticalExact: IdenticalStrict with two mistakes one type only when they are
+  one object.  Identical and IdenticalStrict take any two mistakes as one type, as on main, so no other check sees a
+  difference.  Two instances of one generic declaration compare by their type arguments, strictly (in the exact
+  mode, exactly), not by their names, which spell the arguments as written (`W[E]`, `W[F]`): interning makes two
+  objects of one generic's instances only over two mistakes, so every other check still finds those identical.
+- check: instance interning (funcInstKeyEq) compares type arguments with IdenticalExact, so instances over two
+  mistakes are two; the assignment walk (stage 2) compares readings with it.
+- check: a mistake is the type as written that failed, in its package (mistakeNamed, keyed by the package's path and
+  the type's spelling): a type name that names no type (a qualified one by the package its qualifier names, or as
+  written when that names none), a composite written over a mistake (`*Nope`, `[Undef1]int8`, `readonly Nope`, which
+  resolve_type collapses to the error type), an alias over a mistake with no name (by its target as written).  So
+  `type E = [Undef1]int8` and `type F = [Undef1]int8` are one mistake, an alias's mistake is one at each of its
+  resolutions, and `W[[Undef1]int8]` written twice is one instance.  A spelling (typeExprKey) covers the type
+  expressions and the array lengths' expressions; one it cannot spell is keyed by its position, a mistake of its
+  own.
+- check: a type argument that is a mistake satisfies any constraint (no "does not satisfy constraint" after it),
+  which instances over two mistakes would otherwise report twice.
+- Tests: identity of two mistakes (Identical, IdenticalStrict alike; IdenticalExact apart); one mistake per written
+  type and per name (also through two import names of one package); instances over two mistakes two objects, yet
+  identical; none of the review's forms reporting more than main.  The validation compares the reviews' probes (the
+  walk's 544 and stage 1's review's) with main: no error added.
 
 ## Stage 2: the walk over it (the entry's attempt, reworked)
 
