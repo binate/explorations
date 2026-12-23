@@ -64,6 +64,28 @@ type"):
   hidden-error and extra-error forms (two mistakes, instances over them), a chain of 4,000 readings, a DAG of 32
   levels.
 
+First version (2026-12-22, not landed): its review found genuine errors hidden that main reports -- two mistakes
+inside a type argument with a dependent length never tied (argsAlike's dependent route compares loosely), a mistake
+read as an instance whose body holds it (the occurs check walked only an instance's arguments), one struct with a
+field of an error with no identity reached twice (`type S = struct { a [...]int8 }`, `@func(S, S)`) -- an extra
+error main does not give, for a named type holding the mistake through an instance's arguments
+(`type Node struct { kids vec.Vec[E]; v int }`), and the check after the fill still exponential on a DAG that fits
+(readonlyBreaks and its kin walk it as a tree; main's valid twin too).  Decided (2026-12-23; user, offered
+simplifying in one more round, landing as is, or dropping stage 2: "Simplify, one more round"; and, offered
+following the spec rule or dropping the by-value distinction: "Follow the spec rule"):
+- where the walk would need a rule it does not model, it decides as written: a pair still holding an error with no
+  identity (the anonymous mistake) is decided as written, and the remaining failed type expressions (`[...]` outside
+  a literal, a bare interface name, a generic interface's instance as a type, an invalid type expression) are
+  mistakes of their own, keyed by their spelling (a stage 1 follow-up, its own commit);
+- argsAlike's dependent-length route compares leaves exactly (two mistakes two types);
+- the occurs check follows type.named.value-acyclic: inside a named type, its underlying -- an instance's with its
+  type arguments substituted -- by value (fields, array elements, aliases, `readonly`); outside named types, every
+  part, an instance's arguments included;
+- the readonly and assignability pair walks after the fill compare a pair once, as identity's does (main's valid DAG
+  twin gains too);
+- the occurs check computes the classes each type holds once;
+- if the next review finds a new class of hidden error, stage 2 is archived.
+
 ## Left in the entry
 
 The `readonly` around an undefined name (`type E = readonly Undef1` resolves to the anonymous error), a composite
