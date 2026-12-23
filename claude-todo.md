@@ -482,6 +482,22 @@ IR-gen and lint to check; (b) the gate stops walking the receiver type's lengths
 cycle tests becoming valid forms; (c) spec decl.var.type-acyclic says how much of the variable's type a method call
 needs (its declaration).  Tests: each form compiling in every order, as check unit tests, and a conformance test.
 
+### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
+
+In that order the program is "variable type cycle involving `V`", in a `.bn` and in a `.bni`, on main and with the
+method-selection change alike.  V needs only its own array, `[3]J` (spec decl.var.type-acyclic: `len(V)` needs only
+the array its length is read from), and the program compiles with T's field written `a [len(V)]int8` in place of
+the instance, or with G and T declared after V.  Collecting T builds G[int8], whose field's length reads `len(V)`;
+while an instance is built a `len` operand's head chain is not kept (headChainsKept), so varChainBlocked makes that
+read the ordinary one, V is typed in full on demand, its element J reads `len(V)` again, and V, being typed, is a
+cycle (errVarTypeCycle, from J's alias through placeholderPoisoned).  The done entry for binate `0357f7b5b` lists
+this among the false cycles the `len` variable gate's coarse conditions leave ("an instance built before V is
+typed").  A method called on a variable whose type holds such an instance (`var V [len(W.m())]J` with `type T
+struct { g G[int8] }`, `var W T`) is the same cycle; the method-selection change's tests leave that receiver out
+for it.  Fix: read V's chain for a `len` operand inside an instance's build as the gate does outside one, or build
+the instance once V is typed.  Test: conformance spec/09-declarations-and-scope/274_len_var_instance_built_first,
+expected to fail in every mode (it lands after the method-selection change).
+
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "invalid recursive type alias J"
