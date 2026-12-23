@@ -481,6 +481,14 @@ an experiment makes every initializer form above compile in every order, check's
 IR-gen and lint to check; (b) the gate stops walking the receiver type's lengths (check_len_var_gate_recv.bn), its
 cycle tests becoming valid forms; (c) spec decl.var.type-acyclic says how much of the variable's type a method call
 needs (its declaration).  Tests: each form compiling in every order, as check unit tests, and a conformance test.
+Also with it (review of the change): (d) the walk reads ahead the types a dereferenced variable, a called
+function-valued variable and a called field are spelled through, as their checks collect them (a deep chain of
+`len(*G1)` / `len(G1())` / `len(G1.f())` links overflowed the stack without the definition-time readying);
+(e) a call or dereference of a value whose type is being built is that type's cycle, not "cannot call
+non-function" / "cannot dereference non-pointer"; (f) pre-existing, on main too: in a `.bni`, a call of a
+function-valued variable whose named type is not resolved yet (`type F0 *func() [len(G1())]int8`, `var G1 F1`,
+F1 declared after) is "cannot call non-function" -- the call check readies a batch's type (readyValueType)
+but not a `.bni`'s (readyBniValueType), as the dereference and index checks do.
 
 ### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
