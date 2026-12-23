@@ -16,7 +16,7 @@ are interned by IdenticalStrict on their type arguments (funcInstKeyEq, typeList
 as the type standing across from it cannot tell two mistakes apart, so it reads two as one (a genuine error hidden)
 or one as two (an extra error).
 
-## Stage 1: mistakes with an identity (types, check)
+## Stage 1: mistakes with an identity (types, check) -- landed 2026-12-22, binate `22a135c43`
 
 First version (2026-12-22, not landed): Identical and IdenticalStrict took two mistakes as two types.  Its review
 found every identity check then reporting where two mistakes meet -- function-value and struct assignments,

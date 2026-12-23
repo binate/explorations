@@ -3937,6 +3937,12 @@ identity of its own in the type model (a distinct error type per failed alias or
 IdenticalStrict and instance interning keep apart -- then land the walk over it, with its occurs check's and the
 DAG's costs fixed.
 
+Stage 1 landed (2026-12-22, binate `22a135c43`; plan-mistake-identity.md): a third identity mode, IdenticalExact,
+keeps two mistakes apart in an instance's identity, where Identical and IdenticalStrict take any two as one type
+(decided after its first review, which found every identity check reporting where two mistakes met; user: "Third
+mode"), and each spelling of a failed type in a package is one mistake (user: "One per written type").  Stage 2,
+the walk reworked over it, is next.
+
 ### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
 
 With `type W[T any] int8`, `var v W[@func(readonly int)]` and `var w W[@func(int)] = v` report "cannot assign
