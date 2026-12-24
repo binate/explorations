@@ -73,10 +73,11 @@ error main does not give, for a named type holding the mistake through an instan
 (readonlyBreaks and its kin walk it as a tree; main's valid twin too).  Decided (2026-12-23; user, offered
 simplifying in one more round, landing as is, or dropping stage 2: "Simplify, one more round"; and, offered
 following the spec rule or dropping the by-value distinction: "Follow the spec rule"):
-- where the walk would need a rule it does not model, it decides as written: a pair still holding an error with no
-  identity (the anonymous mistake) is decided as written, and the remaining failed type expressions (`[...]` outside
-  a literal, a bare interface name, a generic interface's instance as a type, an invalid type expression) are
-  mistakes of their own, keyed by their spelling (a stage 1 follow-up, its own commit);
+- every error with no identity (the anonymous mistake) is read as one mistake, once, like any other (user, offered
+  that or deciding such a pair as written, which adds an error main does not give for `*W[W[int, int]]` to
+  `*W[W[int]]`: "One mistake"), and the remaining failed type expressions (`[...]` outside a literal, a bare
+  interface name, a generic interface's instance as a type) are mistakes of their own, keyed by their spelling (a
+  stage 1 follow-up, its own commit; an invalid type expression, which no test reaches, stays anonymous);
 - argsAlike's dependent-length route compares leaves exactly (two mistakes two types);
 - the occurs check follows type.named.value-acyclic: inside a named type, its underlying -- an instance's with its
   type arguments substituted -- by value (fields, array elements, aliases, `readonly`); outside named types, every
