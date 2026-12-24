@@ -150,6 +150,16 @@ Recommendation: (b).  A constant's operator then means what it does at run time,
 the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
 IR-gen change) while the same operator on variables stays target-dependent.
 
+### e2e bnld-macho-dynamic fails on Linux: its `tlvc.c` case includes `<pthread.h>`, and clang reads the Linux host's headers — 🔴 OPEN (major: a red CI lane on main; found 2026-12-23, work-3, reading CI)
+
+E2E run 51214894381 (at binate `22a135c43`): test (bnld-macho-dynamic, ubuntu-latest) passes the script's first nine
+cases and stops at "FAIL: clang could not compile tlvc.c": `/usr/include/features-time64.h:20:10: fatal error:
+'bits/wordsize.h' file not found`, included from /usr/include/pthread.h.  The case came with binate `9df9fc7f7` (link a
+Mach-O object's thread-local variables; the TLS series, work-2); the job passed in the run before it (at `a005e5606`).
+`clang -c -target arm64-apple-macos11` on a Linux host reads the host's /usr/include, and tlvc.c is the script's only C
+case with an `#include` (the thread it starts needs pthread_create).  Fix: declare what the case uses itself instead of
+including <pthread.h>, or compile it only on macOS (the run part is already Darwin-only, CAN_RUN).
+
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
