@@ -1,6 +1,7 @@
 # Plan: mistakes with an identity of their own
 
-Status: in progress (work-1, from 2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
+Status: stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); the next step needs a
+decision (work-1, from 2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
 a function value, a struct type or a string literal's array, ..." (claude-todo.md), whose last paragraphs say why:
 its walk (not landed) reads each alias of the error type as one type, and three review rounds found genuine errors
 it hides because every mistake is one type.  Decided 2026-12-22 (user: "yes, go ahead; let's do (b) for bug 7"): fix
@@ -86,6 +87,24 @@ following the spec rule or dropping the by-value distinction: "Follow the spec r
   twin gains too);
 - the occurs check computes the classes each type holds once;
 - if the next review finds a new class of hidden error, stage 2 is archived.
+
+Second round (2026-12-23, not landed; binate branch `archive/20261223-mistake-identity-stage2`, above the stage 1
+follow-up): the decisions above, and fill, undecidedPair and holdsOf walking from stacks of frames rather than calls
+(written recursively, they overflowed bnc's stack on a mistake read as a chain of 4,000 levels of struct and pointer
+aliases, past the nesting limit, or as the first of 20,000 aliases of int).  Its review found a new class of genuine
+error hidden, so stage 2 is archived, as decided: a mistake read as a type its declaration cannot name -- a type
+parameter of the generic whose body holds the assignment (`type E = Undef1`; in `func k[T any]`,
+`struct { a E; b int }` to `struct { a T; b int }`, or `@func(E)` to `@func(T)`, which main reports), or a type of a
+package importing the mistake (a `.bni`'s `type E = Undef1`, `@func(brk.E)` to `@func(mine)`).  main already hides
+the pointer and instance forms (`*E` to `*T`, `*W[E]` to `*W[T]`).  The review also found extra errors main does not
+give: the occurs check entering a named type through a pointer (`type N struct { b E }`, `@[]E` to `@[]@[]N`),
+`readonly E` read for E (`*readonly E` to `*E`), and two different errors with no identity read as one mistake
+(`*W2[W[int, int], W[int, int, int]]` to `*W2[int, bool]`: a wrong number of type arguments and a non-generic head
+still give the anonymous error, in check_generic_type.bn and check_generic.bn, so the stage 1 follow-up misses
+them); and a cost, argsAlike's dependent-length walk at each struct or signature level (the review measured 88.8 s
+at 450 levels of 16,000-field structs, 8.7 s on main).
+What is left: the stage 1 follow-up on the work branch (a bare interface name, a `[...]` array and a generic
+interface's instance used as a type, each a mistake of its own), and how the cascade over mistakes goes on.
 
 ## Left in the entry
 

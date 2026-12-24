@@ -3943,7 +3943,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"; mistakes given an identity of their own first, see the last paragraph -- user, offered that, landing the attempt with its leftover forms filed, or dropping it: "yes, go ahead; let's do (b) for bug 7"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
+### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🔴 NEEDS DECISION (2026-12-23, work-1: stage 2 archived, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"; mistakes given an identity of their own first, see the last paragraph -- user, offered that, landing the attempt with its leftover forms filed, or dropping it: "yes, go ahead; let's do (b) for bug 7"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
 
 AssignableTo retries a pair it rejects with each mistake already reported read as the other side's part, where its
 conversions line the two up (fillMistakes, check/check_cascade.bn: `readonly`, pointers, slices, interface values
@@ -3994,6 +3994,26 @@ keeps two mistakes apart in an instance's identity, where Identical and Identica
 (decided after its first review, which found every identity check reporting where two mistakes met; user: "Third
 mode"), and each spelling of a failed type in a package is one mistake (user: "One per written type").  Stage 2,
 the walk reworked over it, is next.
+
+Stage 2 archived (2026-12-23, binate branch `archive/20261223-mistake-identity-stage2`; plan-mistake-identity.md),
+as the user decided it would be if its next review found a new class of hidden error: its fourth review found a
+mistake read as a type its declaration cannot name -- a type parameter of the generic whose body holds the
+assignment, or a type of a package importing the mistake -- hidden where main reports it (function values and
+structs; main already hides the pointer and instance forms, `*E` to `*T` in `func k[T any]` with `type E = Undef1`).
+Hidden on main too, found by the same review: `var p E; var q struct { a E; b int } = p` reports only the undefined
+name (undecidedBeside reads E as a struct holding E).  Next: a decision how the cascade over mistakes goes on.
+
+### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
+
+With `type S = struct { a *A1; b *A1; m int }` and `type T = struct { a *B1; b *B1; m bool }`, where A1 .. An and
+B1 .. Bn are chains of aliases of structs with two fields pointing to the next level (the last `int`), `var q *T = p`
+for `var p *S` reports "cannot assign *S to *T" after user time doubling per level: 0.30 s at 22 levels and 4.47 s
+at 26 (a bnc built from binate main `22a135c43`).  A sample puts the time in AssignableTo's
+assignableDeferringDependent: identicalDeferringDependent compares the pair up to dependent lengths
+(identicalUpToDependentLengths, whose alikeWalk keeps no memo, so it walks the shared levels as a tree) before it
+asks whether either side holds a length depending on a type parameter (holdsDependentLength), which neither does
+here.  Fix: ask holdsDependentLength first, and record the pairs alikeWalk has compared as identicalWalk does
+(identMemoAfter); a test of a DAG pair differing only past its shared levels, at a depth exponential today.
 
 ### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
 
