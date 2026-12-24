@@ -470,6 +470,20 @@ for it.  Fix: read V's chain for a `len` operand inside an instance's build as t
 the instance once V is typed.  Test: conformance spec/09-declarations-and-scope/274_len_var_instance_built_first,
 expected to fail in every mode (it lands after the method-selection change).
 
+### `len` of a variable of a named array type is a false cycle when the type is resolved first and its element reads the variable back: `type B [3]J`, `type J = [len(V)]int8`, `var X B`, `var V [len(X)]J` — 🔴 OPEN (a valid program rejected; found 2026-12-24, temp-5, probing the field-selection change; pre-existing, main rejects it the same way)
+
+In 12 of 24 orders -- those declaring B or X first -- the program is "invalid recursive type alias J", in a `.bn`
+and a `.bni`, on main (binate `2aab9f952`) and with the field-selection change alike; declaring J or V first, it
+compiles.  `len(X)` needs only the array B is over, `[3]J`, not J (spec decl.var.type-acyclic: "through a named
+type's underlying type ... not the types that array holds"), so V is a `[3]J`.  Resolving B first resolves J,
+whose `len(V)` reads V's length, `len(X)`, while B is being resolved; why that reads J again rather than B's
+array alone is not traced yet.  A field of a named array type selected on a variable meets the same cycle once
+the field's own type is read: with `type T struct { b B }`, `var W T` and `var V [len(W.b)]J`, the
+field-selection change takes the program from rejected in every order to rejected in 30 of 120, and its tests
+leave a named array type at a selection's end out for this.  Fix: unknown -- needs investigation.  Test:
+conformance spec/09-declarations-and-scope/275_len_var_named_array_resolved_first, expected to fail in every
+mode (it lands with the field-selection change).
+
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "invalid recursive type alias J"
