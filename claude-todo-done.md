@@ -1,3 +1,52 @@
+### A method selected on a package variable needs only its type's declaration, but whether its type reads the variable back decides a cycle by order or always: `var V = W.m()`, `var V [len(W.m())]J` — DONE (binate `3693d6cd0`, `2aab9f952`, docs `8dd3774`, 2026-12-23, temp-5; user: "Land now"; was 🟡 IN PROGRESS, claimed 2026-12-20, temp-5; DECIDED 2026-12-22, user, twice: "Declaration only (Recommended)" throughout, reversing binate `ca9de630b`'s receiver-type cycle); was 🔴 OPEN (filed as a cycle accepted in some declaration orders; found by a review of binate `ca9de630b`)
+
+Decisions on one form -- with `type T [len(V)]int8` and `var W T`, a variable reading `W.m()`: 2026-11-01 valid
+(user, on `V.M()` in T's own length: "For 3, I think it is valid, since all that's required for f's type (signature)
+is the forward decl of T, not the definition of T."; binate `9250bf678`); 2026-12-20 "Cycle, as written" (landed in
+binate `ca9de630b`: the `len` gate walks the receiver's type, and one reading V back is a cycle in every order);
+2026-12-22, asked again with every earlier decision in the question: "Declaration only (Recommended)" -- finding a
+method on a package variable needs only its type's declaration, everywhere.  An attempt the other way (binate branch
+`archive/20261222-member-selection-readies-layout`, the type readied with its layout) failed 25 check tests.
+
+Valid under it, and rejected in some or all declaration orders now:
+- Initializer: `type T struct { b [len(f())]int8 }`, `var W T`, `func f() [len(V)]int8`, `func (t T) m() [3]J`,
+  `type J = [len(V)]int8`, `var V = W.m()`: "variable type cycle involving `V`" in 432 of 720 orders.  With `type T
+  [len(V)]int8`, `func (t T) m() [3]J` and `var V = W.m()`: a cycle (pinned by
+  TestLenVarGateMethodRecvTypeCycle).
+- Length: `type T [len(X)]int8`, `var W T`, `func (t T) m() [3]int8`, `var X [len(W.m())]int8`: 8 of 24 orders.
+  With `type J = [len(V)]int8` and `var V [len(W.m())]J`, T reading V directly or through a function's result, a
+  pointee, a held interface, a constant or another variable: a cycle in every order (TestLenVarGateMethodRecvTypeCycle,
+  TestLenVarGateRecvCycleOrders), in a `.bn` and a `.bni`.
+Compiling in every order already: `const K = len(W.m())` with `type T [K]int8`; `var V = W.m()` with `type T
+[len(V)]int8` and `func (t T) m() [3]int8`; T holding by value a type reading V (`type T struct { u U }`, `type U
+[len(V)]int8`), with `var V = W.m()` or `var V = W.b`.
+
+Fix: (a) a variable defined on demand collects no type at its definition (readyValueType in finishBatchVar and
+startVarOnDemand, readValueTypeAhead, typeBatchVar's call for its head type), its readers collecting what they read:
+an experiment makes every initializer form above compile in every order, check's full suite green -- conformance,
+IR-gen and lint to check; (b) the gate stops walking the receiver type's lengths (check_len_var_gate_recv.bn), its
+cycle tests becoming valid forms; (c) spec decl.var.type-acyclic says how much of the variable's type a method call
+needs (its declaration).  Tests: each form compiling in every order, as check unit tests, and a conformance test.
+Also with it (review of the change): (d) the walk reads ahead the types a dereferenced variable, a called
+function-valued variable and a called field are spelled through, as their checks collect them (a deep chain of
+`len(*G1)` / `len(G1())` / `len(G1.f())` links overflowed the stack without the definition-time readying);
+(e) a call or dereference of a value whose type is being built is that type's cycle, not "cannot call
+non-function" / "cannot dereference non-pointer"; (f) pre-existing, on main too: in a `.bni`, a call of a
+function-valued variable whose named type is not resolved yet (`type F0 *func() [len(G1())]int8`, `var G1 F1`,
+F1 declared after) is "cannot call non-function" -- the call check readies a batch's type (readyValueType)
+but not a `.bni`'s (readyBniValueType), as the dereference and index checks do.
+
+Landed (2026-12-23): binate `2aab9f952` does (a)-(f) -- a variable defined on demand collects no type at its
+definition, the gate no longer walks the receiver's type, and the by-name walk reads ahead what each reader
+collects (addValueTypeReads, addFieldCallReads, addInitCallReads, and in a `.bni` constant's walk
+collectBniConstTypeNames) -- so every form above compiles in every order, in a `.bn` and a `.bni`, and deep chains
+of each read made ahead compile at 6,000 links; `3693d6cd0` adds conformance 274, expected to fail (its own entry:
+a generic type's instance built before a variable is typed); docs `8dd3774` states (c) in decl.var.type-acyclic.
+The review of the change found a deep `.bni` constant chain through `len(G1())` overflowing at 1,000 links, fixed
+in the same commit.  Left open: the field selection (its own entry, next), receivers the gate does not follow
+(user: "With variants (Recommended)" -- the variants entry), more walk stops (the stop entry), and a named
+pointer receiver's diagnostics (its own entry).
+
 ### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — CLOSED 2026-12-23: (b), (c) and the 403 no longer happen (user: "yes, go ahead"); was 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
 
 E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
