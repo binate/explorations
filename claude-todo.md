@@ -3810,6 +3810,12 @@ through, when the two walks agree and neither nests; (b) read ahead past a stop 
 making the two agree now (with the `.bni`'s order and its extra reports past an erroring stop in both); (c) both,
 (b) now and (a) as it comes.
 
+Another stop form (found 2026-12-23, on main too): an index of a call's result -- `len(G1()[0])` with `var G1 F1`,
+`type F1 *func() [1][len(G2()[0])]int8`, or `len(G1.f()[0])` through a field -- is no form collectExprReads
+models (an index whose base is a call), so a chain of them overflows the stack: in a `.bn` at 1,000 links with a
+bnc built from main and with the method-selection change, in a `.bni` at 6,000 with that change (main not
+tried); the same chain through a field's element (`len(G1.a[0])`) compiles at 6,000.
+
 ### Is an opaque type's layout available to a `.bni` generic instantiated in its own package's `.bn`? `var W [len(G[Box]{})]int8` in the `.bn`, with `type Box` and `type G[E any] [sizeof(E)]uint8` in the `.bni`, is rejected — 🔴 NEEDS DECISION (found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 With `type Box` (an opaque export) and `type G[E any] [sizeof(E)]uint8` in pkg/ql8.bni, and Box defined in full in
