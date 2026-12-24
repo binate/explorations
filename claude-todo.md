@@ -445,6 +445,15 @@ It also takes a pre-existing `.bni`-only false cycle (on main too): `type TA = T
 involving `T`" in 40 of 120 orders in a `.bni` and compiles in a `.bn` -- addFieldBaseReads returns at an alias
 (td.IsAlias), so the walk does not read T's declaration ahead through TA.
 
+It also takes `len` of such a selection reading only the field's array (decided 2026-12-23, user: "Fold in
+(Recommended)"): with `type T struct { b [3]J }`, `var W T`, `type J = [len(V)]int8` and `var V
+[len(W.b)]J`, V is a `[3]J` (spec decl.var.type-acyclic: `len(e)` needs only the array its length is read
+from), but the program is "invalid recursive type alias J" in every order, in a `.bn` and a `.bni`, on main
+too.  A field selection has no head (initHeadType), so `len` checks it in full at once (lenOperandType) and
+reads b's whole type; the method twin (`func (t T) m() [3]J`, `len(W.m())`) compiles in every order in a
+`.bni`, its result read along the `len` chain.  Fix: a field selected on a type not built yet is a `len` head,
+its type read along the chain -- initHeadType, the by-name walk's chain mode, the gate, the `.bni` path.
+
 ### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
 In that order the program is "variable type cycle involving `V`", in a `.bn` and in a `.bni`, on main and with the
@@ -487,6 +496,13 @@ them the same way), each "variable type cycle involving `V`" or "invalid recursi
 The gate (gateMethodOf, gateBatchMethod) follows a method only where the variable's declared type, through one
 pointer level, names a type of the batch that is not generic and declares the method.
 
+A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
+the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
+[len(V)]int8` and `var V [len(W.b)]J`.  Main rejects it in every order; with the field-selection change it
+compiles in 17 of 24 orders and is "variable type cycle involving `V`" in the 7 with J first or in the order W,
+J, V, T.  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by its initializer no
+type, so addFieldBaseReads reads no field.
+
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
 PT has no methods (a named pointer type does not take T's), so `W.m()` is rightly rejected.  But over 30 sampled
@@ -496,6 +512,13 @@ orders of `type T [len(V)]int8`, `func (t T) m() [3]int8`, `type PT *T`, `var W 
 involving `V`" or "invalid recursive type alias J".  Fix: unknown -- find which path gives each message in the
 selector check, make them one, and leave V's length the error type so nothing more is reported.  Test: the
 program in every order, one error, as a check unit test.
+
+A field selected through two pointer levels is the field form of it (found 2026-12-23, temp-5, testing the
+field-selection change; main the same): `type H *T`, `var W *H`, `var V [len(W.b)]int8`, `type T struct { a
+[len(V)]int8; b [3]int8 }`.  `W.b` is rightly "cannot access field on this type" (a selector goes through one
+pointer level), alone in the 12 of 24 orders with T before V, and followed by "variable type cycle involving
+`V`" in the 12 with V before T.  The walk finds no field through the declarations and falls back to
+fieldPath, which peels any number of pointers, so it reads T ahead (readFieldBase).
 
 ### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — ⏸ BACK-BURNERED (2026-12-20, work-3, self-drive batch 9: an alias instantiation needs an instance's waiting state, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
 
