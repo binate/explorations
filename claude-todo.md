@@ -489,6 +489,13 @@ non-function" / "cannot dereference non-pointer"; (f) pre-existing, on main too:
 function-valued variable whose named type is not resolved yet (`type F0 *func() [len(G1())]int8`, `var G1 F1`,
 F1 declared after) is "cannot call non-function" -- the call check readies a batch's type (readyValueType)
 but not a `.bni`'s (readyBniValueType), as the dereference and index checks do.
+Decided 2026-12-23 (user, "Valid (Recommended)", then "Separate, next (Recommended)"): a field selected on a
+package variable needs the declarations it is found through and the selected field's own type, not the other
+fields' types -- `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `type J = [len(V)]int8`, `var V
+[len(W.b)]J` (and `const K = len(W.b)`, `var V = W.b`) is valid; today it is "variable type cycle involving
+`V`" in every order, on main too, because the selection collects all of T (readyFieldPath).  It is its own commit,
+landed right after the method-selection change: when T is not collected, the selector reads the field's type
+from T's declaration alone, in a `.bn` and a `.bni`, chains (`W.s.b`) included; the spec states the rule.
 
 ### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
