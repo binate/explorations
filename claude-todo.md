@@ -511,6 +511,26 @@ chain reads it -- for an interface, the method found through the interface's dec
 walked while collection has not reached it; for an instance, its result as the instance's -- and give the `.bni` chain
 the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
 
+More receivers the gate does not follow (found 2026-12-23, review of the method-selection change; main rejects
+them the same way), each "variable type cycle involving `V`" or "invalid recursive type alias J" in every order:
+- an alias of the method's type, `type TA = T`, `var W TA` with `func (t T) m() [3]int8`;
+- a pointer to an interface, `var W *I`;
+- a variable typed by its initializer, `var Z T` and `var W = &Z`;
+- a field called on an instance, `type S[X any] struct { f *func() X }`, `var G S[[3]int8]` and `var V
+  [len(G.f())]J`, in a `.bn` and a `.bni`.
+The gate (gateMethodOf, gateBatchMethod) follows a method only where the variable's declared type, through one
+pointer level, names a type of the batch that is not generic and declares the method.
+
+### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
+
+PT has no methods (a named pointer type does not take T's), so `W.m()` is rightly rejected.  But over 30 sampled
+orders of `type T [len(V)]int8`, `func (t T) m() [3]int8`, `type PT *T`, `var W PT`, `type J = [len(V)]int8` and
+`var V [len(W.m())]J`, the message is "undefined: m" in some and "cannot access field on this type" in others
+(main 3 / 27, with the method-selection change 21 / 9), each followed by a second error, "variable type cycle
+involving `V`" or "invalid recursive type alias J".  Fix: unknown -- find which path gives each message in the
+selector check, make them one, and leave V's length the error type so nothing more is reported.  Test: the
+program in every order, one error, as a check unit test.
+
 ### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — ⏸ BACK-BURNERED (2026-12-20, work-3, self-drive batch 9: an alias instantiation needs an instance's waiting state, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
 
 That entry's program (claude-todo-done.md) -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X
@@ -3815,6 +3835,12 @@ Another stop form (found 2026-12-23, on main too): an index of a call's result -
 models (an index whose base is a call), so a chain of them overflows the stack: in a `.bn` at 1,000 links with a
 bnc built from main and with the method-selection change, in a `.bni` at 6,000 with that change (main not
 tried); the same chain through a field's element (`len(G1.a[0])`) compiles at 6,000.
+
+Three more forms whose deep `.bn` chains nest (found 2026-12-23, review of the method-selection change; on main
+too), each overflowing at 750 links in declaration order (500 compile, as does the reversed order): a field called
+through a field (`len(G1.s.f())` with `var G1 S1`, `type S1 struct { s R1 }`, `type R1 struct { f F1 }`), a
+dereference of a call's result (`len(*G1())`: the pointee type is not read ahead), and a call through a
+dereference (`len((*G1)())`).
 
 ### Is an opaque type's layout available to a `.bni` generic instantiated in its own package's `.bn`? `var W [len(G[Box]{})]int8` in the `.bn`, with `type Box` and `type G[E any] [sizeof(E)]uint8` in the `.bni`, is rejected — 🔴 NEEDS DECISION (found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
