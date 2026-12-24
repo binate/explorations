@@ -491,6 +491,10 @@ fields' types -- `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `type
 `V`" in every order, on main too, because the selection collects all of T (readyFieldPath).  It is its own commit,
 landed right after the method-selection change: when T is not collected, the selector reads the field's type
 from T's declaration alone, in a `.bn` and a `.bni`, chains (`W.s.b`) included; the spec states the rule.
+It also takes a pre-existing `.bni`-only false cycle (on main too): `type TA = T`, `var W TA`, `var V
+[len(W.b)]int8`, `type T struct { u U; b [3]int8 }`, `type U [len(V)]int8` is "cyclic type definition
+involving `T`" in 40 of 120 orders in a `.bni` and compiles in a `.bn` -- addFieldBaseReads returns at an alias
+(td.IsAlias), so the walk does not read T's declaration ahead through TA.
 
 ### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
