@@ -3943,7 +3943,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🔴 NEEDS DECISION (2026-12-23, work-1: stage 2 archived, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"; mistakes given an identity of their own first, see the last paragraph -- user, offered that, landing the attempt with its leftover forms filed, or dropping it: "yes, go ahead; let's do (b) for bug 7"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
+### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — 🟡 IN PROGRESS (2026-12-23, work-1: an assignment over a mistake reports nothing more, see the last paragraph; user: "Report nothing more (Recommended)"); was 🔴 NEEDS DECISION (2026-12-23, stage 2 archived); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"; mistakes given an identity of their own first, see the last paragraph -- user, offered that, landing the attempt with its leftover forms filed, or dropping it: "yes, go ahead; let's do (b) for bug 7"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
 
 AssignableTo retries a pair it rejects with each mistake already reported read as the other side's part, where its
 conversions line the two up (fillMistakes, check/check_cascade.bn: `readonly`, pointers, slices, interface values
@@ -4001,7 +4001,10 @@ mistake read as a type its declaration cannot name -- a type parameter of the ge
 assignment, or a type of a package importing the mistake -- hidden where main reports it (function values and
 structs; main already hides the pointer and instance forms, `*E` to `*T` in `func k[T any]` with `type E = Undef1`).
 Hidden on main too, found by the same review: `var p E; var q struct { a E; b int } = p` reports only the undefined
-name (undecidedBeside reads E as a struct holding E).  Next: a decision how the cascade over mistakes goes on.
+name (undecidedBeside reads E as a struct holding E).  Decided (2026-12-23; user, offered that, keeping main's
+cascade, or a scope-aware stage 2: "Report nothing more (Recommended)"): an assignment either side of which holds a
+mistake already reported reports no further error -- one mistake, one error -- replacing main's partial retry; a
+genuine error beside a mistake shows once the mistake is fixed.
 
 ### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
 

@@ -1,7 +1,7 @@
 # Plan: mistakes with an identity of their own
 
-Status: stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); the next step needs a
-decision (work-1, from 2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
+Status: stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); in progress: the stage 1
+follow-up, then an assignment over a mistake reporting nothing more (work-1, from 2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
 a function value, a struct type or a string literal's array, ..." (claude-todo.md), whose last paragraphs say why:
 its walk (not landed) reads each alias of the error type as one type, and three review rounds found genuine errors
 it hides because every mistake is one type.  Decided 2026-12-22 (user: "yes, go ahead; let's do (b) for bug 7"): fix
@@ -105,6 +105,16 @@ them); and a cost, argsAlike's dependent-length walk at each struct or signature
 at 450 levels of 16,000-field structs, 8.7 s on main).
 What is left: the stage 1 follow-up on the work branch (a bare interface name, a `[...]` array and a generic
 interface's instance used as a type, each a mistake of its own), and how the cascade over mistakes goes on.
+Decided (2026-12-23; user, offered extending the stage 1 follow-up to the three type-expression failures that still
+give the anonymous error, landing it as is, or archiving it too: "Extend, then land (Recommended)"; and, offered an
+assignment over a mistake reporting nothing more, keeping main's cascade, or a scope-aware stage 2: "Report nothing
+more (Recommended)"):
+- the stage 1 follow-up also keys a generic instantiation whose head is not a name, whose head is not generic, or
+  whose number of type arguments is wrong (check_generic_type.bn) by its written type, then lands; the two
+  expression-context sites in check_generic.bn have no written type and stay anonymous;
+- an assignment either side of which holds a mistake already reported reports no further error -- one mistake, one
+  error, as TestCheckOneMistakeOneError asks -- replacing main's partial retry; a genuine error beside a mistake,
+  one no reading of it explains too, shows once the mistake is fixed.
 
 ## Left in the entry
 
