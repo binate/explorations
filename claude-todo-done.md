@@ -1,3 +1,28 @@
+### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — CLOSED 2026-12-23: (b), (c) and the 403 no longer happen (user: "yes, go ahead"); was 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
+
+E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
+30-min cap.  (a), bnld-real-program building gen2 three times, is done (binate `ec4efec6d`: the tool build scripts
+take `--bnc <gen2>`, and the e2e scripts and make-bundle.sh that build several tools build gen2 once; `836ab2408`
+did the same for bnld-arm32-target2.sh, which landed beside it).
+(b) arm32-ffi-export: its `apt-get install` of the arm32
+toolchains (qemu-user, gcc-arm-linux-gnueabihf, qemu-system-arm, lld, gcc-arm-none-eabi) took 21 and 24 min in the
+two runs, where the whole job took 12 min on 2026-12-07; then build-bnc.sh passes the cap.  Not a tree change;
+whether to install from a cache or the binate-ci image, or raise the cap, is a CI decision.  (c) In 48221259943
+macOS multi-file-main ran 3 h 23 min (05:52-09:15) and was cancelled; its log is gone (BlobNotFound), and it took
+2.5 min in the run before.
+**Also (2026-12-14, work-1):** e2e run 48914770219 (at binate `3bd84f131`) failed in bnld-macho-dynamic's
+`sudo apt-get update && sudo apt-get install -y clang` step (exit code 100): the runner image's
+packages.microsoft.com source for Ubuntu 26.04 answered "403 Forbidden" and "is no longer signed" -- nothing of the
+tree's.  Dropping that source before the update, or not failing on it, is a CI change: the user's call.
+
+Resolution (2026-12-23, work-3; user: "yes, go ahead" to closing it): (a) is done (binate `ec4efec6d`, `836ab2408`), and
+the rest stopped happening with no change to the tree or the workflows.  In E2E runs 51134018747 (at binate `a005e5606`)
+and 51214894381 (at `22a135c43`), arm32-ffi-export on ubuntu took 10.5 and 12.4 min, its apt install included;
+bnld-macho-dynamic on ubuntu got through its `apt-get update && apt-get install -y clang` step in both, with no
+packages.microsoft.com error; and macOS multi-file-main took 3 min in 51134018747.  What those runs still show is other:
+42 of 91 macOS jobs in 51214894381 never got a runner (queued about 3 h, then cancelled with no step run), under the
+slow-lanes entry; and bnld-macho-dynamic's tlvc.c case on Linux, an entry of its own.
+
 ### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — DECIDED 2026-12-23, NOT TO DO: (c), the two may differ (user: "Go with your recs"); was ⏸ BACK-BURNERED, NEEDS DECISION (2026-12-14, work-3, self-drive batch 5: the options are in the last paragraph); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
 
 With `type A struct { x int }`, `const K = len(G0[A]())` and, for each i, `func Gi[U any]() [len(fi())]int8` and

@@ -160,24 +160,7 @@ Mach-O object's thread-local variables; the TLS series, work-2); the job passed 
 case with an `#include` (the thread it starts needs pthread_create).  Fix: declare what the case uses itself instead of
 including <pthread.h>, or compile it only on macOS (the run part is already Darwin-only, CAN_RUN).
 
-### CI red on main: E2E jobs past their 30-min cap — arm32-ffi-export waits on apt; macOS multi-file-main ran 3 h — 🔴 NEEDS DECISION on (b) (a CI change); (a) DONE (binate `ec4efec6d`, `836ab2408`) (major: a red CI lane; found 2026-12-09, work-3, reading CI)
-
-E2E runs 48116560124 (at binate f2053194c) and 48221259943 (at 463a14a3d) fail on ubuntu jobs cancelled at the
-30-min cap.  (a), bnld-real-program building gen2 three times, is done (binate `ec4efec6d`: the tool build scripts
-take `--bnc <gen2>`, and the e2e scripts and make-bundle.sh that build several tools build gen2 once; `836ab2408`
-did the same for bnld-arm32-target2.sh, which landed beside it).
-(b) arm32-ffi-export: its `apt-get install` of the arm32
-toolchains (qemu-user, gcc-arm-linux-gnueabihf, qemu-system-arm, lld, gcc-arm-none-eabi) took 21 and 24 min in the
-two runs, where the whole job took 12 min on 2026-12-07; then build-bnc.sh passes the cap.  Not a tree change;
-whether to install from a cache or the binate-ci image, or raise the cap, is a CI decision.  (c) In 48221259943
-macOS multi-file-main ran 3 h 23 min (05:52-09:15) and was cancelled; its log is gone (BlobNotFound), and it took
-2.5 min in the run before.
-**Also (2026-12-14, work-1):** e2e run 48914770219 (at binate `3bd84f131`) failed in bnld-macho-dynamic's
-`sudo apt-get update && sudo apt-get install -y clang` step (exit code 100): the runner image's
-packages.microsoft.com source for Ubuntu 26.04 answered "403 Forbidden" and "is no longer signed" -- nothing of the
-tree's.  Dropping that source before the update, or not failing on it, is a CI change: the user's call.
-
-### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3)
+### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — 🟡 IN PROGRESS (claimed 2026-12-23, work-3; user: "yes, go ahead": (1) (a), drop the four markers and run the bare-metal unit lane as 2 shards; (2) add the four modes to conformance-xpass.yml, both workflows still dispatched by hand); was 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3)
 
 Both xpass sweeps (.github/workflows/conformance-xpass.yml, unit-tests-xpass.yml) are workflow_dispatch only;
 the conformance one last ran 2026-06-15 and the unit one never.  A push run skips an xfailed test, so a marker
