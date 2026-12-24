@@ -90,16 +90,16 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main (3bd84f131) and bnc-0.0.17 for a method of a composite literal or of a call's result; batch 3's `len` head change, not landed, makes main's imported-generic form fail the same way)
+### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🟡 IN PROGRESS (claimed 2026-12-23, work-6, built on the held value-receiver result-cycle change); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main and bnc-0.0.17 for a method of a composite literal or of a call's result; binate `70ff35cf9`, the `len` head taking the type arguments, made the imported-generic form, which main compiled before, fail the same way; every form fails on main a005e5606, the method declared before the constant as well as after it)
 
 `const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
 Items(k [K]int) [3]int { ... }`, is "undefined: Items" (main; bnc-0.0.17 the same).  Through a type parameter's
 constraint: `interface Arr { Items(k [3]int) [3]int }`, `func zero[U any]() U`, `type GA[U Arr]
 [len(zero[U]().Items(zero[[3]int]()))]int8`, `const K = len(GA[A]{})` and, after it, A with that Items method and
 `impl A : Arr`, is "undefined: Items" at GA's length and "cyclic type definition involving `GA`" at Items' `[K]int`
-(main; bnc-0.0.17 rejects it otherwise).  With Arr, zero and GA in an imported `.bni` (`q.GA[A]`), main compiles it
--- its head reads Arr's Items, the constraint's -- and batch 3's `len` head change, which resolves the head for the
-type arguments (A's own Items) and defines A's Items on demand from q's code, rejects it the same way.
+(main; bnc-0.0.17 rejects it otherwise).  With Arr, zero and GA in an imported `.bni` (`q.GA[A]`), main compiled it
+-- its head read Arr's Items, the constraint's -- until binate `70ff35cf9`, which resolves the head for the type
+arguments (A's own Items) and defines A's Items on demand from q's code, and rejects it the same way.
 
 Each is valid, K = 3: a `len` operand with no head form needs the variables and constants it names and the types
 written in it (spec §9.2 decl.var.type-acyclic), never the parameter types of the methods it calls -- at most their
@@ -4096,7 +4096,7 @@ and so on through 128 levels", where the same chain declared last to first compi
 lets an implementation bound such a chain, so whether the two orders must agree is the decision of the back-burnered
 entry "A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound".
 
-### A function or method called in its own signature through a `len` operand with no head is "undefined": `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8` — 🔴 OPEN; one form NEEDS DECISION (what a `len` operand with no head needs of the functions it calls); the generic forms DONE (binate `8ee13ec96`, 2026-12-13) (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
+### A function or method called in its own signature through a `len` operand with no head is "undefined": `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-23, work-6, with "A method a `len` operand with no head calls"); one form DECIDED 2026-12-23 (option (a): a `len` operand with no head needs the result type of each function or method it calls); the generic forms DONE (binate `8ee13ec96`, 2026-12-13) (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
 
 Each is "undefined: A" (F), with a bnc built from binate main before the result-cycle fix and with one built after
 the generic forms' fix (binate `8ee13ec96`):
@@ -4107,13 +4107,14 @@ the generic forms' fix (binate `8ee13ec96`):
   package-variable form (`len(V.A([3]int8{}))`) and the function form do.
 - `func F() [len(h(func() int { var a [2]int = F(); return a[0] }).arr)]int` with `type Hd struct { arr [2]int }`
   and `func h(f *func() int) Hd`: F called in a function literal in an operand with no head (a selector chain is no
-  head form, §9.2 decl.var.type-acyclic).  NEEDS DECISION: for such an operand the spec lists what its type needs --
+  head form, §9.2 decl.var.type-acyclic).  DECIDED (a) 2026-12-23 (user: "(a) is fine"): for such an operand the
+  spec lists what its type needs --
   throughout it, a literal's body included, each variable's type and each constant's value it names, and each type
   written in it -- but nothing of the functions it calls, not even h, whose result the length is read from.
   Options: (a) it needs, throughout it as well, the result type of each function or method it calls, so F's result
   needs itself: "result type cycle involving `F`"; (b) only the results of the calls whose values it reads (h's), so
-  this compiles.  Recommendation: (a), as for a variable it names (`var w = h(func() int { var a [len(w)]int; return
-  0 }).arr` is a cycle), and the spec says so in decl.var.type-acyclic.
+  this compiles.  (a), as for a variable it names (`var w = h(func() int { var a [len(w)]int; return 0 }).arr` is
+  a cycle), and the spec says so in decl.var.type-acyclic.
 - With the value-receiver result-cycle change (held with "A method whose result type's length calls it through a
   receiver other than a package variable"), a generic type's method called inside a function literal at a `len` head
   (A's result reading `Bx[X]{}.B()`, B's reading `pick(func() int { _ = Bx[X]{}.A(); return 0 })`) is "undefined: B"
