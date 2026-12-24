@@ -1,3 +1,43 @@
+### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — DECIDED 2026-12-23, NOT TO DO: (c), the two may differ (user: "Go with your recs"); was ⏸ BACK-BURNERED, NEEDS DECISION (2026-12-14, work-3, self-drive batch 5: the options are in the last paragraph); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
+
+With `type A struct { x int }`, `const K = len(G0[A]())` and, for each i, `func Gi[U any]() [len(fi())]int8` and
+`func fi() [len(Gi+1[A]())]int8`, the last generic's result `[3]int8`: with 130 generics batch 3's `.bn` reports
+"generic instantiation nested too deeply ...: G1[U] names G2[U], and so on through 128 levels", while the same
+declarations in a `.bni`, read by an importer, are accepted even with 200 (q.K is 3).  The spec lets either stand
+(gen.mono.nesting: a function worked out between two instantiations counts as nothing, and an implementation may
+bound the chain), but a package's `.bn` and `.bni` should agree.  A `.bni`'s plain functions' results go through the
+by-name work list (bni_by_name_func.bn), so the generic results resolved alone (BniBuild.ResultsAlone) never nest.
+And the `.bn`'s message names `G1[U]` and `G2[U]` where the program writes `G2[A]`: the label of a type parameter
+standing for itself.  Fix: count a `.bni` chain through plain functions as a `.bn`'s is, and name the instances the
+program writes; tests: the chain at 129 and 130 links, in a `.bn` and a `.bni`.
+Found (2026-12-14, work-3; reproduced at main `c23f8164d` plus batch 5: the `.bn` reports at 130 generics, the
+`.bni` accepts 129, 130 and 200), read from the code, not traced: the `.bni`'s by-name walk resolves the chain
+bottom-up on its own stack -- K's read
+of `G0[A]()` pushes G0's result call (pushBniResultFrom), which reads f0's, which reads G1's, and so on -- each
+generic's result with its type parameters standing for themselves (startBniResult, `noArgs`), kept per function
+(ChainResults), and the instances `G<i>[A]` then read those.  No instance is worked out inside another and nothing
+recurses, so there is nothing nested to count; bniInstanceTooDeep counts only results resolved for type arguments.
+The `.bn` nests because a plain function's result is resolved on demand inside the generic's (definingFuncResult),
+so the bound there keeps the stack in hand.  Options: (a) count the generics' frames on the `.bni` walk's stack as
+the `.bn`'s chain, a bound with no recursion behind it; (b) resolve a `.bn`'s chain through plain functions on the
+by-name walk too, bottom-up, so that neither nests and both accept; (c) leave them differing, which
+gen.mono.nesting allows ("may bound", "can depend on the order").  The label is a choice too: errResultsTooDeep
+names the type parameters on purpose ("It names no instance, as every one on the chain would be named"), and the
+`.bn`'s results here are resolved with the type parameters standing for themselves, so naming `G2[A]` needs each
+result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
+`bn` / `bni` N; not durable).
+
+Resolution: decided not to change (2026-12-23; user: "Go with your recs"): (c), a `.bn` and its `.bni` may cut such a
+chain at different lengths.  Rechecked before the decision (2026-12-22, a bnc built from binate main at ea6f0680c, the
+same chain): the `.bn` is accepted at 129 links and cut at 130 and 200, now by decl.order.nesting (binate 1d3a9f7d1,
+MAX_RESULT_NESTING: "result type of f128 nests too deeply: more than 128 result types worked out one inside another"),
+not gen.mono.nesting; the `.bni` accepts 129, 130 and 200 (q.K is 3).  decl.order.nesting allows the difference in so
+many words: "one that works out the result types a declaration needs before the declaration itself does not nest them,
+so a program with a longer chain may be accepted".  The bound is there for the stack, and the `.bni`'s walk has nothing
+nested to bound.  Not (a), a bound on the `.bni` walk's links with no recursion behind it, nor (b), working out a
+`.bn`'s chain bottom-up as the `.bni` does; only an artificial chain of more than 128 links tells the two apart.  The
+label question does not arise with this chain: the message names the plain function f128, not an instance.
+
 ### An instance over a mistake still reports an assignment that adds a `readonly` at a pointee or takes a managed-slice as a raw one: `var w *readonly W[[2]int8] = p` for `p *W[[Undef1]int8]` — DONE (binate `69738a82f`, 2026-12-22, work-1, landed on "yes, go ahead; let's do (b) for bug 7"); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29; user: "yes, go ahead, and do another batch afterwards"); was 🔴 OPEN (minor: an extra error after the right one; found 2026-12-21, a review of work-1's self-drive batch; what is left of "A constant whose declared type is an instance over an erroneous type argument also reports its initializer" (claude-todo-done.md))
 
 Resolution: AssignableTo decides a pair by its rules and retries a rejected one with each mistake read as what it

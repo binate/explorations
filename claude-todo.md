@@ -263,35 +263,6 @@ it.  The `+ 1` panic did not reproduce with bodies declaring `var r` of the resu
 not implement Arr (method `Items` has wrong signature)" and "cannot assign [5]int to [4]int".  Probes: the session
 scratchpad's a5/e313 (f1 .. f3; not durable).
 
-### A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound, where the `.bn`'s does at 130 links — ⏸ BACK-BURNERED, NEEDS DECISION (2026-12-14, work-3, self-drive batch 5: the options are in the last paragraph); was 🔴 OPEN (minor: a `.bn` and its `.bni` disagree; found 2026-12-11 by a review of work-6's self-drive batch 3; main at 9abda284c accepts both)
-
-With `type A struct { x int }`, `const K = len(G0[A]())` and, for each i, `func Gi[U any]() [len(fi())]int8` and
-`func fi() [len(Gi+1[A]())]int8`, the last generic's result `[3]int8`: with 130 generics batch 3's `.bn` reports
-"generic instantiation nested too deeply ...: G1[U] names G2[U], and so on through 128 levels", while the same
-declarations in a `.bni`, read by an importer, are accepted even with 200 (q.K is 3).  The spec lets either stand
-(gen.mono.nesting: a function worked out between two instantiations counts as nothing, and an implementation may
-bound the chain), but a package's `.bn` and `.bni` should agree.  A `.bni`'s plain functions' results go through the
-by-name work list (bni_by_name_func.bn), so the generic results resolved alone (BniBuild.ResultsAlone) never nest.
-And the `.bn`'s message names `G1[U]` and `G2[U]` where the program writes `G2[A]`: the label of a type parameter
-standing for itself.  Fix: count a `.bni` chain through plain functions as a `.bn`'s is, and name the instances the
-program writes; tests: the chain at 129 and 130 links, in a `.bn` and a `.bni`.
-Found (2026-12-14, work-3; reproduced at main `c23f8164d` plus batch 5: the `.bn` reports at 130 generics, the
-`.bni` accepts 129, 130 and 200), read from the code, not traced: the `.bni`'s by-name walk resolves the chain
-bottom-up on its own stack -- K's read
-of `G0[A]()` pushes G0's result call (pushBniResultFrom), which reads f0's, which reads G1's, and so on -- each
-generic's result with its type parameters standing for themselves (startBniResult, `noArgs`), kept per function
-(ChainResults), and the instances `G<i>[A]` then read those.  No instance is worked out inside another and nothing
-recurses, so there is nothing nested to count; bniInstanceTooDeep counts only results resolved for type arguments.
-The `.bn` nests because a plain function's result is resolved on demand inside the generic's (definingFuncResult),
-so the bound there keeps the stack in hand.  Options: (a) count the generics' frames on the `.bni` walk's stack as
-the `.bn`'s chain, a bound with no recursion behind it; (b) resolve a `.bn`'s chain through plain functions on the
-by-name walk too, bottom-up, so that neither nests and both accept; (c) leave them differing, which
-gen.mono.nesting allows ("may bound", "can depend on the order").  The label is a choice too: errResultsTooDeep
-names the type parameters on purpose ("It names no instance, as every one on the chain would be named"), and the
-`.bn`'s results here are resolved with the type parameters standing for themselves, so naming `G2[A]` needs each
-result resolved alone to carry the instance whose site named it.  Probes: the session scratchpad's a5/e327 (gen.py
-`bn` / `bni` N; not durable).
-
 ### Is a composite literal of a type parameter (`T{}`) an error at the generic's declaration? — 🟢 DECIDED 2026-12-22: (a), see the last paragraph (user: "(a) sounds fine"); was ⚪ NEEDS DECISION (raised 2026-12-18, work-3, self-drive batch 8)
 
 `func mk[T any]() T { return T{} }` compiles, and its instances run when the type argument is a struct, array or
@@ -354,7 +325,7 @@ PoisonedBy and the resolution leaves instances over an error length (`I[[<error>
 speculative attempt needs those rolled back, or the placeholder read detected before the resolution (the constraint's
 reads of variables being typed, a walk like lenVarHead's).
 
-### What a call through a type parameter means in a concrete instance's signature or fields: the type argument's own method, or the generic's constraint's? Types and functions answer differently — 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
+### What a call through a type parameter means in a concrete instance's signature or fields: the type argument's own method, or the generic's constraint's? Types and functions answer differently — 🟢 DECIDED 2026-12-23: (a), see the last paragraph (user: "Go with your recs"); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 
 A generic's signature or field may call a method through a type parameter at a `len` head (spec gen.mono.constraint-call):
 `func G[T I[[3]int]]() [len(make(T).Get())]int8` with `interface I[X any] { Get() X }`.  In a concrete instance
@@ -368,6 +339,20 @@ generic function (p26); `func G[U I[[len(G[A]())]int]]() [len(make(U).Get())]int
 under (b) -- bnc accepts it (it crashed before binate's gen.satisfy.order change).  gen.satisfy.order is worded so as
 to hold in both.  Decision: which model the spec states; then make types and functions agree, a test of each probe.
 Probes: the review's r309/p6, p7, p10, p10b, p13, p13b, p26, p26b (work-3's scratchpad).
+
+Decided (2026-12-23; user: "Go with your recs"): (a) substitution, for every kind of generic: a function instance's
+signature is the generic's with each type parameter replaced by its type argument, as gen.instantiate.type and
+gen.instantiate.alias make a type's and an alias's instance.  Rechecked before the decision (2026-12-22, a bnc built
+from binate main at ea6f0680c): with a concrete type argument both kinds already substitute (p6 and p7 compile and print
+3; p13 prints 3; p13b is "cannot assign [3]int to [4]int"), so the first paragraph's "(b) for generic functions" holds
+only for an instance written, inside a generic's constraint, with a type parameter as its type argument: a type's
+substitutes (p10 rejected, its cycle reported as "type argument V does not satisfy constraint I[[3]int]"), a function's
+takes the result its generic's declaration gives, from that generic's own constraint (p26 accepted, printing 1; p26b,
+with `+ 1` in W's constraint, rejected at F and at `F[A, A]`, so the constraint is read).  For a valid program the two
+give the same types (iface.impl.coverage: an impl's method types are identical to the interface's); they differ only in
+which programs are errors, each a constraint reaching back to itself through a `len` head.  To do: the spec text
+(§12.2, a function instance by substitution); a function's instance over a type parameter substitutes, so p26 is an
+error as p10 is; p10's and p26's cycle reported as a cycle, not "does not satisfy"; a test of each probe.
 
 ### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🟢 DECIDED 2026-12-22: (a) + (i), see the last paragraph (user: "I think (a) + (i) is fine."); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 
@@ -4093,8 +4078,9 @@ Rechecked (2026-12-16, work-3, a bnc built from main at binate `e168ff39f` with 
 The forward chain (`func Gi[T any]() [len(Gi+1[int8]())]T { var r [len(Gi+1[int8]())]T; return r }`) is rejected at
 250, 1,000 and 2,000 links with "generic instantiation nested too deeply (polymorphic recursion?): G1[T] names G2[T],
 and so on through 128 levels", where the same chain declared last to first compiles at 1,000 (0.16 s).  gen.mono.nesting
-lets an implementation bound such a chain, so whether the two orders must agree is the decision of the back-burnered
-entry "A `.bni`'s chain of generic functions' results through plain functions never reaches the nesting bound".
+lets an implementation bound such a chain, so whether the two orders must agree was left to the entry "A `.bni`'s chain
+of generic functions' results through plain functions never reaches the nesting bound", decided 2026-12-23
+(claude-todo-done.md): (c), they may differ.
 
 ### A function or method called in its own signature through a `len` operand with no head is "undefined": `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-23, work-6, with "A method a `len` operand with no head calls"); one form DECIDED 2026-12-23 (option (a): a `len` operand with no head needs the result type of each function or method it calls); the generic forms DONE (binate `8ee13ec96`, 2026-12-13) (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
 
