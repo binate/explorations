@@ -952,6 +952,21 @@ result lengths each call the next variable's method crashes bnc" and "A chain of
 result lengths each call the next through a variable crashes the checker".  Options: run the checker on a larger
 stack, a guard on the stack used that reports, or cheaper levels; no decision yet.
 
+### The generated test runner's `main` keeps a frame slot for each test: check's takes 1.27 MB of the 8 MB stack, and leaves its deepest test 66 KB — 🔴 OPEN (found 2026-12-25, work-6, revert checks of the change taking a `len` operand's calls' results alone; pre-existing, main at binate `07745455c`)
+
+cmd/bnc/gen_test_runner.bn writes every test's call into the runner's one `main` -- `var r_<i> @[]char =
+<pkg>.<Test>()` and the prints around it -- and each of those locals and temporaries has a slot of its own in main's
+frame, so the frame grows with the package's test count: about 393 bytes a test, 1,273,104 bytes for check's 3,235
+tests (an lldb walk of the stack at the fault, check's test binary built by bnc's LLVM backend, macOS aa64).
+check's TestGrowingSignatureChainReported takes a chain to gen.mono.nesting's 128-level cut, at about 48 KB of
+stack a level, and needs 8,103 to 8,115 KB of stack (bisected with `ulimit -s`) against the 8,176 KB default: 66 KB
+to spare, which about 170 more check tests use up, whatever they test.  The change taking a `len` operand's calls'
+results alone adds 400 bytes a level (checkCallExpr 208, lenOperandType 192) and leaves 16 KB; with its revert
+checks' site switches compiled in, the test overflows.  Fix: give each test a function of its own (main calling
+`_runnerTest<i>()` in turn), so main's frame no longer grows with the count.  The chain's own cost per level is the
+MAJOR entry "A 128-level chain of instantiations worked out one inside another can still overflow the stack when its
+levels are heavy".
+
 ### A member read is a cycle when another member of its type depends on the reader — the checker judges it per type, not per member — 🔴 NEEDS DECISION (found 2026-10-27, work-7, review of the member-read fix; pre-existing, before binate `f7e99b80b` as "cannot access field on this type")
 
 `type X struct { b [len(p.c)]uint8 }`, `var p *Z`, `type Z struct { c [16]uint8; d [sizeof(X)]uint8 }` is "cyclic
