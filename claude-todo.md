@@ -536,9 +536,9 @@ pointer level, names a type of the batch that is not generic and declares the me
 A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
 the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
 [len(V)]int8` and `var V [len(W.b)]J`.  Main rejects it in every order; with the field-selection change it
-compiles in 17 of 24 orders and is "variable type cycle involving `V`" in the 7 with J first or in the order W,
-J, V, T.  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by its initializer no
-type, so addFieldBaseReads reads no field.
+compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 with J first or with W then J
+(W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
+its initializer no type, so addFieldBaseReads reads no field.
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
