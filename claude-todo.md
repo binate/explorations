@@ -4007,7 +4007,9 @@ Hidden on main too, found by the same review: `var p E; var q struct { a E; b in
 name (undecidedBeside reads E as a struct holding E).  Decided (2026-12-23; user, offered that, keeping main's
 cascade, or a scope-aware stage 2: "Report nothing more (Recommended)"): an assignment either side of which holds a
 mistake already reported reports no further error -- one mistake, one error -- replacing main's partial retry; a
-genuine error beside a mistake shows once the mistake is fixed.
+genuine error beside a mistake shows once the mistake is fixed.  It reverses binate `940832884`'s and `69738a82f`'s
+genuine errors beside a named type or an instance over a mistake (user, offered after they were named: "Nothing
+more, flip both (Recommended)"; plan-mistake-identity.md).
 
 ### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
 

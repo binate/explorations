@@ -114,7 +114,15 @@ more (Recommended)"):
   expression-context sites in check_generic.bn have no written type and stay anonymous;
 - an assignment either side of which holds a mistake already reported reports no further error -- one mistake, one
   error, as TestCheckOneMistakeOneError asks -- replacing main's partial retry; a genuine error beside a mistake,
-  one no reading of it explains too, shows once the mistake is fixed.
+  one no reading of it explains too, shows once the mistake is fixed.  It reverses two landed decisions the first
+  question left out, so they were put to the user (2026-12-23; offered flipping both, keeping the errors the
+  outermost types decide, or keeping main's cascade: "Nothing more, flip both (Recommended)"): binate `940832884`'s
+  genuine errors beside a named type over a mistake (`var m int = a`, `var p *E = 5` with `type E Nope`;
+  TestCheckTypeOverMistakeKeepsGenuineErrors, TestCheckMethodsOnTypeOverMistake) and `69738a82f`'s beside an
+  instance over one (a `readonly` below a pointee, raw to managed, another generic;
+  TestCheckInstanceOverMistakeOneError) become silent, their tests flipped.  A side holds a mistake through aliases,
+  unnamed composites, instance arguments, or as a named type declared over one; a named type with a mistake only in
+  a field stays nominal.
 
 ## Left in the entry
 
