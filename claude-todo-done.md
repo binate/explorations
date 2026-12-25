@@ -1,3 +1,47 @@
+### REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape — a parked impl is superseded by another instance's, and a bound impl that serves no conversion counts as serving it — DONE (binate `6f84b2c82`, 2026-12-24, work-7, landed on "Land it now (Recommended)"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-7/session ff6d76c5; user: "wait 13 minutes, then land part (2); then continue" -- fixed before part (1) of REPL Q3's second commit); was 🔴 OPEN (minor: a parked impl silently lost, or a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
+
+ifaceKey (check/check_pending_impl.bn) names an instance of a generic interface by its generic declaration's name --
+by design, its doc saying "a mismatch is then reported when the impl resolves".  At the prompt that rejects valid
+sessions, or loses a declaration:
+- (b) An impl of another instance serves a conversion.  With `interface G[T any] { }`, `interface Sizer { Size()
+  int }`, `type Bin struct { n int }`, `impl *Bin : G[int], Sizer, Namer` (parks) and `func (b *Bin) Size() int {
+  var q *G[int] = b; _ = q; return b.n }` (parks on `*Bin:G`), typing `interface Namer { Name() int }`, `impl Bin :
+  G[int8]` and `func (b *Bin) Name() int { return 0 }` leaves Bin.Size failing, "cannot assign *Bin to *G[int]",
+  never waiting for the parked impl of `G[int]`.
+- (c) An impl of another instance supersedes a parked one.  With the same G, Sizer and Bin, `var bb Bin = Bin{n:
+  5}`, and `impl *Bin : G[int], Sizer, Namer` parked, typing `impl *Bin : G[int8]` drops it with no message (both
+  have the direct key `impl *Bin : G`: directKeys, dropPendingWithKeys), though a package may declare both; `var w
+  *Sizer = &bb` then parks on `*Bin:Sizer`, which nothing provides.
+Fix: keys that keep an instance's type arguments.  The conversion half -- a conversion's miss keyed by its source's
+receiver shape, the entry's item (d) -- landed as binate `fc209a508` (claude-todo-done.md).  Test: the fix adds
+sessions (b) and (c) to check's REPL tests.
+- A first design (archived on binate branch `archive/20261222-repl-instance-keys-stamp-currency`) spelled a parked
+  impl's instance from the checker's record of its type expression while current, else from the written text.  Its
+  review found 7 bugs, 5 regressions against main: a use waits on its exact key until something binds it, so every
+  difference between the two spellings parks it for good (function-type and generic-alias arguments, an argument
+  whose package is imported later spelled `<error>`, `G[T]` in a generic function).
+- Decided 2026-12-22 (user chose "One spelling, re-resolved (Recommended)"): keys are only ever spelled from
+  resolved types.  A use captures an instance key only when every argument spells (no error type, no type
+  parameter); otherwise it waits on its other missing names or errs now, as on main.  A parked impl's interface
+  list is re-resolved quietly (snapshot, tentative, rollback) after each prompt input and after each group a retry
+  sweep resolves, so it reflects current bindings; an interface that does not resolve yet provides no key, since
+  no use can name it either until its name is declared.
+
+Landed (binate `6f84b2c82`): keys spell an instance's type arguments, from resolved types on both sides
+(instKeyName, writeKeyType, check_pending_impl_inst.bn).  Decided along the way (user): 2026-12-22 "Restore as
+designed (Recommended)" (each pass of a retry sweep checks parked impls naming an instance again, a trial undone
+whatever its outcome: refreshParkedImpls, UNDO_ALL); "Keep the written key (Recommended)" (an impl of an undeclared
+generic's instance is keyed as written); "Fix it here (Recommended)" (a session type bound to a predeclared type's
+name is spelled by its qualified name); "Wildcard length (Recommended)" (an array length in a generic body that
+depends on a type parameter is spelled `[?]` and matches any length, as bnc's abstract check does: spec
+gen.mono.check).  2026-12-23, after a second review found a use's keys going stale when a name they spell is bound
+again (an import's name rebound, a type shadowed and named through an alias): "Release on rebinding (Recommended)"
+(a binding of a name releases the parked declarations whose keys spell it, keySpellsName, and an import the ones
+using its name); "Narrow it (Recommended)" (only released impls are checked again: a session of 200 parked impls
+went from about 3.6 s to 1.75 s of user CPU, main about 1.0 s); "As written (Recommended)" (an array length is
+labelled as typed, `[N]`, so `:drop` matches it); "Released only (Recommended)".  Two sites only save time, and no
+test fails without them: implListsInstance and the refresh's Released check.
+
 ### A method selected on a package variable needs only its type's declaration, but whether its type reads the variable back decides a cycle by order or always: `var V = W.m()`, `var V [len(W.m())]J` — DONE (binate `3693d6cd0`, `2aab9f952`, docs `8dd3774`, 2026-12-23, temp-5; user: "Land now"; was 🟡 IN PROGRESS, claimed 2026-12-20, temp-5; DECIDED 2026-12-22, user, twice: "Declaration only (Recommended)" throughout, reversing binate `ca9de630b`'s receiver-type cycle); was 🔴 OPEN (filed as a cycle accepted in some declaration orders; found by a review of binate `ca9de630b`)
 
 Decisions on one form -- with `type T [len(V)]int8` and `var W T`, a variable reading `W.m()`: 2026-11-01 valid
