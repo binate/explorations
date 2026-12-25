@@ -3859,6 +3859,13 @@ through a field (`len(G1.s.f())` with `var G1 S1`, `type S1 struct { s R1 }`, `t
 dereference of a call's result (`len(*G1())`: the pointee type is not read ahead), and a call through a
 dereference (`len((*G1)())`).
 
+A field of a call's result is one too (found 2026-12-25, work-6, revert checks of the change taking a `len`
+operand's calls' results alone; on main too): with `func f<i>() S<i>` and `type S<i> struct { arr
+[len(f<i+1>().arr)]int8 }`, `const Z = len(f0().arr)` crashes bnc (SIGSEGV, a stack overflow) at 800 links (400
+compile) with a bnc built from main at a005e5606, and with one built from main at 07745455c plus that change:
+selecting `arr` collects S<i+1> on demand (readyMemberBase, collectTypeOnDemand), whose field's length checks the
+next selection, one inside another.
+
 ### Is an opaque type's layout available to a `.bni` generic instantiated in its own package's `.bn`? `var W [len(G[Box]{})]int8` in the `.bn`, with `type Box` and `type G[E any] [sizeof(E)]uint8` in the `.bni`, is rejected — 🔴 NEEDS DECISION (found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
 With `type Box` (an opaque export) and `type G[E any] [sizeof(E)]uint8` in pkg/ql8.bni, and Box defined in full in
