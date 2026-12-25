@@ -1,7 +1,8 @@
 # Plan: mistakes with an identity of their own
 
-Status: stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); in progress: the stage 1
-follow-up, then an assignment over a mistake reporting nothing more (work-1, from 2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
+Status: stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); the stage 1 follow-up landed
+2026-12-25 (binate `07745455c`); in progress: an assignment over a mistake reporting nothing more (work-1, from
+2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
 a function value, a struct type or a string literal's array, ..." (claude-todo.md), whose last paragraphs say why:
 its walk (not landed) reads each alias of the error type as one type, and three review rounds found genuine errors
 it hides because every mistake is one type.  Decided 2026-12-22 (user: "yes, go ahead; let's do (b) for bug 7"): fix
@@ -103,8 +104,8 @@ give: the occurs check entering a named type through a pointer (`type N struct {
 still give the anonymous error, in check_generic_type.bn and check_generic.bn, so the stage 1 follow-up misses
 them); and a cost, argsAlike's dependent-length walk at each struct or signature level (the review measured 88.8 s
 at 450 levels of 16,000-field structs, 8.7 s on main).
-What is left: the stage 1 follow-up on the work branch (a bare interface name, a `[...]` array and a generic
-interface's instance used as a type, each a mistake of its own), and how the cascade over mistakes goes on.
+What was left then: the stage 1 follow-up (a bare interface name, a `[...]` array and a generic interface's
+instance used as a type, each a mistake of its own), and how the cascade over mistakes goes on.
 Decided (2026-12-23; user, offered extending the stage 1 follow-up to the three type-expression failures that still
 give the anonymous error, landing it as is, or archiving it too: "Extend, then land (Recommended)"; and, offered an
 assignment over a mistake reporting nothing more, keeping main's cascade, or a scope-aware stage 2: "Report nothing
@@ -123,6 +124,12 @@ more (Recommended)"):
   TestCheckInstanceOverMistakeOneError) become silent, their tests flipped.  A side holds a mistake through aliases,
   unnamed composites, instance arguments, or as a named type declared over one; a named type with a mistake only in
   a field stays nominal.
+
+The stage 1 follow-up landed (2026-12-25, binate `07745455c`), extended as decided: a bare interface name, a `[...]`
+array outside a literal, a generic interface's instance used as a type, and an instantiation whose head is not
+generic or whose number of type arguments is wrong are each the mistake of their written type
+(TestMistakeIdentityOtherErrors, TestMistakeIdentityGenericErrors); a head that is not a name is keyed too, though
+the parser builds an instantiation over a name only.  Next: an assignment over a mistake reporting nothing more.
 
 ## Left in the entry
 

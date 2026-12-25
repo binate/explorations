@@ -4009,8 +4009,10 @@ DAG's costs fixed.
 Stage 1 landed (2026-12-22, binate `22a135c43`; plan-mistake-identity.md): a third identity mode, IdenticalExact,
 keeps two mistakes apart in an instance's identity, where Identical and IdenticalStrict take any two as one type
 (decided after its first review, which found every identity check reporting where two mistakes met; user: "Third
-mode"), and each spelling of a failed type in a package is one mistake (user: "One per written type").  Stage 2,
-the walk reworked over it, is next.
+mode"), and each spelling of a failed type in a package is one mistake (user: "One per written type").  Its
+follow-up landed (2026-12-25, binate `07745455c`): a bare interface name, a `[...]` array outside a literal, a
+generic interface's instance and a failed generic instantiation, used as a type, are each the mistake of their
+written type.
 
 Stage 2 archived (2026-12-23, binate branch `archive/20261223-mistake-identity-stage2`; plan-mistake-identity.md),
 as the user decided it would be if its next review found a new class of hidden error: its fourth review found a
