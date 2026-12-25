@@ -112,6 +112,29 @@ the operand in full once the method is defined (lenChecksQueue) -- the mechanism
 result type's length calls it through a receiver other than a package variable" gives a method being defined.
 Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
 
+### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
+
+    package "pkg/r"                          // r.bni
+    type A struct { x int }
+    func (a A) Items(k [K]int) [3]int
+    var Z [3]int
+    const K = len(A{}.Items(Z))
+
+is rejected, by an importer and by pkg/r's own check alike, with "constant definition cycle involving `K`"; K is 3
+(spec decl.var.type-acyclic: a `len` operand with no head needs the result type of each function or method it
+calls, not their parameters' types).  A `.bni` build takes no call's result alone: `notDefinedMethodResult` and
+`funcNotDefined` need a batch, and the `.bni`'s only result-alone resolver (`bniChainResult`,
+`resolveBniResultAlone`) resolves a result along its length chain (`lenChainType`: an array's length, its element
+`void`), not the whole result type a field selection or a method call on the result needs.  Fix: a `.bni`
+whole-result resolver for its functions, methods and generic instances (with its by-name walk and its re-entry
+check), used by the result-only calls (check_call_result.bn) while a `.bni` is built; a `.bni` `len` operand
+typed so is left to its package's own check, as one typed by its head is (`bniHeadTyped`).
+
+Until then TestDeepChainCutReportsOnce's "constraint, .bni" and "constraint, past the bound, .bni" cases report two
+errors, under a TODO naming this entry: the importer's read of the `.bni` closes or cuts the chain without counting
+each link's `zero[T]()`, whose result the package's own check resolves alone, one level more (gen.mono.nesting), so
+the two checks report at different links and the reports no longer match.  The fix makes them one error each again.
+
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
