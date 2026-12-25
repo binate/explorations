@@ -617,7 +617,7 @@ fatal "stack overflow" panic (rc=134).  Choice: make it a defined fatal error wi
 guard page / stack probe in compiled code), or catalogue it as implementation-defined -- a §21.4-style row whose
 form is mode-dependent, like §21.5's -- or undefined behaviour.
 
-### CI red: the slow lanes hit their job time limits — unit int-int shards, conformance int-int and comp-comp-comp — 🟡 IN PROGRESS on option (a) (claimed 2026-10-28, work-3; user: "both", then "(a)") (filed 2026-10-28, work-3)
+### CI red: the slow lanes hit their job time limits — unit int-int shards, conformance int-int and comp-comp-comp — 🟡 IN PROGRESS on option (a) (claimed 2026-10-28, work-3; user: "both", then "(a)"; 2026-12-24, work-3, self-drive batch 10: the unit skip lists brought up to their rules and the unit builder-comp lane at 45 min, read as going ahead with that proposal, user: "go ahead and take those next and also work on 8-12; do so as one big self-drive batch (to the extent possible)"; conformance int-int in 30 shards, then the fork server, user: "30 shards, then fork server (Recommended)"; conformance builder-comp at 45 min, user: "45-min cap (Recommended)", and builder-comp-comp-comp at 60, user: "60-min cap (Recommended)"; e2e in chunked jobs, user: "Chunked e2e jobs (Recommended)") (filed 2026-10-28, work-3)
 
 Unit run 40643666280 (at f7e99b80b): builder-comp-int-int shards 3, 5 and 6 of 12 cancelled at the 45-minute limit.
 Conformance run 40645707398 (at 5e54b7554): all six builder-comp-int-int shards and builder-comp-comp-comp cancelled at
@@ -948,7 +948,7 @@ all (check_generic_own.bn: "The size limit is judged where an instance is used")
 on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
 body is rejected; that too is the user's call (it rejects programs that compile now).
 
-### A 128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are heavy — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-11, work-3, validating the gen.mono.nesting bound)
+### A 128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are heavy — 🔴 OPEN (MAJOR since 2026-12-22: conformance 247_err_generic_method_result_nesting fails on builder-comp-int-int, a stack overflow where the error is expected, in conformance runs 51135086173 and 51214894244 -- a red lane; to be xfailed there meanwhile, under the slow-lanes entry, user: "xfail int-int, fix later (Recommended)"; was minor: a crash on a deep program; found 2026-12-11, work-3, validating the gen.mono.nesting bound)
 
 The nesting bound (MAX_INSTANCE_DEPTH for signatures and results resolved alone, MAX_BUILD_NESTING for type builds;
 spec gen.mono.nesting; binate `9abda284c`) bounds the levels, not the stack each level takes.  A chain begun by a
@@ -1855,7 +1855,7 @@ Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference ac
 drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
 lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
 
-### `cast` takes no implicit value borrow into a raw interface value: `cast(*any, s)` is rejected where `var x *any = s` compiles — 🔴 NEEDS DECISION (a language question; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
+### `cast` takes no implicit value borrow into a raw interface value: `cast(*any, s)` is rejected where `var x *any = s` compiles — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) No borrow (Recommended)"); was 🔴 NEEDS DECISION (a language question; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
 
 Assignment builds a raw interface value from a value through the implicit borrow (§11.4
 `iface.construct.value-borrow`: an addressable operand by `&x` anywhere, an rvalue only as a call argument or a local
@@ -1876,7 +1876,7 @@ Recommendation: (b).  The borrow is Provisional and position-restricted; an expl
 `&x` here.  Either way: conformance spec/08-conversions/034 (now expected to fail everywhere, xfail.all) becomes a
 passing test under (a), or an error test of the new message under (b).
 
-### An expose "diamond" (`expose "P"` plus `expose "Q"` where Q itself exposes P) is an "exposed by both" error — 🔴 NEEDS DECISION (raised 2026-10-03, work-3, review of binate `bcf90223e`; code reading)
+### An expose "diamond" (`expose "P"` plus `expose "Q"` where Q itself exposes P) is an "exposed by both" error — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) Accept it (Recommended)"); was 🔴 NEEDS DECISION (raised 2026-10-03, work-3, review of binate `bcf90223e`; code reading)
 
 `checkExposeCollisions` (check/check_expose_collision.bn) compares the NAMES each expose surfaces, not the
 declarations they denote, so a forwarder with `expose "P"` and `expose "Q"`, where Q's `.bni` itself has
@@ -2943,7 +2943,7 @@ covered by the single-VM and native lanes). Open:
 
 ## Documentation hygiene
 
-### Language spec doesn't state the package-path syntax the toolchain enforces — 🟢 minor, needs a decision (found 2026-09-27, work-3)
+### Language spec doesn't state the package-path syntax the toolchain enforces — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: a constraint in §16.2, user: "Constraint in §16.2 (Recommended)"; and an import with no alias whose last segment is not an identifier, or is a keyword, is an error, user: "Error: needs an alias (Recommended)"); was 🟢 minor, needs a decision (found 2026-09-27, work-3)
 
 §16.2/§16.3 define a package path only as a `string_literal` (the package clause / import path), but
 the loader rejects any path that is not a `/`-separated sequence of non-empty `[A-Za-z0-9_]` segments
@@ -3092,7 +3092,7 @@ the copy releases a reference the caller's backing still holds, so the elements'
 settled first.  A slice nested in a by-value aggregate, or returned to native code, needs the aggregate image
 copied with its slice headers pointed at translated backings.
 
-### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🔴 NEEDS DECISION (the stated fix merges two copies of a package; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
+### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) Injection closes over (Recommended)"); was 🔴 NEEDS DECISION (the stated fix merges two copies of a package; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
 
 The VM binds a native package's interface identity markers (`__ifaceid.<J>`) to their native addresses only through
 the descriptors of the packages a host injects (RegisterPackageSatEntries: the IfaceIds and SatEntries tables).  A
@@ -4919,7 +4919,7 @@ remains: actual big-endian byte-EMISSION (object writers, `ir.DataGlobal` int te
 target. `SetTarget` currently `panic`s on a big-endian target, so there is no
 silent-wrong-code risk meanwhile; do this when such a target is actually needed.
 
-### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — 🔴 NEEDS DECISION (found 2026-11-14, work-3; options and a recommendation in the last bullet)
+### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (a), user: "(a) Bare name + namespace (Recommended)"); was 🔴 NEEDS DECISION (found 2026-11-14, work-3; options and a recommendation in the last bullet)
 
 - The LLVM backend names a function's DISubprogram by its qualified name (`name: "main.add"`, linkageName
   `bn_F1_4_main1_3_add`).  lldb resolves `breakpoint set -n main.add` (and `-F main.add`) to nothing, and `-n add`
