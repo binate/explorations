@@ -5390,6 +5390,18 @@ satisfying `int`'s.  The `Self` arm (binate `2aaeb6013`) peels no `readonly` eit
 `5ba93bd`) says only a parameterized impl can match a type built from type parameters or `Self`, which reads as
 `readonly T` never satisfying: revise both with the decision.
 
+### REPL: an impl listing several interfaces silently drops a parked impl that shares one of them — 🔴 OPEN (minor: a parked impl lost with no message; found 2026-12-24, work-7, a review of REPL Q3 part (1); pre-existing, a bni built from main at 6f84b2c82 alike)
+
+With `interface Namer { Name() int }`, `interface S0 { A() int }`, `interface S1 { B() int }`, `type Crate struct {
+n int }`, `func (b readonly Crate) A() int { return 1 }` and `func (b readonly Crate) B() int { return 2 }`, typing
+`impl *Crate : S0, Namer` (it parks on Crate.Name) and then `impl *Crate : S1, Namer` drops the first with no
+message: both have the direct key `impl *Crate : Namer` (directKeys, dropSupersededPending, check_pending.bn).  Once
+`func (b readonly Crate) Name() int { return 100 }` is typed the second resolves, and `var s0 *S0 = &cc` (for `var cc
+Crate`) waits on `*Crate:S0` for good.  bnc accepts the two impls in one package (a bnc built from main at
+6f84b2c82), as REPL Q3's decision (b) keeps both impls a package may declare.  Fix options: a parked impl is
+replaced only by an impl listing each of its interfaces (its direct keys a subset of the new one's), or it is kept
+and the two may both resolve; either way a test of this session.
+
 ### REPL — Tier-4 follow-ups + pretty-printer (all five tiers landed) — 🟡 OPEN (low priority)
 Residual (all five REPL tiers landed):
 - **Tier 4**: refcount-aware shadow warning (today fires unconditionally); forced-shadow escape hatch (syntax TBD per `claude-notes.md`).
