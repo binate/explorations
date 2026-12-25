@@ -1,3 +1,44 @@
+### A field selected on a package variable needs the field's own type, not its struct's other fields: `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `var V [len(W.b)]J` — DONE (binate `02ac12269`, `8601a755e`, `a1b7b0b15`, docs `d72e5cc`, 2026-12-25, temp-5; user: "Land now"; was 🟡 IN PROGRESS, claimed 2026-12-23, temp-5; DECIDED 2026-12-23, user: "Valid (Recommended)", then "Separate, next (Recommended)", and 2026-12-24: "Cycle (Recommended)"); was part of "A method selected on a package variable needs only its type's declaration" (done: binate `2aab9f952`)
+
+Decided 2026-12-23 (user, "Valid (Recommended)", then "Separate, next (Recommended)"): a field selected on a
+package variable needs the declarations it is found through and the selected field's own type, not the other
+fields' types -- `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `type J = [len(V)]int8`, `var V
+[len(W.b)]J` (and `const K = len(W.b)`, `var V = W.b`) is valid; today it is "variable type cycle involving
+`V`" in every order, on main too, because the selection collects all of T (readyFieldPath).  It is its own commit,
+the next after the method-selection change (binate `2aab9f952`): when T is not collected, the selector reads the
+field's type from T's declaration alone, in a `.bn` and a `.bni`, chains (`W.s.b`) included; the spec
+states the rule.
+It also takes a pre-existing `.bni`-only false cycle (on main too): `type TA = T`, `var W TA`, `var V
+[len(W.b)]int8`, `type T struct { u U; b [3]int8 }`, `type U [len(V)]int8` is "cyclic type definition
+involving `T`" in 40 of 120 orders in a `.bni` and compiles in a `.bn` -- addFieldBaseReads returns at an alias
+(td.IsAlias), so the walk does not read T's declaration ahead through TA.
+
+It also takes `len` of such a selection reading only the field's array (decided 2026-12-23, user: "Fold in
+(Recommended)"): with `type T struct { b [3]J }`, `var W T`, `type J = [len(V)]int8` and `var V
+[len(W.b)]J`, V is a `[3]J` (spec decl.var.type-acyclic: `len(e)` needs only the array its length is read
+from), but the program is "invalid recursive type alias J" in every order, in a `.bn` and a `.bni`, on main
+too.  A field selection has no head (initHeadType), so `len` checks it in full at once (lenOperandType) and
+reads b's whole type; the method twin (`func (t T) m() [3]J`, `len(W.m())`) compiles in every order in a
+`.bni`, its result read along the `len` chain.  Fix: a field selected on a type not built yet is a `len` head,
+its type read along the chain -- initHeadType, the by-name walk's chain mode, the gate, the `.bni` path.
+
+Decided 2026-12-24 (user, "Cycle (Recommended)"): a field reached through a field of an unnamed struct type needs
+that struct whole -- each selection on the path is a value whose type is needed, a named type only through its
+declaration -- so `type T struct { s struct { b [3]int8; c [len(V)]int8 } }`, `var W T`, `var V [len(W.s.b)]int8`
+stays "cyclic type definition involving `T`" in every order, as on main; the spec text says so.  A field selected on
+anything but a package variable or a field of one -- an element (`W[0].b`), a composite literal (`T{}.b`), a
+dereference (`(*P).b`) -- needs its whole type, as on main (the commit's review found its first version reading
+those alone too).
+
+Landed (2026-12-25): binate `8601a755e` -- while the type holding a field is not built, a selector on a package
+variable, or on a field selected on one, reads the field's type from its declaration alone, resolved where the
+struct holding it is written (an alias's file, with its imports); the by-name walk reads such a field ahead
+(readFieldAlone), and `len` of such a selection is a head read along the `len` chain (readFieldChain).  The `.bni`
+alias false cycle went with it.  A field selected on anything else, or reached through a field of an unnamed struct
+type, needs its whole type, as before.  binate `02ac12269` is a pure move it builds on; `a1b7b0b15` adds conformance
+275, expected to fail (its own entry stays open).  The commit's review found a stack overflow on a deep chain whose
+lengths select a field on an element of the next link's variable, pre-existing; it has its own entry.
+
 ### REPL: impl keys drop a generic interface's type arguments and a conversion's receiver shape — a parked impl is superseded by another instance's, and a bound impl that serves no conversion counts as serving it — DONE (binate `6f84b2c82`, 2026-12-24, work-7, landed on "Land it now (Recommended)"); was 🟡 IN PROGRESS (claimed 2026-12-18, work-7/session ff6d76c5; user: "wait 13 minutes, then land part (2); then continue" -- fixed before part (1) of REPL Q3's second commit); was 🔴 OPEN (minor: a parked impl silently lost, or a declaration rejected at the prompt instead of waiting; found 2026-12-16, work-7, a review of the REPL regroup fix; pre-existing, a bni built from main on 2026-12-15 alike)
 
 ifaceKey (check/check_pending_impl.bn) names an instance of a generic interface by its generic declaration's name --

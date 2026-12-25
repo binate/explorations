@@ -453,38 +453,6 @@ done, or on use (then an instance only an alias names, never used, would not be 
 extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
 REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
-### A field selected on a package variable needs the field's own type, not its struct's other fields: `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `var V [len(W.b)]J` — 🟡 IN PROGRESS (claimed 2026-12-23, temp-5; DECIDED 2026-12-23, user: "Valid (Recommended)", then "Separate, next (Recommended)"); was part of "A method selected on a package variable needs only its type's declaration" (done: binate `2aab9f952`)
-
-Decided 2026-12-23 (user, "Valid (Recommended)", then "Separate, next (Recommended)"): a field selected on a
-package variable needs the declarations it is found through and the selected field's own type, not the other
-fields' types -- `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `type J = [len(V)]int8`, `var V
-[len(W.b)]J` (and `const K = len(W.b)`, `var V = W.b`) is valid; today it is "variable type cycle involving
-`V`" in every order, on main too, because the selection collects all of T (readyFieldPath).  It is its own commit,
-the next after the method-selection change (binate `2aab9f952`): when T is not collected, the selector reads the
-field's type from T's declaration alone, in a `.bn` and a `.bni`, chains (`W.s.b`) included; the spec
-states the rule.
-It also takes a pre-existing `.bni`-only false cycle (on main too): `type TA = T`, `var W TA`, `var V
-[len(W.b)]int8`, `type T struct { u U; b [3]int8 }`, `type U [len(V)]int8` is "cyclic type definition
-involving `T`" in 40 of 120 orders in a `.bni` and compiles in a `.bn` -- addFieldBaseReads returns at an alias
-(td.IsAlias), so the walk does not read T's declaration ahead through TA.
-
-It also takes `len` of such a selection reading only the field's array (decided 2026-12-23, user: "Fold in
-(Recommended)"): with `type T struct { b [3]J }`, `var W T`, `type J = [len(V)]int8` and `var V
-[len(W.b)]J`, V is a `[3]J` (spec decl.var.type-acyclic: `len(e)` needs only the array its length is read
-from), but the program is "invalid recursive type alias J" in every order, in a `.bn` and a `.bni`, on main
-too.  A field selection has no head (initHeadType), so `len` checks it in full at once (lenOperandType) and
-reads b's whole type; the method twin (`func (t T) m() [3]J`, `len(W.m())`) compiles in every order in a
-`.bni`, its result read along the `len` chain.  Fix: a field selected on a type not built yet is a `len` head,
-its type read along the chain -- initHeadType, the by-name walk's chain mode, the gate, the `.bni` path.
-
-Decided 2026-12-24 (user, "Cycle (Recommended)"): a field reached through a field of an unnamed struct type needs
-that struct whole -- each selection on the path is a value whose type is needed, a named type only through its
-declaration -- so `type T struct { s struct { b [3]int8; c [len(V)]int8 } }`, `var W T`, `var V [len(W.s.b)]int8`
-stays "cyclic type definition involving `T`" in every order, as on main; the spec text says so.  A field selected on
-anything but a package variable or a field of one -- an element (`W[0].b`), a composite literal (`T{}.b`), a
-dereference (`(*P).b`) -- needs its whole type, as on main (the commit's review found its first version reading
-those alone too).
-
 ### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
 In that order the program is "variable type cycle involving `V`", in a `.bn` and in a `.bni`, on main and with the
