@@ -454,6 +454,14 @@ reads b's whole type; the method twin (`func (t T) m() [3]J`, `len(W.m())`) comp
 `.bni`, its result read along the `len` chain.  Fix: a field selected on a type not built yet is a `len` head,
 its type read along the chain -- initHeadType, the by-name walk's chain mode, the gate, the `.bni` path.
 
+Decided 2026-12-24 (user, "Cycle (Recommended)"): a field reached through a field of an unnamed struct type needs
+that struct whole -- each selection on the path is a value whose type is needed, a named type only through its
+declaration -- so `type T struct { s struct { b [3]int8; c [len(V)]int8 } }`, `var W T`, `var V [len(W.s.b)]int8`
+stays "cyclic type definition involving `T`" in every order, as on main; the spec text says so.  A field selected on
+anything but a package variable or a field of one -- an element (`W[0].b`), a composite literal (`T{}.b`), a
+dereference (`(*P).b`) -- needs its whole type, as on main (the commit's review found its first version reading
+those alone too).
+
 ### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
 In that order the program is "variable type cycle involving `V`", in a `.bn` and in a `.bni`, on main and with the
@@ -483,6 +491,21 @@ field-selection change takes the program from rejected in every order to rejecte
 leave a named array type at a selection's end out for this.  Fix: unknown -- needs investigation.  Test:
 conformance spec/09-declarations-and-scope/275_len_var_named_array_resolved_first, expected to fail in every
 mode (it lands with the field-selection change).
+
+### A chain of struct types whose field lengths each select a field on an element of the next link's variable crashes the checker (stack overflow): `type S<i> struct { b [len(G<i+1>[0].b)]int8 }`, `var G<i> [1]S<i>` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-24 by a review of temp-5's field-selection change; pre-existing, main crashes the same way)
+
+At 6,000 links in that order (each S<i> and G<i> before the next link's, then `type S<n> struct { b [3]int8 }`, `var
+G<n> [1]S<n>` and `const KZ = len(G0[0].b)`), check's unit-test binary overflows its stack (SIGSEGV), on main
+(binate `2aab9f952`) and with the field-selection change alike.  The program is valid: each S<i>'s b is a `[3]int8`.
+The by-name walk reads a selected field's type ahead only on a variable or a field of one (selectedTypeExpr gives
+nil for an index), and the neighbouring forms are resolved with no recursion: a field selected on the variable
+itself (TestDeepChainThroughPlainFieldSelections, TestDeepChainThroughSelectionPath) and an element of an unnamed
+struct type (`var G<i> [2]struct { a [len(W<i>)]int8 }`, `var W<i> [len(G<i+1>[1].a)]int8`,
+TestDeepChainThroughVarPath).  Why the element of a named struct type overflows is not traced.  Fix: unknown --
+needs investigation; perhaps the walk reads the element type's declaration ahead where a field is selected on an
+indexed variable, as collectIndexElemReads reads an element's types for `len(V[i])`.  Test: a generated chain of
+6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
+its own.
 
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
 
