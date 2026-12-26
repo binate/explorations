@@ -1,7 +1,9 @@
 # Plan: conformance int-int loads cmd/bni once per shard (a bni fork server)
 
-Status: PROPOSED, design and cost for a decision (2026-12-07, work-3; user: "3: yes", asked to
-write up the design and its cost first).  Not started.
+Status: IN PROGRESS (2026-12-25, work-3).  DECIDED 2026-12-24: option (a), with the package
+initializers run in each child, as a fresh process runs them (user: "30 shards, then fork server
+(Recommended)", then "Now, inits per child (Recommended)").  Was PROPOSED, design and cost for a
+decision (2026-12-07, work-3; user: "3: yes", asked to write up the design and its cost first).
 
 ## The problem
 
