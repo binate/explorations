@@ -71,13 +71,15 @@ it held through aliases, `readonly`, an unnamed composite's parts or an instance
 declared over one).  The user confirmed, offered with the landing, the readings the review raised: a named type over
 a composite holds its underlying type's mistake beside an unnamed composite and as the target of a string literal or
 a function, and is nominal beside a scalar, an untyped constant or another named type; a cast over a mistake says
-nothing more (one assignable is a cast); == beside an operand holding a mistake judges both operands, so `p == s`
-and `s == p` report a slice alike; a comparison over a mistake is the error type, as any operator's result is.  It
-also reverses binate `00c602ea6`'s mismatch for a switch case of another named type beside a tag over a mistake.
-The forms above -- function values, structs, the string literal's array, the upcast and pointer-to-generic forms --
-each report the mistake alone (TestCheckAssignOverMistakeOneError).  The lost `readonly` around an undefined name
-(`type E = readonly Undef1`), whose effect left, if any, is on a mistake's identity, goes to a minor entry of its
-own (user: "File a minor entry").
+nothing more (one assignable is a cast); == beside an operand holding a mistake judges both operands, so `p == s` and
+`s == p` report a slice alike; a comparison over a mistake is the error type, as any operator's result is.  It also
+reverses binate `00c602ea6`'s mismatch for a switch case of another named type beside a tag over a mistake.  The
+forms above -- function values, structs, the string literal's array, the upcast and pointer-to-generic forms -- each
+report the mistake alone (TestCheckAssignOverMistakeOneError).  The `readonly` around an undefined name the plan left
+over (`type E = readonly Undef1`) was probed after the landing: since stage 1 it resolves to a mistake of its own
+spelling, apart from `readonly Undef2` and from bare `Undef1`, as its instances are, only not wrapped in `readonly`,
+which nothing reads now -- so no entry is filed (user, offered after the probe: "Don't file; fix the done entry
+(Recommended)", having chosen "File a minor entry" before it).
 
 ### A field selected on a package variable needs the field's own type, not its struct's other fields: `type T struct { a [len(V)]int8; b [3]int8 }`, `var W T`, `var V [len(W.b)]J` — DONE (binate `02ac12269`, `8601a755e`, `a1b7b0b15`, docs `d72e5cc`, 2026-12-25, temp-5; user: "Land now"; was 🟡 IN PROGRESS, claimed 2026-12-23, temp-5; DECIDED 2026-12-23, user: "Valid (Recommended)", then "Separate, next (Recommended)", and 2026-12-24: "Cycle (Recommended)"); was part of "A method selected on a package variable needs only its type's declaration" (done: binate `2aab9f952`)
 

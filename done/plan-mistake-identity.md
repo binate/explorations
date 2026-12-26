@@ -145,5 +145,6 @@ An assignment either side of which holds a mistake reports nothing more (binate 
 the landing: a named type over a composite holds its underlying type's mistake beside an unnamed composite and as a
 string literal's or a function's target, and is nominal beside anything else; a cast over a mistake is quiet; ==
 beside a mistake judges both operands; a comparison over a mistake is the error type.  binate `00c602ea6`'s
-switch-case mismatch is reversed as well.  The lost `readonly` around an undefined name goes to a minor todo entry of
-its own.
+switch-case mismatch is reversed as well.  The `readonly` around an undefined name, probed after the landing, is a
+mistake of its own spelling since stage 1, only not wrapped in `readonly`, which nothing reads now; no entry is
+filed.
