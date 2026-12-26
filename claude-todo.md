@@ -531,6 +531,23 @@ compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 
 (W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
 its initializer no type, so addFieldBaseReads reads no field.
 
+### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
+
+In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
+(binate `049107a83`) and with the receiver change alike; so is a field called on such an instance (`type S[X any]
+struct { f *func() X; g [len(V)]int8 }`, `var G S[[3]int8]`, `var V [len(G.f())]int8`), and through a pointer
+(`var G *S[[3]int8]`, in a `.bn`).  V needs only the field it selects -- the declarations the field is found
+through and the field's own type (spec decl.var.type-acyclic, as binate `8601a755e` reads it) -- so V is a
+`[3]int8`.  The program compiles with S not generic (`type S struct { a [3]int8; g [len(V)]int8 }`), and with a
+method of the generic in the field's place (`func (s S[X]) Get() [3]X`, `var V [len(G.Get())]int8`).  Likely cause
+(from the message and the code, not traced): building G's instance reads g's length, `len(V)`; V's type selects
+`G.a` while the instance is being built, and readyMemberBase sends a selector on an instance in progress
+(instanceInProgress) to memberNotBuilt, which reports the cycle, before unbuiltField can read the field alone as it
+does for a struct type not built yet.  Fix: read a field of an instance being built alone -- its declared type in
+the generic, with the instance's type arguments bound -- as unbuiltField reads a field of a type not built yet, in
+the batch and in a `.bni` (readyBniMemberBase).  Test: conformance
+spec/09-declarations-and-scope/276_len_var_instance_field_selected, expected to fail in every mode.
+
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
 PT has no methods (a named pointer type does not take T's), so `W.m()` is rightly rejected.  But over 30 sampled
