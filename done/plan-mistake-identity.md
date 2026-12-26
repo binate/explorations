@@ -1,9 +1,10 @@
 # Plan: mistakes with an identity of their own
 
-Status: stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); the stage 1 follow-up landed
-2026-12-25 (binate `07745455c`); in progress: an assignment over a mistake reporting nothing more (work-1, from
-2026-12-22).  The todo entry is "An assignment over a mistake still reports beside
-a function value, a struct type or a string literal's array, ..." (claude-todo.md), whose last paragraphs say why:
+Status: done 2026-12-25.  Stage 1 landed; stage 2 archived 2026-12-23 (its second round, below); the stage 1
+follow-up landed 2026-12-25 (binate `07745455c`); an assignment over a mistake reporting nothing more landed
+2026-12-25 (binate `049107a83`; user: "Land as is (Recommended)").  The done entry is "An assignment over a mistake
+still reports beside a function value, a struct type or a string literal's array, ..." (claude-todo-done.md), whose
+middle paragraphs say why stage 2 was tried:
 its walk (not landed) reads each alias of the error type as one type, and three review rounds found genuine errors
 it hides because every mistake is one type.  Decided 2026-12-22 (user: "yes, go ahead; let's do (b) for bug 7"): fix
 that root first, then land the walk over it, with its occurs check's and the DAG's costs fixed.
@@ -136,3 +137,13 @@ the parser builds an instantiation over a name only.  Next: an assignment over a
 The `readonly` around an undefined name (`type E = readonly Undef1` resolves to the anonymous error), a composite
 written over a mistake inline (anonymous: `W[[Undef1]int8]` twice is one instance, `[Undef1]int8` and `[Undef2]int8`
 too), the upcast and pointer-to-generic forms.
+
+## Landed
+
+An assignment either side of which holds a mistake reports nothing more (binate `049107a83`): AssignableTo's retry
+(fillMistakes) and undecidedBeside are gone, holdsMistake decides.  Its review raised four readings, confirmed with
+the landing: a named type over a composite holds its underlying type's mistake beside an unnamed composite and as a
+string literal's or a function's target, and is nominal beside anything else; a cast over a mistake is quiet; ==
+beside a mistake judges both operands; a comparison over a mistake is the error type.  binate `00c602ea6`'s
+switch-case mismatch is reversed as well.  The lost `readonly` around an undefined name goes to a minor todo entry of
+its own.
