@@ -285,7 +285,7 @@ literal of a type parameter at the generic's declaration (the TODO in check_expr
 helper that writes `type GL[E any] [len(E{})]uint8` (check_by_name_instance_order_test.bn), and drop expr.composite's
 "or string type".
 
-### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
 A]`, and so on: no depth cap on that path, and bnc segfaults (before and after 309's guard, which keys on the type
@@ -294,7 +294,7 @@ nested too deeply".  Whichever way the entry "Are the instantiations a type para
 an instantiation names" is decided, this must not crash: count a constraint's instantiation toward the nesting bound
 (gen.mono.nesting) as a type's is.  Probe: the review's rv248/c1.bn (work-3's scratchpad).
 
-### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
+### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 `type L[T any] = [len(G1[A]())]int` and `func G1[U I[[len(L[A]{})]int]]() [3]int8` (with `interface I[X any] { Get()
 [3]int }`, `impl A : I[[3]int]`) is "invalid recursive type alias L", in either order; L's target needs G1[A]'s result,
@@ -365,7 +365,7 @@ which programs are errors, each a constraint reaching back to itself through a `
 (§12.2, a function instance by substitution); a function's instance over a type parameter substitutes, so p26 is an
 error as p10 is; p10's and p26's cycle reported as a cycle, not "does not satisfy"; a test of each probe.
 
-### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🟢 DECIDED 2026-12-22: (a) + (i), see the last paragraph (user: "I think (a) + (i) is fine."); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
+### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🟡 IN PROGRESS (claimed 2026-12-27, work-3: the §12.3 text, then the two fixes' final review and landing; user: "yes, go ahead"); DECIDED 2026-12-22: (a) + (i), see the last paragraph (user: "I think (a) + (i) is fine."); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 
 gen.mono.instances's per-instantiation list (signature, body, fields, methods, impls, interface methods and parents) and
 gen.mono.nesting's chain list both leave out constraints.  bnc rejects a chain growing through a constraint:
