@@ -498,31 +498,22 @@ indexed variable, as collectIndexElemReads reads an element's types for `len(V[i
 6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
 its own.
 
-### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way)
+### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is of an alias's type or typed by its initializer: `type TA = T`, `var W TA` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`)
 
-With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "invalid recursive type alias J"
-though `len(V)` is 3, when W is:
-- an interface value, `interface I { m() [3]int8 }` and `var W @I`: the package's own interface or another
-  package's (`var W @lib.I`), in a `.bn` and a `.bni`;
-- a generic type's instance, `type Box[X any] struct { v X }`, `func (b Box[X]) Get() [3]X` and `var W Box[int]`:
-  the package's own generic or another package's, in a `.bn` and a `.bni`.
-Cause: the `len` variable gate (check_len_var_gate.bn) follows a method head only on a variable of a named type that is
-not generic; the batch's chain reads an interface's method through ifaceHeadSource (its parents searched in their
-declarations while collection has not reached them), an instance's through instanceMethodResult / instanceEntryResult; a
-`.bni`'s chain stops at an interface value and an imported instance (pushBniMethodReadFrom).  Fix: follow each as the
-chain reads it -- for an interface, the method found through the interface's declaration and its parents, its result
-walked while collection has not reached it; for an instance, its result as the instance's -- and give the `.bni` chain
-the heads the batch's has.  Tests: each form compiling, as check unit tests and a conformance test.
-
-More receivers the gate does not follow (found 2026-12-23, review of the method-selection change; main rejects
-them the same way), each "variable type cycle involving `V`" or "invalid recursive type alias J" in every order:
-- an alias of the method's type, `type TA = T`, `var W TA` with `func (t T) m() [3]int8`;
-- a pointer to an interface, `var W *I`;
-- a variable typed by its initializer, `var Z T` and `var W = &Z`;
-- a field called on an instance, `type S[X any] struct { f *func() X }`, `var G S[[3]int8]` and `var V
-  [len(G.f())]J`, in a `.bn` and a `.bni`.
-The gate (gateMethodOf, gateBatchMethod) follows a method only where the variable's declared type, through one
-pointer level, names a type of the batch that is not generic and declares the method.
+With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "variable type cycle involving
+`V`" or "invalid recursive type alias J" when W is:
+- of an alias of the method's type, `type TA = T`, `var W TA` with `func (t T) m() [3]int8` (every order), or of a
+  generic alias's instance, `type BA[X any] = Box[X]`, `var W BA[int8]` (found 2026-12-26, review of the interface
+  and instance receiver change; not counted by order);
+- typed by its initializer, `var Z T` and `var W = &Z` (every order).
+The gate (gateMethodOf, check_len_var_gate_method.bn) follows a call only where W's declared type, through one
+pointer level, names an interface, a generic's instance, or a type of the batch that is not generic and declares the
+method.  It also follows no call through a generic interface's instance, an alias of an interface, an interface one
+of whose parents is named with type arguments, nor in the batch outside collection (gateIfaceMethod returns at once
+when the batch is not collecting); whether each of those is rejected is not probed yet.  Fix: find W's type as the
+chain reads it -- through an alias, and from an initializer -- and follow the call as for the type found.  Tests:
+each form compiling in every order, as check unit tests, in a `.bn` and, where the form can be written there, a
+`.bni`.
 
 A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
 the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
@@ -546,7 +537,8 @@ method of the generic in the field's place (`func (s S[X]) Get() [3]X`, `var V [
 does for a struct type not built yet.  Fix: read a field of an instance being built alone -- its declared type in
 the generic, with the instance's type arguments bound -- as unbuiltField reads a field of a type not built yet, in
 the batch and in a `.bni` (readyBniMemberBase).  Test: conformance
-spec/09-declarations-and-scope/276_len_var_instance_field_selected, expected to fail in every mode.
+spec/09-declarations-and-scope/276_len_var_instance_field_selected, expected to fail in every mode (binate
+`0d3307081`).
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 

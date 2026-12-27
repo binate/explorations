@@ -1,3 +1,18 @@
+### A method called in a length on a variable's `len` chain is a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — DONE (binate `f88ca97ec`, 2026-12-26, temp-5; landed on "wait 4 minutes, then land; then continue"); the alias and initializer receivers stay open in claude-todo.md
+
+With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V was "invalid recursive type alias J"
+in every order when W was an interface value (`@I`, `*I`, `@lib.I`, a method declared by a parent interface) or a
+generic type's instance (`Box[int8]`, `*Box[int8]`, `lib.Box[int8]`, and a field of function type called on one,
+`G.f()`), in a `.bn` and a `.bni`.  The `len` variable gate (varChainGate) followed no call on either kind, so
+reading `len(V)` fell back to resolving V's whole type.  The gate now finds such a call from the declarations as the
+chain reads it (gateMethodOf, check_len_var_gate_recv.bn): an interface's method through its declaration and its
+ancestors', its result walked while collection has not reached it; a method of the package's own generic with its
+result walked, the receiver's binders bound as type parameters; W's types looked up in the scope W's declaration is
+resolved in, so a receiver's binder named like W's interface does not hide it.  Tests:
+check_len_var_gate_recv_test.bn (every order of each form, `.bn` and `.bni`, and the genuine cycles reported as a
+function head's are).  The change's review found a separate pre-existing bug, a field selected on a generic's
+instance being built (open in claude-todo.md; its expected-fail conformance test is binate `0d3307081`).
+
 ### An assignment over a mistake still reports beside a function value, a struct type or a string literal's array, and reads an alias of the error type twice, or without its `readonly`, too loosely — DONE (binate `049107a83`, after `22a135c43` and `07745455c`, 2026-12-25, work-1; user: "Land as is (Recommended)"; was 🟡 IN PROGRESS (2026-12-23, work-1: an assignment over a mistake reports nothing more; user: "Report nothing more (Recommended)"); was 🔴 NEEDS DECISION (2026-12-23, stage 2 archived); was 🟡 IN PROGRESS (claimed 2026-12-21, work-1, self-drive batch 29, function values, struct types, a string literal's array and reading each alias of the error type once -- not the `readonly` around an undefined name; user: "yes, go ahead, and do another batch afterwards"; mistakes given an identity of their own first, see the last paragraph -- user, offered that, landing the attempt with its leftover forms filed, or dropping it: "yes, go ahead; let's do (b) for bug 7"); was 🔴 OPEN (minor: an extra error after the right one, and a genuine one hidden; found 2026-12-21, a review of work-1's self-drive batch 29)
 
 AssignableTo retries a pair it rejects with each mistake already reported read as the other side's part, where its
