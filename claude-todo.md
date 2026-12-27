@@ -969,7 +969,7 @@ result lengths each call the next variable's method crashes bnc" and "A chain of
 result lengths each call the next through a variable crashes the checker".  Options: run the checker on a larger
 stack, a guard on the stack used that reports, or cheaper levels; no decision yet.
 
-### The generated test runner's `main` keeps a frame slot for each test: check's takes 1.27 MB of the 8 MB stack, and leaves its deepest test 66 KB — 🔴 OPEN (found 2026-12-25, work-6, revert checks of the change taking a `len` operand's calls' results alone; pre-existing, main at binate `07745455c`)
+### The generated test runner's `main` keeps a frame slot for each test: check's takes 1.27 MB of the 8 MB stack, and leaves its deepest test 66 KB — 🟡 IN PROGRESS (claimed 2026-12-26, work-6; user: "Fix the runner first (Recommended)", before the change taking a `len` operand's calls' results alone lands); was 🔴 OPEN (found 2026-12-25, work-6, revert checks of the change taking a `len` operand's calls' results alone; pre-existing, main at binate `07745455c`)
 
 cmd/bnc/gen_test_runner.bn writes every test's call into the runner's one `main` -- `var r_<i> @[]char =
 <pkg>.<Test>()` and the prints around it -- and each of those locals and temporaries has a slot of its own in main's
