@@ -530,6 +530,15 @@ chain reads it -- through an alias, and from an initializer -- and follow the ca
 each form compiling in every order, as check unit tests, in a `.bn` and, where the form can be written there, a
 `.bni`.
 
+An instance of another package's generic alias is a false cycle in every order, in a `.bn` and a `.bni`, when this
+package declares a generic of the name the alias's body names (found 2026-12-27, temp-5, review of the alias-receiver
+change; pre-existing, main the same): `var W lib.BA[int8]` with lib's `type BA[X any] = Box[X]` and `func (b Box[X])
+Get() [3]X`, a local `type Box[E any] struct { w E }`, and `var V [len(W.Get())]J`.  gateInstanceCall reads lib.BA
+as a generic type, finds no method on it, and fieldPath reads its body `Box[X]` with Box looked up in this package
+(lookupGenericTypeDeclPkg(c, "", "Box")), not lib; with no local Box the call is followed only because none is found.
+Fix: follow another package's generic alias in that package, to the generic it stands for, as gateRecvType follows
+the package's own (binate change "check: the len gate follows calls through aliases", not yet landed).
+
 A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
 the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
 [len(V)]int8` and `var V [len(W.b)]J`.  Main rejects it in every order; with the field-selection change it
