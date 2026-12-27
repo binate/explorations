@@ -1,9 +1,12 @@
 # Plan: conformance int-int loads cmd/bni once per shard (a bni fork server)
 
-Status: IN PROGRESS (2026-12-25, work-3).  DECIDED 2026-12-24: option (a), with the package
-initializers run in each child, as a fresh process runs them (user: "30 shards, then fork server
-(Recommended)", then "Now, inits per child (Recommended)").  Was PROPOSED, design and cost for a
-decision (2026-12-07, work-3; user: "3: yes", asked to write up the design and its cost first).
+Status: DONE (binate `4471e3aaa`, 2026-12-26, work-3; user: "yes, go ahead"): `bni --serve`, and the
+conformance int-int runner sending every test through it.  The lane's shard count (30) is to be set
+from CI's times, under claude-todo.md's slow-lanes entry.  DECIDED 2026-12-24: option (a), with the
+package initializers run in each child, as a fresh process runs them (user: "30 shards, then fork
+server (Recommended)", then "Now, inits per child (Recommended)").  Was PROPOSED, design and cost
+for a decision (2026-12-07, work-3; user: "3: yes", asked to write up the design and its cost
+first).
 
 ## The problem
 

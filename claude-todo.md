@@ -183,24 +183,6 @@ Mach-O object's thread-local variables; the TLS series, work-2); the job passed 
 case with an `#include` (the thread it starts needs pthread_create).  Fix: declare what the case uses itself instead of
 including <pthread.h>, or compile it only on macOS (the run part is already Darwin-only, CAN_RUN).
 
-### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — 🟡 IN PROGRESS (claimed 2026-12-23, work-3; user: "yes, go ahead": (1) (a), drop the four markers and run the bare-metal unit lane as 2 shards; (2) add the four modes to conformance-xpass.yml, both workflows still dispatched by hand); was 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3)
-
-Both xpass sweeps (.github/workflows/conformance-xpass.yml, unit-tests-xpass.yml) are workflow_dispatch only;
-the conformance one last ran 2026-06-15 and the unit one never.  A push run skips an xfailed test, so a marker
-whose test has started passing stays.  A sweep on 2026-12-09 (binate `836ab2408`) of every mode that carries a
-marker, the host ones on macOS and the Linux ones in binate-ci / binate-ci-amd64, found two stale conformance markers
-(dropped by binate `594039d04`; see claude-todo-done.md) and four stale unit ones.  Unit, builder-comp_arm32_baremetal:
-4 of the 18 package markers are stale -- pkg/std/os (1 test, TestBaremetalNoFS), pkg/binate/asm/x64 (210),
-pkg/binate/codegen (500), pkg/binate/native/common (409) -- and the other 14 still fail.
-
-NEEDS DECISION (CI): (1) the four unit markers.  The bare-metal unit job took 39.6 min in its last green run
-(48359911194), against a 45-min cap; the four packages took 62 s here and CI runs this lane's packages 2.2-2.8x
-slower, so about 2.6 min more, near 42 min.  Options: (a) drop the markers and run the lane as 2 shards
-(recommended: the 1,120 tests are real arm32 coverage, and the job keeps room); (b) drop them at one shard;
-(c) keep them, which hides passing tests.  (2) conformance-xpass.yml sweeps only scripts/modesets/all, so the four
-modes with markers outside it (builder-comp_arm32_linux_int, the native aa64 Linux and x64 Darwin modes, native arm32
-bare metal) are never swept; and neither xpass workflow runs unless dispatched.
-
 ### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
 
 With `.type f, %gnu_indirect_function`, `f: nop`, `g: nop` and `.uint32 f - .` in f's section, bnas and clang write the
@@ -831,7 +813,7 @@ builds), and the single-VM unit lanes skip pkg/binate/format's 14 deep-nest test
 single VM locally (two builder-comp-comp-int shards were cut in unit run 47378743851 with 755 s and 635 s of
 format).  Open: confirm on the next completed unit and conformance runs, then close this entry.  Each int-int
 conformance test's 5-8 s is nearly all the outer bni loading cmd/bni; one outer bni running many tests would remove
-that cost, where more shards only spread it: plan-int-int-fork-server.md (user, 2026-12-07: "3: yes" to writing up
+that cost, where more shards only spread it: done/plan-int-int-fork-server.md (user, 2026-12-07: "3: yes" to writing up
 the design and its cost; awaiting a decision).
 CI 2026-12-07 (unit run 47901477729 at c2caf6d51, conformance 47889657808 at f50034f7b, the first completed runs
 with both changes): every lane inside its cap -- conformance int-int's slowest of 24 shards 52.3 min of 60 (the
@@ -861,6 +843,21 @@ single-VM lanes' too; or run check in more parts on the single-VM lanes.
 their caps: builder-comp-int-int 2/12 and 5/12, builder-comp-int 6/6, and the plain builder-comp lane (30 min; its
 tests ran 24 min after 6 min of setup and were cut off as pkg/binate/vm started; check's 244 s the most).  Unit runs
 at `b024de531`, `fc34c015b`, `b4e566f68` and `add32e6d9` each had 5 to 8 jobs cancelled or failed.
+
+Landed 2026-12-26 (work-3, self-drive batch 10; user: "yes, go ahead"): binate `9e7c5d74c` -- the unit int-int skip
+lists brought up to the lane's 15-s rule (check +246, irgen +2, link +13; the tests no shard reached predicted from
+their single-VM times) and the single-VM and arm32 lists' check tests up to theirs (+4 each), unit builder-comp at 45
+min, conformance int-int in 30 shards, conformance builder-comp at 45 min and builder-comp-comp-comp at 60, and
+247_err_generic_method_result_nesting xfailed on int-int (its own entry); binate `4471e3aaa` -- `bni --serve`, through
+which the conformance int-int runner loads cmd/bni once per run and forks a child per test (locally 30 tests took 32 s
+of test time against 117 s run directly, with the same results); binate `da724a2c9` -- e2e in six chunked jobs per OS,
+each building its tools once (BINATE_BUILD_CACHE), where each push asked for ~90 jobs per OS.  Behind them
+(2026-12-24, reading CI): conformance int-int's shards each ran ~350 tests at 6-9 s, nearly all of it the outer bni
+loading cmd/bni, not slow tests; and the e2e macOS jobs were cancelled before any runner took them ("The job was not
+acquired by Runner of type hosted even after multiple attempts"), each push asking ~9 h of macOS time, conformance's
+native aa64 job too.  Open: from CI's next completed runs, the int-int shard count with the fork server (30 is likely
+more than it needs now), the six e2e chunks' times on each OS, and whether the macOS jobs get runners; then close this
+entry.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
@@ -948,7 +945,7 @@ all (check_generic_own.bn: "The size limit is judged where an instance is used")
 on no type parameter (spec type.layout.max-size judges per instantiation only a size that does), while the same in f's
 body is rejected; that too is the user's call (it rejects programs that compile now).
 
-### A 128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are heavy — 🔴 OPEN (MAJOR since 2026-12-22: conformance 247_err_generic_method_result_nesting fails on builder-comp-int-int, a stack overflow where the error is expected, in conformance runs 51135086173 and 51214894244 -- a red lane; to be xfailed there meanwhile, under the slow-lanes entry, user: "xfail int-int, fix later (Recommended)"; was minor: a crash on a deep program; found 2026-12-11, work-3, validating the gen.mono.nesting bound)
+### A 128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are heavy — 🔴 OPEN (MAJOR since 2026-12-22: conformance 247_err_generic_method_result_nesting fails on builder-comp-int-int, a stack overflow where the error is expected, in conformance runs 51135086173 and 51214894244 -- a red lane; xfailed there by binate `9e7c5d74c` (2026-12-26; still failing on main after it landed, run with --check-xpass), under the slow-lanes entry, user: "xfail int-int, fix later (Recommended)"; was minor: a crash on a deep program; found 2026-12-11, work-3, validating the gen.mono.nesting bound)
 
 The nesting bound (MAX_INSTANCE_DEPTH for signatures and results resolved alone, MAX_BUILD_NESTING for type builds;
 spec gen.mono.nesting; binate `9abda284c`) bounds the levels, not the stack each level takes.  A chain begun by a
@@ -1869,39 +1866,6 @@ Related (2026-12-07, work-2, binate `fdf03dd45`): for a constant's difference ac
 (`N = _b - _a`), which clang folds too, the user chose "Keep rejecting (Recommended)" -- the linker may move or
 drop the atoms; without the directive a constant's (and an x86-64 operand's) such difference now folds whatever
 lies between or after, as clang's assignment does.  The rule for a difference written in data is unchanged.
-
-### `cast` takes no implicit value borrow into a raw interface value: `cast(*any, s)` is rejected where `var x *any = s` compiles — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) No borrow (Recommended)"); was 🔴 NEEDS DECISION (a language question; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing)
-
-Assignment builds a raw interface value from a value through the implicit borrow (§11.4
-`iface.construct.value-borrow`: an addressable operand by `&x` anywhere, an rvalue only as a call argument or a local
-`var` initializer), and `cast` takes none: with `s` a struct value, `var x *any = s` compiles and `cast(*any, &s)`
-compiles and runs, but `cast(*any, s)` is "cast cannot widen this operand to the target interface value (it does not
-satisfy the interface, or a raw `*T` cannot widen to a managed `@I` -- box / convert to `@T` first)" (probed
-2026-12-09 with a bnc built from binate main `0e08502ed`); `cast(*any, n)` for an `int` the same.  With `type NA *A`
-(A an interface) and `na NA`, `var x *any = na` boxes `&na` as an NA, and `cast(*any, na)` gets cast's
-named-interface message, whose advice (convert through the underlying type) widens the interface value na holds
-instead.  The spec is consistent with the rejection: §8.5 (1) admits what §8.1's cases 1-9 make assignable, and
-§8.1's note puts the value borrow outside them, admitted by §11.4.  (The entry first said a cast must take it.)
-Options: (a) cast takes the borrow where assignment does, with the same position rule, so a cast spells every
-implicit conversion; §8.5 (1) names it, and genCastBuiltin lowers such an operand through genExprOrFuncRef as an
-implicit conversion does.  (b) cast takes no value borrow, as now: §8.5 says so (write `&x`), and the error for a
-value operand says to take its address, for a named interface value too (no "convert through the underlying type").
-Recommendation: (b).  The borrow is Provisional and position-restricted; an explicit `&x` says what is boxed, where
-`cast(*any, na)` reads as widening na's interface and the borrow would box na itself; and a cast gains nothing over
-`&x` here.  Either way: conformance spec/08-conversions/034 (now expected to fail everywhere, xfail.all) becomes a
-passing test under (a), or an error test of the new message under (b).
-
-### An expose "diamond" (`expose "P"` plus `expose "Q"` where Q itself exposes P) is an "exposed by both" error — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) Accept it (Recommended)"); was 🔴 NEEDS DECISION (raised 2026-10-03, work-3, review of binate `bcf90223e`; code reading)
-
-`checkExposeCollisions` (check/check_expose_collision.bn) compares the NAMES each expose surfaces, not the
-declarations they denote, so a forwarder with `expose "P"` and `expose "Q"`, where Q's `.bni` itself has
-`expose "P"`, reports every P name as "exposed by both `P` and `Q`" — although both paths reach the same
-declaration and the second re-exports nothing new.  `bcf90223e` made a repeated `expose` of the SAME package
-idempotent; this is the transitive case.  Spec `pkg.expose.conflict` (§16): "a name reachable through two
-expose declarations … is a compile error", amended for the same-package case only.  Decide: (a) keep it an
-error (the forwarder should drop the redundant `expose "P"`; a bnlint rule could say so), or (b) accept it
-when both paths denote the same declaration (compare the defining package and declaration, not the name),
-spec to match.  Needs a conformance test either way.
 
 ### Language feature (design): an annotation that keeps a function's frame from being optimized away — 🔴 OPEN, DESIGN (raised 2026-10-09 by the user, closing the debug.Callers -O2 entry: "As a todo, we can perhaps ponder an annotation that prevents the eliminiation of certain frames.")
 
@@ -2958,16 +2922,6 @@ covered by the single-VM and native lanes). Open:
 
 ## Documentation hygiene
 
-### Language spec doesn't state the package-path syntax the toolchain enforces — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: a constraint in §16.2, user: "Constraint in §16.2 (Recommended)"; and an import with no alias whose last segment is not an identifier, or is a keyword, is an error, user: "Error: needs an alias (Recommended)"); was 🟢 minor, needs a decision (found 2026-09-27, work-3)
-
-§16.2/§16.3 define a package path only as a `string_literal` (the package clause / import path), but
-the loader rejects any path that is not a `/`-separated sequence of non-empty `[A-Za-z0-9_]` segments
-("invalid package path …", `pkg/binate/loader/loader_load.bn` via `mangle.IsValidPackagePath`) — so
-`package "ev.il"` is a user-visible compile error the language spec never mentions (the ABI spec,
-§5.2, now documents it).  Decide whether the language spec should state the rule (a new constraint
-rule-ID in §16.2, e.g. `pkg.clause.path`, with an `.error` conformance test) — it is a language-level
-restriction, so it's the user's call, not a doc tidy-up.
-
 ### ABI spec — first version AUTHORED (docs 2fc2b2e); follow-up decisions open — 🟡 (2026-09-04)
 
 The ABI spec now exists: `docs/abi/` (sibling to `docs/spec/`), 7 chapters +
@@ -3106,35 +3060,6 @@ slice of managed interface values cannot take the raw translation as it is: a ca
 the copy releases a reference the caller's backing still holds, so the elements' ownership across the copy must be
 settled first.  A slice nested in a by-value aggregate, or returned to native code, needs the aggregate image
 copied with its slice headers pointed at translated backings.
-
-### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) Injection closes over (Recommended)"); was 🔴 NEEDS DECISION (the stated fix merges two copies of a package; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent)
-
-The VM binds a native package's interface identity markers (`__ifaceid.<J>`) to their native addresses only through
-the descriptors of the packages a host injects (RegisterPackageSatEntries: the IfaceIds and SatEntries tables).  A
-native package linked into the host but not injected -- e.g. a dependency of a custom-injected package, as cmd/bnld
-injects pkg/binate/link without its dependencies -- can still receive a box the VM made of a bytecode type, through
-an injected package's call.  If it asserts `x.(*J)` on it and no injected package's code or entries name J, the VM
-keyed the box's `(T, J)` entry on its own marker, and native rt.SatLookup's fallback (satFallbackFn) misses.  With
-the standard inject set it does not arise: of the packages the injected ones import, only pkg/stdx/slices is Binate
-code linked in but not injected, and it makes no interface assertions.  Fix: register every linked package's
-identity tables, not only the injected ones' -- reached the way rt reaches every package's satisfaction entries,
-through the `__pkg_satfrag` graph from the host's root node (which would then need to carry the IfaceIds table too).
-
-The fix above is unsafe as stated (work-3, 2026-12-09, reading interp/externs.bn and vm/extern_register.bn before
-writing it).  Injection is what makes a package one instance across the modes: the VM lowers no bytecode copy of an
-injected package.  A native package linked into the host but not injected can also be lowered as a bytecode copy --
-a program importing pkg/stdx/slices gets one, and `bni --test pkg/binate/check` lowers check, ast, types, ... while
-cmd/bni links its own native copies.  Binding every linked package's records by name (RegisterPackageSatEntries
-binds each satentry's `__typeinfo.<T>` and registers its native vtable) would give the bytecode copy's T the native
-copy's type record, so a bytecode `x.(*J)` on a box of T could find the native (T, J) entry and run the host's
-native methods on the bytecode copy's object; even the interface markers alone merge the two copies' J.  Options:
-(a) bind only the IfaceIds markers, and only of native packages the injected ones reach that are not lowered as
-bytecode, which needs a hook after the loader decides the bytecode set and before lowering (bindNativeIdentity
-already refuses a record bound after a module made its own); (b) make injection close over what it reaches: a host
-injecting a package must inject every native package it reaches whose code asserts an interface (its IfaceIds non-
-empty), checked at injection through the `__pkg_satfrag` edges, failing loud otherwise -- cmd/bnld's pkg/binate/link
-passes (pkg/stdx/slices names none); (c) leave it latent: no host today reaches it.  Recommendation: (b), which keeps
-the one-instance rule injection rests on and turns the silent miss into a setup error.
 
 ### `__init` dispatcher (+ other main-enumerated structures) assume whole-program enumeration — remaining blockers for opaque binary distribution — 🟡 OPEN
 
@@ -4875,28 +4800,6 @@ remains: actual big-endian byte-EMISSION (object writers, `ir.DataGlobal` int te
 `bit_cast` / the representation builtins) for a future big-endian / cross-endian
 target. `SetTarget` currently `panic`s on a big-endian target, so there is no
 silent-wrong-code risk meanwhile; do this when such a target is actually needed.
-
-### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (a), user: "(a) Bare name + namespace (Recommended)"); was 🔴 NEEDS DECISION (found 2026-11-14, work-3; options and a recommendation in the last bullet)
-
-- The LLVM backend names a function's DISubprogram by its qualified name (`name: "main.add"`, linkageName
-  `bn_F1_4_main1_3_add`).  lldb resolves `breakpoint set -n main.add` (and `-F main.add`) to nothing, and `-n add`
-  only to other libraries' `add`; only the linkage name works (e2e/debug-info-lldb.sh uses it).  Fix to be worked
-  out: probably name the subprogram `add` inside a DW_TAG_namespace for the package (the form lldb and gdb look up a
-  qualified name in); check both debuggers, and how a package path's segments map to scopes.
-- Findings (2026-12-16, work-3, self-drive batch 6, lldb-2100.0.16.4, by hand-edited IR; no code written): lldb
-  resolves a qualified name (`b main_::add`) only through a C++-mangled linkage name: a DW_TAG_namespace around a
-  subprogram named `add` whose symbol is plain (`bn_...`) gets `b add` but not `b main_::add`, in a C99 or a C++ unit.
-  A dotted DW_AT_name (`main.add`, today's form) resolves with neither `b main.add` nor `b add`.  A bare DW_AT_name
-  (`add`), with a namespace or without, makes `b add` work -- but it also sets locations on system libraries' `add`s
-  (objc's `SafeRanges::add`, libunwind's), so `b -s prog add` is what picks Binate's.  Backtraces show the symbol
-  (`prog`bn_F1_4_main1_3_add`) whatever DW_AT_name says.  So the choice (the user's): (a) bare DW_AT_name with a
-  namespace per package -- `b add` works, qualified lookup does not; (b) also give DW_AT_linkage_name a C++-style
-  mangled form of the qualified name, which does not match the symbol -- qualified lookup may then work, at the cost
-  of a linkage name tools cannot map to the symbol (not tried); (c) leave it.  gdb not checked: the binate-ci image
-  has neither gdb nor lldb.
-- Recommendation (2026-12-16, work-3): (a).  It is what lldb gives a C function -- `b add` resolves, `b -s prog
-  add` picks the program's -- and the namespace keeps the package for a debugger that reads it; (b) puts a
-  name that matches no symbol where tools expect the symbol's, for a lookup not shown to work.
 
 ### DWARF debug info — finer-grained source positions (open-ended, low priority) — 🟡 OPEN
 

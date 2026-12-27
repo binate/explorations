@@ -1,3 +1,155 @@
+### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — DONE (binate `de06203df`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-23, work-3; user: "yes, go ahead": (1) (a), drop the four markers and run the bare-metal unit lane as 2 shards; (2) add the four modes to conformance-xpass.yml, both workflows still dispatched by hand); was 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3))
+
+Both xpass sweeps (.github/workflows/conformance-xpass.yml, unit-tests-xpass.yml) are workflow_dispatch only;
+the conformance one last ran 2026-06-15 and the unit one never.  A push run skips an xfailed test, so a marker
+whose test has started passing stays.  A sweep on 2026-12-09 (binate `836ab2408`) of every mode that carries a
+marker, the host ones on macOS and the Linux ones in binate-ci / binate-ci-amd64, found two stale conformance markers
+(dropped by binate `594039d04`; see claude-todo-done.md) and four stale unit ones.  Unit, builder-comp_arm32_baremetal:
+4 of the 18 package markers are stale -- pkg/std/os (1 test, TestBaremetalNoFS), pkg/binate/asm/x64 (210),
+pkg/binate/codegen (500), pkg/binate/native/common (409) -- and the other 14 still fail.
+
+NEEDS DECISION (CI): (1) the four unit markers.  The bare-metal unit job took 39.6 min in its last green run
+(48359911194), against a 45-min cap; the four packages took 62 s here and CI runs this lane's packages 2.2-2.8x
+slower, so about 2.6 min more, near 42 min.  Options: (a) drop the markers and run the lane as 2 shards
+(recommended: the 1,120 tests are real arm32 coverage, and the job keeps room); (b) drop them at one shard;
+(c) keep them, which hides passing tests.  (2) conformance-xpass.yml sweeps only scripts/modesets/all, so the four
+modes with markers outside it (builder-comp_arm32_linux_int, the native aa64 Linux and x64 Darwin modes, native arm32
+bare metal) are never swept; and neither xpass workflow runs unless dispatched.
+
+Done (binate `de06203df`, 2026-12-26): (1) (a) -- the four stale builder-comp_arm32_baremetal unit markers
+(pkg/std/os, pkg/binate/asm/x64, pkg/binate/codegen, pkg/binate/native/common) are gone, and unit-tests.yml runs that
+lane in 2 shards; (2) conformance-xpass.yml sweeps scripts/modesets/all and the four marked modes outside it.  Both
+xpass workflows are still dispatched by hand.
+
+### `cast` takes no implicit value borrow into a raw interface value: `cast(*any, s)` is rejected where `var x *any = s` compiles — DONE (binate `bb3340976`, docs `45626fa`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) No borrow (Recommended)"); was 🔴 NEEDS DECISION (a language question; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, work-3, a review of the named-interface cast message; pre-existing))
+
+Assignment builds a raw interface value from a value through the implicit borrow (§11.4
+`iface.construct.value-borrow`: an addressable operand by `&x` anywhere, an rvalue only as a call argument or a local
+`var` initializer), and `cast` takes none: with `s` a struct value, `var x *any = s` compiles and `cast(*any, &s)`
+compiles and runs, but `cast(*any, s)` is "cast cannot widen this operand to the target interface value (it does not
+satisfy the interface, or a raw `*T` cannot widen to a managed `@I` -- box / convert to `@T` first)" (probed
+2026-12-09 with a bnc built from binate main `0e08502ed`); `cast(*any, n)` for an `int` the same.  With `type NA *A`
+(A an interface) and `na NA`, `var x *any = na` boxes `&na` as an NA, and `cast(*any, na)` gets cast's
+named-interface message, whose advice (convert through the underlying type) widens the interface value na holds
+instead.  The spec is consistent with the rejection: §8.5 (1) admits what §8.1's cases 1-9 make assignable, and
+§8.1's note puts the value borrow outside them, admitted by §11.4.  (The entry first said a cast must take it.)
+Options: (a) cast takes the borrow where assignment does, with the same position rule, so a cast spells every
+implicit conversion; §8.5 (1) names it, and genCastBuiltin lowers such an operand through genExprOrFuncRef as an
+implicit conversion does.  (b) cast takes no value borrow, as now: §8.5 says so (write `&x`), and the error for a
+value operand says to take its address, for a named interface value too (no "convert through the underlying type").
+Recommendation: (b).  The borrow is Provisional and position-restricted; an explicit `&x` says what is boxed, where
+`cast(*any, na)` reads as widening na's interface and the borrow would box na itself; and a cast gains nothing over
+`&x` here.  Either way: conformance spec/08-conversions/034 (now expected to fail everywhere, xfail.all) becomes a
+passing test under (a), or an error test of the new message under (b).
+
+Done (2026-12-26): (b).  binate `bb3340976`: a value operand is "cast takes no implicit borrow of a value into a raw
+interface value; take its address: `cast(*I, &x)` (§8.5)", or, when the operand has no address, "...; store the value
+in a variable and take its address: `cast(*I, &v)` (§8.5)"; a named interface value gets it too.  Conformance
+spec/08-conversions/034 became 034_err_cast_value_borrow_to_raw_iface (conv.cast.no-borrow); unit tests
+TestCheckCastValueBorrowRejected and TestCheckCastValueBorrowNoAddress.  Spec: docs `45626fa` (§8.5
+conv.cast.no-borrow).
+
+### An expose "diamond" (`expose "P"` plus `expose "Q"` where Q itself exposes P) is an "exposed by both" error — DONE (binate `eeb3606ce`, docs `45626fa`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) Accept it (Recommended)"); was 🔴 NEEDS DECISION (raised 2026-10-03, work-3, review of binate `bcf90223e`; code reading))
+
+`checkExposeCollisions` (check/check_expose_collision.bn) compares the NAMES each expose surfaces, not the
+declarations they denote, so a forwarder with `expose "P"` and `expose "Q"`, where Q's `.bni` itself has
+`expose "P"`, reports every P name as "exposed by both `P` and `Q`" — although both paths reach the same
+declaration and the second re-exports nothing new.  `bcf90223e` made a repeated `expose` of the SAME package
+idempotent; this is the transitive case.  Spec `pkg.expose.conflict` (§16): "a name reachable through two
+expose declarations … is a compile error", amended for the same-package case only.  Decide: (a) keep it an
+error (the forwarder should drop the redundant `expose "P"`; a bnlint rule could say so), or (b) accept it
+when both paths denote the same declaration (compare the defining package and declaration, not the name),
+spec to match.  Needs a conformance test either way.
+
+Done (2026-12-26): (b).  binate `eeb3606ce`: checkExposeCollisions compares the declaration each exposed name denotes
+(the package it is declared in), so two expose paths to one declaration are no conflict, and two different
+declarations of one name still are.  Conformance 1813_expose_diamond (a direct and a transitive path, and two
+forwarders of one package) and 3 unit tests.  Spec: docs `45626fa` (§16.5.2 pkg.expose.conflict amended).
+
+### Language spec doesn't state the package-path syntax the toolchain enforces — DONE (binate `4dd64d4c1`, docs `45626fa`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: a constraint in §16.2, user: "Constraint in §16.2 (Recommended)"; and an import with no alias whose last segment is not an identifier, or is a keyword, is an error, user: "Error: needs an alias (Recommended)"); was 🟢 minor, needs a decision (found 2026-09-27, work-3))
+
+§16.2/§16.3 define a package path only as a `string_literal` (the package clause / import path), but
+the loader rejects any path that is not a `/`-separated sequence of non-empty `[A-Za-z0-9_]` segments
+("invalid package path …", `pkg/binate/loader/loader_load.bn` via `mangle.IsValidPackagePath`) — so
+`package "ev.il"` is a user-visible compile error the language spec never mentions (the ABI spec,
+§5.2, now documents it).  Decide whether the language spec should state the rule (a new constraint
+rule-ID in §16.2, e.g. `pkg.clause.path`, with an `.error` conformance test) — it is a language-level
+restriction, so it's the user's call, not a doc tidy-up.
+
+Done (2026-12-26).  binate `4dd64d4c1`: an import with no alias whose last segment is not an identifier, is a keyword
+or is `_` is an error that names the segment and asks for an alias
+(`import "pkg/9x" needs a name: its last segment, "9x", is not an identifier; give the import one (...)`), at the REPL
+prompt too (check.ImportNameError).  Conformance spec/16-packages 133_err_import_needs_name,
+134_import_alias_names_any_segment and 135_err_package_path_alphabet; unit TestImportNameNeedsAlias; e2e/repl.sh's
+import-needs-a-name case.  Spec: docs `45626fa` (§16.2 pkg.clause.path, §16.3 pkg.import.name).
+
+### A native package linked into a VM host but not injected misses its interface assertions on boxes the VM made — DONE (binate `644601507`, docs `bdddb53`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (b), user: "(b) Injection closes over (Recommended)"); was 🔴 NEEDS DECISION (the stated fix merges two copies of a package; unclaimed 2026-12-09, work-3, self-drive batch 4); was 🔴 OPEN (minor: a wrong run-time result, in a custom host only; found 2026-11-10, temp-5, review of the cross-mode interface-id fix; by reading, latent))
+
+The VM binds a native package's interface identity markers (`__ifaceid.<J>`) to their native addresses only through
+the descriptors of the packages a host injects (RegisterPackageSatEntries: the IfaceIds and SatEntries tables).  A
+native package linked into the host but not injected -- e.g. a dependency of a custom-injected package, as cmd/bnld
+injects pkg/binate/link without its dependencies -- can still receive a box the VM made of a bytecode type, through
+an injected package's call.  If it asserts `x.(*J)` on it and no injected package's code or entries name J, the VM
+keyed the box's `(T, J)` entry on its own marker, and native rt.SatLookup's fallback (satFallbackFn) misses.  With
+the standard inject set it does not arise: of the packages the injected ones import, only pkg/stdx/slices is Binate
+code linked in but not injected, and it makes no interface assertions.  Fix: register every linked package's
+identity tables, not only the injected ones' -- reached the way rt reaches every package's satisfaction entries,
+through the `__pkg_satfrag` graph from the host's root node (which would then need to carry the IfaceIds table too).
+
+The fix above is unsafe as stated (work-3, 2026-12-09, reading interp/externs.bn and vm/extern_register.bn before
+writing it).  Injection is what makes a package one instance across the modes: the VM lowers no bytecode copy of an
+injected package.  A native package linked into the host but not injected can also be lowered as a bytecode copy --
+a program importing pkg/stdx/slices gets one, and `bni --test pkg/binate/check` lowers check, ast, types, ... while
+cmd/bni links its own native copies.  Binding every linked package's records by name (RegisterPackageSatEntries
+binds each satentry's `__typeinfo.<T>` and registers its native vtable) would give the bytecode copy's T the native
+copy's type record, so a bytecode `x.(*J)` on a box of T could find the native (T, J) entry and run the host's
+native methods on the bytecode copy's object; even the interface markers alone merge the two copies' J.  Options:
+(a) bind only the IfaceIds markers, and only of native packages the injected ones reach that are not lowered as
+bytecode, which needs a hook after the loader decides the bytecode set and before lowering (bindNativeIdentity
+already refuses a record bound after a module made its own); (b) make injection close over what it reaches: a host
+injecting a package must inject every native package it reaches whose code asserts an interface (its IfaceIds non-
+empty), checked at injection through the `__pkg_satfrag` edges, failing loud otherwise -- cmd/bnld's pkg/binate/link
+passes (pkg/stdx/slices names none); (c) leave it latent: no host today reaches it.  Recommendation: (b), which keeps
+the one-instance rule injection rests on and turns the silent miss into a setup error.
+
+Done (2026-12-26): (b).  binate `644601507`: interp.New walks the linked package graph (`__pkg_satfrag`) from the
+injected packages and fails naming the first package it reaches that is linked into the host, not injected, and whose
+code asserts an interface ("interp.New: package pkg/std/fmt is linked into the host and reached from the packages it
+injects, ...").  Each package's node now carries its package's name and its count of interface identity markers, and
+reflect.Package.SatFrag points at the package's own node.  (A node pointing at its package's descriptor kept every
+descriptor past dead-stripping -- hello grew from 170 KB to 330 KB -- which a review caught;
+e2e/descriptor-dead-strip.sh checks that hello keeps none.)  Tests: interp/inject_reach_test.bn (its gap test skipped
+on the two VM unit lanes, where irbuild runs as bytecode), e2e/injected-set-reach.sh, and the node layout pinned in
+rt, irdata, codegen and native/common.  Spec: docs `bdddb53` (§20.3 reflect.Package.SatFrag).
+
+### lldb finds no Binate function by name: `b main.add` and `b add` resolve nothing — DONE (binate `f80714462`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-25, work-3; DECIDED 2026-12-24: (a), user: "(a) Bare name + namespace (Recommended)"); was 🔴 NEEDS DECISION (found 2026-11-14, work-3; options and a recommendation in the last bullet))
+
+- The LLVM backend names a function's DISubprogram by its qualified name (`name: "main.add"`, linkageName
+  `bn_F1_4_main1_3_add`).  lldb resolves `breakpoint set -n main.add` (and `-F main.add`) to nothing, and `-n add`
+  only to other libraries' `add`; only the linkage name works (e2e/debug-info-lldb.sh uses it).  Fix to be worked
+  out: probably name the subprogram `add` inside a DW_TAG_namespace for the package (the form lldb and gdb look up a
+  qualified name in); check both debuggers, and how a package path's segments map to scopes.
+- Findings (2026-12-16, work-3, self-drive batch 6, lldb-2100.0.16.4, by hand-edited IR; no code written): lldb
+  resolves a qualified name (`b main_::add`) only through a C++-mangled linkage name: a DW_TAG_namespace around a
+  subprogram named `add` whose symbol is plain (`bn_...`) gets `b add` but not `b main_::add`, in a C99 or a C++ unit.
+  A dotted DW_AT_name (`main.add`, today's form) resolves with neither `b main.add` nor `b add`.  A bare DW_AT_name
+  (`add`), with a namespace or without, makes `b add` work -- but it also sets locations on system libraries' `add`s
+  (objc's `SafeRanges::add`, libunwind's), so `b -s prog add` is what picks Binate's.  Backtraces show the symbol
+  (`prog`bn_F1_4_main1_3_add`) whatever DW_AT_name says.  So the choice (the user's): (a) bare DW_AT_name with a
+  namespace per package -- `b add` works, qualified lookup does not; (b) also give DW_AT_linkage_name a C++-style
+  mangled form of the qualified name, which does not match the symbol -- qualified lookup may then work, at the cost
+  of a linkage name tools cannot map to the symbol (not tried); (c) leave it.  gdb not checked: the binate-ci image
+  has neither gdb nor lldb.
+- Recommendation (2026-12-16, work-3): (a).  It is what lldb gives a C function -- `b add` resolves, `b -s prog
+  add` picks the program's -- and the namespace keeps the package for a debugger that reads it; (b) puts a
+  name that matches no symbol where tools expect the symbol's, for a lookup not shown to work.
+
+Done (2026-12-26): (a).  binate `f80714462`: a function's DISubprogram is named by its own name (a generic's instance
+by its generic's), inside a DINamespace for each segment of its package's path and, for a method, one for its receiver
+type (codegen/emit_debug_scope.bn).  `b add` and `b -s prog add` resolve; a qualified `b main::add` does not (lldb
+reads the unit as C).  e2e/debug-info-lldb.sh sets a breakpoint by `-s prog -n add`; codegen's
+emit_debug_scope_test.bn.
+
 ### A method called in a length on a variable's `len` chain is a false cycle when its receiver is an interface value or a generic instance: `var W @I` with `var V [len(W.m())]J` — DONE (binate `f88ca97ec`, 2026-12-26, temp-5; landed on "wait 4 minutes, then land; then continue"); the alias and initializer receivers stay open in claude-todo.md
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V was "invalid recursive type alias J"
