@@ -303,6 +303,19 @@ compiles, and so does a generic alias whose target reads another generic.  Fix: 
 resolved (AliasResolving) when G1[A]'s check reaches it again through the constraint.  Probes: the review's
 rv248/j1.bn, j5.bn.
 
+### A function named as a value in a variable's initializer makes the variable's type depend on its signature: `var V = g(h)[0]` with `func h(t [len(V)]int8) int` is a false variable type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-27, work-6, a review of the change taking a `len` operand's calls' results alone; pre-existing: main at binate 049107a83 the same)
+
+With `type T [len(V)]int8`, `var V = g(h)[0]`, `func g(p *func([3]int8) int) [2][3]int8` and `func h(t [len(V)]int8)
+int`, V's type is g's result's element, `[3]int8`, whatever h's parameter reads: spec decl.var.type-acyclic makes an
+initializer with no head depend on the variables and constants it names and the types written in it (and, with
+decision (a) of "A method a `len` operand with no head calls ...", on the result type of each function it calls), not
+on the signature of a function it names as a value.  bnc reports "variable type cycle involving `V`"; with h's
+parameter `[3]int8` the program compiles and prints 3.  With `func g(p int)` instead it reports V "needed while the
+package's types are collected", not h's mismatch with `int`.  The argument `h` is typed, its whole signature with it,
+while V's type is resolved.  Fix: to trace -- likely a call's arguments that name a function are typed, while a type
+is resolved during collection, before what the function's signature reads is.  Test: conformance spec/09
+277_len_var_func_value_arg_reads_var (`.xfail.all`), with the change.
+
 ### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — ⏸ BACK-BURNERED (2026-12-18, work-3, self-drive batch 8: cause traced, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 `func G1[U I[[len(F())]int]]() [3]int8` with `var F = G1[A]` is "variable type cycle involving `F`", in either order.
@@ -3814,6 +3827,15 @@ operand's calls' results alone; on main too): with `func f<i>() S<i>` and `type 
 compile) with a bnc built from main at a005e5606, and with one built from main at 07745455c plus that change:
 selecting `arr` collects S<i+1> on demand (readyMemberBase, collectTypeOnDemand), whose field's length checks the
 next selection, one inside another.
+
+An index of a call's result is one too (found 2026-12-27, work-6, a review of the change taking a `len` operand's
+calls' results alone): with `func f<i>() [2][len(f<i+1>()[0])]int8`, `var V = f0()[0]` and `type T [len(V)]int8`, or
+the same through methods (`func (s S<i>) M() [2][len(S<i+1>{}.M()[0])]int8`, `var V = S0{}.M()[0]`), a bnc built from
+main at binate 049107a83 compiles 130 links and crashes (SIGSEGV, a stack overflow) at 1,000, the result types worked
+out one inside another.  With that change each result is resolved alone, one inside another up to MAX_RESULT_NESTING,
+and the chain is rejected from 129 links ("result type of f128 nests too deeply"), as spec decl.order.nesting allows
+(a bound of at least 128; user, 2026-12-27: "Accept, record it (Recommended)").  Walking such a chain link by link,
+as head forms (`len(f<i+1>())`, accepted at 3,000 links) are, would accept it.
 
 ### Is an opaque type's layout available to a `.bni` generic instantiated in its own package's `.bn`? `var W [len(G[Box]{})]int8` in the `.bn`, with `type Box` and `type G[E any] [sizeof(E)]uint8` in the `.bni`, is rejected — 🔴 NEEDS DECISION (found 2026-12-17, temp-5, a review of self-drive batch 2; pre-existing: main the same)
 
