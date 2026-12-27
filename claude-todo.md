@@ -3979,6 +3979,15 @@ asks whether either side holds a length depending on a type parameter (holdsDepe
 here.  Fix: ask holdsDependentLength first, and record the pairs alikeWalk has compared as identicalWalk does
 (identMemoAfter); a test of a DAG pair differing only past its shared levels, at a depth exponential today.
 
+Also (found 2026-12-27, the review of the alikeWalk memo; pre-existing, main alike): an accepted assignment between
+two types identical in shape but built apart doubles per level too.  With `type U = struct { a *C1; b *C1; m int }`
+beside S (C a separate copy of the A chain), `var q *U = p` takes 0.26 s at 20 levels and 0.68 s at 22.  After
+Identical accepts the pair, AssignableTo's dropsConst and addsReadonlyBelowHandle walk it (readonlyBreaks and
+addsReadonlyAt, readonly_walk.bn), which keep no memo and skip a pair only when its two sides are one object.  Fix
+(user: "Next commit (Recommended)", after the alikeWalk memo lands): the same memo past lateVisitFrom pairs in both
+walks, readonlyBreaks keyed on (kind, src, dst) and addsReadonlyAt on (src, dst, level capped at 2, guarded, slotRO),
+which is all its step reads; tests of an accepted pair built apart, 64 levels deep.
+
 ### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
 
 With `type W[T any] int8`, `var v W[@func(readonly int)]` and `var w W[@func(int)] = v` report "cannot assign
