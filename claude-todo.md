@@ -294,6 +294,26 @@ nested too deeply".  Whichever way the entry "Are the instantiations a type para
 an instantiation names" is decided, this must not crash: count a constraint's instantiation toward the nesting bound
 (gen.mono.nesting) as a type's is.  Probe: the review's rv248/c1.bn (work-3's scratchpad).
 
+### A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes time exponential in its depth — 🔴 OPEN (minor: compile time on a deep program, and one invalid form that crashed now hangs; found 2026-12-27 by the final review of work-3's fix for "A function whose constraint names an instance of itself with a growing type argument crashes bnc"; pre-existing)
+
+Functions whose constraints each read two instances of the next level
+(`func Gk[V any, U I[[len(Gk+1[V, A]()) + len(Hk+1[V, A]()) - 3]int]]() [3]int8`, Hk alike, the last level's
+constraint a plain `J`) resolve each level's constraints again at every site naming them: 2^n resolutions for n
+levels.  The fix for the crash entry above (not yet landed) keeps a function instance's resolved constraints on it
+(keepFuncConstraints), so the chain reached directly is linear (24 levels: 0.6 s) -- but not where they may not be
+kept (resolveFuncConstraint, funcConstraintsKeepable): a resolution that waited for a layout or read a placeholder,
+and a provisional build.  Read in a field of
+`type X[T any] struct { a [sizeof(Q[T])]uint8; b [len(G0[T, A]())]uint8 }`, whose build waits for Q[U1]'s layout
+(`type Q[T any] struct { v T; p *X[T] }`, main `var q Q[U1]`): 14 levels 0.44 s, 16 1.3 s, 18 5.0 s, 24 past 120
+s.  Pre-existing: on main every context is exponential.  One form gets worse with the fix: the growing branching chain
+(G and H each reading `G[[1]V, A]` and `H[[1]V, A]`) in such a context crashed main on the stack, and with the nesting
+cut it hangs (2^128 resolutions); read directly it is "nested too deeply" in 0.14 s.  Fix: memoize the constraint
+resolutions made where they may not be kept, scoped to that context (the waiting layout's frame, the provisional
+build's holder) and dropped with it, so a held miss is not lost (TestFuncConstraintNotKeptInProvisionalBuild); tests
+of the waiting and provisional forms.  The keep's `!resolutionWaits(c)` and `!placeholderSince(c, pm)` guards have no
+test yet either (a candidate: the review's p13_wait_miss.bn).  Probes: the review's rv/p/p20_w<n>.bn (from rv/gen10.py
+<n>), p19e_branch_waits.bn and p19_branch_provisional.bn (work-3's scratchpad).
+
 ### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
 `type L[T any] = [len(G1[A]())]int` and `func G1[U I[[len(L[A]{})]int]]() [3]int8` (with `interface I[X any] { Get()
