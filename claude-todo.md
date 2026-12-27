@@ -3999,7 +3999,7 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
+### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — 🟡 IN PROGRESS (claimed 2026-12-26, work-1; user: "yes"); was 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
 
 With `type S = struct { a *A1; b *A1; m int }` and `type T = struct { a *B1; b *B1; m bool }`, where A1 .. An and
 B1 .. Bn are chains of aliases of structs with two fields pointing to the next level (the last `int`), `var q *T = p`
