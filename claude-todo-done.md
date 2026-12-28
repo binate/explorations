@@ -1,3 +1,118 @@
+### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — DONE (binate `4599d589a`, 2026-12-27; decided 2026-12-10: (b); found 2026-12-07, work-7, review of the REPL constraint-shape change)
+
+At the prompt a declaration replaces an older parked one sharing a direct key (dropSupersededPending,
+check/check_pending.bn), and an impl's direct keys include `T:I` (T its receiver's base type), so a parked `impl Box :
+Sizer` is dropped when `impl *Box : Sizer` is typed, though a package may declare both.  The constraint-shape change
+first made only the `impl R : I` keys direct (both stay parked) and took that back out on its review:
+- Replace (as now): with `impl Box : Sizer` and then `impl *Box : Sizer` typed before `func (b Box) Size() int`,
+  only `impl *Box` resolves, and `sz[Box](bb)` is then "does not satisfy" (the review's run of a bni without the
+  change).
+- Keep both: an impl that can never check stays parked for the rest of the session (the REPL has no way to drop a
+  parked declaration), and in a cycle it holds the others: with `impl Box : Sizer`, `impl *Box : Sizer` and `func (b
+  *Box) Size() int { var s *Sizer = b; _ = s; return b.n }` -- the conversion waits on `Box:Sizer`, which both
+  impls provide -- the three form one retry group, `impl Box` fails its coverage check, and all three stay parked,
+  as does a later `var s2 *Sizer = &bb` (the review's run of a bni with the change).
+Options: (a) replace, as now; (b) keep both, with a way out: a declaration waiting on a key two parked declarations
+provide is grouped with whichever resolves, and/or a prompt command that drops a parked declaration; (c) keep both
+and accept a session that sticks.
+
+Decided (2026-12-10, user): (b) -- keep both impls parked, as a package may declare both, and give the
+session a way out: a prompt command that drops a parked declaration, and optionally a declaration waiting on a
+key two parked declarations provide grouped with whichever resolves.
+
+Decided (2026-12-15, user): the command lives in the kernel's Execute -- a unit starting with `:` is a command,
+so every driver has it -- and is `:drop <name>`, naming the parked declaration as its notices do after the noun
+(`:drop f`, `:drop Box.Size`, `:drop impl Box : Sizer`); the retry sweep runs after a drop.  "Both, separately":
+keeping both impls parked with `:drop` is one commit, and grouping a declaration that waits on a key two parked
+declarations provide with whichever resolves is a second, each reviewed and landed on its own.
+
+Landed (binate `c9632e7c7`, 2026-12-16): the first commit -- both impls stay parked, and `:drop` (see
+claude-todo-done.md) -- with the regroup fix it needed (binate `b8ad88a35`).  Left: the second commit, a
+declaration waiting on a key two parked declarations provide grouped with whichever resolves.  Related: the OPEN
+entry "REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that
+fails", the same edge rule (sccVisitEdges).
+
+Decided (2026-12-16, user: "Both parts, one commit (Recommended)"): the second commit has two parts.  (1) No
+cycle -- one provider resolves, the other fails: no edge from a missed impl key (`T:I`, `impl R : I`) once
+keyBound says it is served (that related entry, claimed with this one).  (2) A cycle, as in the example above:
+when a group of several fails, its errors all one member's, and every key the others get from that member another
+member also provides, the rest are checked again without it in the same sweep.  keyBound is shape-blind for a
+conversion until the entry "REPL: impl keys drop a generic interface's type arguments and a conversion's receiver
+shape ..." is fixed, and part (1) inherits that.
+
+Decided (2026-12-17, user: "Leave out a redundant member (Recommended)"), as part (2) could not attribute a
+group's errors to one member (every REPL input is `<repl>` line 1): when a group of several fails, it is checked
+again without one member at a time, among those whose keys the rest also get from another member or a bound
+declaration; the first such check that passes resolves those members in the same sweep.  And a failed group is
+skipped for the rest of the sweep only while its members are unchanged, so part (1)'s regrouping takes effect in
+the same sweep.
+
+Decided (2026-12-18, user: "Regroup after impl resolves (Recommended)"), as a group formed before an impl resolved
+in the pass was checked whole and reported failing, then split in the next pass and reported again: after a group
+with an impl resolves, the pass ends and the groups are formed again.  That replaces the change to skip a failed
+group only while its members are unchanged (dropped), and the "bound" clause of the spare-member rule (dropped: a
+key bound at check time was bound when the groups were formed).
+
+Decided (2026-12-18, user: "wait 13 minutes, then land part (2); then continue"), after a review found part (1)
+regressing sessions main resolves -- a bound `impl @Crate : Base` counts as serving a parked method's `*Crate ->
+*Base` (keyBound is shape-blind), so the method loses its edge to the parked `impl *Crate : Sizer` and fails for
+good: part (2) lands alone; then the entry "REPL: impl keys drop a generic interface's type arguments and a
+conversion's receiver shape ..." is fixed, and part (1) with the regroup after an impl resolves goes on top of it
+(the whole commit is archived on binate branch archive/20261218-repl-q3-served-impl-keys-no-edge).  A subset that
+checks but does not load is recorded as it is (user: "Keep; document it (Recommended)"): the member left out is
+checked once the rest loads.
+
+Part (2) landed: binate be599eeca (2026-12-18).
+The entry "REPL: impl keys drop a generic interface's type arguments ..." landed: binate `6f84b2c82`
+(2026-12-24, claude-todo-done.md); part (1) with the regroup after an impl resolves goes on top of it next.
+
+Done (binate `4599d589a`, 2026-12-27): part (1), the entry "REPL: a declaration whose missed impl key a bound
+impl now serves stays grouped with a parked impl that fails, and never resolves" in this file.  With `:drop` (binate
+`c9632e7c7`) and part (2) (binate `be599eeca`), (b) is done.
+
+### REPL: a declaration whose missed impl key a bound impl now serves stays grouped with a parked impl that fails, and never resolves — DONE (binate `4599d589a`, 2026-12-27; part (1) of REPL Q3's second commit; found work-7)
+
+A parked declaration's MissingNames make an edge to every parked declaration providing one of them (sccVisitEdges,
+check/check_pending_groups.bn), bound by then or not.  For a name that is a redefinition; for a conversion's impl
+key (`T:I`) it is not, as impls of other shapes or interface lists coexist.  At the prompt:
+
+    interface Base { Tag() int }
+    interface Sizer : Base { Size() int }
+    interface Namer8 { Name() int8 }
+    interface Namer { Name() int }
+    type Bin struct { n int }
+    func (b Bin) Tag() int { return 9 }
+    impl Bin : Base, Namer8
+    impl *Bin : Sizer, Namer
+    func (b *Bin) Size() int { var q *Base = b; _ = q; return b.n }
+    func (b Bin) Name() int8 { return 0 }
+
+The two impls park on `Bin.Name` (and `Bin.Size`), and Bin.Size on `Bin:Base`, which both provide.  The last line
+resolves `impl Bin : Base, Namer8`, which serves the conversion, but Bin.Size stays grouped with `impl *Bin : Sizer,
+Namer` through `Bin:Base` and fails with it ("type Bin does not implement Namer (method `Name` has wrong
+signature)"); every later sweep fails it again ("method Bin.Size is unresolved (it does not check)").  Fix: no edge
+from a missed impl key a bound impl serves (keyBound) -- with the next entry's keys, which tell what serves a
+conversion.  Test: none yet (check's unit tests have no expected-fail marker); the fix adds the session above to
+check's TestRegroup* tests.
+
+Done (binate `4599d589a`, 2026-12-27), on binate `6f84b2c82`'s keys (a key's receiver shape and an instance's
+type arguments are part of it): a missed impl key a bound impl serves is no edge (servedImplKey, sccVisitEdges), nor
+listed as awaited (pendingNames), so Bin.Size above resolves apart from the impl that fails.  A key with a dependent
+array length (`[?]`) keeps its edges.  After a group with an impl resolves, the pass ends and the groups are formed
+again when the impl serves a key a parked declaration was grouped by (servesStaleEdge).  Binding an impl, at the
+prompt or in a sweep, releases the park groups of the parked impls providing a key one of the impl records it added
+serves (releaseServedParkGroups), so a declaration parked on such a group's misses is checked again.  A served key,
+`[?]` ones included, counts as spared when a failing group is split (keysSpared).  A pass keeps keyBound's answers
+for impl keys until its first group check (passBound, check_pending_bound.bn).  A failing group is reported when its
+failure is news for a member -- within a sweep, an error not reported for it (groupErrorsFresh,
+check_pending_report.bn).  Tests: check_pending_split_test.bn (TestSplitServedKeyIsNoEdge,
+TestSplitGroupsFormedAgain*, TestSplitPatternKeyKeepsItsEdge, TestSplitServedKeyIsSpared, TestSplitWildKeySpared,
+TestSplitMemberReportedOnce), check_pending_users_test.bn (TestServingImplReleasesParkGroup*,
+TestUnrelatedImplReleasesNoParkGroup*), check_pending_bound_test.bn, check_pending_report_test.bn and
+TestPendingNamesSkipServedImplKey.  Cost: a group that keeps failing with a spared `[?]` key is checked twice more
+each sweep (without the failing impl, then whole); a review session of 20 such groups and 200 later inputs took
+28.7 s against main's 23.1 s.
+
 ### A method called in a length on a variable's `len` chain is a false cycle when its receiver's type is named through an alias: `type TA = T`, `var W TA` with `var V [len(W.m())]J` — DONE (binate `8f76bcdbe`, 2026-12-27, temp-5; landed on "wait 8 minutes, then land, then fix next"); the initializer receivers and an instance of another package's generic alias stay open in claude-todo.md
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V was "invalid recursive type alias J"
