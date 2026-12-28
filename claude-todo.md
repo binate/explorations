@@ -3967,26 +3967,18 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — 🟡 IN PROGRESS (claimed 2026-12-26, work-1; user: "yes"); was 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
+### An accepted assignment between two DAG-shaped struct types identical in shape but built apart takes time exponential in their depth — 🟡 IN PROGRESS (2026-12-27, work-1: the readonly walks compare a pair once; user: "Next commit (Recommended)"); found 2026-12-27, the review of work-1's alikeWalk memo; pre-existing
 
-With `type S = struct { a *A1; b *A1; m int }` and `type T = struct { a *B1; b *B1; m bool }`, where A1 .. An and
-B1 .. Bn are chains of aliases of structs with two fields pointing to the next level (the last `int`), `var q *T = p`
-for `var p *S` reports "cannot assign *S to *T" after user time doubling per level: 0.30 s at 22 levels and 4.47 s
-at 26 (a bnc built from binate main `22a135c43`).  A sample puts the time in AssignableTo's
-assignableDeferringDependent: identicalDeferringDependent compares the pair up to dependent lengths
-(identicalUpToDependentLengths, whose alikeWalk keeps no memo, so it walks the shared levels as a tree) before it
-asks whether either side holds a length depending on a type parameter (holdsDependentLength), which neither does
-here.  Fix: ask holdsDependentLength first, and record the pairs alikeWalk has compared as identicalWalk does
-(identMemoAfter); a test of a DAG pair differing only past its shared levels, at a depth exponential today.
-
-Also (found 2026-12-27, the review of the alikeWalk memo; pre-existing, main alike): an accepted assignment between
-two types identical in shape but built apart doubles per level too.  With `type U = struct { a *C1; b *C1; m int }`
-beside S (C a separate copy of the A chain), `var q *U = p` takes 0.26 s at 20 levels and 0.68 s at 22.  After
-Identical accepts the pair, AssignableTo's dropsConst and addsReadonlyBelowHandle walk it (readonlyBreaks and
-addsReadonlyAt, readonly_walk.bn), which keep no memo and skip a pair only when its two sides are one object.  Fix
-(user: "Next commit (Recommended)", after the alikeWalk memo lands): the same memo past lateVisitFrom pairs in both
-walks, readonlyBreaks keyed on (kind, src, dst) and addsReadonlyAt on (src, dst, level capped at 2, guarded, slotRO),
-which is all its step reads; tests of an accepted pair built apart, 64 levels deep.
+With `type S = struct { a *A1; b *A1; m int }` and `type U = struct { a *C1; b *C1; m int }`, where A1 .. An and C1
+.. Cn are two separate chains of aliases of structs with two fields pointing to the next level (the last `int`), `var
+q *U = p` for `var p *S` compiles, taking 0.26 s at 20 levels and 0.68 s at 22 (a bnc built from binate main
+`049107a83`, and one with the alikeWalk memo alike); the review measured 8.11 s at 26.  After Identical accepts the
+pair, AssignableTo's dropsConst and addsReadonlyBelowHandle walk it (readonlyBreaks and addsReadonlyAt,
+readonly_walk.bn), which keep no memo and skip a pair only when its two sides are one object, so the shared levels
+are walked as a tree.  The rejected case, S beside a T differing in its last field, was alikeWalk's, and is done
+(claude-todo-done.md, binate `0cec1ece1`).  Fix (user: "Next commit (Recommended)"): the same memo past lateVisitFrom
+pairs in both walks, readonlyBreaks keyed on (kind, src, dst) and addsReadonlyAt on (src, dst, level capped at 2,
+guarded, slotRO), which is all its step reads; tests of an accepted pair built apart, 64 levels deep.
 
 ### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
 

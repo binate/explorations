@@ -1,3 +1,26 @@
+### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — DONE (binate `0cec1ece1`, 2026-12-27, work-1; user: "Land it (Recommended)"); was 🟡 IN PROGRESS (claimed 2026-12-26, work-1; user: "yes"); was 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
+
+With `type S = struct { a *A1; b *A1; m int }` and `type T = struct { a *B1; b *B1; m bool }`, where A1 .. An and
+B1 .. Bn are chains of aliases of structs with two fields pointing to the next level (the last `int`), `var q *T = p`
+for `var p *S` reports "cannot assign *S to *T" after user time doubling per level: 0.30 s at 22 levels and 4.47 s
+at 26 (a bnc built from binate main `22a135c43`).  A sample puts the time in AssignableTo's
+assignableDeferringDependent: identicalDeferringDependent compares the pair up to dependent lengths
+(identicalUpToDependentLengths, whose alikeWalk keeps no memo, so it walks the shared levels as a tree) before it
+asks whether either side holds a length depending on a type parameter (holdsDependentLength), which neither does
+here.  Fix: ask holdsDependentLength first, and record the pairs alikeWalk has compared as identicalWalk does
+(identMemoAfter); a test of a DAG pair differing only past its shared levels, at a depth exponential today.
+
+Landed (2026-12-27, binate `0cec1ece1`; user: "Land it (Recommended)"): past lateVisitFrom pairs, alikeWalk records
+each pair (a, b, strict) it compares and skips one met again, as identicalWalk does, so the shared levels are
+compared pair by pair: the program takes 0.02 s at 24 levels (1.37 s with a bnc built from binate main `049107a83`)
+and 0.16 s at 200.  holdsDependentLength stays after alikeWalk, not first as the fix above said (user: "Memo only
+(Recommended)"): assignableOnce asks for every pair that is not identical, `nil` and constants included, and
+holdsDependentLength walks both types whole where alikeWalk stops at the first mismatch.  Tests:
+TestAlikeSharedPartsApart, TestAssignSharedPartsApart and TestAlikeMemoKeepsStrictness
+(check_dependent_alike_test.bn).  The accepted case its review found, in the readonly walks, stays open
+(claude-todo.md, "An accepted assignment between two DAG-shaped struct types identical in shape but built apart
+...").
+
 ### Stale xfails: the unit xfail markers, and the xpass workflows' coverage — DONE (binate `de06203df`, 2026-12-26, work-3; user: "yes, go ahead"; was 🟡 IN PROGRESS (claimed 2026-12-23, work-3; user: "yes, go ahead": (1) (a), drop the four markers and run the bare-metal unit lane as 2 shards; (2) add the four modes to conformance-xpass.yml, both workflows still dispatched by hand); was 🔴 NEEDS DECISION on (1) and (2) below (CI changes); the sweep itself and its conformance markers DONE (binate `594039d04`) (found 2026-12-09, work-3))
 
 Both xpass sweeps (.github/workflows/conformance-xpass.yml, unit-tests-xpass.yml) are workflow_dispatch only;
