@@ -3944,19 +3944,6 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An accepted assignment between two DAG-shaped struct types identical in shape but built apart takes time exponential in their depth — 🟡 IN PROGRESS (2026-12-27, work-1: the readonly walks compare a pair once; user: "Next commit (Recommended)"); found 2026-12-27, the review of work-1's alikeWalk memo; pre-existing
-
-With `type S = struct { a *A1; b *A1; m int }` and `type U = struct { a *C1; b *C1; m int }`, where A1 .. An and C1
-.. Cn are two separate chains of aliases of structs with two fields pointing to the next level (the last `int`), `var
-q *U = p` for `var p *S` compiles, taking 0.26 s at 20 levels and 0.68 s at 22 (a bnc built from binate main
-`049107a83`, and one with the alikeWalk memo alike); the review measured 8.11 s at 26.  After Identical accepts the
-pair, AssignableTo's dropsConst and addsReadonlyBelowHandle walk it (readonlyBreaks and addsReadonlyAt,
-readonly_walk.bn), which keep no memo and skip a pair only when its two sides are one object, so the shared levels
-are walked as a tree.  The rejected case, S beside a T differing in its last field, was alikeWalk's, and is done
-(claude-todo-done.md, binate `0cec1ece1`).  Fix (user: "Next commit (Recommended)"): the same memo past lateVisitFrom
-pairs in both walks, readonlyBreaks keyed on (kind, src, dst) and addsReadonlyAt on (src, dst, level capped at 2,
-guarded, slotRO), which is all its step reads; tests of an accepted pair built apart, 64 levels deep.
-
 ### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
 
 With `type W[T any] int8`, `var v W[@func(readonly int)]` and `var w W[@func(int)] = v` report "cannot assign
@@ -3977,6 +3964,13 @@ irTypeFromChecker, iriface.CanonicalIfaceType); the emitted IR stays small.  Wit
 (`W[[Undef1]int8]`), where the build stops after the check, the check doubles too: 0.04 s at 16 levels, 1.42 s at
 22.  Fix: to trace -- what IR-gen and the check build per instance that grows with the type spelled as a tree rather
 than as a graph; a test at a depth exponential today.
+
+Also (found 2026-12-28, a review of work-1's readonly-walk memo, binate `cdfd4bd62`; pre-existing): with no mistake,
+an instance over a DAG-shaped struct doubles in the check too.  With S and U struct types of one shape built apart
+(their fields chains of aliases of structs whose two fields point to the next level), `var q *W[U] = p` for `var p
+*W[S]` and `var q *U = h[S](p)` for a generic `h[T any](p *T) *T` took 0.58 s at 16 levels and 1.81 s at 18, as the
+review measured, with a sample in exportOwners / collectExportOwners (check_instance_lenders.bn); at 16 levels ld
+also fails its `name.size() <= maxLength` assertion (the instance-spelling entries).
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 

@@ -1,3 +1,26 @@
+### An accepted assignment between two DAG-shaped struct types identical in shape but built apart takes time exponential in their depth — DONE (binate `cdfd4bd62`, 2026-12-28, work-1; user: "Land it (Recommended)"); was 🟡 IN PROGRESS (2026-12-27, work-1: the readonly walks compare a pair once; user: "Next commit (Recommended)"); found 2026-12-27, the review of work-1's alikeWalk memo; pre-existing
+
+With `type S = struct { a *A1; b *A1; m int }` and `type U = struct { a *C1; b *C1; m int }`, where A1 .. An and C1
+.. Cn are two separate chains of aliases of structs with two fields pointing to the next level (the last `int`), `var
+q *U = p` for `var p *S` compiles, taking 0.26 s at 20 levels and 0.68 s at 22 (a bnc built from binate main
+`049107a83`, and one with the alikeWalk memo alike); the review measured 8.11 s at 26.  After Identical accepts the
+pair, AssignableTo's dropsConst and addsReadonlyBelowHandle walk it (readonlyBreaks and addsReadonlyAt,
+readonly_walk.bn), which keep no memo and skip a pair only when its two sides are one object, so the shared levels
+are walked as a tree.  The rejected case, S beside a T differing in its last field, was alikeWalk's, and is done
+(claude-todo-done.md, binate `0cec1ece1`).  Fix (user: "Next commit (Recommended)"): the same memo past lateVisitFrom
+pairs in both walks, readonlyBreaks keyed on (kind, src, dst) and addsReadonlyAt on (src, dst, level capped at 2,
+guarded, slotRO), which is all its step reads; tests of an accepted pair built apart, 64 levels deep.
+
+Landed (2026-12-28, binate `cdfd4bd62`; user: "Land it (Recommended)"): past lateVisitFrom pairs, readonlyBreaks
+records each pair (kind, src, dst) it looks at and addsReadonlyAt each frame (src, dst, level capped at 2, guarded,
+slotRO), and each skips one met again; the three memos, alikeWalk's too, hash their pairs with typePairHash.  `var q
+*U = p` takes 0.12 s at 24 and at 30 levels (a bnc built from binate main `0cec1ece1`, before it: 0.66 s at 22, 2.62
+s at 24), and a DAG of function value types 0.17 s at 24 and 30 (0.31 / 0.76 s at 22 / 24).  Tests:
+TestReadonlyWalkSharedPartsApart, TestSignaturesSharedPartsApart, TestReadonlyMemoKeepsState and
+TestAssignSharedPartsApartAccepted (readonly_walk_test.bn).  Its review found an instance over such a DAG still
+doubling in the check, under exportOwners; that is noted in the open entry "Compiling an instance over a DAG-shaped
+unnamed type takes time exponential in its depth".
+
 ### REPL: should an impl of one receiver shape replace a parked impl of the same interface in another? — DONE (binate `4599d589a`, 2026-12-27; decided 2026-12-10: (b); found 2026-12-07, work-7, review of the REPL constraint-shape change)
 
 At the prompt a declaration replaces an older parked one sharing a direct key (dropSupersededPending,
