@@ -4016,7 +4016,7 @@ strictly, and the strict comparison of a signature (signatureStep, types/types_i
 parameter's outermost `readonly`.  Fix: the strict comparison ignores a parameter's outermost `readonly` in a
 signature, as the spec says (check its other callers); a unit test of the assignment.
 
-### Compiling an instance over a DAG-shaped unnamed type takes time exponential in its depth: `var v W[*A0]` with `type A<i> = struct { a *A<i+1>; b *A<i+1> }` — 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing, bnc-0.0.17 alike)
+### Compiling an instance over a DAG-shaped unnamed type takes time exponential in its depth: `var v W[*A0]` with `type A<i> = struct { a *A<i+1>; b *A<i+1> }` — 🟡 IN PROGRESS (claimed 2026-12-28, work-1; user: "yes"); was 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing, bnc-0.0.17 alike)
 
 With `type W[T any] int8`, a chain of aliases of structs, each with two fields pointing to the next level and the
 last `struct { a W[[2]int8]; b int }`, and `var v W[*A0]`, a build takes user time doubling per level: 0.61 s at 16
