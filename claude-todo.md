@@ -285,43 +285,26 @@ literal of a type parameter at the generic's declaration (the TODO in check_expr
 helper that writes `type GL[E any] [len(E{})]uint8` (check_by_name_instance_order_test.bn), and drop expr.composite's
 "or string type".
 
-### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
-
-Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
-A]`, and so on: no depth cap on that path, and bnc segfaults (before and after 309's guard, which keys on the type
-arguments).  The generic-type form (`type B[V any, T I[[len(B[[1]V, A]{}.a)]int]] ...`) is "generic instantiation
-nested too deeply".  Whichever way the entry "Are the instantiations a type parameter's constraint names part of what
-an instantiation names" is decided, this must not crash: count a constraint's instantiation toward the nesting bound
-(gen.mono.nesting) as a type's is.  Probe: the review's rv248/c1.bn (work-3's scratchpad).
-
-### A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes time exponential in its depth — 🔴 OPEN (minor: compile time on a deep program, and one invalid form that crashed now hangs; found 2026-12-27 by the final review of work-3's fix for "A function whose constraint names an instance of itself with a growing type argument crashes bnc"; pre-existing)
+### A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes time exponential in its depth — 🟡 IN PROGRESS (claimed 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"); was 🔴 OPEN (minor: compile time on a deep program, and one invalid form that crashed now hangs; found 2026-12-27 by the final review of work-3's fix for "A function whose constraint names an instance of itself with a growing type argument crashes bnc"; pre-existing)
 
 Functions whose constraints each read two instances of the next level
 (`func Gk[V any, U I[[len(Gk+1[V, A]()) + len(Hk+1[V, A]()) - 3]int]]() [3]int8`, Hk alike, the last level's
 constraint a plain `J`) resolve each level's constraints again at every site naming them: 2^n resolutions for n
-levels.  The fix for the crash entry above (not yet landed) keeps a function instance's resolved constraints on it
-(keepFuncConstraints), so the chain reached directly is linear (24 levels: 0.6 s) -- but not where they may not be
-kept (resolveFuncConstraint, funcConstraintsKeepable): a resolution that waited for a layout or read a placeholder,
-and a provisional build.  Read in a field of
-`type X[T any] struct { a [sizeof(Q[T])]uint8; b [len(G0[T, A]())]uint8 }`, whose build waits for Q[U1]'s layout
-(`type Q[T any] struct { v T; p *X[T] }`, main `var q Q[U1]`): 14 levels 0.44 s, 16 1.3 s, 18 5.0 s, 24 past 120
-s.  Pre-existing: on main every context is exponential.  One form gets worse with the fix: the growing branching chain
-(G and H each reading `G[[1]V, A]` and `H[[1]V, A]`) in such a context crashed main on the stack, and with the nesting
-cut it hangs (2^128 resolutions); read directly it is "nested too deeply" in 0.14 s.  Fix: memoize the constraint
-resolutions made where they may not be kept, scoped to that context (the waiting layout's frame, the provisional
-build's holder) and dropped with it, so a held miss is not lost (TestFuncConstraintNotKeptInProvisionalBuild); tests
-of the waiting and provisional forms.  The keep's `!resolutionWaits(c)` and `!placeholderSince(c, pm)` guards have no
-test yet either (a candidate: the review's p13_wait_miss.bn).  Probes: the review's rv/p/p20_w<n>.bn (from rv/gen10.py
-<n>), p19e_branch_waits.bn and p19_branch_provisional.bn (work-3's scratchpad).
-
-### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
-
-`type L[T any] = [len(G1[A]())]int` and `func G1[U I[[len(L[A]{})]int]]() [3]int8` (with `interface I[X any] { Get()
-[3]int }`, `impl A : I[[3]int]`) is "invalid recursive type alias L", in either order; L's target needs G1[A]'s result,
-which needs no constraint check (gen.satisfy.order), so the program is valid.  A non-generic alias in its place
-compiles, and so does a generic alias whose target reads another generic.  Fix: to trace -- likely L[A] is being
-resolved (AliasResolving) when G1[A]'s check reaches it again through the constraint.  Probes: the review's
-rv248/j1.bn, j5.bn.
+levels.  The fix for "A function whose constraint names an instance of itself with a growing type argument crashes
+bnc" (binate `17cc2169e`) keeps a function instance's resolved constraints on it (keepFuncConstraints), so the chain
+reached directly is linear (24 levels: 0.6 s) -- but not where they may not be kept (resolveFuncConstraint,
+funcConstraintsKeepable): a resolution that waited for a layout or read a placeholder, and a provisional build.  Read
+in a field of `type X[T any] struct { a [sizeof(Q[T])]uint8; b [len(G0[T, A]())]uint8 }`, whose build waits for
+Q[U1]'s layout (`type Q[T any] struct { v T; p *X[T] }`, main `var q Q[U1]`): 14 levels 0.44 s, 16 1.3 s, 18 5.0 s, 24
+past 120 s.  Pre-existing: on main every context is exponential.  One form gets worse with the fix: the growing
+branching chain (G and H each reading `G[[1]V, A]` and `H[[1]V, A]`) in such a context crashed main on the stack, and
+with the nesting cut it hangs (2^128 resolutions); read directly it is "nested too deeply" in 0.14 s.  Fix: memoize
+the constraint resolutions made where they may not be kept, scoped to that context (the waiting layout's frame, the
+provisional build's holder) and dropped with it, so a held miss is not lost
+(TestFuncConstraintNotKeptInProvisionalBuild); tests of the waiting and provisional forms.  The keep's
+`!resolutionWaits(c)` and `!placeholderSince(c, pm)` guards have no test yet either (a candidate: the review's
+p13_wait_miss.bn).  Probes: the review's rv/p/p20_w<n>.bn (from rv/gen10.py <n>), p19e_branch_waits.bn and
+p19_branch_provisional.bn (work-3's scratchpad).
 
 ### A function named as a value in a variable's initializer makes the variable's type depend on its signature: `var V = g(h)[0]` with `func h(t [len(V)]int8) int` is a false variable type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-27, work-6, a review of the change taking a `len` operand's calls' results alone; pre-existing: main at binate 049107a83 the same)
 
@@ -384,41 +367,6 @@ give the same types (iface.impl.coverage: an impl's method types are identical t
 which programs are errors, each a constraint reaching back to itself through a `len` head.  To do: the spec text
 (§12.2, a function instance by substitution); a function's instance over a type parameter substitutes, so p26 is an
 error as p10 is; p10's and p26's cycle reported as a cycle, not "does not satisfy"; a test of each probe.
-
-### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — 🟡 IN PROGRESS (claimed 2026-12-27, work-3: the §12.3 text, then the two fixes' final review and landing; user: "yes, go ahead"); DECIDED 2026-12-22: (a) + (i), see the last paragraph (user: "I think (a) + (i) is fine."); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
-
-gen.mono.instances's per-instantiation list (signature, body, fields, methods, impls, interface methods and parents) and
-gen.mono.nesting's chain list both leave out constraints.  bnc rejects a chain growing through a constraint:
-`type B[V any, T I[[len(B[[1]V, A]{}.a)]int]] struct { a [3]int; t T }` used as `B[int, A]` is "generic
-instantiation nested too deeply" (the review's p19); with no use it is accepted (p21).  By the spec as written p19
-looks valid: working out `B[[1]int, A]` is finite, and gen.mono.check says a type argument built from type parameters
-"is not re-established".  Decision: add "and, for a generic of any kind, in its type parameters' constraints" to
-gen.mono.instances' second way (p19 then an infinite-set error, as bnc reports), or state that a constraint's
-instantiations are worked out but not checked (p19 then valid).
-
-Also part of this (found 2026-12-18 by a review of work-3's self-drive batch 8): the batch's fix for "A function whose
-constraint names an instance of itself with a growing type argument crashes bnc" counts a function constraint's
-resolution toward the nesting bound with the instantiations being worked out (MAX_BUILD_NESTING), cutting a chain
-that grows through constraints with "generic instantiation nested too deeply", as bnc does for a generic type's
-(p19).  So a chain of 128 functions each constrained by the next, all written with concrete type arguments (`func
-G0[U I[[len(G1[A]())]int]]()` ... G127, main naming G0[A]), compiled with a bnc built from main at 3090166f2 and
-is cut with the fix -- while gen.mono.nesting's chain names no constraint, and gen.satisfy.order says working out
-checks none.  1,000 such functions crash bnc without a cut (exit 139), so the spec needs a bound either way:
-constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or a constraint check's chain gets a
-bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
-the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
-
-Decided (2026-12-22; user: "I think (a) + (i) is fine."): (a) the instantiations a type parameter's constraint names,
-with the type parameters bound to the type arguments, are named: gen.mono.instances' second way lists a generic's
-constraints, so p19 and the function chain growing through its own constraint are infinite-set errors.  Otherwise an
-instantiation written in a constraint through a type parameter would be worked out and never checked, while the same one
-written with concrete type arguments is named by the first way and checked.  The forms gen.satisfy.order makes valid (a
-constraint reading the instantiation it checks) stay valid; their set is finite.  (i) A constraint's resolution joins
-gen.mono.nesting's chain under its one bound, as bnc counts a generic type's and the fix above counts a function's;
-gen.mono.nesting's list gains constraints.  Not (ii), a bound of its own (a chain alternating the two could nest to the
-product of the bounds), nor (iii), no nesting (a work list of constraint checks; not scoped).  To do: the spec text
-(§12.3), then the final review of the fix for "A function whose constraint names an instance of itself with a growing
-type argument" and of the alias fix stacked on it, then landing them.
 
 ### A pointer to an alias of a generic type's instance is a false cycle — ⏸ BACK-BURNERED (2026-12-11, work-3, self-drive batch 5: cause traced, the fix extends instance postponement, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-08, temp-5, the review of the `sizeof(*E)` rejection; pre-existing)
 

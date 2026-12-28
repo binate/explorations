@@ -1,3 +1,81 @@
+### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — DONE (binate `17cc2169e`, docs `f633959`, 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"; was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing))
+
+Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
+A]`, and so on: no depth cap on that path, and bnc segfaults (before and after 309's guard, which keys on the type
+arguments).  The generic-type form (`type B[V any, T I[[len(B[[1]V, A]{}.a)]int]] ...`) is "generic instantiation
+nested too deeply".  Whichever way the entry "Are the instantiations a type parameter's constraint names part of what
+an instantiation names" is decided, this must not crash: count a constraint's instantiation toward the nesting bound
+(gen.mono.nesting) as a type's is.  Probe: the review's rv248/c1.bn (work-3's scratchpad).
+
+Done (binate `17cc2169e`, 2026-12-27): a generic function instance whose constraint is resolved for its type arguments
+is a level of the nesting bound while it is (ConstraintFollows, with InstDepth and HeadFollows), tested before it is
+counted as a build is, so a chain of 128 instances each named in the constraint of the one before is accepted and the
+129th is cut with "generic instantiation nested too deeply" -- reported once: an instance cut over a type argument
+that holds a mistake already reported, the interface (or alias) instance the last allowed constraint builds over the
+cut one, reports nothing more (errBuildNestedTooDeeplyOver).  Each instance's constraints are kept on it per class of
+its checks (keepFuncConstraints), so a branching chain is linear where they may be kept.  Tests: conformance
+spec/12-generics 252_generic_constraint_nesting_128, 253_err_generic_constraint_nesting_129,
+254_err_generic_constraint_grows, 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view;
+check_constraint_reentry_test.bn and TestDropInstCachesForgetsKeptConstraints (the deep ones on the VM and arm32
+lanes' skip lists).  Spec: docs `f633959` (§12.3 gen.mono.instances, gen.mono.nesting).  Left open, from the final
+review: "A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes
+time exponential in its depth".
+
+### A generic alias's target read by a function's constraint is a false "invalid recursive type alias" — DONE (binate `cd89d63ef`, 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"; was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing))
+
+`type L[T any] = [len(G1[A]())]int` and `func G1[U I[[len(L[A]{})]int]]() [3]int8` (with `interface I[X any] { Get()
+[3]int }`, `impl A : I[[3]int]`) is "invalid recursive type alias L", in either order; L's target needs G1[A]'s result,
+which needs no constraint check (gen.satisfy.order), so the program is valid.  A non-generic alias in its place
+compiles, and so does a generic alias whose target reads another generic.  Fix: to trace -- likely L[A] is being
+resolved (AliasResolving) when G1[A]'s check reaches it again through the constraint.  Probes: the review's
+rv248/j1.bn, j5.bn.
+
+Done (binate `cd89d63ef`, 2026-12-27): a function instance's constraint is resolved with the generic aliases being
+resolved set aside (constraintAliasesAside, in resolveFuncConstraint): the check is no part of working out what
+reaches the instance (gen.satisfy.order), so an alias whose target reads the instance is not reached again
+there.  Test: TestFuncConstraintReadsAliasOfInstance (both orders).
+
+### Are the instantiations a type parameter's constraint names part of what an instantiation names (gen.mono.instances)? — DONE (docs `f633959`, binate `17cc2169e`, `cd89d63ef`, 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"; was 🟡 IN PROGRESS (claimed 2026-12-27, work-3: the §12.3 text, then the two fixes' final review and landing; user: "yes, go ahead"); DECIDED 2026-12-22: (a) + (i), see the last paragraph (user: "I think (a) + (i) is fine."); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing))
+
+gen.mono.instances's per-instantiation list (signature, body, fields, methods, impls, interface methods and parents) and
+gen.mono.nesting's chain list both leave out constraints.  bnc rejects a chain growing through a constraint:
+`type B[V any, T I[[len(B[[1]V, A]{}.a)]int]] struct { a [3]int; t T }` used as `B[int, A]` is "generic
+instantiation nested too deeply" (the review's p19); with no use it is accepted (p21).  By the spec as written p19
+looks valid: working out `B[[1]int, A]` is finite, and gen.mono.check says a type argument built from type parameters
+"is not re-established".  Decision: add "and, for a generic of any kind, in its type parameters' constraints" to
+gen.mono.instances' second way (p19 then an infinite-set error, as bnc reports), or state that a constraint's
+instantiations are worked out but not checked (p19 then valid).
+
+Also part of this (found 2026-12-18 by a review of work-3's self-drive batch 8): the batch's fix for "A function whose
+constraint names an instance of itself with a growing type argument crashes bnc" counts a function constraint's
+resolution toward the nesting bound with the instantiations being worked out (MAX_BUILD_NESTING), cutting a chain
+that grows through constraints with "generic instantiation nested too deeply", as bnc does for a generic type's
+(p19).  So a chain of 128 functions each constrained by the next, all written with concrete type arguments (`func
+G0[U I[[len(G1[A]())]int]]()` ... G127, main naming G0[A]), compiled with a bnc built from main at 3090166f2 and
+is cut with the fix -- while gen.mono.nesting's chain names no constraint, and gen.satisfy.order says working out
+checks none.  1,000 such functions crash bnc without a cut (exit 139), so the spec needs a bound either way:
+constraints join gen.mono.nesting's chain (one bound, as the fix counts it), or a constraint check's chain gets a
+bound of its own (a §21.4 row) -- counted apart from builds, a chain alternating the two can nest to the product of
+the bounds.  The fix (and the alias fix stacked on it) waits for this decision.
+
+Decided (2026-12-22; user: "I think (a) + (i) is fine."): (a) the instantiations a type parameter's constraint names,
+with the type parameters bound to the type arguments, are named: gen.mono.instances' second way lists a generic's
+constraints, so p19 and the function chain growing through its own constraint are infinite-set errors.  Otherwise an
+instantiation written in a constraint through a type parameter would be worked out and never checked, while the same one
+written with concrete type arguments is named by the first way and checked.  The forms gen.satisfy.order makes valid (a
+constraint reading the instantiation it checks) stay valid; their set is finite.  (i) A constraint's resolution joins
+gen.mono.nesting's chain under its one bound, as bnc counts a generic type's and the fix above counts a function's;
+gen.mono.nesting's list gains constraints.  Not (ii), a bound of its own (a chain alternating the two could nest to the
+product of the bounds), nor (iii), no nesting (a work list of constraint checks; not scoped).  To do: the spec text
+(§12.3), then the final review of the fix for "A function whose constraint names an instance of itself with a growing
+type argument" and of the alias fix stacked on it, then landing them.
+
+Done (2026-12-27): the spec text, docs `f633959` -- gen.mono.instances' second way lists a generic's type parameters'
+constraints; gen.mono.nesting's chain gains the check of an instantiation's type arguments against its constraints,
+except an instantiation whose check is already under way (gen.satisfy.order's self-reading forms stay valid, as the
+final review pointed out); §12.4 gen.satisfy.order and §21.4's row follow.  The two fixes landed: binate `17cc2169e`
+and `cd89d63ef`.
+
 ### Assigning between two DAG-shaped struct types that differ takes time exponential in their depth — DONE (binate `0cec1ece1`, 2026-12-27, work-1; user: "Land it (Recommended)"); was 🟡 IN PROGRESS (claimed 2026-12-26, work-1; user: "yes"); was 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-23, the fourth review of work-1's mistake-identity stage 2; pre-existing)
 
 With `type S = struct { a *A1; b *A1; m int }` and `type T = struct { a *B1; b *B1; m bool }`, where A1 .. An and
