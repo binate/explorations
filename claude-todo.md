@@ -2091,6 +2091,39 @@ fix is small: the `member == nil` and marker branches of checkSelectorExpr (chec
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
 
+### A spread operand is not checked as an argument: `f(@[]*Getter{mkW()}...)` is "cannot assign W to *Getter" — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+
+With `interface Getter { Get() int }`, a value type W implementing it, `func f(gs ...*Getter) R` and `func h(gs
+@[]*Getter) R`, the call `f(@[]*Getter{mkW()}...)` is rejected ("cannot assign W to *Getter", at the element),
+while `h(@[]*Getter{mkW()})` is accepted and runs.  Spec iface.construct.value-borrow admits a temporary borrowed
+into a raw interface in "an **argument** position", and a spread operand is the call's last argument
+(func.variadic.spread).  checkSpreadCallBinding (check/check_expr.bn) checks each fixed argument with
+checkBorrowingArg but the spread operand with a plain `checkExpr`, in whatever borrow position the call itself sits
+in (an assignment's storing position here).  Fix: check the spread operand in the borrowing position, as
+checkBorrowingArg does, then keep its kind and assignability checks; a conformance test of the spread form beside
+the plain one, in an assignment and as a nested argument.  Same on main's checker (049107a83).
+
+### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+
+`type U [len(g(U{}).arr)]int8` (with `func g(x U) R`, `type R struct { arr [3]int }`) and `type T
+[len(f(func() int { var t T; _ = t; return 0 }).arr)]int8` (with `func f(fn @func() int) R`) compile, U and T
+`[3]int8`.  By decl.var.type-acyclic the value of `len(e)` for an e spelling no type at its head needs, throughout
+e (a function literal's body included), each type written in it, so each length needs its own type, which then
+has no value (type.array.form) -- an error, as the constant form is: `const K = len(f(func() int { var a [K]int;
+_ = a; return 0 }).arr)` is "constant definition cycle involving `K`", the spec's own example (decl.const.acyclic).
+Not traced: the type's length check does not count the types written in its headless operand as reads of the type
+being resolved.  Same on main's checker (049107a83).  Fix: count them, as the constant's check does for the
+constant form (where, not traced); error tests of both forms.
+
+### A bare `const` member's error in the expression it repeats is reported at the explicit member when a type's length reads it first — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+
+With `type T [K1]int8` before `const ( K0 = len(f(cast(int8, 127 + iota)).arr); K1 )` and `func f(x int8) R`
+after it, K1's value (`cast(int8, 128)`) is "constant does not fit the cast target type" at K0's line; with f
+declared before the group the same error is at K1's line.  An error in a bare member's repeat of the expression
+belongs to the bare member (decl.const.iota repeats the expression for it), wherever it is checked from.  Not
+traced: K1 is checked on demand for T's length, before f is defined, and its error takes the explicit member's
+position there.  Same on main's checker (049107a83).  Fix: to trace; a test of both declaration orders.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
