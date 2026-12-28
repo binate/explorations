@@ -285,22 +285,6 @@ literal of a type parameter at the generic's declaration (the TODO in check_expr
 helper that writes `type GL[E any] [len(E{})]uint8` (check_by_name_instance_order_test.bn), and drop expr.composite's
 "or string type".
 
-### Three sites of a function instance's constraint keep have no revert check yet: the waiting-frame and placeholder guards, and the scoped lookup's class match — 🟡 IN PROGRESS (claimed 2026-12-28, work-3: the coverage review of binate `bd1d661c6`); found 2026-12-28 in that review; the first two noted since binate `17cc2169e`
-
-Three sites of the function constraint keep (check_constraint_reentry.bn, check_constraint_scoped.bn) have had no
-revert check, so whether a test fails without them is unknown:
-- keepFuncConstraints' `resolutionWaits(c)`: constraints resolved in a layout frame that waits for a layout not built
-  yet are kept for that frame alone, not for good, since they may hold what that layout left out.  Without it they are
-  kept for good.  A candidate test: the review's p13_wait_miss.bn (work-3's scratchpad, b11/rv/p/).
-- resolveFuncConstraint's `!placeholderSince(c, pm)`: a constraint whose resolution read a placeholder is neither kept
-  nor scoped.
-- The class match (inClass) of scopedFuncConstraint and keepScopedConstraints: every test of the scoped constraints is
-  in one package, so one class.  The same match on the constraints kept for good is covered by conformance
-  spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view.
-
-Fix: revert each against the package's full suite and conformance's generics tests; where nothing fails, a test that
-fails without it, or, where none can be written, the site removed.
-
 ### A function named as a value in a variable's initializer makes the variable's type depend on its signature: `var V = g(h)[0]` with `func h(t [len(V)]int8) int` is a false variable type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-27, work-6, a review of the change taking a `len` operand's calls' results alone; pre-existing: main at binate 049107a83 the same)
 
 With `type T [len(V)]int8`, `var V = g(h)[0]`, `func g(p *func([3]int8) int) [2][3]int8` and `func h(t [len(V)]int8)
@@ -333,6 +317,14 @@ guard: a placeholder read is not undone by dropping its report -- placeholderPoi
 PoisonedBy and the resolution leaves instances over an error length (`I[[<error>]int]`) in the caches -- so the
 speculative attempt needs those rolled back, or the placeholder read detected before the resolution (the constraint's
 reads of variables being typed, a walk like lenVarHead's).
+
+Its fix must test resolveFuncConstraint's placeholder guard (`!placeholderSince(c, pm)`; the coverage review of binate
+`bd1d661c6`, user: "Keep, note it (Recommended)"): today nothing needs it, as a constraint resolution that reads a
+placeholder reports the variable's (false) cycle, but once the resolution is thrown away instead, a constraint
+resolved over a placeholder must not be kept on the instance (keepFuncConstraints) for a later site.  A test:
+`var V = h(f[U1, U1]())[0]` with `func f[T any, C Any2[[len(V)]uint8]]() [2]int8`, `func h(x [2]int8) [1][2]int8` and
+`impl U1 : Any2[[0]uint8]`, and main naming `f[U1, U1]` again: U1's miss of Any2[[2]uint8] is to be reported at main's
+site, which should fail without the guard -- check it (work-3's scratchpad, b11/ph/p10.bn; p11.bn the valid form).
 
 ### What a call through a type parameter means in a concrete instance's signature or fields: the type argument's own method, or the generic's constraint's? Types and functions answer differently — 🟢 DECIDED 2026-12-23: (a), see the last paragraph (user: "Go with your recs"); was 🔴 NEEDS DECISION (found 2026-12-18 by a review of the gen.satisfy.order spec text, work-3; pre-existing)
 

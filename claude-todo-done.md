@@ -1,3 +1,35 @@
+### Three sites of a function instance's constraint keep have no revert check yet: the waiting-frame and placeholder guards, and the scoped lookup's class match — DONE (2026-12-28, work-3: revert-checked, the two unreached sites kept; user: "Keep, note it (Recommended)"; user: "Keep it (Recommended)"; was 🟡 IN PROGRESS (claimed 2026-12-28, work-3: the coverage review of binate `bd1d661c6`); found 2026-12-28 in that review; the first two noted since binate `17cc2169e`)
+
+Three sites of the function constraint keep (check_constraint_reentry.bn, check_constraint_scoped.bn) have had no
+revert check, so whether a test fails without them is unknown:
+- keepFuncConstraints' `resolutionWaits(c)`: constraints resolved in a layout frame that waits for a layout not built
+  yet are kept for that frame alone, not for good, since they may hold what that layout left out.  Without it they are
+  kept for good.  A candidate test: the review's p13_wait_miss.bn (work-3's scratchpad, b11/rv/p/).
+- resolveFuncConstraint's `!placeholderSince(c, pm)`: a constraint whose resolution read a placeholder is neither kept
+  nor scoped.
+- The class match (inClass) of scopedFuncConstraint and keepScopedConstraints: every test of the scoped constraints is
+  in one package, so one class.  The same match on the constraints kept for good is covered by conformance
+  spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view.
+
+Fix: revert each against the package's full suite and conformance's generics tests; where nothing fails, a test that
+fails without it, or, where none can be written, the site removed.
+
+Done (2026-12-28, work-3): each site reverted alone, against check's full suite and, where it passed, conformance's
+12-generics / constraint / satisfy tests on LLVM (232 passed):
+- keepFuncConstraints' `resolutionWaits(c)`: covered -- without it TestFuncConstraintScopedDroppedWithFrame fails.
+- resolveFuncConstraint's `!placeholderSince(c, pm)`: nothing fails, and 13 probes (work-3's scratchpad, b11/ph/p1.bn
+  .. p13.bn) compile alike with and without it.  Every constraint resolution that reads a variable's placeholder, not
+  for identity alone (Speculative), reports that variable's type cycle, so a later site reads the variable as an error
+  either way.  The cycle is false (p11.bn is valid): the back-burnered entry "A variable holding a function's instance
+  as a value, read by that function's constraint, is a false variable type cycle", whose traced fix throws such
+  resolutions away; from then on the guard matters.  Kept (user: "Keep, note it (Recommended)"); that entry notes its
+  fix must test the guard.
+- The class match of scopedFuncConstraint and keepScopedConstraints (each reverted alone): nothing fails.  No program
+  is known that names one function instance in two classes within one innermost layout frame or one provisional build:
+  conformance 250 and 251 reach two classes from two function bodies, which never share a frame, and within a frame
+  each constraint's resolution carries the frame's lenders (namingHere's Lent), so the lender class looks fixed there
+  -- not shown for the chain root or the view root.  Kept, untested (user: "Keep it (Recommended)").
+
 ### A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes time exponential in its depth — DONE (binate `bd1d661c6`, 2026-12-28, work-3; user: "wait 4 minutes, then land"; was 🟡 IN PROGRESS (claimed 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"); was 🔴 OPEN (minor: compile time on a deep program, and one invalid form that crashed now hangs; found 2026-12-27 by the final review of work-3's fix for "A function whose constraint names an instance of itself with a growing type argument crashes bnc"; pre-existing))
 
 Functions whose constraints each read two instances of the next level
