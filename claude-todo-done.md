@@ -1,3 +1,44 @@
+### A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes time exponential in its depth — DONE (binate `bd1d661c6`, 2026-12-28, work-3; user: "wait 4 minutes, then land"; was 🟡 IN PROGRESS (claimed 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"); was 🔴 OPEN (minor: compile time on a deep program, and one invalid form that crashed now hangs; found 2026-12-27 by the final review of work-3's fix for "A function whose constraint names an instance of itself with a growing type argument crashes bnc"; pre-existing))
+
+Functions whose constraints each read two instances of the next level
+(`func Gk[V any, U I[[len(Gk+1[V, A]()) + len(Hk+1[V, A]()) - 3]int]]() [3]int8`, Hk alike, the last level's
+constraint a plain `J`) resolve each level's constraints again at every site naming them: 2^n resolutions for n
+levels.  The fix for "A function whose constraint names an instance of itself with a growing type argument crashes
+bnc" (binate `17cc2169e`) keeps a function instance's resolved constraints on it (keepFuncConstraints), so the chain
+reached directly is linear (24 levels: 0.6 s) -- but not where they may not be kept (resolveFuncConstraint,
+funcConstraintsKeepable): a resolution that waited for a layout or read a placeholder, and a provisional build.  Read
+in a field of `type X[T any] struct { a [sizeof(Q[T])]uint8; b [len(G0[T, A]())]uint8 }`, whose build waits for
+Q[U1]'s layout (`type Q[T any] struct { v T; p *X[T] }`, main `var q Q[U1]`): 14 levels 0.44 s, 16 1.3 s, 18 5.0 s, 24
+past 120 s.  Pre-existing: on main every context is exponential.  One form gets worse with the fix: the growing
+branching chain (G and H each reading `G[[1]V, A]` and `H[[1]V, A]`) in such a context crashed main on the stack, and
+with the nesting cut it hangs (2^128 resolutions); read directly it is "nested too deeply" in 0.14 s.  Fix: memoize
+the constraint resolutions made where they may not be kept, scoped to that context (the waiting layout's frame, the
+provisional build's holder) and dropped with it, so a held miss is not lost
+(TestFuncConstraintNotKeptInProvisionalBuild); tests of the waiting and provisional forms.  The keep's
+`!resolutionWaits(c)` and `!placeholderSince(c, pm)` guards have no test yet either (a candidate: the review's
+p13_wait_miss.bn).  Probes: the review's rv/p/p20_w<n>.bn (from rv/gen10.py <n>), p19e_branch_waits.bn and
+p19_branch_provisional.bn (work-3's scratchpad).
+
+Landed (2026-12-28, binate `bd1d661c6`; user: "wait 4 minutes, then land"): where a function instance's constraints
+may not be kept for good -- resolved in a layout frame that waits (resolutionWaits) or in a provisional build
+(funcConstraintsKeepable) -- keepFuncConstraints keeps them for that frame and that build alone
+(check_constraint_scoped.bn: FuncInstance.Scoped, keepScopedConstraints, scopedFuncConstraint).  A site reads them
+only in the frame they were resolved in, while it is the innermost one (each frame begun has its own Serial), and
+under the same holder (holding(c)), and resolves them anew elsewhere: in a frame begun inside it, which could rely on
+what a layout not built yet left out without waiting itself, and after the frame is undone and made again or the build
+is not given out, so what their resolution reported is reported again.  The REPL's undo drops them with the ones kept
+for good (dropInstCaches): one made in a provisional build with no layout frame around it lasts while the build is
+held, across inputs.  The review's 24-level chain in a layout that waits takes 0.61 s (past 120 s before), and the
+growing forms stop in about 0.2 s.  instantiateGenericFunc is unchanged: a second slice there grew its frame by 176
+bytes and overflowed check's TestGrowingSignatureChainReported (the open entry "The generated test runner's `main`
+keeps a frame slot for each test").  Tests: TestFuncConstraintBranchingChainInWaitingLayout,
+TestFuncConstraintBranchingChainInProvisionalBuild and TestFuncConstraintScopedDroppedWithFrame
+(check_constraint_scoped_test.bn, on the double-VM lane's skip list).  Revert checks: without the record the two chain
+tests hang; without the frame check the miss after the frame is made again is lost; without the holder check
+TestFuncConstraintNotKeptInProvisionalBuild's held miss is lost; without the Speculative test in resolveFuncConstraint
+TestFuncConstraintNotKeptForIdentityAlone's miss is lost.  The sites not revert-checked are the open entry "Three
+sites of a function instance's constraint keep have no revert check yet".
+
 ### An accepted assignment between two DAG-shaped struct types identical in shape but built apart takes time exponential in their depth — DONE (binate `cdfd4bd62`, 2026-12-28, work-1; user: "Land it (Recommended)"); was 🟡 IN PROGRESS (2026-12-27, work-1: the readonly walks compare a pair once; user: "Next commit (Recommended)"); found 2026-12-27, the review of work-1's alikeWalk memo; pre-existing
 
 With `type S = struct { a *A1; b *A1; m int }` and `type U = struct { a *C1; b *C1; m int }`, where A1 .. An and C1

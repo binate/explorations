@@ -285,26 +285,21 @@ literal of a type parameter at the generic's declaration (the TODO in check_expr
 helper that writes `type GL[E any] [len(E{})]uint8` (check_by_name_instance_order_test.bn), and drop expr.composite's
 "or string type".
 
-### A branching constraint chain first reached in a layout that waits, or in a provisional build, still takes time exponential in its depth — 🟡 IN PROGRESS (claimed 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"); was 🔴 OPEN (minor: compile time on a deep program, and one invalid form that crashed now hangs; found 2026-12-27 by the final review of work-3's fix for "A function whose constraint names an instance of itself with a growing type argument crashes bnc"; pre-existing)
+### Three sites of a function instance's constraint keep have no revert check yet: the waiting-frame and placeholder guards, and the scoped lookup's class match — 🟡 IN PROGRESS (claimed 2026-12-28, work-3: the coverage review of binate `bd1d661c6`); found 2026-12-28 in that review; the first two noted since binate `17cc2169e`
 
-Functions whose constraints each read two instances of the next level
-(`func Gk[V any, U I[[len(Gk+1[V, A]()) + len(Hk+1[V, A]()) - 3]int]]() [3]int8`, Hk alike, the last level's
-constraint a plain `J`) resolve each level's constraints again at every site naming them: 2^n resolutions for n
-levels.  The fix for "A function whose constraint names an instance of itself with a growing type argument crashes
-bnc" (binate `17cc2169e`) keeps a function instance's resolved constraints on it (keepFuncConstraints), so the chain
-reached directly is linear (24 levels: 0.6 s) -- but not where they may not be kept (resolveFuncConstraint,
-funcConstraintsKeepable): a resolution that waited for a layout or read a placeholder, and a provisional build.  Read
-in a field of `type X[T any] struct { a [sizeof(Q[T])]uint8; b [len(G0[T, A]())]uint8 }`, whose build waits for
-Q[U1]'s layout (`type Q[T any] struct { v T; p *X[T] }`, main `var q Q[U1]`): 14 levels 0.44 s, 16 1.3 s, 18 5.0 s, 24
-past 120 s.  Pre-existing: on main every context is exponential.  One form gets worse with the fix: the growing
-branching chain (G and H each reading `G[[1]V, A]` and `H[[1]V, A]`) in such a context crashed main on the stack, and
-with the nesting cut it hangs (2^128 resolutions); read directly it is "nested too deeply" in 0.14 s.  Fix: memoize
-the constraint resolutions made where they may not be kept, scoped to that context (the waiting layout's frame, the
-provisional build's holder) and dropped with it, so a held miss is not lost
-(TestFuncConstraintNotKeptInProvisionalBuild); tests of the waiting and provisional forms.  The keep's
-`!resolutionWaits(c)` and `!placeholderSince(c, pm)` guards have no test yet either (a candidate: the review's
-p13_wait_miss.bn).  Probes: the review's rv/p/p20_w<n>.bn (from rv/gen10.py <n>), p19e_branch_waits.bn and
-p19_branch_provisional.bn (work-3's scratchpad).
+Three sites of the function constraint keep (check_constraint_reentry.bn, check_constraint_scoped.bn) have had no
+revert check, so whether a test fails without them is unknown:
+- keepFuncConstraints' `resolutionWaits(c)`: constraints resolved in a layout frame that waits for a layout not built
+  yet are kept for that frame alone, not for good, since they may hold what that layout left out.  Without it they are
+  kept for good.  A candidate test: the review's p13_wait_miss.bn (work-3's scratchpad, b11/rv/p/).
+- resolveFuncConstraint's `!placeholderSince(c, pm)`: a constraint whose resolution read a placeholder is neither kept
+  nor scoped.
+- The class match (inClass) of scopedFuncConstraint and keepScopedConstraints: every test of the scoped constraints is
+  in one package, so one class.  The same match on the constraints kept for good is covered by conformance
+  spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view.
+
+Fix: revert each against the package's full suite and conformance's generics tests; where nothing fails, a test that
+fails without it, or, where none can be written, the site removed.
 
 ### A function named as a value in a variable's initializer makes the variable's type depend on its signature: `var V = g(h)[0]` with `func h(t [len(V)]int8) int` is a false variable type cycle — 🔴 OPEN (minor: a valid program rejected; found 2026-12-27, work-6, a review of the change taking a `len` operand's calls' results alone; pre-existing: main at binate 049107a83 the same)
 
