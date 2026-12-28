@@ -1311,6 +1311,17 @@ state, a generic's chain, below the check's marks), which each cycle-reporting s
 forms above in check's tests, each reporting its declaration's error alone (the generic GC form reports GC's and
 GC2's cycles).
 
+### A variable whose check on demand reports only a chain cut past the nesting bound is also reported as "needed while the package's types are collected" — 🟡 IN PROGRESS (claimed 2026-12-27, work-6, with "A method a `len` operand with no head calls ...": its variables' calls taking results alone are cut so too) (minor: a second, false error; found 2026-12-27, work-6; pre-existing: a bnc with main's checker at binate 049107a83 the same)
+
+With `func G<i>[T any]() [len(G<i+1>[T]())]T { ... }` for i < 128 (G128's result `[1]T`), `var A [len(W)]int` and
+`var W = [1][1]int{[1]int{len(G0[int]())}}[0]`, bnc reports the chain's "generic instantiation nested too deeply"
+and also "the type of `W` is needed while the package's types are collected" (TestGrowingChainCutInDeferredVarReported
+counts only the first).  Cause: the cut's report is recorded (noteNestCut) but not counted as standing
+(StandingErrors), so ownChecksSince counts it as W's own error: W is deferred, its check done again reaches the cut
+G0[int] and reports nothing, and the "needed" error follows.  A cut runs through no declaration being collected
+(unlike the cycles of "A declaration's own cycle, found inside a variable's check on demand ..."), so it stands
+whatever check found it.  Fix: count it standing when it is noted.  Test: that test counting every error.
+
 ### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the trace above is wrong, and the fix picks one position for every phase, a choice: see the last paragraph); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
 ```
