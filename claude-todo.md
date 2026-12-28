@@ -4126,6 +4126,17 @@ function whose signature is being defined, which batchFuncOnDemand declines (Bat
 undefined.  Likely fix: type the operand from what it needs, and queue its full check until the signature is defined
 (lenChecksQueue / drainLenChecks), as for a head.  Tests: each form, in a `.bn` and in a `.bni`.
 
+A variable's initializer with no head that calls such a function: DECIDED 2026-12-27 (user: "Queue, don't defer").
+In work-6's change the variable was deferred for the call (VarsDeferredByCall) and checked again after collection,
+through the machinery for a variable whose check failed: its reports dropped and what stands reported again, a quiet
+check again exempted from "needed while the package's types are collected".  Two review rounds found corners of
+that reuse: a result type cycle reported twice; then the exemption hiding a real error -- with `type T1 =
+[len(V1)]uint8`, `type T0 = T1` and `var V1 = [1][len(GB[T0]{})]int8{}[f()[0]]` (`type GB[E any] [sizeof(E)]uint8`)
+the first check leaves T1 in error silently, nothing is reported and IR-gen panics, where main reports V1 needed
+while the types are collected -- and the deferral counting calls made by declarations resolved inside the check
+(the counter is global).  Instead, such a variable is not deferred for its calls: its type and its first check's
+reports stand, and its initializer's full check is queued for after collection, as a `len` operand's is.
+
 ### A result type cycle through a chain of generic types' methods takes time growing as about n^5 to report — 🔴 OPEN (minor: compile time on a deep invalid program; found 2026-12-14, work-3, self-drive batch 5, probing the change "check: a chain cut at the nesting bound reports the cut alone"; pre-existing: a bnc built from main before it the same)
 
 `type Bi[T any] struct { x int }` and `func (b Bi[T]) M() [len(Bi+1[T]{}.M())]int8 { var r [len(Bi+1[T]{}.M())]int8;
