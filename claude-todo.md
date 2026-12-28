@@ -486,6 +486,17 @@ as a generic type, finds no method on it, and fieldPath reads its body `Box[X]` 
 Fix: follow another package's generic alias in that package, to the generic it stands for, as gateRecvType follows
 the package's own (binate `8f76bcdbe`).
 
+REGRESSION from binate `8f76bcdbe` (on main; found 2026-12-27, temp-5, review of the change that follows another
+package's generic alias; being fixed in it): two valid forms the alias walk now reaches, and the gate does not
+follow, are false cycles in every order, in a `.bn` and a `.bni`, where main before it accepted them by accident
+(gateInstanceCall read the alias as a generic type, and fieldPath, reading its body, found the field or found no
+generic type there, which it takes to have every field): a generic alias of a generic interface's instance,
+`interface GI2[X any] { m() [3]X }`, `type BG[X any] = @GI2[X]`, `var W BG[int8]`; and a generic alias of a struct
+type with a field of a function type, `type BF[X any] = struct { Get @func() [3]X }`, `var W BF[int8]` with
+`W.Get()`.  The gate follows no call on either type written plainly (`var W @GI2[int8]`, `var W struct { Get @func()
+[3]int8 }`; pre-existing).  Fix: follow a call on a generic interface's instance and a field called on a struct
+type, in this package and another's.
+
 A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
 the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
 [len(V)]int8` and `var V [len(W.b)]J`.  Main rejects it in every order; with the field-selection change it
