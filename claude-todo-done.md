@@ -1,3 +1,20 @@
+### A method called in a length on a variable's `len` chain is a false cycle when its receiver's type is named through an alias: `type TA = T`, `var W TA` with `var V [len(W.m())]J` — DONE (binate `8f76bcdbe`, 2026-12-27, temp-5; landed on "wait 8 minutes, then land, then fix next"); the initializer receivers and an instance of another package's generic alias stay open in claude-todo.md
+
+With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V was "invalid recursive type alias J"
+or "variable type cycle involving `V`" in every order, in a `.bn` and a `.bni`, when W's type was named through an
+alias -- `type TA = T` (`var W TA` or `*TA`), `type TA = *T`, an alias of an alias, `type IA = @I` (`var W IA` or
+`*IA`), an alias of an instance, a generic alias's instance (`type BA[X any] = Box[X]`, `type P[X any] = *X`), and
+another package's type or alias (`lib.IA`, `lib.BB`, `lib.TA`); so was `var W *@I`.  The chains find the call from
+W's resolved type, and the `len` variable gate read W's declared type alone.  The gate now follows the package's
+aliases from W's declared type (gateRecvType, check_len_var_gate_alias.bn): a generic alias's type parameters stand
+for the instance's arguments, each read in the file it is written in; any number of pointers is passed (a selection
+through more than it passes is an error of its own, now reported alone, where a cycle stood beside it); an alias
+reached again is left to its own error.  Another package's alias is read from its type (gateImportedMethod).  Tests:
+check_len_var_gate_alias_test.bn (every order of each form, `.bn` and `.bni`; the scope of an alias's file and of a
+type argument's; the genuine cycles).  Its review found a regression, fixed before landing (a generic alias whose
+body is its own parameter, which main had accepted by accident), and a pre-existing bug, an instance of another
+package's generic alias when this package declares a generic of its target's name (open in claude-todo.md).
+
 ### A function whose constraint names an instance of itself with a growing type argument crashes bnc: `func G[V any, U I[[len(G[[1]V, A]())]int]]()` — DONE (binate `17cc2169e`, docs `f633959`, 2026-12-27, work-3; user: "wait 4 minutes, then land, then fix next"; was 🟡 IN PROGRESS (claimed 2026-12-18, work-3, self-drive batch 8; resumed 2026-12-27, user: "yes, go ahead"); was 🔴 OPEN (minor: a crash; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing))
 
 Called as `G[int, A]`, checking U's constraint instantiates `G[[1]int, A]`, whose constraint instantiates `G[[1][1]int,
