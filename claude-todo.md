@@ -90,28 +90,6 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — 🟡 IN PROGRESS (claimed 2026-12-23, work-6, built on the held value-receiver result-cycle change); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main and bnc-0.0.17 for a method of a composite literal or of a call's result; binate `70ff35cf9`, the `len` head taking the type arguments, made the imported-generic form, which main compiled before, fail the same way; every form fails on main a005e5606, the method declared before the constant as well as after it)
-
-`const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
-Items(k [K]int) [3]int { ... }`, is "undefined: Items" (main; bnc-0.0.17 the same).  Through a type parameter's
-constraint: `interface Arr { Items(k [3]int) [3]int }`, `func zero[U any]() U`, `type GA[U Arr]
-[len(zero[U]().Items(zero[[3]int]()))]int8`, `const K = len(GA[A]{})` and, after it, A with that Items method and
-`impl A : Arr`, is "undefined: Items" at GA's length and "cyclic type definition involving `GA`" at Items' `[K]int`
-(main; bnc-0.0.17 rejects it otherwise).  With Arr, zero and GA in an imported `.bni` (`q.GA[A]`), main compiled it
--- its head read Arr's Items, the constraint's -- until binate `70ff35cf9`, which resolves the head for the type
-arguments (A's own Items) and defines A's Items on demand from q's code, and rejects it the same way.
-
-Each is valid, K = 3: a `len` operand with no head form needs the variables and constants it names and the types
-written in it (spec §9.2 decl.var.type-acyclic), never the parameter types of the methods it calls -- at most their
-results (what it needs of them is the open question of "A function or method called in its own signature through a
-`len` operand with no head").  Cause: a method of a composite literal or of a call's result is no head form, so the
-operand is checked in full, and a method of the batch not defined yet is defined on demand (batchMethodOnDemand ->
-defineBatchMethod), its whole signature resolved, `[K]int` included, while K is.  Fix: type such a call by the
-method's result alone (definingFuncResult, instanceMethodResult, bniChainResult, as a head's `V.M()` is) and check
-the operand in full once the method is defined (lenChecksQueue) -- the mechanism the held change of "A method whose
-result type's length calls it through a receiver other than a package variable" gives a method being defined.
-Tests: the three forms, the method declared after the constant and before it, in a `.bn` and a `.bni`.
-
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
@@ -296,7 +274,7 @@ parameter `[3]int8` the program compiles and prints 3.  With `func g(p int)` ins
 package's types are collected", not h's mismatch with `int`.  The argument `h` is typed, its whole signature with it,
 while V's type is resolved.  Fix: to trace -- likely a call's arguments that name a function are typed, while a type
 is resolved during collection, before what the function's signature reads is.  Test: conformance spec/09
-277_len_var_func_value_arg_reads_var (`.xfail.all`), with the change.
+277_len_var_func_value_arg_reads_var (`.xfail.all`, binate `a0ea32b78`).
 
 ### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — ⏸ BACK-BURNERED (2026-12-18, work-3, self-drive batch 8: cause traced, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
@@ -979,21 +957,6 @@ result lengths each call the next variable's method crashes bnc" and "A chain of
 result lengths each call the next through a variable crashes the checker".  Options: run the checker on a larger
 stack, a guard on the stack used that reports, or cheaper levels; no decision yet.
 
-### The generated test runner's `main` keeps a frame slot for each test: check's takes 1.27 MB of the 8 MB stack, and leaves its deepest test 66 KB — 🟡 IN PROGRESS (claimed 2026-12-26, work-6; user: "Fix the runner first (Recommended)", before the change taking a `len` operand's calls' results alone lands); was 🔴 OPEN (found 2026-12-25, work-6, revert checks of the change taking a `len` operand's calls' results alone; pre-existing, main at binate `07745455c`)
-
-cmd/bnc/gen_test_runner.bn writes every test's call into the runner's one `main` -- `var r_<i> @[]char =
-<pkg>.<Test>()` and the prints around it -- and each of those locals and temporaries has a slot of its own in main's
-frame, so the frame grows with the package's test count: about 393 bytes a test, 1,273,104 bytes for check's 3,235
-tests (an lldb walk of the stack at the fault, check's test binary built by bnc's LLVM backend, macOS aa64).
-check's TestGrowingSignatureChainReported takes a chain to gen.mono.nesting's 128-level cut, at about 48 KB of
-stack a level, and needs 8,103 to 8,115 KB of stack (bisected with `ulimit -s`) against the 8,176 KB default: 66 KB
-to spare, which about 170 more check tests use up, whatever they test.  The change taking a `len` operand's calls'
-results alone adds 400 bytes a level (checkCallExpr 208, lenOperandType 192) and leaves 16 KB; with its revert
-checks' site switches compiled in, the test overflows.  Fix: give each test a function of its own (main calling
-`_runnerTest<i>()` in turn), so main's frame no longer grows with the count.  The chain's own cost per level is the
-MAJOR entry "A 128-level chain of instantiations worked out one inside another can still overflow the stack when its
-levels are heavy".
-
 ### A member read is a cycle when another member of its type depends on the reader — the checker judges it per type, not per member — 🔴 NEEDS DECISION (found 2026-10-27, work-7, review of the member-read fix; pre-existing, before binate `f7e99b80b` as "cannot access field on this type")
 
 `type X struct { b [len(p.c)]uint8 }`, `var p *Z`, `type Z struct { c [16]uint8; d [sizeof(X)]uint8 }` is "cyclic
@@ -1285,26 +1248,6 @@ when such a result may be kept -- one that only holds types built outside the di
 `70ff35cf9`'s design to settle.  Experiment scripts and compilers: the session scratchpad's a5/f198 (exp1.sh,
 count.sh, bisect.sh; not durable).
 
-### A variable whose `len` operand is indexed by a call reading the variable is "needed while the package's types are collected": `var V = [1][len(arr[rf()[0]])]int8{}[0]` — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: a new `len` head form, in files other sessions' claimed `len` head entries are changing, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-12, work-7, probing the stand-in watch; pre-existing, main at binate `c23f8164d` the same)
-
-With `func rf() [len(V)]uint8 { var r [len(V)]uint8; return r }`, `var arr [2][3]int8` and `var V =
-[1][len(arr[rf()[0]])]int8{}[0]`, bnc reports that V's type is needed while the package's types are collected.  By
-decl.var.type-acyclic, `len(e)` for an e spelling no type at its head needs the type of each variable and the value
-of each constant e names outside its array lengths, and each type written in it: here arr's type alone (rf is a
-function, whose result is not needed), so V is `[3]int8` and rf's result `[3]uint8`.  The same with `type T1
-[len(rf())]uint8` beside it.  Not traced: the checker types the whole operand, the call's result with it, while rf's
-result reads V.  Test: conformance spec/09 267_len_operand_index_call_reads_var (`.xfail.all`).
-
-Notes (2026-12-16, work-3, self-drive batch 6, no code written).  `arr[rf()[0]]` has no head (initHeadType gives
-an index expression none), so lenOperandType checks it in full and types rf()'s result, which reads V.  By
-decl.var.type-acyclic its type depends on arr's type alone (rf is a function, no variable or constant), so the fix
-gives an index expression its base's element as its head: the base's head, or for a variable its type along its
-chain (VarChains, check_len_var_chain.bn), one level deeper than `len(v)` reads -- the chain then follows the array's
-element, which a head's array holds as `void` now (lenChainType) -- with the index checked when the operand is
-(lenChecksQueue).  A new head form, so lenChainMatches (drainLenChecks' match), the by-name walk's read-ahead
-(collectLenChainReads) and the `.bni` drain (drainBniLenChecks) need it too.  The `len` head files are what the `len`
-head chain entries temp-5 has claimed (2026-12-16) are changing, so this is better done after those land.
-
 ### A declaration's own cycle, found inside a variable's check on demand while the package's types are collected, is never reported: the "needed" message, or another declaration's error, stands alone — ⏸ BACK-BURNERED (2026-12-18, temp-5, self-drive batch 3: needs a decision on how a dropped check's errors are attributed); was 🟡 IN PROGRESS (claimed 2026-12-18, temp-5); was 🔴 OPEN (minor: a program rejected without its own error; found 2026-12-18, temp-5, probing the stand-in watch's selection walk; pre-existing: main the same)
 
 With `type T1 [len(V)]uint8` first (V is checked on demand while T1 is collected), `type N1 N2`, `type N2 N1`
@@ -1341,17 +1284,6 @@ only when what it re-enters was not in progress when the check began (TypesColle
 state, a generic's chain, below the check's marks), which each cycle-reporting site must then tell.  Tests: the
 forms above in check's tests, each reporting its declaration's error alone (the generic GC form reports GC's and
 GC2's cycles).
-
-### A variable whose check on demand reports only a chain cut past the nesting bound is also reported as "needed while the package's types are collected" — 🟡 IN PROGRESS (claimed 2026-12-27, work-6, with "A method a `len` operand with no head calls ...": its variables' calls taking results alone are cut so too) (minor: a second, false error; found 2026-12-27, work-6; pre-existing: a bnc with main's checker at binate 049107a83 the same)
-
-With `func G<i>[T any]() [len(G<i+1>[T]())]T { ... }` for i < 128 (G128's result `[1]T`), `var A [len(W)]int` and
-`var W = [1][1]int{[1]int{len(G0[int]())}}[0]`, bnc reports the chain's "generic instantiation nested too deeply"
-and also "the type of `W` is needed while the package's types are collected" (TestGrowingChainCutInDeferredVarReported
-counts only the first).  Cause: the cut's report is recorded (noteNestCut) but not counted as standing
-(StandingErrors), so ownChecksSince counts it as W's own error: W is deferred, its check done again reaches the cut
-G0[int] and reports nothing, and the "needed" error follows.  A cut runs through no declaration being collected
-(unlike the cycles of "A declaration's own cycle, found inside a variable's check on demand ..."), so it stands
-whatever check found it.  Fix: count it standing when it is noted.  Test: that test counting every error.
 
 ### A generic interface's method size error, found while a variable read early is checked, is reported at the variable's use, not at the method — ⏸ BACK-BURNERED (2026-12-16, work-3, self-drive batch 6: the trace above is wrong, and the fix picks one position for every phase, a choice: see the last paragraph); was 🔴 OPEN (minor: an error at the wrong position in a program rejected anyway; found 2026-12-15 by a review of work-3's self-drive batch 5 change "an instance's error is not a variable's check's own" (binate `09ff4975a`); pre-existing: main at binate `68e00e8be` the same)
 
@@ -4121,47 +4053,6 @@ lets an implementation bound such a chain, so whether the two orders must agree 
 of generic functions' results through plain functions never reaches the nesting bound", decided 2026-12-23
 (claude-todo-done.md): (c), they may differ.
 
-### A function or method called in its own signature through a `len` operand with no head is "undefined": `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8` — 🟡 IN PROGRESS (claimed 2026-12-23, work-6, with "A method a `len` operand with no head calls"); one form DECIDED 2026-12-23 (option (a): a `len` operand with no head needs the result type of each function or method it calls); the generic forms DONE (binate `8ee13ec96`, 2026-12-13) (minor: a valid program rejected; found 2026-12-10, work-6, while fixing func.result.acyclic; pre-existing: the same with a bnc built from main before that fix)
-
-Each is "undefined: A" (F), with a bnc built from binate main before the result-cycle fix and with one built after
-the generic forms' fix (binate `8ee13ec96`):
-
-- `func (r R) A(p [len(R{}.A([3]int8{}))]int8) [3]int8`: a method's parameter type reads its own call through a
-  composite literal.  The length needs A's result (func.result.acyclic: "for a `len(e)` whose operand is a call, the
-  result of the function or method called"), `[3]int8`, which needs nothing of A, so this compiles, as the
-  package-variable form (`len(V.A([3]int8{}))`) and the function form do.
-- `func F() [len(h(func() int { var a [2]int = F(); return a[0] }).arr)]int` with `type Hd struct { arr [2]int }`
-  and `func h(f *func() int) Hd`: F called in a function literal in an operand with no head (a selector chain is no
-  head form, §9.2 decl.var.type-acyclic).  DECIDED (a) 2026-12-23 (user: "(a) is fine"): for such an operand the
-  spec lists what its type needs --
-  throughout it, a literal's body included, each variable's type and each constant's value it names, and each type
-  written in it -- but nothing of the functions it calls, not even h, whose result the length is read from.
-  Options: (a) it needs, throughout it as well, the result type of each function or method it calls, so F's result
-  needs itself: "result type cycle involving `F`"; (b) only the results of the calls whose values it reads (h's), so
-  this compiles.  (a), as for a variable it names (`var w = h(func() int { var a [len(w)]int; return 0 }).arr` is
-  a cycle), and the spec says so in decl.var.type-acyclic.
-- With the value-receiver result-cycle change (held with "A method whose result type's length calls it through a
-  receiver other than a package variable"), a generic type's method called inside a function literal at a `len` head
-  (A's result reading `Bx[X]{}.B()`, B's reading `pick(func() int { _ = Bx[X]{}.A(); return 0 })`) is "undefined: B"
-  at A's result, where it was "undefined: A" at the literal; with the literal calling `Bx[int8]{}.A()`, the message
-  names the instance twice.
-
-Cause: such an operand is checked in full where the signature is written, and the full check reaches a call of a
-function whose signature is being defined, which batchFuncOnDemand declines (Batch.FuncsDefining), so the name is
-undefined.  Likely fix: type the operand from what it needs, and queue its full check until the signature is defined
-(lenChecksQueue / drainLenChecks), as for a head.  Tests: each form, in a `.bn` and in a `.bni`.
-
-A variable's initializer with no head that calls such a function: DECIDED 2026-12-27 (user: "Queue, don't defer").
-In work-6's change the variable was deferred for the call (VarsDeferredByCall) and checked again after collection,
-through the machinery for a variable whose check failed: its reports dropped and what stands reported again, a quiet
-check again exempted from "needed while the package's types are collected".  Two review rounds found corners of
-that reuse: a result type cycle reported twice; then the exemption hiding a real error -- with `type T1 =
-[len(V1)]uint8`, `type T0 = T1` and `var V1 = [1][len(GB[T0]{})]int8{}[f()[0]]` (`type GB[E any] [sizeof(E)]uint8`)
-the first check leaves T1 in error silently, nothing is reported and IR-gen panics, where main reports V1 needed
-while the types are collected -- and the deferral counting calls made by declarations resolved inside the check
-(the counter is global).  Instead, such a variable is not deferred for its calls: its type and its first check's
-reports stand, and its initializer's full check is queued for after collection, as a `len` operand's is.
-
 ### A result type cycle through a chain of generic types' methods takes time growing as about n^5 to report — 🔴 OPEN (minor: compile time on a deep invalid program; found 2026-12-14, work-3, self-drive batch 5, probing the change "check: a chain cut at the nesting bound reports the cut alone"; pre-existing: a bnc built from main before it the same)
 
 `type Bi[T any] struct { x int }` and `func (b Bi[T]) M() [len(Bi+1[T]{}.M())]int8 { var r [len(Bi+1[T]{}.M())]int8;
@@ -4178,39 +4069,23 @@ next instance's method, copied the same way, and about a tenth in rebuilding the
 the chain again.  Fix: likely with work-6's change (such a call typed by its callee's result alone while that result
 is being defined) -- time the chain after it; test: the 64-link chain in a unit test, reported once, quickly.
 
-### A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle: `func (r R) M() [len(R{}.M())]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-10, work-6, a review of the func.result.acyclic fix; pre-existing: "undefined" before that fix too)
+Timed again (2026-12-28, work-6) with a bnc built from main a0ea32b78's tree, which types such a call by its
+callee's result alone, the chain closing with `len(B0[T]{}.M())`: 16, 32 and 48 links each report one "result type
+cycle involving `M`" in about a second, and 64 links in 2.3 s of user time (53 s before); 130 links take 46 s and
+report four errors: "generic instantiation nested too deeply (polymorphic recursion?): B1[T].M names B2[T].M, and so
+on through 128 levels" at B1's M, "undefined: M" at two of the last links' calls, and "generic instantiation nested
+too deeply" at B128's declaration.
 
-`func (r R) M() [len(R{}.M())]int8` and `func (b Bx[X]) A() [len(Bx[int8]{}.A())]X` (a composite literal's method),
-and `len(H.b.A())` / `len(H2.r.M())` (a method through a package variable's field), are "undefined: M" / "undefined:
-A".  Each result type needs itself (spec func.result.acyclic: "for a `len(e)` whose operand is a call, the result of
-the function or method called"), so the diagnostic should be "result type cycle involving `M`", as for `len(V.M())`
-with `var V R`.  The `len` head forms (spec §9.2 decl.var.type-acyclic) name a method only of a package variable, so
-these operands are checked in full, and the method, its signature being defined, is not bound there.  Fix: type such
-a call by its callee's result alone where the callee's signature is being defined (as definingCallHead does for the
-receivers calleeDefining knows) and report the cycle; a unit test per receiver form.
+### A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` — 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program; split 2026-12-28, work-6, from the done entry "A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle"; main at binate `a0ea32b78`)
 
-The change (not landed; review 2026-12-11) makes a generic's method calling itself through a value of a growing
-instance overflow the stack: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` (also `(&Bx[*X]{}).A()`, `mk[X]().A()` with
-`func mk[T any]() Bx[*T]`, and two methods reading each other that way), where it was "undefined: A" and "generic
-instantiation nested too deeply".  That is the growing-instance crash above ("A generic function whose result type's
-length calls its own instance at a growing type crashes bnc", claimed by work-3): the call reaches
-instanceMethodResult, and nothing bounds the nesting of instance results resolved alone (enterResultAlone).  So the
-change waits for that fix, then gets a test of these forms (one error, at the declaration).
-
-A review of batch 3 (2026-12-11) found the same through two declarations, on main (9abda284c) and with batch 3, in a
-`.bn` and a `.bni`: `func (a A) Items() [len(B{}.Items())]int` and `func (b B) Items() [len(A{}.Items())]int`, read
-by `const K = len(A{}.Items())`, are "undefined: Items" at B's; and with `func zero[U any]() U`, `func G1()
-[len(zero[A]().Items())]int8` and `func (a A) Items() [len(G1())]int` (or the generic `G1[U any]` read as `G1[A]`),
-read by `const K = len(G1())`, "undefined: Items" at G1's.  Each is a result type cycle.
-
-### A method named through a method expression in its own result type's length is "undefined", not a result type cycle: `func (r R) M() [len(R.M(R{}))]int8` — 🟡 IN PROGRESS (claimed 2026-12-11, work-6, self-drive batch 3: its fix builds on the held value-receiver result cycle change and lands with it); was 🔴 OPEN (minor: a wrong diagnostic for an invalid program; found 2026-12-11, work-6, a review of the value-receiver result-cycle change; pre-existing, the same before it)
-
-`func (r R) M() [len(R.M(R{}))]int8` is "undefined: M", and the generic `func (b Bx[X]) A() [len(Bx[X].A(Bx[X]{}))]X`
-"undefined: A"; the result type needs itself (spec func.result.acyclic), so each should be "result type cycle
-involving `M`" (`A`), as a call through a value is with the value-receiver change.  A method value called as
-`(R{}.N)()` is reported as the cycle, and an acyclic method expression (`len(R.B(R{}))`) compiles.  Fix: type a
-method expression's call whose method's signature is being defined by that method's result alone, as a call through
-a value is (definingMethodCycle); a unit test of both forms, and of a `.bni`.
+With `type Bx[X any] struct { x int }`, `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` and `Bx[int8]{}.A()` in main, a
+bnc built from main a0ea32b78's tree reports four errors: "generic instantiation nested too deeply (polymorphic
+recursion?): Bx[*X].A names Bx[**X].A, and so on through 128 levels" at A's declaration, "undefined: A" at the call
+in A's result, "generic instantiation nested too deeply (cyclic or unbounded type argument?)" at Bx's declaration
+and "generic instantiation Bx[int8] names infinitely many instantiations ..." at the use.  "undefined: A" is no error
+of the program's: the call's method exists, its instance cut at the bound.  The entry it was split from asked for
+one error, at the declaration, for this form and for `(&Bx[*X]{}).A()`, `mk[X]().A()` (`func mk[T any]() Bx[*T]`)
+and two methods reading each other so (those three not probed since).  Not traced.  Test: a unit test of these forms.
 
 ### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, matching the `.bn` needs the `.bni` to check its generics' methods abstractly or a naming rule, see the last paragraph); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
