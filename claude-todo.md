@@ -499,6 +499,26 @@ compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 
 (W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
 its initializer no type, so addFieldBaseReads reads no field.
 
+### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — 🔴 OPEN (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change)
+
+Typed at the prompt after `type Bx struct { v int8 }`, `func (b Bx) Get() [3]int8 { ... }` and `func pickB(n int) Bx
+{ ... }`, the three declarations park on one another, and their retry fails with "invalid recursive type alias J"
+(the retried group's RetriedDecl.Errs) and parks them again -- on main (binate `bd1d661c6`) and with the
+alias-receiver change alike.  In a file the program is valid (TestLenVarGateMethodHeadInLength).  So with a pointer
+receiver (`func (b *Bx) Get()`, `var W *Bx`) and a plain interface (`interface Ix { Get() [3]int8 }`, `var W @Ix`),
+with the same error, and a generic struct's method (`func (b Box[X]) Get() [3]X`, `var W Box[int8]`, or through an
+alias `type BA[X any] = Box[X]`), which stays parked too (its error not printed); a generic interface's instance
+(`var W @GP[int8]`, GP extending a GI2[X] with the method) resolves, and so do `var V [len(get())]J` (a function)
+and `var V [len(W)]J` (W an array).  Cause, from reading the gate (not traced): the gate finds a receiver's type and
+method only in the batch -- gateBatchMethod (batchTypeDeclNamed, MethodsByRecvName), gateIfaceDecl
+(batchIfaceDeclOf), and for a generic struct the batch's methods --, and a type declared in an earlier input is in
+no retry's batch, so the call is not followed and the chain reads W's initializer, `len(V)`; a generic interface's
+instance is found through the generic stash (lookupGenericHead), which holds every input's.  Fix: follow a call of a
+method of a type outside the batch -- the session's, resolved already -- by the method's resolved signature, as for
+another package's type (gateImportedMethod).  Test: none expected-fail (a unit test cannot be marked so on its own);
+the probe is a check unit test driving the prompt (replCheckDecl, RetryPendingDecls), as
+TestLenVarGateIfaceInstanceReplClauseAsDeclared does for the form that resolves.
+
 ### Three `fieldPath` callers read another package's generic's body in this package: readyMemberBase, instanceGetsMember, resolvingVarMethod — 🟡 IN PROGRESS (claimed 2026-12-28, temp-5, queued after the alias-receiver change; user: "file todo and add it to your queue (claim them)"); was 🔴 OPEN (found 2026-12-27, temp-5, review of the change reading another package's generic alias and body in that package; no program found that shows it)
 
 readyMemberBase (an instance in progress) and instanceGetsMember (check_member_read.bn), and resolvingVarMethod
