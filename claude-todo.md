@@ -504,6 +504,20 @@ compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 
 (W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
 its initializer no type, so addFieldBaseReads reads no field.
 
+### Three `fieldPath` callers read another package's generic's body in this package: readyMemberBase, instanceGetsMember, resolvingVarMethod — 🟡 IN PROGRESS (claimed 2026-12-28, temp-5, queued after the alias-receiver change; user: "file todo and add it to your queue (claim them)"); was 🔴 OPEN (found 2026-12-27, temp-5, review of the change reading another package's generic alias and body in that package; no program found that shows it)
+
+readyMemberBase (an instance in progress) and instanceGetsMember (check_member_read.bn), and resolvingVarMethod
+(check_var_resolving_head.bn), pass a generic's body straight to fieldPath (`fieldPath(c, gd.TypeRef, name, true,
+...)`), which reads its names in the package being checked: for another package's generic, an unqualified instance
+in the body names this package's generic of the name, not that package's.  The alias-receiver change routes the
+gate's and fieldPath's own instance reads through genericFieldPath (check_field_path.bn), which reads the body where
+the generic is declared, and leaves these three as they are: no program found shows the difference.  The review's
+probes compile alike with and without that change: `var bw lib.G[X]` with `const K = 16 + len(bw.Get2())` (lib's
+`type G[X any] Box[X]`), with no local Box, a local Box without the field, and one with a field Get2; `lib.SG[U]`
+over `SB[U] struct { a [sizeof(U)]uint8 }` with `const K = 16 + len(bw.H2())`, with the same three local decoys; and
+a member read on an instance still being built.  Fix: find a program each site misreads (a test that fails without
+the change), then route the site through genericFieldPath.
+
 ### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
 
 In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
