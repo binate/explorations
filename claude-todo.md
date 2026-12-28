@@ -2039,15 +2039,6 @@ Not traced: the type's length check does not count the types written in its head
 being resolved.  Same on main's checker (049107a83).  Fix: count them, as the constant's check does for the
 constant form (where, not traced); error tests of both forms.
 
-### A bare `const` member's error in the expression it repeats is reported at the explicit member when a type's length reads it first — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
-
-With `type T [K1]int8` before `const ( K0 = len(f(cast(int8, 127 + iota)).arr); K1 )` and `func f(x int8) R`
-after it, K1's value (`cast(int8, 128)`) is "constant does not fit the cast target type" at K0's line; with f
-declared before the group the same error is at K1's line.  An error in a bare member's repeat of the expression
-belongs to the bare member (decl.const.iota repeats the expression for it), wherever it is checked from.  Not
-traced: K1 is checked on demand for T's length, before f is defined, and its error takes the explicit member's
-position there.  Same on main's checker (049107a83).  Fix: to trace; a test of both declaration orders.
-
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never

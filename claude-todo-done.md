@@ -1,3 +1,18 @@
+### A bare `const` member's error in the expression it repeats is reported at the explicit member when a type's length reads it first — WITHDRAWN, not a bug (2026-12-28, work-6); was 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+
+With `type T [K1]int8` before `const ( K0 = len(f(cast(int8, 127 + iota)).arr); K1 )` and `func f(x int8) R`
+after it, K1's value (`cast(int8, 128)`) is "constant does not fit the cast target type" at K0's line; with f
+declared before the group the same error is at K1's line.  An error in a bare member's repeat of the expression
+belongs to the bare member (decl.const.iota repeats the expression for it), wherever it is checked from.  Not
+traced: K1 is checked on demand for T's length, before f is defined, and its error takes the explicit member's
+position there.  Same on main's checker (049107a83).  Fix: to trace; a test of both declaration orders.
+
+Withdrawn (2026-12-28, work-6): the error is at the bare member's line in every order.  For the review's probes --
+`type T [K1]int8` before `const ( K0 = len(f(cast(int8, 127 + iota)).arr); K1 )`, f declared after the group or
+before it, with T or without -- bnc reports "constant does not fit the cast target type" at K1's line, with a bnc
+built from main a0ea32b78's tree, with main's checker at binate 049107a83, and in the review's own recorded output.
+The review read K1's line number as K0's, and the entry was filed without checking the line against the source.
+
 ### A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature: a parameter type reading the constant is "undefined" and a false cycle — DONE (binate `af393318d`, 2026-12-28, work-6); was 🟡 IN PROGRESS (claimed 2026-12-23, work-6, built on the held value-receiver result-cycle change); was 🔴 OPEN (MAJOR: a valid program rejected; found 2026-12-12, work-6, a review of self-drive batch 3; on main and bnc-0.0.17 for a method of a composite literal or of a call's result; binate `70ff35cf9`, the `len` head taking the type arguments, made the imported-generic form, which main compiled before, fail the same way; every form fails on main a005e5606, the method declared before the constant as well as after it)
 
 `const K = len(A{}.Items(Z))` with `var Z [3]int` and, declared after K, `type A struct { x int }` and `func (a A)
