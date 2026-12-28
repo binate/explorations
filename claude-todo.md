@@ -877,11 +877,16 @@ entry.
   Since then (2026-11-10, work-3): check's TestDeepTypeLimitAlias passes natively on aa64 (binate `288044551`),
   and check's whole suite passes on the bare-metal lane locally (binate `72a601204`, `be5bcd88d`; done log).
 
-### IR-gen spells every type argument out in an instance's name — instances whose arguments share a type get exponentially long names — 🔴 NEEDS DECISION (found 2026-10-26, work-7, testing the abstract-instance change's shared-argument walk; reproduced on main; pre-existing)
+### IR-gen spells every type argument out in an instance's name — instances whose arguments share a type get exponentially long names — 🟡 IN PROGRESS (claimed 2026-12-28, work-1, with the instance-over-a-DAG entry; decided: back-references; user: "Back-references (Recommended)"); was 🔴 NEEDS DECISION (found 2026-10-26, work-7, testing the abstract-instance change's shared-argument walk; reproduced on main; pre-existing)
 
 - **Symptom:** `type Pair[A any, B any] struct { a *A; b *B }`, `type P0 = Pair[int, int]`, `type Pk = Pair[P(k-1), P(k-1)]` up to n, and `var x Pn`, with no type error, compiles in 2.6 s at n = 18, 31 s at 22, and more than 120 s at 24 (main at `3b3b6ef2d`); the time is in IR-gen, after the checker.
 - **Root cause (from a sample; the name length by reasoning):** IR-gen's `registerModuleTypeDecl` → `ensureInstantiatedType` → `ensureInstantiatedStruct` (recursing), with the time in `instantiationMangledName` → `mangle.LpWriteArgList` / `lpTypeArgNamed`: the mangled name of `Pair[P(k-1), P(k-1)]` writes its argument's name twice, so the name of `Pn` is 2^n long.
 - **Needs a decision:** the mangling scheme — a backreference to an argument already written in the name (as the Itanium ABI's substitutions do), or a hash for a long argument list.  Whether `ensureInstantiatedStruct`'s recursion is exponential apart from the name is still to check.
+- **Decided (2026-12-28, user: "Back-references (Recommended)"):** a type already written in
+  the name is written again as a short reference to its first occurrence (as Itanium's substitutions
+  and Rust v0's back-references do), matched by structure so identical types built apart give the
+  same reference; Demangle resolves the references.  Chosen over a hash past a length (not
+  demanglable; a collision would share one weak_odr symbol).
 - **Also crashes the linker** (found 2026-11-24, temp-5, review of the type-argument size limit): a doubling chain
   of interface instances (each instance's arguments two of the previous level's) only 8 levels deep makes Apple ld
   assert (`__assert_rtn` in `ld::DynamicAtomFile::makeNamedAtom`), probably on the symbol's length; the struct-only
