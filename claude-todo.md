@@ -3700,6 +3700,14 @@ and "cyclic type definition involving `Ifc`", where with `var bw` declared first
 variable's type being resolved): defining `bw` on demand forms Ifc[X], whose G reads X's layout.  The same with a
 generic struct (`var bw Box[X]`) is 19 in either order.
 
+So too in a variable's `len` chain (found 2026-12-27, temp-5, review of the gate change following calls on a generic
+interface's instance; on main at binate `4599d589a` and with that change alike, in every order): with `type J =
+[len(V)]int8` and `var W @GI[int8]`, `var V [len(W.m())]J` is "cyclic type definition involving `GI`" or a V cycle
+when GI's other method reads V (`interface GI[X any] { m() [3]X; n() [len(V)]X }`, either method first), when m's
+result names a type whose length reads V (`m() [3]L` with `type L = [len(V)]int8`), and when m's parameter reads V
+(`m(a *([len(V)]int8)) [3]X`, called `W.m(nil)`).  The non-generic interface's forms compile
+(TestLenVarGateIfaceRecvInEveryOrder).  Reading W, the chain forms GI[int8], resolving every method's signature.
+
 ### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, the fix defers a headless operand's literal bodies or lets a local constant wait, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
 
 With `type W[T any] int8`, `type H struct { arr [2]int }` and `func h(f *func() int) H { var x H; return x
