@@ -1,3 +1,30 @@
+### A method called in a length on a variable's `len` chain is a false cycle when its receiver is an instance of another package's generic alias: `var W lib.BA[int8]` with `var V [len(W.Get())]J` — DONE (binate `55d65b2c0`, 2026-12-28, temp-5; landed on "Land both now (Recommended)"); the initializer receivers and `interface I : P[int8]` stay open in claude-todo.md
+
+With `type J = [len(V)]int8` and `var V [len(W.Get())]J`, `var W lib.BA[int8]` (lib's `type BA[X any] = Box[X]`,
+`func (b Box[X]) Get() [3]X`) was a false cycle in every order, in a `.bn` and a `.bni`, when this package declared a
+generic Box of its own: the gate read lib.BA as a generic type and its body with Box looked up in this package.
+fieldPath read every generic of another package that way (a field of this package's Box read as the instance's, or
+"undefined: h" in 16 of 24 orders).  Done (binate `55d65b2c0`): the gate's walk follows another package's generic
+alias in the package that declares it, and fieldPath reads a generic's body where the generic is declared
+(check_field_path.bn).  Also in the commit:
+- The regressions from binate `8f76bcdbe`: a generic alias of a generic interface's instance (`type BG[X any] =
+  @GI[X]`) and of a struct type with a function-typed field (`type BF[X any] = struct { Get @func() [3]X }`), and the
+  same receivers written plainly (`var W @GI[int8]`, `var W struct { Get @func() [3]int8 }`, false cycles on main):
+  the gate follows a call on a generic interface's instance, this package's or another's
+  (check_len_var_gate_iface_inst.bn), and a struct type's field.
+- At the prompt, a generic alias's body and a generic interface's clauses are read in the scope stashed with the
+  generic (a view as of its declaration), as the checker reads them (user: "Fold in (Recommended)").
+- An interface found outside the batch, outside a `.bni` build -- an earlier input's at the prompt, or in a `.bn`
+  build the `.bni` build's, bound in a `.bni` generic's stashed scope -- is read from its type, as the chain reads it
+  (gateCompleteIface; user: "Mirror the chain (Recommended)", after a fifth review round found the stashed scope made
+  a `.bni`'s `type BA[X any] = @I` with the `.bn`'s `var W BA[int8]` a false cycle).  It also fixes a `.bni`'s
+  `interface GI[X any] : P` with `var W @GI[int8]` and the prompt's `var W @Ix` (Ix from an earlier input), both false
+  cycles on main.
+binate `3427107cc` adds conformance spec/09-declarations-and-scope 279_len_var_generic_iface_other_method
+(`.xfail.all`): a generic interface whose other method reads V, the back-burnered entry's form (user: "Add, separate
+commit (Recommended)").  Left open: three other fieldPath callers reading another package's generic's body here
+(claimed), and the prompt's struct-method forms (claude-todo.md).
+
 ### A bare `const` member's error in the expression it repeats is reported at the explicit member when a type's length reads it first — WITHDRAWN, not a bug (2026-12-28, work-6); was 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 With `type T [K1]int8` before `const ( K0 = len(f(cast(int8, 127 + iota)).arr); K1 )` and `func f(x int8) R`

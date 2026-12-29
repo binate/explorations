@@ -445,41 +445,20 @@ indexed variable, as collectIndexElemReads reads an element's types for `len(V[i
 6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
 its own.
 
-### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is typed by its initializer, or is an instance of another package's generic alias: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`)
+### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is typed by its initializer, or is an interface one of whose parents is named with type arguments: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`), another package's generic aliases DONE (binate `55d65b2c0`)
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "variable type cycle involving
 `V`" or "invalid recursive type alias J" when W is:
 - typed by its initializer, `var Z T` and `var W = &Z`, `var W = Z` or `var W = mk()` (120 of 120 orders each), or
   `var W = T{}` (24 of 24), all probed 2026-12-27 on binate `0d3307081`.
 The gate (gateMethodOf, check_len_var_gate_method.bn) follows a call only where W has a declared type, followed
-through pointers and the package's aliases (gateRecvType).  It also follows no call through a generic interface's
-instance (`var W @GI[int8]`, rejected in 24 of 24 orders) or an interface one of whose parents is named with type
-arguments (`interface I : P[int8]`, 120 of 120), in a `.bn` and a `.bni`, both probed 2026-12-27 on binate
-`0d3307081`, nor in the batch outside collection (gateIfaceMethod returns at once when the batch is not collecting;
+through pointers and aliases (gateRecvType).  It also follows no call through an interface one of whose parents
+is named with type arguments (`interface I : P[int8]`, 120 of 120, in a `.bn` and a `.bni`, probed 2026-12-27 on
+binate `0d3307081`; gateParentIfaces still reads plain clauses alone), nor in the batch outside collection (gateIfaceMethod returns at once when the batch is not collecting;
 not probed).  Fix: find W's type as the chain reads it from an initializer, and follow the call as for the type
 found; follow the call through those interfaces as the chain reads it.  Tests:
 each form compiling in every order, as check unit tests, in a `.bn` and, where the form can be written there, a
 `.bni`.
-
-An instance of another package's generic alias is a false cycle in every order, in a `.bn` and a `.bni`, when this
-package declares a generic of the name the alias's body names (found 2026-12-27, temp-5, review of the alias-receiver
-change; pre-existing, main the same): `var W lib.BA[int8]` with lib's `type BA[X any] = Box[X]` and `func (b Box[X])
-Get() [3]X`, a local `type Box[E any] struct { w E }`, and `var V [len(W.Get())]J`.  gateInstanceCall reads lib.BA
-as a generic type, finds no method on it, and fieldPath reads its body `Box[X]` with Box looked up in this package
-(lookupGenericTypeDeclPkg(c, "", "Box")), not lib; with no local Box the call is followed only because none is found.
-Fix: follow another package's generic alias in that package, to the generic it stands for, as gateRecvType follows
-the package's own (binate `8f76bcdbe`).
-
-REGRESSION from binate `8f76bcdbe` (on main; found 2026-12-27, temp-5, review of the change that follows another
-package's generic alias; being fixed in it): two valid forms the alias walk now reaches, and the gate does not
-follow, are false cycles in every order, in a `.bn` and a `.bni`, where main before it accepted them by accident
-(gateInstanceCall read the alias as a generic type, and fieldPath, reading its body, found the field or found no
-generic type there, which it takes to have every field): a generic alias of a generic interface's instance,
-`interface GI2[X any] { m() [3]X }`, `type BG[X any] = @GI2[X]`, `var W BG[int8]`; and a generic alias of a struct
-type with a field of a function type, `type BF[X any] = struct { Get @func() [3]X }`, `var W BF[int8]` with
-`W.Get()`.  The gate follows no call on either type written plainly (`var W @GI2[int8]`, `var W struct { Get @func()
-[3]int8 }`; pre-existing).  Fix: follow a call on a generic interface's instance and a field called on a struct
-type, in this package and another's.
 
 A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
 the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
@@ -488,19 +467,19 @@ compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 
 (W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
 its initializer no type, so addFieldBaseReads reads no field.
 
-### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — 🟡 IN PROGRESS for the plain-interface form (claimed 2026-12-28, temp-5, folded into the alias-receiver change; user: "Mirror the chain (Recommended)"), 🔴 OPEN for the struct-method forms (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change)
+### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — 🔴 OPEN (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change); the plain-interface form DONE (binate `55d65b2c0`)
 
 Typed at the prompt after `type Bx struct { v int8 }`, `func (b Bx) Get() [3]int8 { ... }` and `func pickB(n int) Bx
 { ... }`, the three declarations park on one another, and their retry fails with "invalid recursive type alias J"
 (the retried group's RetriedDecl.Errs) and parks them again -- on main (binate `bd1d661c6`) and with the
 alias-receiver change alike.  In a file the program is valid (TestLenVarGateMethodHeadInLength).  So with a pointer
-receiver (`func (b *Bx) Get()`, `var W *Bx`) and a plain interface (`interface Ix { Get() [3]int8 }`, `var W @Ix`),
-with the same error, and a generic struct's method (`func (b Box[X]) Get() [3]X`, `var W Box[int8]`, or through an
+receiver (`func (b *Bx) Get()`, `var W *Bx`), with the same error, and a generic struct's method (`func (b Box[X]) Get() [3]X`, `var W Box[int8]`, or through an
 alias `type BA[X any] = Box[X]`), which stays parked too (its error not printed); a generic interface's instance
-(`var W @GP[int8]`, GP extending a GI2[X] with the method) resolves, and so do `var V [len(get())]J` (a function)
+(`var W @GP[int8]`, GP extending a GI2[X] with the method) resolves, and so does a plain interface's value (`interface
+Ix { Get() [3]int8 }`, `var W @Ix`), read from its type since binate `55d65b2c0` (gateCompleteIface), and so do `var V [len(get())]J` (a function)
 and `var V [len(W)]J` (W an array).  Cause, from reading the gate (not traced): the gate finds a receiver's type and
-method only in the batch -- gateBatchMethod (batchTypeDeclNamed, MethodsByRecvName), gateIfaceDecl
-(batchIfaceDeclOf), and for a generic struct the batch's methods --, and a type declared in an earlier input is in
+method only in the batch -- gateBatchMethod (batchTypeDeclNamed, MethodsByRecvName),
+and for a generic struct the batch's methods --, and a type declared in an earlier input is in
 no retry's batch, so the call is not followed and the chain reads W's initializer, `len(V)`; a generic interface's
 instance is found through the generic stash (lookupGenericHead), which holds every input's.  Fix: follow a call of a
 method of a type outside the batch -- the session's, resolved already -- by the method's resolved signature, as for
@@ -3708,6 +3687,8 @@ when GI's other method reads V (`interface GI[X any] { m() [3]X; n() [len(V)]X }
 result names a type whose length reads V (`m() [3]L` with `type L = [len(V)]int8`), and when m's parameter reads V
 (`m(a *([len(V)]int8)) [3]X`, called `W.m(nil)`).  The non-generic interface's forms compile
 (TestLenVarGateIfaceRecvInEveryOrder).  Reading W, the chain forms GI[int8], resolving every method's signature.
+Test: conformance spec/09-declarations-and-scope 279_len_var_generic_iface_other_method (`.xfail.all`, the other
+method's form; binate `3427107cc`).
 
 ### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, the fix defers a headless operand's literal bodies or lets a local constant wait, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
 
