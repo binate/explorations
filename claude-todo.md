@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### Check's unit-test binary runs within 26 KB of the end of its 8 MB stack: the generated test runner's main takes about 390 bytes of stack per test, so three more tests overflow TestGrowingSignatureChainReported — 🔴 OPEN (MAJOR: the next tests added to pkg/binate/check crash its suite; found 2026-12-28, work-1, validating the instance-over-a-DAG checker change, not landed; pre-existing)
+### Check's unit-test binary runs within 26 KB of the end of its 8 MB stack: the generated test runner's main takes about 390 bytes of stack per test, so three more tests overflow TestGrowingSignatureChainReported — 🟡 IN PROGRESS (claimed 2026-12-28, work-1; user: "Runner fix first (Recommended)"); was 🔴 OPEN (MAJOR: the next tests added to pkg/binate/check crash its suite; found 2026-12-28, work-1, validating the instance-over-a-DAG checker change, not landed; pre-existing)
 
 With three tests added to pkg/binate/check (the instance-over-a-DAG checker change), check's unit-test binary (`bnc
 --test`, the LLVM backend, aarch64-darwin) dies with SIGSEGV in TestGrowingSignatureChainReported: a stack overflow
