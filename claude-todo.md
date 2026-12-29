@@ -2029,6 +2029,7 @@ checkBorrowingArg but the spread operand with a plain `checkExpr`, in whatever b
 in (an assignment's storing position here).  Fix: check the spread operand in the borrowing position, as
 checkBorrowingArg does, then keep its kind and assignability checks; a conformance test of the spread form beside
 the plain one, in an assignment and as a nested argument.  Same on main's checker (049107a83).
+Test: conformance spec/11 307_spread_operand_borrows_into_interface (`.xfail.all`, binate `2a5c944e6`).
 
 ### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
@@ -2040,7 +2041,8 @@ has no value (type.array.form) -- an error, as the constant form is: `const K = 
 _ = a; return 0 }).arr)` is "constant definition cycle involving `K`", the spec's own example (decl.const.acyclic).
 Not traced: the type's length check does not count the types written in its headless operand as reads of the type
 being resolved.  Same on main's checker (049107a83).  Fix: count them, as the constant's check does for the
-constant form (where, not traced); error tests of both forms.
+constant form (where, not traced); error tests of both forms.  Test: conformance spec/09
+308_err_len_operand_writes_own_type (`.xfail.all`, binate `2a5c944e6`).
 
 ## Performance
 
