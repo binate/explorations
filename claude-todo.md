@@ -3191,6 +3191,17 @@ Remaining increments (all parked, none started):
   (`done/plan-repl-kernel.md` Decision #4); untouched. Full side-effect capture is
   impossible in general.
 
+### Demangle's depth is bounded only by the stack: its parser recurses once per nesting level, and a back-reference chain's nodes are released recursively — 🟡 IN PROGRESS (claimed 2026-12-29, work-1, to take on once the back-reference mangling lands; user: "file it, then take it on after landing"); was 🔴 OPEN (minor: a crash on input no compiler writes; found 2026-12-29, a review of work-1's back-reference mangling; the parser's part pre-existing)
+
+mangle.Demangle reads a TypeArg recursively (lpReadTypeArg, as lpSkipTypeArg did before the back-reference mangling),
+so a symbol nesting about 8,500 pointers overflows the stack, before that change and after it alike.  With
+back-references a list can also be shallow text and a deep graph: the canonical `[int, *int, **int, ...]` (`N0_3_int
+pB0_ pB1_ ...`) of about 47,800 arguments demangles, and releasing its DemangledName.ArgNodes then recurses once per
+argument and overflows the stack (SIGSEGV; 47,500 survive), as the review measured.  Only compiler-made vtable names
+are demangled today (the VM's interface upcast, vm_exec_iface_upcast.bn), so neither is reached in practice.  Fix:
+read TypeArgs from a work list, and bound the depth of the graph Demangle returns (failing past it), so neither the
+parse nor the release recurses without bound.  Test: each input above, rejected, with no crash.
+
 ## VM runtime faults & the rt.Exit/abort/panic paradigm
 
 ### VM user-code faults — residual follow-ups (Plan 2 core is DONE) — 🟡 OPEN
