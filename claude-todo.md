@@ -421,6 +421,15 @@ type's declaration, as a named type selected on the way does -- a spec change, t
 the by-name walk's (selectedTypeExpr gives nil for an index) to follow it.  A conformance test written for (b) (K
 19) was taken out of the batch.
 
+The same question stands for a field selected on a variable whose type is a struct written in its own declaration
+(found 2026-12-30, work-7, fixing the named-array-type entry above): with `var S struct { a A }`, `type A [3][K]int`
+and `const K = len(S.a)`, the rule's letter -- of the variable's type, only the declarations the field is found
+through (here none) and the field's own type, of which `len` needs only the array its length is read from -- gives
+K 3, while main's checker (`4653c00de`) reports A's cycle in all 6 orders, and check's
+TestLenOfVarPartIsItsTypesCycle pins it, reading a field, like an element or a dereference, as needing the
+variable's whole type.  So is `var W struct { b B }`, `type B [3]J`, `type J = [len(V)]int8`, `var V [len(W.b)]J`
+rejected in all 24 orders.
+
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is typed by its initializer, or is an interface one of whose parents is named with type arguments: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`), another package's generic aliases DONE (binate `55d65b2c0`)
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "variable type cycle involving
