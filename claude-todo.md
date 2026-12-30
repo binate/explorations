@@ -2070,6 +2070,18 @@ parameter and at D's length besides "len argument must be slice or array" (check
 binate main `a005e5606`).  Fix: to trace -- one error in both, either `len` of a function, as the `.bni` reports it
 alone without the cycle, or the cycle through F's signature; a unit test of each form against its twin.
 
+### A constant taking `len` of a method value whose signature reads the constant reports "undefined: M": `const N = len(S{}.M)` with `func (s S) M(x [N]int8) int` — 🔴 OPEN (minor: a misleading error for an invalid program; found 2026-12-29, work-7/session ff6d76c5, a review of the fix to the entry above; pre-existing)
+
+The `.bn` reports "undefined: M": the selection finds no method, since M is being defined (MethodsDefining;
+batchMethodDeclFor returns nil) and the selector's check reports errNoMember.  The `.bni` twin reports "constant
+definition cycle involving `N`" and "len argument must be slice or array".  A method value is never a `len` operand
+(builtin.len), so the one error should be "len argument must be slice or array", as for `len(F)` and `len(F[int8])`
+(the entry above; lenFuncBeingDefined, lenOfFuncStatus).  Those are recognized by name before the operand is
+checked, but a method needs its receiver's type.  So the check belongs where the selector finds no member
+(check_expr_access.bn's tail): a method of the batch being defined, there `batchMethodDecl` found and
+MethodsDefining holding it, selected as a `len` operand.  check_expr_access.bn is at 478 lines, so its no-member
+tail moves to a file of its own first.
+
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
 Used with no type arguments as a value, a generic the program itself declares (`x := Box`), or one of a package
@@ -5214,6 +5226,15 @@ Crate`) waits on `*Crate:S0` for good.  bnc accepts the two impls in one package
 6f84b2c82), as REPL Q3's decision (b) keeps both impls a package may declare.  Fix options: a parked impl is
 replaced only by an impl listing each of its interfaces (its direct keys a subset of the new one's), or it is kept
 and the two may both resolve; either way a test of this session.
+
+Fixed in the work-7 self-drive batch (not yet landed): a parked impl is replaced when either impl's interfaces
+contain the other's (replacesParked); an impl sharing only some keeps both parked.  An interface with no key (an
+instance of one not declared yet whose argument no label spells) counts by its spelling (unkeyedImplKey).  NEEDS
+DECISION: a subset typed again also replaces (`impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer`), as
+the regroup tests already read it ("the impl typed again without Namer", check_pending_regroup_test.bn); a review
+noted that bnc accepts both impls in one package, so the parked one is the entry's symptom in that direction.
+Options: (a) keep it (a subset typed again is an edit of the parked impl), as the batch does; (b) only an impl
+listing every interface of the parked one replaces it, and the regroup tests keep both.
 
 ### REPL — Tier-4 follow-ups + pretty-printer (all five tiers landed) — 🟡 OPEN (low priority)
 Residual (all five REPL tiers landed):
