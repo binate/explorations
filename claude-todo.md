@@ -5175,7 +5175,7 @@ satisfying `int`'s.  The `Self` arm (binate `2aaeb6013`) peels no `readonly` eit
 `5ba93bd`) says only a parameterized impl can match a type built from type parameters or `Self`, which reads as
 `readonly T` never satisfying: revise both with the decision.
 
-### REPL: an impl listing several interfaces silently drops a parked impl that shares one of them — 🔴 OPEN (minor: a parked impl lost with no message; found 2026-12-24, work-7, a review of REPL Q3 part (1); pre-existing, a bni built from main at 6f84b2c82 alike)
+### REPL: an impl listing several interfaces silently drops a parked impl that shares one of them — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a parked impl lost with no message; found 2026-12-24, work-7, a review of REPL Q3 part (1); pre-existing, a bni built from main at 6f84b2c82 alike)
 
 With `interface Namer { Name() int }`, `interface S0 { A() int }`, `interface S1 { B() int }`, `type Crate struct {
 n int }`, `func (b readonly Crate) A() int { return 1 }` and `func (b readonly Crate) B() int { return 2 }`, typing
