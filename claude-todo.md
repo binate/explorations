@@ -4007,6 +4007,10 @@ collection is done (variables, parameters, results, locals, literals, conversion
 for each instance too) and on each instance's type arguments as it is formed, reported "nests too deeply" at the
 expression or the instantiation site.
 
+Decided (2026-12-30, user: "Every formed type"; asked against bounding only instance type arguments): measure every
+type expression outside a type declaration -- deferred past collection when written during it -- and each instance's
+type arguments, explicit or inferred, as the plan above says; nothing past the bound is accepted anywhere.
+
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
