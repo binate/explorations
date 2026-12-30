@@ -90,25 +90,6 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### Check's unit-test binary runs within 26 KB of the end of its 8 MB stack: the generated test runner's main takes about 390 bytes of stack per test, so three more tests overflow TestGrowingSignatureChainReported — 🟡 IN PROGRESS (claimed 2026-12-28, work-1; user: "Runner fix first (Recommended)"); was 🔴 OPEN (MAJOR: the next tests added to pkg/binate/check crash its suite; found 2026-12-28, work-1, validating the instance-over-a-DAG checker change, not landed; pre-existing)
-
-With three tests added to pkg/binate/check (the instance-over-a-DAG checker change), check's unit-test binary (`bnc
---test`, the LLVM backend, aarch64-darwin) dies with SIGSEGV in TestGrowingSignatureChainReported: a stack overflow
-4,258 frames deep, 128 nested function-instance signatures (`G[int]` → `G[*int]` → ...) and then partTooLarge
-recursing 129 levels on the last one's pointer chain.  Main's binary (binate `bd1d661c6`) passes at the default 8,176
-KB stack (`ulimit -s`) and fails at 8,150 KB; with the three tests it fails at 8,176 KB and passes at 8,180 KB.
-
-Cause: genTestRunner (cmd/bnc/gen_test_runner.bn) unrolls every test into the runner's main -- an `if` block per test
-with its own `var r_N @[]char` and call temporaries -- and no stack slot is shared between the blocks, so main's
-frame grows with the number of tests: 1,296,688 bytes for check's 3,295 (about 393 per test), and 1,168 more for the
-three added (compared from the two binaries' prologues).  The rest of the stack is the 128-level nest of the entry "A
-128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are
-heavy".
-
-Proposed fix: have the runner run its tests from a table -- each test's name and function value -- in one loop, so
-main's frame no longer depends on the number of tests; that gives check's deepest tests back about 1.27 MB.  The
-nest's own stack use stays the other entry's.
-
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni

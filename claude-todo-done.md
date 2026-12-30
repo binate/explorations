@@ -1,3 +1,28 @@
+### Check's unit-test binary runs within 26 KB of the end of its 8 MB stack: the generated test runner's main takes about 390 bytes of stack per test, so three more tests overflow TestGrowingSignatureChainReported — DONE (a duplicate: binate `a63e88fe8`, work-6, already on main; closed 2026-12-29, work-1); was 🟡 IN PROGRESS (claimed 2026-12-28, work-1; user: "Runner fix first (Recommended)"); was 🔴 OPEN (MAJOR: the next tests added to pkg/binate/check crash its suite; found 2026-12-28, work-1, validating the instance-over-a-DAG checker change, not landed; pre-existing)
+
+With three tests added to pkg/binate/check (the instance-over-a-DAG checker change), check's unit-test binary (`bnc
+--test`, the LLVM backend, aarch64-darwin) dies with SIGSEGV in TestGrowingSignatureChainReported: a stack overflow
+4,258 frames deep, 128 nested function-instance signatures (`G[int]` → `G[*int]` → ...) and then partTooLarge
+recursing 129 levels on the last one's pointer chain.  Main's binary (binate `bd1d661c6`) passes at the default 8,176
+KB stack (`ulimit -s`) and fails at 8,150 KB; with the three tests it fails at 8,176 KB and passes at 8,180 KB.
+
+Cause: genTestRunner (cmd/bnc/gen_test_runner.bn) unrolls every test into the runner's main -- an `if` block per test
+with its own `var r_N @[]char` and call temporaries -- and no stack slot is shared between the blocks, so main's
+frame grows with the number of tests: 1,296,688 bytes for check's 3,295 (about 393 per test), and 1,168 more for the
+three added (compared from the two binaries' prologues).  The rest of the stack is the 128-level nest of the entry "A
+128-level chain of instantiations worked out one inside another can still overflow the stack when its levels are
+heavy".
+
+Proposed fix: have the runner run its tests from a table -- each test's name and function value -- in one loop, so
+main's frame no longer depends on the number of tests; that gives check's deepest tests back about 1.27 MB.  The
+nest's own stack use stays the other entry's.
+
+Closed (2026-12-29, work-1) as a duplicate: work-6's entry "The generated test runner's `main` keeps a frame slot for
+each test" (done log) had found the same cause, and its fix, binate `a63e88fe8` (each test runs in a generated
+function of its own, `_runnerTest<i>`, which main calls in turn), was on main before this entry was filed: the
+binaries above were built from a base before it, and this entry was filed with no resync to current main.  work-1's
+own fix, the same change, was dropped unlanded.
+
 ### A method called in a length on a variable's `len` chain is a false cycle when its receiver is an instance of another package's generic alias: `var W lib.BA[int8]` with `var V [len(W.Get())]J` — DONE (binate `55d65b2c0`, 2026-12-28, temp-5; landed on "Land both now (Recommended)"); the initializer receivers and `interface I : P[int8]` stay open in claude-todo.md
 
 With `type J = [len(V)]int8` and `var V [len(W.Get())]J`, `var W lib.BA[int8]` (lib's `type BA[X any] = Box[X]`,
