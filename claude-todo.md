@@ -109,17 +109,6 @@ pointer's size written in the impl as in the constraint (`[sizeof(*int)]uint8`) 
 builder-comp_arm32_linux (in the binate-ci Docker image) and builder-comp_native_arm32_baremetal, beside a 64-bit
 mode.
 
-### e2e proc-guard hangs on CI's Linux runners in 3 of the last 5 runs, until its chunk is cut at 60 min — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (major: a red e2e lane on main; found 2026-12-29, work-3, reading CI for the slow-lanes entry; cause unknown)
-
-e2e runs 52359733021 (at binate `cdfd4bd62`), 52360601976 (at `bd1d661c6`) and 52408564228 (at `a0ea32b78`): Linux
-chunk 6/6 ran multi-file-main, then proc-guard until the job's 60-min cap (29-31 min of it in the last two); the
-runner's cleanup then killed e2e-run.sh, proc-guard.sh and in the last two 170 and 41 `sleep` processes left in its
-tree.  In runs 52196069132 and 52417051016 chunk 6 passed (proc-guard 12 s in the second).  Which of its cases hung is
-not in the log (the chunk runner prints only a script's result); the `sleep`s point at a-forking-tree-is-all-killed
-(`sh -c 'while :; do sleep 9 & sleep 0.01; done'`) or at guard_kill_tree's own `sleep 0.1` while it keeps finding new
-processes (scripts/lib/proc-guard.sh).  Fix: unknown -- run proc-guard in a loop on Linux (the binate-ci image) until
-it hangs, and read the tree then (`ps -o pid,ppid,stat,comm`).
-
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
@@ -198,16 +187,6 @@ constants cannot show this: an operator on typed integer constants is evaluated 
 Recommendation: (b).  A constant's operator then means what it does at run time, as for integers, which is what
 the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
 IR-gen change) while the same operator on variables stays target-dependent.
-
-### e2e bnld-macho-dynamic fails on Linux: its `tlvc.c` case includes `<pthread.h>`, and clang reads the Linux host's headers — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (major: a red CI lane on main; found 2026-12-23, work-3, reading CI)
-
-E2E run 51214894381 (at binate `22a135c43`): test (bnld-macho-dynamic, ubuntu-latest) passes the script's first nine
-cases and stops at "FAIL: clang could not compile tlvc.c": `/usr/include/features-time64.h:20:10: fatal error:
-'bits/wordsize.h' file not found`, included from /usr/include/pthread.h.  The case came with binate `9df9fc7f7` (link a
-Mach-O object's thread-local variables; the TLS series, work-2); the job passed in the run before it (at `a005e5606`).
-`clang -c -target arm64-apple-macos11` on a Linux host reads the host's /usr/include, and tlvc.c is the script's only C
-case with an `#include` (the thread it starts needs pthread_create).  Fix: declare what the case uses itself instead of
-including <pthread.h>, or compile it only on macOS (the run part is already Darwin-only, CAN_RUN).
 
 ### bnas folds a same-section difference with an indirect function (`f - .`) to the resolver's offset, as clang does; GNU as relocates `f - .` and rejects the others — 🔴 NEEDS DECISION (found 2026-12-07, work-6, review of the batch's indirect-function change; pre-existing)
 
@@ -310,19 +289,6 @@ promises methods, not a literal, and `var t T` gives any T's zero value (decl.va
 literal of a type parameter at the generic's declaration (the TODO in check_expr_composite.bn), rewrite the checker test
 helper that writes `type GL[E any] [len(E{})]uint8` (check_by_name_instance_order_test.bn), and drop expr.composite's
 "or string type".
-
-### A function named as a value in a variable's initializer makes the variable's type depend on its signature: `var V = g(h)[0]` with `func h(t [len(V)]int8) int` is a false variable type cycle — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-27, work-6, a review of the change taking a `len` operand's calls' results alone; pre-existing: main at binate 049107a83 the same)
-
-With `type T [len(V)]int8`, `var V = g(h)[0]`, `func g(p *func([3]int8) int) [2][3]int8` and `func h(t [len(V)]int8)
-int`, V's type is g's result's element, `[3]int8`, whatever h's parameter reads: spec decl.var.type-acyclic makes an
-initializer with no head depend on the variables and constants it names and the types written in it (and, with
-decision (a) of "A method a `len` operand with no head calls ...", on the result type of each function it calls), not
-on the signature of a function it names as a value.  bnc reports "variable type cycle involving `V`"; with h's
-parameter `[3]int8` the program compiles and prints 3.  With `func g(p int)` instead it reports V "needed while the
-package's types are collected", not h's mismatch with `int`.  The argument `h` is typed, its whole signature with it,
-while V's type is resolved.  Fix: to trace -- likely a call's arguments that name a function are typed, while a type
-is resolved during collection, before what the function's signature reads is.  Test: conformance spec/09
-277_len_var_func_value_arg_reads_var (`.xfail.all`, binate `a0ea32b78`).
 
 ### A variable holding a function's instance as a value, read by that function's constraint, is a false variable type cycle — ⏸ BACK-BURNERED (2026-12-18, work-3, self-drive batch 8: cause traced, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-18 by a review of work-3's gen.satisfy.order change; pre-existing)
 
@@ -429,22 +395,6 @@ done, or on use (then an instance only an alias names, never used, would not be 
 extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
 REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
-### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
-
-In that order the program is "variable type cycle involving `V`", in a `.bn` and in a `.bni`, on main and with the
-method-selection change alike.  V needs only its own array, `[3]J` (spec decl.var.type-acyclic: `len(V)` needs only
-the array its length is read from), and the program compiles with T's field written `a [len(V)]int8` in place of
-the instance, or with G and T declared after V.  Collecting T builds G[int8], whose field's length reads `len(V)`;
-while an instance is built a `len` operand's head chain is not kept (headChainsKept), so varChainBlocked makes that
-read the ordinary one, V is typed in full on demand, its element J reads `len(V)` again, and V, being typed, is a
-cycle (errVarTypeCycle, from J's alias through placeholderPoisoned).  The done entry for binate `0357f7b5b` lists
-this among the false cycles the `len` variable gate's coarse conditions leave ("an instance built before V is
-typed").  A method called on a variable whose type holds such an instance (`var V [len(W.m())]J` with `type T
-struct { g G[int8] }`, `var W T`) is the same cycle; the method-selection change's tests leave that receiver out
-for it.  Fix: read V's chain for a `len` operand inside an instance's build as the gate does outside one, or build
-the instance once V is typed.  Test: conformance spec/09-declarations-and-scope/274_len_var_instance_built_first,
-expected to fail in every mode (it lands after the method-selection change).
-
 ### `len` of a variable of a named array type is a false cycle when the type is resolved first and its element reads the variable back: `type B [3]J`, `type J = [len(V)]int8`, `var X B`, `var V [len(X)]J` — 🔴 OPEN (a valid program rejected; found 2026-12-24, temp-5, probing the field-selection change; pre-existing, main rejects it the same way)
 
 In 12 of 24 orders -- those declaring B or X first -- the program is "invalid recursive type alias J", in a `.bn`
@@ -476,7 +426,7 @@ its own.
 
 ### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
 
-The program is "cyclic type definition involving `T`" at K, with the batch's bnc and with bnc-0.0.17, as is `var V
+The program is "cyclic type definition involving `T`" at K, with main's bnc (`5fabaf63c`) and bnc-0.0.17, as is `var V
 [len(W[0].f)]int8` with `const K = 16 + len(V)`; with a variable of the element type -- `var G T`, `const K = 16 +
 len(G.f)` -- it compiles (K is 19).  Spec decl.var.type-acyclic, by which decl.const.acyclic reads `len(e)`, lets a
 field selected on a package variable, directly or on a field selected so (`W.b`, `W.s.b`), need of the variable's
@@ -532,91 +482,51 @@ another package's type (gateImportedMethod).  Test: none expected-fail (a unit t
 the probe is a check unit test driving the prompt (replCheckDecl, RetryPendingDecls), as
 TestLenVarGateIfaceInstanceReplClauseAsDeclared does for the form that resolves.
 
-### A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-29, temp-5, review of the change routing three fieldPath callers through genericFieldPath; pre-existing, on main before it)
+### The `len` gate's batch-method read of a type's body in its declaring file (gateBatchMethod) changes no program found — 🔴 NEEDS DECISION (split 2026-12-30, work-7, from the done entry "A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle", binate `ba443ee84`)
 
-With pkg/lib's `type SB[U any] struct { a [sizeof(U)]uint8; f [3]int8 }`, a package whose a.bn has `import q
-"pkg/lib"`, `type G[U any] q.SB[U]`, `func (g G[U]) H(x int) [3]int` and `var bw G[X]`, and whose b.bn imports
-nothing and has `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))`, is "constant definition cycle
-involving `K`" in 6 of 12 orders probed (a check unit-test harness) and in a compile; with b.bn importing pkg/lib as
-`q` too, K is 19 in every order.  With b.bn binding `q` to another package whose SB has a field H, the same cycle.
-Cause: resolving K in b.bn (enterPackageDecl puts the scope in b.bn's file), resolvingVarMethod asks whether G's
-body gives it a field H, and genericFieldPath's branch for the package's own generic walks the body in the current
-scope, so `q.SB` resolves in b.bn (resolveQualifiedGenericDeclPkg finds no `q`, or the other package): fieldPath
-takes a generic it cannot find to have every field, and a field H takes precedence over the method.  Probably the
-same, not probed: fieldPath's walk of a non-generic declaration of another file (namedFieldPath, `type T
-q.SB[int]` in a.bn selected in b.bn), and the `len` gate's path for an instance of the package's own generic
-(gateRecvScope, gateDeclScope).  Fix: read a type's body in the scope of the file that declares it -- for a
-generic, the scope stashed with it (lookupGenericDeclScope), in genericFieldPath's own-package branch as in its
-other one; for a batch type, its declaration's file scope.  Test: conformance
-1818_generic_body_qualifier_other_file (`.xfail.all`; not yet landed).
+Binate `ba443ee84` reads a type's body in the scope of the file declaring it at every place that asks whether a
+declared type has a field, the `len` gate's batch methods (gateBatchMethod) among them.  That site changes no
+program found -- the forms of TestTypeBodyReadInItsOwnFile and its siblings (check_field_path_test.bn) in every
+order, with b.bn's q unbound and bound to another package: its answer decides whether the gate follows the field or
+the method, and the chain comes out the same.  Options: (a) keep it, untested, the declaration read where the other
+readers read it, as landed; (b) go back to reading that site in the current file.
 
-Fixed in the self-drive batch (not yet landed): every reader of a type's body for a field reads it in the scope of
-the file declaring it -- genericFieldPath for a generic, declFieldPath for a batch type: readyMemberBase,
-memberAbsentFromDecl, fieldPath's walk of a named declaration, the by-name walk's index and method reads, and the
-`len` gate's method call.  Tests: TestTypeBodyReadInItsOwnFile, TestTypeBodyFieldReadInItsOwnFile,
-TestTypeBodyMethodBesideFieldInItsOwnFile, TestTypeBodyMemberAbsentInItsOwnFile.  NEEDS DECISION: the `len` gate's
-site (gateBatchMethod) changes no program found -- those tests' forms in every order, with b.bn's q unbound and
-bound to another package: its answer decides whether the gate follows the field or the method, and the chain comes
-out the same.  Options: (a) keep it, untested, the declaration read where the other readers read it; (b) leave that
-site reading in the current file, as before.
+### Two member-read sites of another package's generic's body have no test, and a call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🔴 NEEDS DECISION (the sites), 🔴 OPEN (the call; a valid program rejected) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
 
-### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
-
-In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
-(binate `049107a83`) and with the receiver change alike; so is a field called on such an instance (`type S[X any]
-struct { f *func() X; g [len(V)]int8 }`, `var G S[[3]int8]`, `var V [len(G.f())]int8`), and through a pointer
-(`var G *S[[3]int8]`, in a `.bn`).  V needs only the field it selects -- the declarations the field is found
-through and the field's own type (spec decl.var.type-acyclic, as binate `8601a755e` reads it) -- so V is a
-`[3]int8`.  The program compiles with S not generic (`type S struct { a [3]int8; g [len(V)]int8 }`), and with a
-method of the generic in the field's place (`func (s S[X]) Get() [3]X`, `var V [len(G.Get())]int8`).  Likely cause
-(from the message and the code, not traced): building G's instance reads g's length, `len(V)`; V's type selects
-`G.a` while the instance is being built, and readyMemberBase sends a selector on an instance in progress
-(instanceInProgress) to memberNotBuilt, which reports the cycle, before unbuiltField can read the field alone as it
-does for a struct type not built yet.  Fix: read a field of an instance being built alone -- its declared type in
-the generic, with the instance's type arguments bound -- as unbuiltField reads a field of a type not built yet, in
-the batch and in a `.bni` (readyBniMemberBase).  Test: conformance
-spec/09-declarations-and-scope/276_len_var_instance_field_selected, expected to fail in every mode (binate
-`0d3307081`).
-
-The fix must also test readyMemberBase's and instanceGetsMember's reads of another package's generic's body
-(binate `d28fb0580` routed both through genericFieldPath, so an instance of lib's `type SG[U any] SB[U]` is read
-with lib's SB): no program shows them while this false cycle stands, so they landed with no test that fails
-without them (user: "Fix all three now").  Once a field of an instance being built is read alone, a program
-whose package declares an SB of its own without the field (or with it, where lib's has none) shows each site.
-
-Fixed in the self-drive batch (not yet landed): a field the generic's declaration writes in its struct is
-read alone from that declaration (instanceField, readInstanceField), with a cycle through it reported as the plain
-type's ("constant definition cycle involving `S`").  NEEDS DECISION -- the tests the paragraph above requires: a
-probe (lib's SB, `type SG[U any] SB[U]` and method H; this package's `var bw lib.SG[X]` and `type X struct { b
+readyMemberBase's and instanceGetsMember's reads of another package's generic's body (binate `d28fb0580` routed both
+through genericFieldPath, so an instance of lib's `type SG[U any] SB[U]` is read with lib's SB) landed with no test
+that fails without them (user: "Fix all three now"), as no program showed them while a field selected on an instance
+being built was a false cycle; binate `a349b8527` reads such a field alone.  NEEDS DECISION -- the tests: a probe
+(lib's SB, `type SG[U any] SB[U]` and method H; this package's `var bw lib.SG[X]` and `type X struct { b
 [len(V)]uint8 }` or `[K]uint8`; every order; this package with no SB, an SB with a field H, one without, one with a
 field f) shows readyMemberBase's site reached by a method selected on the instance while it is built (`const K = 16
 + len(bw.H(K))`, `var V = bw.H(len(bw.f))`), but its answer only decides whether the read waits for the build
-(memberNotBuilt), and every program comes out the same with the site reverted to fieldPath (no errors, all 96
-orders of each); instanceGetsMember's site was not reached by any of the six forms.  A field read on such an
-instance never gets there: a body that is another generic's instance (`SG[U] SB[U]`) is not read alone
-(instanceField takes a struct the declaration writes), and the field's read waits either way.  Options: (a) land
-the sites untested, as d28fb0580 did, since they read the body where the other readers do; (b) keep looking for a
-program the answer changes (one where waiting for the build is itself a cycle).
+(memberNotBuilt), and every program comes out the same with the site reverted to fieldPath (no errors, all 96 orders
+of each); instanceGetsMember's site was not reached by any of the six forms.  A field read on such an instance never
+gets there: a body that is another generic's instance (`SG[U] SB[U]`) is not read alone (instanceField takes a
+struct the declaration writes), and the field's read waits either way.  Options: (a) keep the sites untested, since
+they read the body where the other readers do; (b) keep looking for a program the answer changes (one where waiting
+for the build is itself a cycle).
 
-Still open after the batch (found 2026-12-30, probing it): a call of a field of the field read alone -- `const K =
-16 + len(bw.s.g(1))` with `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { g *func(int)
-[3]int8 }` (S2 also has a method g), `type T SB[X]`, `type X struct { b [K]uint8 }` and `var bw T` -- is
-"cyclic type definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X among them), where the
-batch compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the
-instance itself, in every order; main is the cycle in every order of all three.  Not traced.
+Still open (found 2026-12-30, probing the fix): a call of a field of the field read alone -- `const K = 16 +
+len(bw.s.g(1))` with `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { g *func(int) [3]int8 }`
+(S2 also has a method g), `type T SB[X]`, `type X struct { b [K]uint8 }` and `var bw T` -- is "cyclic type
+definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X among them), where binate `a349b8527`
+compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the instance
+itself, in every order; main before it was the cycle in every order of all three.  Not traced.
 
 ### A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle when the alias comes before the instance: `type J = [len(V)]int8`, `type S[X any] struct { g [len(V)]int8; a [3]J }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a false cycle on valid code; found 2026-12-30, a review of work-7's self-drive batch; bnc-0.0.17 rejects every order)
 
 The spec's own example of decl.var.type-acyclic (`b [3]J`, `type J = [len(V)]int8`, `var V [len(W.b)]J`), its
 struct generic: V needs only a's array, `[3]J`, so V is a `[3]int8` in every order, as it is with S not generic.
-With the self-drive batch the orders declaring J before G are "invalid recursive type alias J" (J S G V, J G V S
+With main at `5fabaf63c` the orders declaring J before G are "invalid recursive type alias J" (J S G V, J G V S
 and S J G V of 8 probed) and the rest compile; bnc-0.0.17 is "cyclic type definition involving `S`" in every order.
 V's `len(G.a)` looks up G on demand, which instantiates S[int8] and builds it whole, and its field a reads J while J
 is being resolved (its length reads V).  A field of an instance being built is read alone from the generic's
 declaration (instanceField), but here the instance is not being built when the lookup starts it.  Fix: to trace --
 likely a field selected on a package variable whose type is an instance not built yet read from the generic's
 declaration, as one of a type not built yet is (unbuiltField), rather than the instance built first.  Test:
-conformance spec/09 281_len_var_instance_field_alias_elem (`.xfail.all`), in the self-drive batch (not yet landed).
+conformance spec/09 281_len_var_instance_field_alias_elem (`.xfail.all`, binate `5fabaf63c`).
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
@@ -2121,15 +2031,6 @@ Each against its `.bn` twin, which reports the first error alone:
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
 
-### A constant taking `len` of a function whose signature reads the constant: the `.bn` reports "undefined: F" though F is declared, the `.bni` three errors — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a misleading error, and extra ones; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
-
-`const N = len(F)`, `func F(x [N]int8) int` and `type D [N]int8` in a `.bn` report "undefined: F" at `len`'s
-operand, where F is declared: N's resolution reads F, whose signature reads N, so F is not defined when N reads it.
-The same declarations in a `.bni` report, in an importer's build, "array length must be a constant integer" at F's
-parameter and at D's length besides "len argument must be slice or array" (checked 2026-12-22 with a bnc built from
-binate main `a005e5606`).  Fix: to trace -- one error in both, either `len` of a function, as the `.bni` reports it
-alone without the cycle, or the cycle through F's signature; a unit test of each form against its twin.
-
 ### `len` of a function whose signature reads the variable, in the variable's length, reports a second error: a "variable type cycle" with the variable first, and for a generic function's instance "array length must be a constant integer" too — 🔴 OPEN (minor: extra errors for an invalid program; found 2026-12-30, a review of work-7's self-drive batch; the cycle pre-existing, bnc-0.0.17 the same)
 
 A function is no operand of `len` (builtin.len), so `var V [len(F)]int8` is invalid, with the one error "array
@@ -2140,7 +2041,7 @@ it calls (decl.var.type-acyclic) -- none here -- so V depends on nothing through
 `var V [len(F[int8])]int8` with `func F[T any](x [len(V)]T) int`, gives "len argument must be slice or array" alone
 when F's parameter does not read V; with F first, "array length must be a constant integer" besides it (read while
 F's signature resolves, lenOfFuncStatus, then again by the full check), and with V first the cycle besides it.  The
-constant's forms (`const N = len(F)`) give the one error.  Checked with a bnc built from the self-drive batch's tree;
+constant's forms (`const N = len(F)`) give the one error.  Checked with a bnc built from main at binate `5fabaf63c`;
 bnc-0.0.17 gives the cycle too, and for the generic form with F first "undefined: F".  Fix: to trace -- one error
 for each form in either order, the plain and the generic form alike.  Test: a check unit test of both forms in both
 orders.
@@ -2167,19 +2068,6 @@ conformance 1053_expose_generic_value_reject) are "generic type used without typ
 fix is small: the `member == nil` and marker branches of checkSelectorExpr (check/check_expr_access.bn), or
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
-
-### A spread operand is not checked as an argument: `f(@[]*Getter{mkW()}...)` is "cannot assign W to *Getter" — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
-
-With `interface Getter { Get() int }`, a value type W implementing it, `func f(gs ...*Getter) R` and `func h(gs
-@[]*Getter) R`, the call `f(@[]*Getter{mkW()}...)` is rejected ("cannot assign W to *Getter", at the element),
-while `h(@[]*Getter{mkW()})` is accepted and runs.  Spec iface.construct.value-borrow admits a temporary borrowed
-into a raw interface in "an **argument** position", and a spread operand is the call's last argument
-(func.variadic.spread).  checkSpreadCallBinding (check/check_expr.bn) checks each fixed argument with
-checkBorrowingArg but the spread operand with a plain `checkExpr`, in whatever borrow position the call itself sits
-in (an assignment's storing position here).  Fix: check the spread operand in the borrowing position, as
-checkBorrowingArg does, then keep its kind and assignability checks; a conformance test of the spread form beside
-the plain one, in an assignment and as a nested argument.  Same on main's checker (049107a83).
-Test: conformance spec/11 307_spread_operand_borrows_into_interface (`.xfail.all`, binate `2a5c944e6`).
 
 ### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
@@ -3767,13 +3655,6 @@ segments; (b) PT_GNU_RELRO in dynamic images only, static layouts' segments kept
 Recommendation: (a), bnld following lld; decide it with "a gap of 4 KiB between sections starts a new ELF
 segment" and the R_ARM_SBREL32 entry above.
 
-### bnld: a declared PT_TLS that no section is assigned to is left out of the image; lld writes it empty — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (found 2026-12-20, work-2, TLS stage 8)
-
-A scripted layout that declares its segments (DefineSegment) can declare a PT_TLS.  When no thread-local
-section is assigned to it -- the program has no thread-local data -- bnld writes no PT_TLS, where lld 21
-writes the declared one with nothing in it.  Fix: write the declared PT_TLS empty, with the fields lld
-gives an empty one (probe its address and alignment).
-
 ### bnld's scripted layouts start an output section at the location counter and pad inside it; lld and GNU ld align its start — 🔴 NEEDS DECISION (found 2026-12-20, work-2, TLS stage 8's review)
 
 The LayoutBuilder (pkg/binate/link) starts a section where the location counter stands at its first
@@ -4095,16 +3976,6 @@ Fix (a choice): a bound that holds at -O0 -- a lower count (64 levels take about
 a level costs, or a check of the stack's own depth beside the count -- with a unit test of such a chain past the
 bound.
 
-### An instance over a function type with a `readonly` parameter is another instance than over the type without it: `var w W[@func(int)] = v` for `v W[@func(readonly int)]` is rejected — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
-
-With `type W[T any] int8`, `var v W[@func(readonly int)]` and `var w W[@func(int)] = v` report "cannot assign
-W[@func(readonly int)] to W[@func(int)]", where `var g @func(int) = f` for `f @func(readonly int)` compiles (checked
-2026-12-22 with a bnc built from binate main `a005e5606`): a parameter's outermost `readonly` is not part of a
-function's type (spec type.readonly.param-signature), but an instance's identity compares its type arguments
-strictly, and the strict comparison of a signature (signatureStep, types/types_identical_walk.bn) keeps each
-parameter's outermost `readonly`.  Fix: the strict comparison ignores a parameter's outermost `readonly` in a
-signature, as the spec says (check its other callers); a unit test of the assignment.
-
 ### Compiling an instance over a DAG-shaped unnamed type takes time exponential in its depth: `var v W[*A0]` with `type A<i> = struct { a *A<i+1>; b *A<i+1> }` — 🟡 IN PROGRESS (claimed 2026-12-28, work-1; user: "yes"); was 🔴 OPEN (minor: compile time on a deep shared type; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing, bnc-0.0.17 alike)
 
 With `type W[T any] int8`, a chain of aliases of structs, each with two fields pointing to the next level and the
@@ -4271,37 +4142,28 @@ report four errors: "generic instantiation nested too deeply (polymorphic recurs
 on through 128 levels" at B1's M, "undefined: M" at two of the last links' calls, and "generic instantiation nested
 too deeply" at B128's declaration.
 
-### A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program; split 2026-12-28, work-6, from the done entry "A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle"; main at binate `a0ea32b78`)
+### A generic type's method cut at the nesting bound has no test, and on a variable declared before the type still reports "undefined": `var V Bx[int8]` above `type Bx[X any] struct { x int }`, `_ = V.A()` — 🔴 NEEDS DECISION (the test), then 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program) (split 2026-12-30, work-7, from the done entry "A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X`", binate `b3302c342`)
 
-With `type Bx[X any] struct { x int }`, `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` and `Bx[int8]{}.A()` in main, a
-bnc built from main a0ea32b78's tree reports four errors: "generic instantiation nested too deeply (polymorphic
-recursion?): Bx[*X].A names Bx[**X].A, and so on through 128 levels" at A's declaration, "undefined: A" at the call
-in A's result, "generic instantiation nested too deeply (cyclic or unbounded type argument?)" at Bx's declaration
-and "generic instantiation Bx[int8] names infinitely many instantiations ..." at the use.  "undefined: A" is no error
-of the program's: the call's method exists, its instance cut at the bound.  The entry it was split from asked for
-one error, at the declaration, for this form and for `(&Bx[*X]{}).A()`, `mk[X]().A()` (`func mk[T any]() Bx[*T]`)
-and two methods reading each other so (those three not probed since).  Not traced.  Test: a unit test of these forms.
+With `type Bx[X any] struct { x int }`, `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` and `Bx[int8]{}.A()` in main,
+binate `b3302c342` cuts A's instance at the bound as a generic function's (resultsAloneCut), so the call has the
+error type and only the nesting errors are reported; probed, its three sibling forms (the composite literal's
+address, two methods reading each other so, a generic function's result) give no "undefined" either.  NEEDS DECISION
+-- the test: the four forms each overflow the unoptimized check unit-test binary at the 128-level cut (entry "A
+128-level chain of instantiations worked out one inside another can still overflow the stack"), and a conformance
+`.error` file can only require an error, not forbid one, so no test fails without the fix.  Options: (a) a `.error`
+line form that must not match (`!undefined`) in conformance/run.sh; (b) make the nesting bound a variable a unit
+test can lower; (c) wait on the stack entry's fix and test at 128 levels.
 
-Fixed in the self-drive batch (not yet landed): resultReentered cuts a generic type's method's instance at
-the bound as a generic function's (resultsAloneCut takes the instance), so the call has the error type and nothing
-more is reported; probed, all four forms give no "undefined".  NEEDS DECISION -- the test: the four forms (a
-composite literal, its address, two methods, a generic function's result) each overflow the unoptimized check
-unit-test binary at the 128-level cut (entry "A 128-level chain of instantiations worked out one inside another can
-still overflow the stack"), and a conformance `.error` file can only require an error, not forbid one, so no test
-fails without the fix.  Options: (a) a `.error` line form that must not match (`!undefined`) in
-conformance/run.sh; (b) make the nesting bound a variable a unit test can lower; (c) wait on the stack entry's fix
-and test at 128 levels.
-
-Still open after the batch (a review of it, 2026-12-29): with the variable declared before the generic type
-(`var V Bx[int8]` above `type Bx[X any] ...`), `var W [len(V.A())]int8`, `var W = V.A()` and `_ = V.A()` in main
-each still report "undefined: A" beside the nesting errors; with V after the type, none does.  V's instance is
-built before Bx's methods are collected; once they are, Bx is of an infinite family, and the back-fill
-(backfillInstantiationMethods) reports the instance where it was first named and gives it none of its methods, so
-A's selection meets a struct with no member A (check_expr_access.bn's no-member tail, errNoMember).  Fix: a
-method the generic declares, selected on an instance with concrete arguments of a generic in an infinite family,
-is of the error type with nothing more reported -- the instance's own error reported at its NamedAt
-(errInfiniteInstantiation, unless reported there already, since the selection can come before the back-fill).
-Its test meets the same 128-level overflow, so it waits on the decision above.
+Still open (a review of the fix, 2026-12-29): with the variable declared before the generic type (`var V Bx[int8]`
+above `type Bx[X any] ...`), `var W [len(V.A())]int8`, `var W = V.A()` and `_ = V.A()` in main each still report
+"undefined: A" beside the nesting errors; with V after the type, none does.  V's instance is built before Bx's
+methods are collected; once they are, Bx is of an infinite family, and the back-fill (backfillInstantiationMethods)
+reports the instance where it was first named and gives it none of its methods, so A's selection meets a struct with
+no member A (check_expr_access.bn's no-member tail, errNoMember).  Fix: a method the generic declares, selected on
+an instance with concrete arguments of a generic in an infinite family, is of the error type with nothing more
+reported -- the instance's own error reported at its NamedAt (errInfiniteInstantiation, unless reported there
+already, since the selection can come before the back-fill).  Its test meets the same 128-level overflow, so it
+waits on the decision above.
 
 ### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, matching the `.bn` needs the `.bni` to check its generics' methods abstractly or a naming rule, see the last paragraph); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
@@ -5336,27 +5198,16 @@ satisfying `int`'s.  The `Self` arm (binate `2aaeb6013`) peels no `readonly` eit
 `5ba93bd`) says only a parameterized impl can match a type built from type parameters or `Self`, which reads as
 `readonly T` never satisfying: revise both with the decision.
 
-### REPL: an impl listing several interfaces silently drops a parked impl that shares one of them — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a parked impl lost with no message; found 2026-12-24, work-7, a review of REPL Q3 part (1); pre-existing, a bni built from main at 6f84b2c82 alike)
+### REPL: an impl typed again with fewer interfaces replaces the parked one -- `impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer` — 🔴 NEEDS DECISION (split 2026-12-30, work-7, from the done entry "REPL: an impl listing several interfaces silently drops a parked impl that shares one of them", binate `3fca98e64`)
 
-With `interface Namer { Name() int }`, `interface S0 { A() int }`, `interface S1 { B() int }`, `type Crate struct {
-n int }`, `func (b readonly Crate) A() int { return 1 }` and `func (b readonly Crate) B() int { return 2 }`, typing
-`impl *Crate : S0, Namer` (it parks on Crate.Name) and then `impl *Crate : S1, Namer` drops the first with no
-message: both have the direct key `impl *Crate : Namer` (directKeys, dropSupersededPending, check_pending.bn).  Once
-`func (b readonly Crate) Name() int { return 100 }` is typed the second resolves, and `var s0 *S0 = &cc` (for `var cc
-Crate`) waits on `*Crate:S0` for good.  bnc accepts the two impls in one package (a bnc built from main at
-6f84b2c82), as REPL Q3's decision (b) keeps both impls a package may declare.  Fix options: a parked impl is
-replaced only by an impl listing each of its interfaces (its direct keys a subset of the new one's), or it is kept
-and the two may both resolve; either way a test of this session.
-
-Fixed in the self-drive batch (not yet landed): a parked impl is replaced when either impl's interfaces
-contain the other's (replacesParked); an impl sharing only some keeps both parked.  An interface with no key (an
-instance of one not declared yet whose argument no label spells) is a key of its own, by its type expression's
-identity (unkeyedImplKey): as a `?` in an instance's key may stand for any type, it equals no other.  NEEDS
-DECISION: a subset typed again also replaces (`impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer`), as
-the regroup tests already read it ("the impl typed again without Namer", check_pending_regroup_test.bn); a review
-noted that bnc accepts both impls in one package, so the parked one is the entry's symptom in that direction.
-Options: (a) keep it (a subset typed again is an edit of the parked impl), as the batch does; (b) only an impl
-listing every interface of the parked one replaces it, and the regroup tests keep both.
+With `interface Namer { Name() int }`, `interface S0 { A() int }`, a `Crate` with S0's method and not Name, and
+`impl *Crate : S0, Namer` parked on Crate.Name, typing `impl *Crate : Namer` drops the parked impl: binate
+`3fca98e64` replaces a parked impl when either impl's interfaces contain the other's (replacesParked), so a subset
+typed again replaces it as a superset does, as the regroup tests read it ("the impl typed again without Namer",
+check_pending_regroup_test.bn).  An impl sharing only some of the interfaces keeps both parked.  A review noted that
+bnc accepts both impls in one package, so the dropped impl is the done entry's symptom in this direction.  Options:
+(a) keep it (a subset typed again is an edit of the parked impl), as landed; (b) only an impl listing every
+interface of the parked one replaces it, and the regroup tests keep both.
 
 ### REPL — Tier-4 follow-ups + pretty-printer (all five tiers landed) — 🟡 OPEN (low priority)
 Residual (all five REPL tiers landed):
