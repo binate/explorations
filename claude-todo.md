@@ -181,7 +181,7 @@ Recommendation: (b).  A constant's operator then means what it does at run time,
 the rules for typed constants aimed at; (a) makes every inline constant expression a compile-time value (a larger
 IR-gen change) while the same operator on variables stays target-dependent.
 
-### e2e bnld-macho-dynamic fails on Linux: its `tlvc.c` case includes `<pthread.h>`, and clang reads the Linux host's headers — 🔴 OPEN (major: a red CI lane on main; found 2026-12-23, work-3, reading CI)
+### e2e bnld-macho-dynamic fails on Linux: its `tlvc.c` case includes `<pthread.h>`, and clang reads the Linux host's headers — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (major: a red CI lane on main; found 2026-12-23, work-3, reading CI)
 
 E2E run 51214894381 (at binate `22a135c43`): test (bnld-macho-dynamic, ubuntu-latest) passes the script's first nine
 cases and stops at "FAIL: clang could not compile tlvc.c": `/usr/include/features-time64.h:20:10: fatal error:
