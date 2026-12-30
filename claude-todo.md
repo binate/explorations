@@ -109,7 +109,7 @@ pointer's size written in the impl as in the constraint (`[sizeof(*int)]uint8`) 
 builder-comp_arm32_linux (in the binate-ci Docker image) and builder-comp_native_arm32_baremetal, beside a 64-bit
 mode.
 
-### e2e proc-guard hangs on CI's Linux runners in 3 of the last 5 runs, until its chunk is cut at 60 min — 🔴 OPEN (major: a red e2e lane on main; found 2026-12-29, work-3, reading CI for the slow-lanes entry; cause unknown)
+### e2e proc-guard hangs on CI's Linux runners in 3 of the last 5 runs, until its chunk is cut at 60 min — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (major: a red e2e lane on main; found 2026-12-29, work-3, reading CI for the slow-lanes entry; cause unknown)
 
 e2e runs 52359733021 (at binate `cdfd4bd62`), 52360601976 (at `bd1d661c6`) and 52408564228 (at `a0ea32b78`): Linux
 chunk 6/6 ran multi-file-main, then proc-guard until the job's 60-min cap (29-31 min of it in the last two); the
