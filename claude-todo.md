@@ -429,7 +429,7 @@ done, or on use (then an instance only an alias names, never used, would not be 
 extends postponement to concrete instances, with the open gaps "Postponed abstract instances: three small gaps" (a
 REPL rollback that keeps a build) in its way -- not a self-contained fix.
 
-### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
+### A generic type's instance built before a variable is typed reads that variable's length as a false cycle: `type G[X any] struct { a [len(V)]X }`, `type T struct { g G[int8] }`, `type J = [len(V)]int8`, `var V [3]J` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-22, temp-5, testing the method-selection change)
 
 In that order the program is "variable type cycle involving `V`", in a `.bn` and in a `.bni`, on main and with the
 method-selection change alike.  V needs only its own array, `[3]J` (spec decl.var.type-acyclic: `len(V)` needs only
