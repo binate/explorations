@@ -901,7 +901,10 @@ reached -- the last update (`9e7c5d74c`, 2026-12-26) was overrun within two days
 parts (each part costs ~29 min of compilers and load besides its tests: 10 parts, 15 shards); or another way to keep
 the lane under its cap.  (2) conformance int-int from 30 shards to 15.  (3) fewer macOS jobs per push.
 Decided 2026-12-29: (2) 15 shards (user: "15 shards (Recommended)"); (1) to be rethought rather than the skip rule
-again (user: "Rethink the lane"); (3) open.
+again (user: "Rethink the lane"), then: check runs on the lane from a fixed allow-list, about two parts' worth (~800
+tests that take under 15 s there today), and a new check test runs there only when added to it, so the lane's cost
+stops growing with check's suite -- 12 shards to about 7 (2 check, 2 irgen, 3 light; user: "Fixed check subset
+(Recommended)"); (3) open.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
