@@ -2068,7 +2068,7 @@ fix is small: the `member == nil` and marker branches of checkSelectorExpr (chec
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
 
-### A spread operand is not checked as an argument: `f(@[]*Getter{mkW()}...)` is "cannot assign W to *Getter" — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+### A spread operand is not checked as an argument: `f(@[]*Getter{mkW()}...)` is "cannot assign W to *Getter" — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 With `interface Getter { Get() int }`, a value type W implementing it, `func f(gs ...*Getter) R` and `func h(gs
 @[]*Getter) R`, the call `f(@[]*Getter{mkW()}...)` is rejected ("cannot assign W to *Getter", at the element),
