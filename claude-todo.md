@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view and check's TestFuncConstraintNotKeptInProvisionalBuild assume 64-bit sizes, so every arm32 lane is red — 🔴 OPEN (major: red CI lanes on main since binate `17cc2169e` landed, 2026-12-27; found 2026-12-29, work-3, reading CI for the slow-lanes entry; the tests are work-3's)
+### spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view and check's TestFuncConstraintNotKeptInProvisionalBuild assume 64-bit sizes, so every arm32 lane is red — 🟡 IN PROGRESS (claimed 2026-12-29, work-3; user: "Fix now (Recommended)"); was 🔴 OPEN (major: red CI lanes on main since binate `17cc2169e` landed, 2026-12-27; found 2026-12-29, work-3, reading CI for the slow-lanes entry; the tests are work-3's)
 
 Each program sizes a pointer or an `int` and gives an impl for the 64-bit size only.  250: CF's constraint is
 `Hk[[sizeof(*Box[X])]uint8]`, and `impl *Wr[K] : Hk[[8]uint8]`.  251: H's constraint is `I[[sizeof(P)]uint8]` and f's
@@ -900,6 +900,8 @@ Read 2026-12-29 (work-3) from CI's five completed runs of unit and e2e since tha
 reached -- the last update (`9e7c5d74c`, 2026-12-26) was overrun within two days by new tests -- with check in more
 parts (each part costs ~29 min of compilers and load besides its tests: 10 parts, 15 shards); or another way to keep
 the lane under its cap.  (2) conformance int-int from 30 shards to 15.  (3) fewer macOS jobs per push.
+Decided 2026-12-29: (2) 15 shards (user: "15 shards (Recommended)"); (1) to be rethought rather than the skip rule
+again (user: "Rethink the lane"); (3) open.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
