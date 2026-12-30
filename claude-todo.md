@@ -90,6 +90,36 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view and check's TestFuncConstraintNotKeptInProvisionalBuild assume 64-bit sizes, so every arm32 lane is red — 🔴 OPEN (major: red CI lanes on main since binate `17cc2169e` landed, 2026-12-27; found 2026-12-29, work-3, reading CI for the slow-lanes entry; the tests are work-3's)
+
+Each program sizes a pointer or an `int` and gives an impl for the 64-bit size only.  250: CF's constraint is
+`Hk[[sizeof(*Box[X])]uint8]`, and `impl *Wr[K] : Hk[[8]uint8]`.  251: H's constraint is `I[[sizeof(P)]uint8]` and f's
+`C[[sizeof(H[T, A])]uint8]`, over `type Y struct { v int }`, and A's impls are for `[8]` and `[16]`.  The unit test
+(check_constraint_reentry_test.bn): f's constraint is `Any2[[sizeof(J[A, *Box[int64]])]uint8]` (J holds a pointer),
+and `impl U1 : Any2[[8]uint8]`.  On arm32 those sizes are 4, so a plain constraint miss comes first
+(`*Wr[X] does not satisfy constraint Hk[[4]uint8]`, `A does not satisfy constraint I[[4]uint8]`,
+`U1 does not satisfy constraint Any2[[4]uint8]`) -- right for a 32-bit target -- and the expected error is missing or
+not first.  Conformance run 52417050981 (at binate `2a5c944e6`): each of the 11 arm32 jobs fails on these two tests
+alone; unit run 52417050915: builder-comp_arm32_linux and builder-comp_arm32_baremetal 2/2 fail on that test
+alone.  The arm32 jobs passed at binate `0cec1ece1` (run 52194528462) and have failed in every completed run since
+`4599d589a`, the first with `17cc2169e`.
+
+Fix: make each size the same on every target -- fixed-width fields in the sized types (`int64` for `int`), and a
+pointer's size written in the impl as in the constraint (`[sizeof(*int)]uint8`) -- then run the three on
+builder-comp_arm32_linux (in the binate-ci Docker image) and builder-comp_native_arm32_baremetal, beside a 64-bit
+mode.
+
+### e2e proc-guard hangs on CI's Linux runners in 3 of the last 5 runs, until its chunk is cut at 60 min — 🔴 OPEN (major: a red e2e lane on main; found 2026-12-29, work-3, reading CI for the slow-lanes entry; cause unknown)
+
+e2e runs 52359733021 (at binate `cdfd4bd62`), 52360601976 (at `bd1d661c6`) and 52408564228 (at `a0ea32b78`): Linux
+chunk 6/6 ran multi-file-main, then proc-guard until the job's 60-min cap (29-31 min of it in the last two); the
+runner's cleanup then killed e2e-run.sh, proc-guard.sh and in the last two 170 and 41 `sleep` processes left in its
+tree.  In runs 52196069132 and 52417051016 chunk 6 passed (proc-guard 12 s in the second).  Which of its cases hung is
+not in the log (the chunk runner prints only a script's result); the `sleep`s point at a-forking-tree-is-all-killed
+(`sh -c 'while :; do sleep 9 & sleep 0.01; done'`) or at guard_kill_tree's own `sleep 0.1` while it keeps finding new
+processes (scripts/lib/proc-guard.sh).  Fix: unknown -- run proc-guard in a loop on Linux (the binate-ci image) until
+it hangs, and read the tree then (`ps -o pid,ppid,stat,comm`).
+
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
@@ -836,6 +866,40 @@ acquired by Runner of type hosted even after multiple attempts"), each push aski
 native aa64 job too.  Open: from CI's next completed runs, the int-int shard count with the fork server (30 is likely
 more than it needs now), the six e2e chunks' times on each OS, and whether the macOS jobs get runners; then close this
 entry.
+
+Read 2026-12-29 (work-3) from CI's five completed runs of unit and e2e since that landing (unit 52196069150,
+52359733102, 52360601914, 52409388650, 52417050915; e2e 52196069132, 52359733021, 52360601976, 52408564228,
+52417051016) and conformance run 52417050981:
+- Conformance int-int, 30 shards: every shard passes, in 15-27 min (run 52417050981): compilers 7-14 min, then 7-13
+  min of tests, 1.84 s a test through the fork server; the 30 spend 313 min building compilers and 296 running
+  tests.  At 15 shards a shard would take ~12 + 14-26 min, under its 60-min cap with room.  builder-comp takes 24 min
+  of its 45, builder-comp-comp-comp 32 of its 60.
+- Unit int-int: 6 to 8 of the 12 shards cut at 60 min in every run.  In 52417050915 each check part (shards 1-7) built
+  compilers for 9-12 min, loaded check for 15-23 min (the lane's rule took ~10) and reached 136-232 of its ~370 tests,
+  at ~3.3 s each (2.4-4.3 by part).  48 check tests there took 15 s or more, none on the skip list:
+  TestLenVarGateAliasRecvErrorAloneInEveryOrder 1,090 s, TestAssignSharedPartsApart 952,
+  TestLenVarGateAliasImportedRecvInEveryOrder 678, TestLenVarGateStructRecvInEveryOrder 415,
+  TestLenCallChainCutReportsOnce 140, TestLenVarGateRecvCycleFirstAsFunction 136, TestLenChainInstanceOfTypeParam 109,
+  the rest 15-74; the slowest came with binate `0cec1ece1`, `8f76bcdbe`, `55d65b2c0` and `af393318d` (2026-12-26/27,
+  after the list's update in `9e7c5d74c`), and TestFieldPathForeignGenericBody (`55d65b2c0`) was still running after
+  26 min at the cut.  Light shard 11, after a 33-min load, was cut by link's Mach-O thread-local tests
+  (TestLinkDynMachoThreadLocalZeroSize 186 s, two more at ~97; binate `9df9fc7f7`, which that update missed).  irgen's
+  two parts took 37-38 min, the other light shards 32-35.  Without such tests a check part still takes ~10 + 19 + 20
+  min, 49 of its 60.
+- Unit single-VM and compiled lanes: builder-comp-comp-int cut at 30 min on 1 to 3 of its 6 shards in 4 of the 5 runs
+  (format 337-353 s, the entry "bnfmt formats a statement of nested builtins ~8x slower"; check's part 69-120 s);
+  builder-comp-comp cut at 45 once (check 642 s), builder-comp-comp-comp in 3 of 5, builder-comp-int at 30
+  once.  check takes 434 s on builder-comp, against 244 s on 2026-12-14.
+- e2e: the Linux chunks took 27-55 min (each chunk's slowest an arm32 script of 11-16 min); cut at 60 min: chunk 6
+  three times by proc-guard (its own entry), chunk 2 once in its apt install (725 MB, 59 min).  macOS: in each run 1
+  to 4 of the 6 chunks never got a runner ("The job was not acquired by Runner of type hosted even after multiple
+  attempts"; GitHub's annotation: "Due to capacity constraints, jobs targeting macOS arm64 runners may experience
+  longer queue times"), and the unit native aa64 job likewise in 4 of the 5 runs; the chunks that ran took 18-42 min.
+
+**NEEDS DECISION (CI changes):** (1) unit int-int: the skip rule again, for the tests above and the ones no shard
+reached -- the last update (`9e7c5d74c`, 2026-12-26) was overrun within two days by new tests -- with check in more
+parts (each part costs ~29 min of compilers and load besides its tests: 9 parts, 14 shards); or another way to keep
+the lane under its cap.  (2) conformance int-int from 30 shards to 15.  (3) fewer macOS jobs per push.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
