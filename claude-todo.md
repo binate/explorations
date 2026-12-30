@@ -3656,7 +3656,7 @@ segments; (b) PT_GNU_RELRO in dynamic images only, static layouts' segments kept
 Recommendation: (a), bnld following lld; decide it with "a gap of 4 KiB between sections starts a new ELF
 segment" and the R_ARM_SBREL32 entry above.
 
-### bnld: a declared PT_TLS that no section is assigned to is left out of the image; lld writes it empty — 🔴 OPEN (found 2026-12-20, work-2, TLS stage 8)
+### bnld: a declared PT_TLS that no section is assigned to is left out of the image; lld writes it empty — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (found 2026-12-20, work-2, TLS stage 8)
 
 A scripted layout that declares its segments (DefineSegment) can declare a PT_TLS.  When no thread-local
 section is assigned to it -- the program has no thread-local data -- bnld writes no PT_TLS, where lld 21
