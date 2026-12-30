@@ -3305,6 +3305,12 @@ are demangled today (the VM's interface upcast, vm_exec_iface_upcast.bn), so nei
 read TypeArgs from a work list, and bound the depth of the graph Demangle returns (failing past it), so neither the
 parse nor the release recurses without bound.  Test: each input above, rejected, with no crash.
 
+Written (2026-12-30, work-1; "mangle: bound the depth of a TypeArg Demangle reads", validated, not landed): Demangle
+reads no TypeArg deeper than 1,024 levels (parser.MaxTypeNesting), checked on the text's nesting and on the graph's
+depth.  Its review found the premise -- no name the compiler writes is deeper -- false: the checker does not bound
+the types it forms (the entry "The checker bounds the nesting depth only of declared types and types as written"), so
+it lands after that entry's fix (user: "Checker first (Recommended)").
+
 ## VM runtime faults & the rt.Exit/abort/panic paradigm
 
 ### VM user-code faults — residual follow-ups (Plan 2 core is DONE) — 🟡 OPEN
@@ -4117,6 +4123,21 @@ and 280 at 18, but the time is still (1)'s, which `Pair[P(k-1), P(k-1)]` chains 
 too (a `Pair` chain 2.15 s at 18 levels as a review measured, an interface chain 1.65 s at 16): (1) wants a memo per
 naming.  Test: a conformance test compiling and running an instance over a DAG-shaped type around 30 levels deep, on
 every backend.
+
+### The checker bounds the nesting depth only of declared types and types as written, not of types it forms: `F[*A0]()` over a 1,024-level alias chain compiles a 1,025-level type argument — 🟡 IN PROGRESS (claimed 2026-12-30, work-1; user: "Checker first (Recommended)"); was 🔴 OPEN (minor: a type past the implementation's limit accepted, the compiler's walks over it unbounded; found 2026-12-29, a review of work-1's Demangle depth bound; pre-existing)
+
+The checker holds declared types and type expressions as written to type.named.depth's bound (1,024,
+parser.MaxTypeNesting; spec 21.4: "the current implementation allows 1024"), but not the types it forms from them.
+With `type A0 = *A1`, ..., `type A1022 = *int` (1,024 levels, accepted), `F[*A0]()` for `func F[T any]() int`
+compiles, its instance's type argument 1,025 levels deep (1,024 pointers over int in its name); and a type parameter
+substituted through a chain of generics, each adding 400 pointers (G0[T] calls G1[400 pointers over T], G1 calls G2
+the same way, main calls G0[300 pointers over int]), forms a 1,101-level type argument with no type expression
+written deeper than 401 levels (the review's probes, rev4/alias.bn and subst2.bn in work-1's scratchpad).  The
+compiler's own walks over such a type -- IR-gen's mapping, the TypeArg encoder -- recurse once per level, unbounded
+(not measured).  Fix: reject a type the checker forms that nests past the bound -- at least an instance's type
+arguments and a substituted type -- as it rejects a declared one; trace first where formed types escape the check
+(check_type_depth.bn, check_layout_prepare.bn).  Then the Demangle entry's bound holds for every name the compiler
+writes.
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
