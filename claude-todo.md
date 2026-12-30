@@ -4149,7 +4149,7 @@ report four errors: "generic instantiation nested too deeply (polymorphic recurs
 on through 128 levels" at B1's M, "undefined: M" at two of the last links' calls, and "generic instantiation nested
 too deeply" at B128's declaration.
 
-### A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` — 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program; split 2026-12-28, work-6, from the done entry "A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle"; main at binate `a0ea32b78`)
+### A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program; split 2026-12-28, work-6, from the done entry "A method whose result type's length calls it through a receiver other than a package variable is "undefined", not a result type cycle"; main at binate `a0ea32b78`)
 
 With `type Bx[X any] struct { x int }`, `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` and `Bx[int8]{}.A()` in main, a
 bnc built from main a0ea32b78's tree reports four errors: "generic instantiation nested too deeply (polymorphic
