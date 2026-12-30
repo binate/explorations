@@ -925,21 +925,6 @@ stops growing with check's suite -- 12 shards to about 7 (2 check, 2 irgen, 3 li
   Since then (2026-11-10, work-3): check's TestDeepTypeLimitAlias passes natively on aa64 (binate `288044551`),
   and check's whole suite passes on the bare-metal lane locally (binate `72a601204`, `be5bcd88d`; done log).
 
-### IR-gen spells every type argument out in an instance's name — instances whose arguments share a type get exponentially long names — 🟡 IN PROGRESS (claimed 2026-12-28, work-1, with the instance-over-a-DAG entry; decided: back-references; user: "Back-references (Recommended)"); was 🔴 NEEDS DECISION (found 2026-10-26, work-7, testing the abstract-instance change's shared-argument walk; reproduced on main; pre-existing)
-
-- **Symptom:** `type Pair[A any, B any] struct { a *A; b *B }`, `type P0 = Pair[int, int]`, `type Pk = Pair[P(k-1), P(k-1)]` up to n, and `var x Pn`, with no type error, compiles in 2.6 s at n = 18, 31 s at 22, and more than 120 s at 24 (main at `3b3b6ef2d`); the time is in IR-gen, after the checker.
-- **Root cause (from a sample; the name length by reasoning):** IR-gen's `registerModuleTypeDecl` → `ensureInstantiatedType` → `ensureInstantiatedStruct` (recursing), with the time in `instantiationMangledName` → `mangle.LpWriteArgList` / `lpTypeArgNamed`: the mangled name of `Pair[P(k-1), P(k-1)]` writes its argument's name twice, so the name of `Pn` is 2^n long.
-- **Needs a decision:** the mangling scheme — a backreference to an argument already written in the name (as the Itanium ABI's substitutions do), or a hash for a long argument list.  Whether `ensureInstantiatedStruct`'s recursion is exponential apart from the name is still to check.
-- **Decided (2026-12-28, user: "Back-references (Recommended)"):** a type already written in
-  the name is written again as a short reference to its first occurrence (as Itanium's substitutions
-  and Rust v0's back-references do), matched by structure so identical types built apart give the
-  same reference; Demangle resolves the references.  Chosen over a hash past a length (not
-  demanglable; a collision would share one weak_odr symbol).
-- **Also crashes the linker** (found 2026-11-24, temp-5, review of the type-argument size limit): a doubling chain
-  of interface instances (each instance's arguments two of the previous level's) only 8 levels deep makes Apple ld
-  assert (`__assert_rtn` in `ld::DynamicAtomFile::makeNamedAtom`), probably on the symbol's length; the struct-only
-  variant is exponential in IR-gen's mangling the same way.
-
 ### The checker spells an instance's type arguments out in its label — a generic alias nested in itself takes time exponential in the depth — 🔴 OPEN 🟢 LOW, back-burnered 2026-12-07 (work-7 self-drive: several walks, not one) (compile time; found 2026-11-14, work-6, review of plan-irgen-checker-types 5e-2; pre-existing)
 
 - **Symptom:** `type P[T any] = *func(T, T)` and `var g P[P[...P[int]...]]`, n deep, with no type error, compiles
@@ -4012,9 +3997,11 @@ struct per path while naming), and iriface.CanonicalIfaceType and completeIfaceA
 tree, so each takes every path in turn; (2) irutil.MangleTypeArg spells an anonymous struct argument out field by
 field, so the name itself is 2^n long -- 322 bytes at 4 levels, 19,474 at 10 and 311,314 at 14 for `var q *U =
 h[S](p)`, S an alias of a struct over such a chain -- and at 16 levels ld fails its `name.size() <= maxLength`
-assertion.  (2) is the entry "IR-gen spells every type argument out in an instance's name" (claimed with this one;
-decided: back-references); (1) wants a memo per naming.  Test: a conformance test compiling and running an instance
-over a DAG-shaped type around 30 levels deep, on every backend.
+assertion.  (2) landed (binate `ef9ca19ce`, back-references; done log): names are now linear, 168 bytes at 10 levels
+and 280 at 18, but the time is still (1)'s, which `Pair[P(k-1), P(k-1)]` chains and chains of interface instances hit
+too (a `Pair` chain 2.15 s at 18 levels as a review measured, an interface chain 1.65 s at 16): (1) wants a memo per
+naming.  Test: a conformance test compiling and running an instance over a DAG-shaped type around 30 levels deep, on
+every backend.
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 

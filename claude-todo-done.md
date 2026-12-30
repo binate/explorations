@@ -1,3 +1,32 @@
+### IR-gen spells every type argument out in an instance's name — instances whose arguments share a type get exponentially long names — DONE (binate `ef9ca19ce`, 2026-12-29, work-1; user: "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-28, work-1, with the instance-over-a-DAG entry; decided: back-references; user: "Back-references (Recommended)"); was 🔴 NEEDS DECISION (found 2026-10-26, work-7, testing the abstract-instance change's shared-argument walk; reproduced on main; pre-existing)
+
+- **Symptom:** `type Pair[A any, B any] struct { a *A; b *B }`, `type P0 = Pair[int, int]`, `type Pk = Pair[P(k-1), P(k-1)]` up to n, and `var x Pn`, with no type error, compiles in 2.6 s at n = 18, 31 s at 22, and more than 120 s at 24 (main at `3b3b6ef2d`); the time is in IR-gen, after the checker.
+- **Root cause (from a sample; the name length by reasoning):** IR-gen's `registerModuleTypeDecl` → `ensureInstantiatedType` → `ensureInstantiatedStruct` (recursing), with the time in `instantiationMangledName` → `mangle.LpWriteArgList` / `lpTypeArgNamed`: the mangled name of `Pair[P(k-1), P(k-1)]` writes its argument's name twice, so the name of `Pn` is 2^n long.
+- **Needs a decision:** the mangling scheme — a backreference to an argument already written in the name (as the Itanium ABI's substitutions do), or a hash for a long argument list.  Whether `ensureInstantiatedStruct`'s recursion is exponential apart from the name is still to check.
+- **Decided (2026-12-28, user: "Back-references (Recommended)"):** a type already written in
+  the name is written again as a short reference to its first occurrence (as Itanium's substitutions
+  and Rust v0's back-references do), matched by structure so identical types built apart give the
+  same reference; Demangle resolves the references.  Chosen over a hash past a length (not
+  demanglable; a collision would share one weak_odr symbol).
+- **Also crashes the linker** (found 2026-11-24, temp-5, review of the type-argument size limit): a doubling chain
+  of interface instances (each instance's arguments two of the previous level's) only 8 levels deep makes Apple ld
+  assert (`__assert_rtn` in `ld::DynamicAtomFile::makeNamedAtom`), probably on the symbol's length; the struct-only
+  variant is exponential in IR-gen's mangling the same way.
+
+Landed (2026-12-29, binate `ef9ca19ce`; user: "wait 4 minutes, then land"): a type argument is a graph of
+TypeArgNodes, and the encoder (mangle_lp_node.bn) writes a part structurally equal to one already written in the
+scope -- one token, or one ArgList -- as `B<index>_`, the index counting the parts written in full before it.  Parts
+are matched by a structural id, so a type is written alike built as a graph or as a tree; irutil builds the nodes
+from IR types (type_arg_node.bn: MangleTypeArg, WriteMangledArgList), and Demangle reads an ArgList back into nodes,
+a back-reference resolved to the node it names, rejecting a list that does not re-encode to itself.  `h[S](p)` over a
+DAG-shaped S has a longest symbol of 168 bytes at 10 levels and 280 at 18 (311,314 bytes at 14 before); the
+self-compile took 19.63 s against 19.54 s (medians of 3).  After it, `Pair[P(k-1), P(k-1)]` chains build in 0.15 s at
+12 levels and a 16-level chain of interface instances (`interface Jk = I[@J(k-1), @J(k-1)]`) builds and runs in 1.65
+s; the 8-level interface chain also built before this change, so the ld assertion recorded above was not re-seen.
+Building such programs still takes time doubling with the depth -- IR-gen maps type arguments to its own types as a
+tree -- which stays open in "Compiling an instance over a DAG-shaped unnamed type takes time exponential in its
+depth".  Its review's finding that Demangle's depth is bounded only by the stack is its own entry.
+
 ### REPL: a line that leaves a block comment open is a complete unit — DONE (binate `c9cf5d113`, 2026-12-29; found 2026-12-28, work-7, a review of binate `9bf2c7a4b`; pre-existing)
 
 computeOpenDepth (repl/input.bn), which IsComplete reads for code, skips a block comment to its `*/` and counts one
