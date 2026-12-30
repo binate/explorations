@@ -2052,7 +2052,7 @@ fix is small: the `member == nil` and marker branches of checkSelectorExpr (chec
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
 
-### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 `type U [len(g(U{}).arr)]int8` (with `func g(x U) R`, `type R struct { arr [3]int }`) and `type T
 [len(f(func() int { var t T; _ = t; return 0 }).arr)]int8` (with `func f(fn @func() int) R`) compile, U and T
