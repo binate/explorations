@@ -2052,7 +2052,7 @@ fix is small: the `member == nil` and marker branches of checkSelectorExpr (chec
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
 
-### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see the last paragraph) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 `type U [len(g(U{}).arr)]int8` (with `func g(x U) R`, `type R struct { arr [3]int }`) and `type T
 [len(f(func() int { var t T; _ = t; return 0 }).arr)]int8` (with `func f(fn @func() int) R`) compile, U and T
@@ -2065,6 +2065,30 @@ being resolved.  Same on main's checker (049107a83).  Fix: count them, as the co
 constant form (where, not traced); error tests of both forms.  Test: conformance spec/09
 308_err_len_operand_writes_own_type (`.xfail.all`, binate `2a5c944e6`).
 
+A fix was tried and archived, not landed (binate `44266e6a3`, local branch archive/20261230-len-operand-writes-type,
+with check unit tests, and conformance 309 for the next entry's instance forms): while a `len` operand with no head
+type, a constant's `len` or a variable's initializer with no head was checked, it logged each named type written in
+it (typeNamed), collected one of the batch not collected yet, and once the expression was checked reported the cycle
+of a type written that was still being built (typeBeingBuilt).  A review found that being built is not being
+needed: the checker evaluates more during a type's build than the type needs, and nothing records which.  (1) A
+type being collected builds a generic's instance it holds behind a pointer, slice or function value at once: `type
+T struct { p *Box[int] }`, `type Box[X any] struct { a [len(V)]int8 }`, `var V = h(func() int { var t T; _ = t;
+return 0 }).arr` was a false "variable type cycle involving `V`" -- Box[int]'s length checks V on demand while T is
+still being collected, though T needs nothing of Box[int] (type.named.value-acyclic); a constant K for that length,
+its `len` writing T, likewise.  (2) In a `.bni` a headless operand is checked in full, resolving a called function's
+parameter types: `type U [len(g(nil).arr)]int8`, `func g(x *([K]int8)) R`, `const K = len(h(cast(*U, nil)).arr)`
+was a false cycle of U at K's write -- K is evaluated while U is resolved, though U needs only g's result (the `.bn`
+twin compiles).  (3) An alias of an unnamed type holding the type (`type AA = [2]U`, `type PU = *U`) was not
+followed to U, so the cycle was missed when the alias was resolved first, and reported at the alias's declaration
+when the operand resolved it on demand (the pending alias's resolution, startAlias, does not leave the expression's
+log).  Options: (a) track what a type needs -- a mark where the checker starts work the types being built do not
+need (an instance built behind an indirection, a call's parameter types, ...), a written type judged only if its
+build began after the innermost mark -- with aliases followed to the named types their targets write, and writes
+counted only within the expression's own text; (b) judge only a type whose own array length is being evaluated,
+with no instance or on-demand build between it and the operand -- meant for the entry's two forms; it would leave
+accepted the cycles through a constant, a variable or a by-value instance (not built nor probed); (c) leave the
+forms accepted.
+
 ### A variable or constant whose expression with no head writes an instance of a generic whose field length reads it back is accepted, as is a generic whose field length's `len` operand writes its own instance — 🔴 OPEN (found 2026-12-30, work-7, self-drive batch 2, fixing the entry before this one; pre-existing)
 
 `type Box[T any] struct { a [len(V)]int8 }` with `var V = h(Box[int]{}).arr` (`func h(x Box[int]) R`), `type
@@ -2072,13 +2096,13 @@ Crate[T any] struct { a [K]int8 }` with `const K = len(f(func() int { var c Crat
 and `type Tote[T any] struct { a [len(f(func() int { var t Tote[T]; _ = t; return 0 }).arr)]int8 }` all compile.
 By decl.var.type-acyclic and decl.const.acyclic each of these expressions needs, throughout it, each type written
 in it -- the instance among them, whose layout needs the length, which needs the variable or the constant: three
-cycles.  The fix of the entry before this one judges the types written in such an expression with typeBeingBuilt
-while the package's types are collected; it catches the package's own types, and these instance forms stay
-accepted whether or not the writes of instances are logged.  Not traced further: where the instance's build
-reads the variable or the constant, and why the generic's own check does not find Tote's length needing Tote.
-The generic head forms (`type Box[T any] struct { a [len(Box[T]{}.a)]int8 }`) are reported.  Fix: not known yet.
-Test: conformance spec/09 309_err_len_operand_writes_instance (`.xfail.all`), added with that fix (not yet
-landed).
+cycles.  The fix tried for the entry before this one (archived, not landed: see there) judged the types written in
+such an expression with typeBeingBuilt while the package's types were collected; it caught the package's own types,
+and these instance forms stayed accepted whether or not the writes of instances were logged.  Not traced further:
+where the instance's build reads the variable or the constant, and why the generic's own check does not find Tote's
+length needing Tote.  The generic head forms (`type Box[T any] struct { a [len(Box[T]{}.a)]int8 }`) are reported.
+Fix: not known yet; it waits on the entry before this one's decision.  Test: conformance spec/09
+309_err_len_operand_writes_instance (`.xfail.all`) is in that archived fix; add it with whichever fix lands.
 
 ## Performance
 
