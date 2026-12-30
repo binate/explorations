@@ -474,6 +474,18 @@ indexed variable, as collectIndexElemReads reads an element's types for `len(V[i
 6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
 its own.
 
+### `len` of a field selected on an indexed variable's element is a false cycle when the element type's layout reads the length: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` — 🔴 OPEN (a false cycle on valid code; found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch; pre-existing, bnc-0.0.17 the same)
+
+The program is "cyclic type definition involving `T`" at K, with the batch's bnc and with bnc-0.0.17, as is `var V
+[len(W[0].f)]int8` with `const K = 16 + len(V)`.  With a variable of the element type -- `var G T`, `const K = 16 +
+len(G.f)` -- it compiles (K is 19).  `len(W[0].f)` is a constant needing only the type of T's field f, `[3]int8`
+(builtin.len: an array operand is not evaluated), not T's layout, which reads X's and so K (decl.const.acyclic).
+Not traced: a field selected on the variable itself is read from the field's declaration alone, and one selected on
+an index of the variable apparently is checked in full, building T.  The by-name walk has the same gap
+(selectedTypeExpr gives nil for an index; the entry above).  Fix: read such a selector's field from the declaration
+of the variable's element type, as one on the variable is.  Test: conformance spec/09
+280_len_const_elem_field_selected (`.xfail.all`), in the self-drive batch (not yet landed).
+
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is typed by its initializer, or is an interface one of whose parents is named with type arguments: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`), another package's generic aliases DONE (binate `55d65b2c0`)
 
 With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "variable type cycle involving
@@ -558,7 +570,7 @@ with lib's SB): no program shows them while this false cycle stands, so they lan
 without them (user: "Fix all three now").  Once a field of an instance being built is read alone, a program
 whose package declares an SB of its own without the field (or with it, where lib's has none) shows each site.
 
-Fixed in the work-7 self-drive batch (not yet landed): a field the generic's declaration writes in its struct is
+Fixed in the self-drive batch (not yet landed): a field the generic's declaration writes in its struct is
 read alone from that declaration (instanceField, readInstanceField), with a cycle through it reported as the plain
 type's ("constant definition cycle involving `S`").  NEEDS DECISION -- the tests the paragraph above requires: a
 probe (lib's SB, `type SG[U any] SB[U]` and method H; this package's `var bw lib.SG[X]` and `type X struct { b
@@ -4186,7 +4198,7 @@ of the program's: the call's method exists, its instance cut at the bound.  The 
 one error, at the declaration, for this form and for `(&Bx[*X]{}).A()`, `mk[X]().A()` (`func mk[T any]() Bx[*T]`)
 and two methods reading each other so (those three not probed since).  Not traced.  Test: a unit test of these forms.
 
-Fixed in the work-7 self-drive batch (not yet landed): resultReentered cuts a generic type's method's instance at
+Fixed in the self-drive batch (not yet landed): resultReentered cuts a generic type's method's instance at
 the bound as a generic function's (resultsAloneCut takes the instance), so the call has the error type and nothing
 more is reported; probed, all four forms give no "undefined".  NEEDS DECISION -- the test: the four forms (a
 composite literal, its address, two methods, a generic function's result) each overflow the unoptimized check
@@ -5252,9 +5264,10 @@ Crate`) waits on `*Crate:S0` for good.  bnc accepts the two impls in one package
 replaced only by an impl listing each of its interfaces (its direct keys a subset of the new one's), or it is kept
 and the two may both resolve; either way a test of this session.
 
-Fixed in the work-7 self-drive batch (not yet landed): a parked impl is replaced when either impl's interfaces
+Fixed in the self-drive batch (not yet landed): a parked impl is replaced when either impl's interfaces
 contain the other's (replacesParked); an impl sharing only some keeps both parked.  An interface with no key (an
-instance of one not declared yet whose argument no label spells) counts by its spelling (unkeyedImplKey).  NEEDS
+instance of one not declared yet whose argument no label spells) is a key of its own, by its type expression's
+identity (unkeyedImplKey): as a `?` in an instance's key may stand for any type, it equals no other.  NEEDS
 DECISION: a subset typed again also replaces (`impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer`), as
 the regroup tests already read it ("the impl typed again without Namer", check_pending_regroup_test.bn); a review
 noted that bnc accepts both impls in one package, so the parked one is the entry's symptom in that direction.
