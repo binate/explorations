@@ -546,6 +546,16 @@ generic, the scope stashed with it (lookupGenericDeclScope), in genericFieldPath
 other one; for a batch type, its declaration's file scope.  Test: conformance
 1818_generic_body_qualifier_other_file (`.xfail.all`; not yet landed).
 
+Fixed in the self-drive batch (not yet landed): every reader of a type's body for a field reads it in the scope of
+the file declaring it -- genericFieldPath for a generic, declFieldPath for a batch type: readyMemberBase,
+memberAbsentFromDecl, fieldPath's walk of a named declaration, the by-name walk's index and method reads, and the
+`len` gate's method call.  Tests: TestTypeBodyReadInItsOwnFile, TestTypeBodyFieldReadInItsOwnFile,
+TestTypeBodyMethodBesideFieldInItsOwnFile, TestTypeBodyMemberAbsentInItsOwnFile.  NEEDS DECISION: the `len` gate's
+site (gateBatchMethod) changes no program found -- those tests' forms in every order, with b.bn's q unbound and
+bound to another package: its answer decides whether the gate follows the field or the method, and the chain comes
+out the same.  Options: (a) keep it, untested, the declaration read where the other readers read it; (b) leave that
+site reading in the current file, as before.
+
 ### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
 
 In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
@@ -583,6 +593,13 @@ instance never gets there: a body that is another generic's instance (`SG[U] SB[
 (instanceField takes a struct the declaration writes), and the field's read waits either way.  Options: (a) land
 the sites untested, as d28fb0580 did, since they read the body where the other readers do; (b) keep looking for a
 program the answer changes (one where waiting for the build is itself a cycle).
+
+Still open after the batch (found 2026-12-30, probing it): a call of a field of the field read alone -- `const K =
+16 + len(bw.s.g(1))` with `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { g *func(int)
+[3]int8 }` (S2 also has a method g), `type T SB[X]`, `type X struct { b [K]uint8 }` and `var bw T` -- is
+"cyclic type definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X among them), where the
+batch compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the
+instance itself, in every order; main is the cycle in every order of all three.  Not traced.
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
