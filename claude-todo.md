@@ -534,7 +534,7 @@ generic, the scope stashed with it (lookupGenericDeclScope), in genericFieldPath
 other one; for a batch type, its declaration's file scope.  Test: conformance
 1818_generic_body_qualifier_other_file (`.xfail.all`; not yet landed).
 
-### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
+### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
 
 In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
 (binate `049107a83`) and with the receiver change alike; so is a field called on such an instance (`type S[X any]
