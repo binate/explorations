@@ -1,3 +1,24 @@
+### REPL: a line that leaves a block comment open is a complete unit — DONE (binate `c9cf5d113`, 2026-12-29; found 2026-12-28, work-7, a review of binate `9bf2c7a4b`; pre-existing)
+
+computeOpenDepth (repl/input.bn), which IsComplete reads for code, skips a block comment to its `*/` and counts one
+left open as depth 0, so bni's read loop runs `var x int = 1 /* a` at once (the lexer takes the open comment to the
+end) and then `b */` as code: `<repl>:1:4: expected expression`.  A command does the same: IsComplete calls a
+command complete whatever its brackets, so `:drop f /* a` drops f and `b */` fails the same way, while in a
+whole-cell driver Execute's commandLineEnd carries the command's line over the comment.  (Checked with a bni built
+from binate `9bf2c7a4b`'s tree.)  Fix: a block comment left open keeps the unit open, for code (computeOpenDepth)
+and for a command (IsComplete), with a test of each.
+
+Done (binate `c9cf5d113`, 2026-12-29).  A block comment left open counts as one more open level for code
+(computeOpenDepth), and keeps a command open when the comment begins on its line (IsComplete through
+commandCommentOpen; commandLineEnd reports a line that runs into an open comment, and blockCommentClosed checks
+that a comment's `*/` is not the `*` of its own `/*`).  A review of the change found that the rule made the depth
+scan's reading of literals matter: it ran a string or char literal left open past its line break, where the lexer
+ends it, so a `/*` the lexer reads inside a string could hold a unit open; a literal now ends at its line break
+(quotedEnd).  The docs that said only open brackets keep a unit open (repl.bni's Completeness.Indent and
+COMP_INCOMPLETE, RunReadLoop, bni's promptFor) say so too.  Tests: input_test.bn's TestOpenDepthOpenBlockComment
+and TestOpenDepthLiteralEndsWithLine, step_test.bn's TestIsCompleteOpenBlockComment, e2e/repl.sh's
+open-block-comment.
+
 ### The checker walked an instance's DAG-shaped type arguments once per path -- exportOwners and collectTypeInstances — DONE (binate `8d29d0d31`, 2026-12-29, work-1; user: "Land it (Recommended)"); the checker's part of the open entry "Compiling an instance over a DAG-shaped unnamed type takes time exponential in its depth"
 
 An instance over a DAG-shaped type -- `var v W[*A0]`, `var q *W[U] = p` for `var p *W[S]`, `h[S](p)`, with S and U

@@ -5176,16 +5176,6 @@ Crate`) waits on `*Crate:S0` for good.  bnc accepts the two impls in one package
 replaced only by an impl listing each of its interfaces (its direct keys a subset of the new one's), or it is kept
 and the two may both resolve; either way a test of this session.
 
-### REPL: a line that leaves a block comment open is a complete unit — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5); was 🔴 OPEN (minor; found 2026-12-28, work-7, a review of binate `9bf2c7a4b`; pre-existing)
-
-computeOpenDepth (repl/input.bn), which IsComplete reads for code, skips a block comment to its `*/` and counts one
-left open as depth 0, so bni's read loop runs `var x int = 1 /* a` at once (the lexer takes the open comment to the
-end) and then `b */` as code: `<repl>:1:4: expected expression`.  A command does the same: IsComplete calls a
-command complete whatever its brackets, so `:drop f /* a` drops f and `b */` fails the same way, while in a
-whole-cell driver Execute's commandLineEnd carries the command's line over the comment.  (Checked with a bni built
-from binate `9bf2c7a4b`'s tree.)  Fix: a block comment left open keeps the unit open, for code (computeOpenDepth)
-and for a command (IsComplete), with a test of each.
-
 ### REPL — Tier-4 follow-ups + pretty-printer (all five tiers landed) — 🟡 OPEN (low priority)
 Residual (all five REPL tiers landed):
 - **Tier 4**: refcount-aware shadow warning (today fires unconditionally); forced-shadow escape hatch (syntax TBD per `claude-notes.md`).
