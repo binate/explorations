@@ -1,3 +1,21 @@
+### The checker walked an instance's DAG-shaped type arguments once per path -- exportOwners and collectTypeInstances — DONE (binate `8d29d0d31`, 2026-12-29, work-1; user: "Land it (Recommended)"); the checker's part of the open entry "Compiling an instance over a DAG-shaped unnamed type takes time exponential in its depth"
+
+An instance over a DAG-shaped type -- `var v W[*A0]`, `var q *W[U] = p` for `var p *W[S]`, `h[S](p)`, with S and U
+aliases of structs over chains of aliases of structs whose two fields point to the next level -- doubled per level in
+the checker: exportOwners (check_instance_lenders.bn) and collectTypeInstances (check_instance_fields.bn) entered
+only named and interface types once.
+
+Landed (2026-12-29, binate `8d29d0d31`; user: "Land it (Recommended)"): past lateVisitFrom steps exportOwners enters
+every type once, and collectTypeInstances skips a type it has walked to its end (instanceWalk's done and open sets).
+A type met again while it is still being walked -- inside its own parts, through an interface -- is walked again, so
+instances are first found in the order the walk found them before: the order their checks are queued in and a merged
+error's "in X; in Y" list.  The first review found that order changed under a skip on a type's second sight, which
+this fixed; the second found nothing (350 random graphs, merged errors identical to main's).  The mistaken `var v
+W[*A0]` takes 0.02 s at 18 and 22 levels (0.10 s at 18 before), and the second review's worst case -- a type met
+again in progress at every level -- 0.08 s at 80 levels, where main timed out at 16.  Tests:
+TestExportOwnersSharedParts, TestSharedPartsInstances, TestSharedPartsInstancesInOrder and
+TestInstancesOverSharedParts.  IR-gen's part stays open in that entry.
+
 ### REPL: `:drop`'s small gaps -- an unresolved error naming one impl, a written `;`, a command over several lines or after a comment, `: drop` — DONE (binate `9bf2c7a4b`, 2026-12-28; found 2026-12-15, work-7, the first review of `:drop`, binate `c9632e7c7`)
 
 - errPendingDecl (check_pending.bn) names only the first parked declaration providing the key (lookupPending).

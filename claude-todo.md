@@ -3990,18 +3990,17 @@ signature, as the spec says (check its other callers); a unit test of the assign
 With `type W[T any] int8`, a chain of aliases of structs, each with two fields pointing to the next level and the
 last `struct { a W[[2]int8]; b int }`, and `var v W[*A0]`, a build takes user time doubling per level: 0.61 s at 16
 levels, 2.12 s at 18, 8.93 s at 20 and 36.6 s at 22 (a bnc built from binate main `a005e5606`; bnc-0.0.17 9.10 s at
-20).  A sample puts the time in IR-gen spelling the instance's type argument out (irutil.MangleTypeArg,
-irTypeFromChecker, iriface.CanonicalIfaceType); the emitted IR stays small.  With a mistake in the last struct
-(`W[[Undef1]int8]`), where the build stops after the check, the check doubles too: 0.04 s at 16 levels, 1.42 s at
-22.  Fix: to trace -- what IR-gen and the check build per instance that grows with the type spelled as a tree rather
-than as a graph; a test at a depth exponential today.
+20).  The checker's part landed (binate `8d29d0d31`, done log); what is left is IR-gen's.
 
-Also (found 2026-12-28, a review of work-1's readonly-walk memo, binate `cdfd4bd62`; pre-existing): with no mistake,
-an instance over a DAG-shaped struct doubles in the check too.  With S and U struct types of one shape built apart
-(their fields chains of aliases of structs whose two fields point to the next level), `var q *W[U] = p` for `var p
-*W[S]` and `var q *U = h[S](p)` for a generic `h[T any](p *T) *T` took 0.58 s at 16 levels and 1.81 s at 18, as the
-review measured, with a sample in exportOwners / collectExportOwners (check_instance_lenders.bn); at 16 levels ld
-also fails its `name.size() <= maxLength` assertion (the instance-spelling entries).
+Traced (2026-12-28, work-1): (1) naming an instance maps its type arguments to IR-gen's types with the alias memo off
+(irAliasFromChecker keeps a mapping only when not NamingInstances, and irStructFromChecker builds a fresh `__anon_`
+struct per path while naming), and iriface.CanonicalIfaceType and completeIfaceAliasStubsIn rewrite the result as a
+tree, so each takes every path in turn; (2) irutil.MangleTypeArg spells an anonymous struct argument out field by
+field, so the name itself is 2^n long -- 322 bytes at 4 levels, 19,474 at 10 and 311,314 at 14 for `var q *U =
+h[S](p)`, S an alias of a struct over such a chain -- and at 16 levels ld fails its `name.size() <= maxLength`
+assertion.  (2) is the entry "IR-gen spells every type argument out in an instance's name" (claimed with this one;
+decided: back-references); (1) wants a memo per naming.  Test: a conformance test compiling and running an instance
+over a DAG-shaped type around 30 levels deep, on every backend.
 
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
