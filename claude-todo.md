@@ -875,7 +875,7 @@ Read 2026-12-29 (work-3) from CI's five completed runs of unit and e2e since tha
   tests.  At 15 shards a shard would take ~12 + 14-26 min, under its 60-min cap with room.  builder-comp takes 24 min
   of its 45, builder-comp-comp-comp 32 of its 60.
 - Unit int-int: 6 to 8 of the 12 shards cut at 60 min in every run.  In 52417050915 each check part (shards 1-7) built
-  compilers for 9-12 min, loaded check for 15-23 min (the lane's rule took ~10) and reached 136-232 of its ~370 tests,
+  compilers for 9-12 min, loaded check for 15-23 min (the lane's rule took ~10) and reached 136-232 of its ~415 tests,
   at ~3.3 s each (2.4-4.3 by part).  48 check tests there took 15 s or more, none on the skip list:
   TestLenVarGateAliasRecvErrorAloneInEveryOrder 1,090 s, TestAssignSharedPartsApart 952,
   TestLenVarGateAliasImportedRecvInEveryOrder 678, TestLenVarGateStructRecvInEveryOrder 415,
@@ -884,8 +884,8 @@ Read 2026-12-29 (work-3) from CI's five completed runs of unit and e2e since tha
   after the list's update in `9e7c5d74c`), and TestFieldPathForeignGenericBody (`55d65b2c0`) was still running after
   26 min at the cut.  Light shard 11, after a 33-min load, was cut by link's Mach-O thread-local tests
   (TestLinkDynMachoThreadLocalZeroSize 186 s, two more at ~97; binate `9df9fc7f7`, which that update missed).  irgen's
-  two parts took 37-38 min, the other light shards 32-35.  Without such tests a check part still takes ~10 + 19 + 20
-  min, 49 of its 60.
+  two parts took 37-38 min, the other light shards 32-35.  Without such tests a check part still takes ~10 + 19 + 23
+  min, 52 of its 60 (check runs ~2,900 tests here: 3,328 less the 426 skipped).
 - Unit single-VM and compiled lanes: builder-comp-comp-int cut at 30 min on 1 to 3 of its 6 shards in 4 of the 5 runs
   (format 337-353 s, the entry "bnfmt formats a statement of nested builtins ~8x slower"; check's part 69-120 s);
   builder-comp-comp cut at 45 once (check 642 s), builder-comp-comp-comp in 3 of 5, builder-comp-int at 30
@@ -898,7 +898,7 @@ Read 2026-12-29 (work-3) from CI's five completed runs of unit and e2e since tha
 
 **NEEDS DECISION (CI changes):** (1) unit int-int: the skip rule again, for the tests above and the ones no shard
 reached -- the last update (`9e7c5d74c`, 2026-12-26) was overrun within two days by new tests -- with check in more
-parts (each part costs ~29 min of compilers and load besides its tests: 9 parts, 14 shards); or another way to keep
+parts (each part costs ~29 min of compilers and load besides its tests: 10 parts, 15 shards); or another way to keep
 the lane under its cap.  (2) conformance int-int from 30 shards to 15.  (3) fewer macOS jobs per push.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
