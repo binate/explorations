@@ -143,6 +143,24 @@ errors, under a TODO naming this entry: the importer's read of the `.bni` closes
 each link's `zero[T]()`, whose result the package's own check resolves alone, one level more (gen.mono.nesting), so
 the two checks report at different links and the reports no longer match.  The fix makes them one error each again.
 
+### A generic instance's whole result read by a `len` operand with no head is resolved again at each read: a chain of generics whose results' lengths each call the next one's instance twice takes exponential time — 🔴 OPEN (MAJOR: compile time; found 2026-12-29, work-6, a review of the `.bni` by-result change, which extends it to a `.bni`)
+
+With `func G0[T any](x int) [2][len(G1[T](0)[0]) + len(G1[T](0)[0])]T { ... }`, each Gi reading G(i+1) so, the last
+`func Gn[T any](x int) [2][1]T`, and `const K = len(G0[int8](0)[0])`, a `.bn` takes 0.51 s of user CPU at n = 14 and
+1.49 s at n = 16 with a bnc built from main `a0ea32b78` (each level about doubles it); one call per level stays
+linear.  A `len` operand with no head takes each call's result alone (spec decl.var.type-acyclic), and a generic
+function's instance's whole result (definingInstanceResult with chain false, check_len_chain_generic.bn) is resolved
+again at each read: nothing keeps it, where the chain form is kept per type arguments (keepInstanceChain, whose
+comment records the same exponential for it unkept).  A generic type's method read through its instance takes the
+same path (instanceEntryResult): `type Bx[T any] struct { t T }` with `func (b Bx[T]) M0() [2][len(Bx[T]{}.M1()[0]) +
+len(Bx[T]{}.M1()[0])]T` and so on takes 0.47 s at 12 levels and 1.50 s at 14 in a `.bn`, 0.32 s and 0.76 s in a
+`.bni`, on main.  The `.bni` by-result change (bniWholeInstanceResult: bniResultBound with chain false) gives a
+`.bni` the generic functions' form, which main's `.bni` compiles at n = 16 in 0.18 s, 1.56 s with the change.  Fix:
+keep a whole instance result per generic and type arguments as keepInstanceChain keeps the chain form, a whole one
+serving a chain read (as resultKept / bniResultKept do for functions), in the batch and in the `.bni` build, for
+generic functions and generic types' methods alike; tests: each doubling chain at a depth that takes seconds unkept,
+in a `.bn` and a `.bni`.  Probes: the session scratchpad's review/specs gx14, gx16, mx12, mx14 (not durable).
+
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
