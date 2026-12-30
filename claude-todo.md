@@ -2061,7 +2061,7 @@ Each against its `.bn` twin, which reports the first error alone:
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
 
-### A constant taking `len` of a function whose signature reads the constant: the `.bn` reports "undefined: F" though F is declared, the `.bni` three errors — 🔴 OPEN (minor: a misleading error, and extra ones; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
+### A constant taking `len` of a function whose signature reads the constant: the `.bn` reports "undefined: F" though F is declared, the `.bni` three errors — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (minor: a misleading error, and extra ones; found 2026-12-21, a review of work-1's self-drive batch 29; pre-existing)
 
 `const N = len(F)`, `func F(x [N]int8) int` and `type D [N]int8` in a `.bn` report "undefined: F" at `len`'s
 operand, where F is declared: N's resolution reads F, whose signature reads N, so F is not defined when N reads it.
