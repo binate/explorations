@@ -4160,6 +4160,16 @@ of the program's: the call's method exists, its instance cut at the bound.  The 
 one error, at the declaration, for this form and for `(&Bx[*X]{}).A()`, `mk[X]().A()` (`func mk[T any]() Bx[*T]`)
 and two methods reading each other so (those three not probed since).  Not traced.  Test: a unit test of these forms.
 
+Fixed in the work-7 self-drive batch (not yet landed): resultReentered cuts a generic type's method's instance at
+the bound as a generic function's (resultsAloneCut takes the instance), so the call has the error type and nothing
+more is reported; probed, all four forms give no "undefined".  NEEDS DECISION -- the test: the four forms (a
+composite literal, its address, two methods, a generic function's result) each overflow the unoptimized check
+unit-test binary at the 128-level cut (entry "A 128-level chain of instantiations worked out one inside another can
+still overflow the stack"), and a conformance `.error` file can only require an error, not forbid one, so no test
+fails without the fix.  Options: (a) a `.error` line form that must not match (`!undefined`) in
+conformance/run.sh; (b) make the nesting bound a variable a unit test can lower; (c) wait on the stack entry's fix
+and test at 128 levels.
+
 ### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, matching the `.bn` needs the `.bni` to check its generics' methods abstractly or a naming rule, see the last paragraph); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
 With `type Box[X any] struct { a [2]X }`, `var B Box[int]`, `func (b Box[X]) A() [len(B.C())]X { ... }`
