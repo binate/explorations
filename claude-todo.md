@@ -498,6 +498,24 @@ another package's type (gateImportedMethod).  Test: none expected-fail (a unit t
 the probe is a check unit test driving the prompt (replCheckDecl, RetryPendingDecls), as
 TestLenVarGateIfaceInstanceReplClauseAsDeclared does for the form that resolves.
 
+### A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle — 🔴 OPEN (a valid program rejected; found 2026-12-29, temp-5, review of the change routing three fieldPath callers through genericFieldPath; pre-existing, on main before it)
+
+With pkg/lib's `type SB[U any] struct { a [sizeof(U)]uint8; f [3]int8 }`, a package whose a.bn has `import q
+"pkg/lib"`, `type G[U any] q.SB[U]`, `func (g G[U]) H(x int) [3]int` and `var bw G[X]`, and whose b.bn imports
+nothing and has `type X struct { b [K]uint8 }` and `const K = 16 + len(bw.H(K))`, is "constant definition cycle
+involving `K`" in 6 of 12 orders probed (a check unit-test harness) and in a compile; with b.bn importing pkg/lib as
+`q` too, K is 19 in every order.  With b.bn binding `q` to another package whose SB has a field H, the same cycle.
+Cause: resolving K in b.bn (enterPackageDecl puts the scope in b.bn's file), resolvingVarMethod asks whether G's
+body gives it a field H, and genericFieldPath's branch for the package's own generic walks the body in the current
+scope, so `q.SB` resolves in b.bn (resolveQualifiedGenericDeclPkg finds no `q`, or the other package): fieldPath
+takes a generic it cannot find to have every field, and a field H takes precedence over the method.  Probably the
+same, not probed: fieldPath's walk of a non-generic declaration of another file (namedFieldPath, `type T
+q.SB[int]` in a.bn selected in b.bn), and the `len` gate's path for an instance of the package's own generic
+(gateRecvScope, gateDeclScope).  Fix: read a type's body in the scope of the file that declares it -- for a
+generic, the scope stashed with it (lookupGenericDeclScope), in genericFieldPath's own-package branch as in its
+other one; for a batch type, its declaration's file scope.  Test: conformance
+1818_generic_body_qualifier_other_file (`.xfail.all`; not yet landed).
+
 ### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
 
 In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
