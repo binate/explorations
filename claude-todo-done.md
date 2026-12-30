@@ -1,3 +1,29 @@
+### REPL: `:drop`'s small gaps -- an unresolved error naming one impl, a written `;`, a command over several lines or after a comment, `: drop` — DONE (binate `9bf2c7a4b`, 2026-12-28; found 2026-12-15, work-7, the first review of `:drop`, binate `c9632e7c7`)
+
+- errPendingDecl (check_pending.bn) names only the first parked declaration providing the key (lookupPending).
+  A conversion's `S:I`, or an interface parent's key, can have several providers -- `impl Bin : Sizer, Namer` and
+  `impl *Bin : Sizer` both provide `*Bin:Sizer` -- so the error names the one typed first, which need not be the one
+  that fails, and invites dropping the wrong one.  Fix: name every provider, each with what it waits for.
+- sameTokens (repl/command.bn) skips every semicolon, so `:drop f;` drops f; its comment says only those a line
+  break inserts are skipped.  Fix: skip only inserted ones (the lexer gives them the literal "\n").
+- A command over several lines: IsComplete counts a command's brackets, so `:drop f(` waits for another line and
+  the error prints a name over two lines; and in a whole-cell driver, code after a command's line becomes part of
+  its argument.  Fix: a command takes its line (decision pending on what the rest of such a unit does).
+- A unit whose first line is a comment, followed by `:drop f`, is read as code: isReplCommand looks only past blanks.
+  Fix: look past comments too.
+- `: drop f` reports `unknown command ":"` (decision pending: take blanks after the `:`, or say what is wrong).
+
+Done (binate `9bf2c7a4b`, 2026-12-28), with the user's choices: a unit that goes on past a command's line
+with more than blanks and comments is an error and runs nothing ("Reject the unit"), and `: drop f` is `:drop f`
+("Allow the space").  errPendingDecl names each parked provider of the key, in the pending list's order, joined by
+"; " (writePendingUnresolved); sameTokens skips only inserted semicolons; a command takes its line (commandLineEnd,
+a block comment begun on it carrying it on) and IsComplete calls it complete whatever its brackets; a command is
+found past blanks and comments, a comment ends its name, its argument is read without comments (commandArg), and a
+`:` with no name reports "missing command name after \":\"".  Tests: TestPendingImplUnresolvedNamesEachProvider,
+command_test.bn's TestReplCommandLine / TestReplCommandComments and the cases added to its other tests, and
+e2e/repl.sh's drop-parked-impl (`:drop s(`).  A review of it found the entry "REPL: a line that leaves a block
+comment open is a complete unit" in claude-todo.md.
+
 ### Check's unit-test binary runs within 26 KB of the end of its 8 MB stack: the generated test runner's main takes about 390 bytes of stack per test, so three more tests overflow TestGrowingSignatureChainReported — DONE (a duplicate: binate `a63e88fe8`, work-6, already on main; closed 2026-12-29, work-1); was 🟡 IN PROGRESS (claimed 2026-12-28, work-1; user: "Runner fix first (Recommended)"); was 🔴 OPEN (MAJOR: the next tests added to pkg/binate/check crash its suite; found 2026-12-28, work-1, validating the instance-over-a-DAG checker change, not landed; pre-existing)
 
 With three tests added to pkg/binate/check (the instance-over-a-DAG checker change), check's unit-test binary (`bnc

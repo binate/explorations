@@ -5111,20 +5111,15 @@ Crate`) waits on `*Crate:S0` for good.  bnc accepts the two impls in one package
 replaced only by an impl listing each of its interfaces (its direct keys a subset of the new one's), or it is kept
 and the two may both resolve; either way a test of this session.
 
-### REPL: `:drop`'s small gaps -- an unresolved error naming one impl, a written `;`, a command over several lines or after a comment, `: drop` — 🟡 IN PROGRESS (claimed 2026-12-28, work-7/session ff6d76c5; found 2026-12-15, work-7, the first review of `:drop`, binate `c9632e7c7`)
+### REPL: a line that leaves a block comment open is a complete unit — 🔴 OPEN (minor; found 2026-12-28, work-7, a review of binate `9bf2c7a4b`; pre-existing)
 
-- errPendingDecl (check_pending.bn) names only the first parked declaration providing the key (lookupPending).
-  A conversion's `S:I`, or an interface parent's key, can have several providers -- `impl Bin : Sizer, Namer` and
-  `impl *Bin : Sizer` both provide `*Bin:Sizer` -- so the error names the one typed first, which need not be the one
-  that fails, and invites dropping the wrong one.  Fix: name every provider, each with what it waits for.
-- sameTokens (repl/command.bn) skips every semicolon, so `:drop f;` drops f; its comment says only those a line
-  break inserts are skipped.  Fix: skip only inserted ones (the lexer gives them the literal "\n").
-- A command over several lines: IsComplete counts a command's brackets, so `:drop f(` waits for another line and
-  the error prints a name over two lines; and in a whole-cell driver, code after a command's line becomes part of
-  its argument.  Fix: a command takes its line (decision pending on what the rest of such a unit does).
-- A unit whose first line is a comment, followed by `:drop f`, is read as code: isReplCommand looks only past blanks.
-  Fix: look past comments too.
-- `: drop f` reports `unknown command ":"` (decision pending: take blanks after the `:`, or say what is wrong).
+computeOpenDepth (repl/input.bn), which IsComplete reads for code, skips a block comment to its `*/` and counts one
+left open as depth 0, so bni's read loop runs `var x int = 1 /* a` at once (the lexer takes the open comment to the
+end) and then `b */` as code: `<repl>:1:4: expected expression`.  A command does the same: IsComplete calls a
+command complete whatever its brackets, so `:drop f /* a` drops f and `b */` fails the same way, while in a
+whole-cell driver Execute's commandLineEnd carries the command's line over the comment.  (Checked with a bni built
+from binate `9bf2c7a4b`'s tree.)  Fix: a block comment left open keeps the unit open, for code (computeOpenDepth)
+and for a command (IsComplete), with a test of each.
 
 ### REPL — Tier-4 follow-ups + pretty-printer (all five tiers landed) — 🟡 OPEN (low priority)
 Residual (all five REPL tiers landed):
