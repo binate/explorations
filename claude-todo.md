@@ -516,7 +516,7 @@ another package's type (gateImportedMethod).  Test: none expected-fail (a unit t
 the probe is a check unit test driving the prompt (replCheckDecl, RetryPendingDecls), as
 TestLenVarGateIfaceInstanceReplClauseAsDeclared does for the form that resolves.
 
-### A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle — 🔴 OPEN (a valid program rejected; found 2026-12-29, temp-5, review of the change routing three fieldPath callers through genericFieldPath; pre-existing, on main before it)
+### A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-29, work-7/session ff6d76c5, self-drive batch); was 🔴 OPEN (a valid program rejected; found 2026-12-29, temp-5, review of the change routing three fieldPath callers through genericFieldPath; pre-existing, on main before it)
 
 With pkg/lib's `type SB[U any] struct { a [sizeof(U)]uint8; f [3]int8 }`, a package whose a.bn has `import q
 "pkg/lib"`, `type G[U any] q.SB[U]`, `func (g G[U]) H(x int) [3]int` and `var bw G[X]`, and whose b.bn imports
