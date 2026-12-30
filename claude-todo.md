@@ -505,7 +505,7 @@ definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X amon
 compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the instance
 itself, in every order; main before it was the cycle in every order of all three.  Not traced.
 
-### A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle when the alias comes before the instance: `type J = [len(V)]int8`, `type S[X any] struct { g [len(V)]int8; a [3]J }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a false cycle on valid code; found 2026-12-30, a review of work-7's self-drive batch; bnc-0.0.17 rejects every order)
+### A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle when the alias comes before the instance: `type J = [len(V)]int8`, `type S[X any] struct { g [len(V)]int8; a [3]J }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (a false cycle on valid code; found 2026-12-30, a review of work-7's self-drive batch; bnc-0.0.17 rejects every order)
 
 The spec's own example of decl.var.type-acyclic (`b [3]J`, `type J = [len(V)]int8`, `var V [len(W.b)]J`), its
 struct generic: V needs only a's array, `[3]J`, so V is a `[3]int8` in every order, as it is with S not generic.
