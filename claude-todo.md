@@ -143,7 +143,7 @@ errors, under a TODO naming this entry: the importer's read of the `.bni` closes
 each link's `zero[T]()`, whose result the package's own check resolves alone, one level more (gen.mono.nesting), so
 the two checks report at different links and the reports no longer match.  The fix makes them one error each again.
 
-### A generic instance's whole result read by a `len` operand with no head is resolved again at each read: a chain of generics whose results' lengths each call the next one's instance twice takes exponential time — 🔴 OPEN (MAJOR: compile time; found 2026-12-29, work-6, a review of the `.bni` by-result change, which extends it to a `.bni`)
+### A generic instance's whole result read by a `len` operand with no head is resolved again at each read: a chain of generics whose results' lengths each call the next one's instance twice takes exponential time — 🟡 IN PROGRESS (claimed 2026-12-30, work-6, user: "Fix first (Recommended)": a commit under the `.bni` by-result change; MAJOR: compile time; found 2026-12-29, work-6, a review of the `.bni` by-result change, which extends it to a `.bni`)
 
 With `func G0[T any](x int) [2][len(G1[T](0)[0]) + len(G1[T](0)[0])]T { ... }`, each Gi reading G(i+1) so, the last
 `func Gn[T any](x int) [2][1]T`, and `const K = len(G0[int8](0)[0])`, a `.bn` takes 0.51 s of user CPU at n = 14 and
