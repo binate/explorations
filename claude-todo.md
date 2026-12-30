@@ -558,6 +558,20 @@ with lib's SB): no program shows them while this false cycle stands, so they lan
 without them (user: "Fix all three now").  Once a field of an instance being built is read alone, a program
 whose package declares an SB of its own without the field (or with it, where lib's has none) shows each site.
 
+Fixed in the work-7 self-drive batch (not yet landed): a field the generic's declaration writes in its struct is
+read alone from that declaration (instanceField, readInstanceField), with a cycle through it reported as the plain
+type's ("constant definition cycle involving `S`").  NEEDS DECISION -- the tests the paragraph above requires: a
+probe (lib's SB, `type SG[U any] SB[U]` and method H; this package's `var bw lib.SG[X]` and `type X struct { b
+[len(V)]uint8 }` or `[K]uint8`; every order; this package with no SB, an SB with a field H, one without, one with a
+field f) shows readyMemberBase's site reached by a method selected on the instance while it is built (`const K = 16
++ len(bw.H(K))`, `var V = bw.H(len(bw.f))`), but its answer only decides whether the read waits for the build
+(memberNotBuilt), and every program comes out the same with the site reverted to fieldPath (no errors, all 96
+orders of each); instanceGetsMember's site was not reached by any of the six forms.  A field read on such an
+instance never gets there: a body that is another generic's instance (`SG[U] SB[U]`) is not read alone
+(instanceField takes a struct the declaration writes), and the field's read waits either way.  Options: (a) land
+the sites untested, as d28fb0580 did, since they read the body where the other readers do; (b) keep looking for a
+program the answer changes (one where waiting for the build is itself a cycle).
+
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
 PT has no methods (a named pointer type does not take T's), so `W.m()` is rightly rejected.  But over 30 sampled
