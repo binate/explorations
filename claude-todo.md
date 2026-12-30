@@ -2065,6 +2065,21 @@ being resolved.  Same on main's checker (049107a83).  Fix: count them, as the co
 constant form (where, not traced); error tests of both forms.  Test: conformance spec/09
 308_err_len_operand_writes_own_type (`.xfail.all`, binate `2a5c944e6`).
 
+### A variable or constant whose expression with no head writes an instance of a generic whose field length reads it back is accepted, as is a generic whose field length's `len` operand writes its own instance — 🔴 OPEN (found 2026-12-30, work-7, self-drive batch 2, fixing the entry before this one; pre-existing)
+
+`type Box[T any] struct { a [len(V)]int8 }` with `var V = h(Box[int]{}).arr` (`func h(x Box[int]) R`), `type
+Crate[T any] struct { a [K]int8 }` with `const K = len(f(func() int { var c Crate[int]; _ = c; return 0 }).arr)`,
+and `type Tote[T any] struct { a [len(f(func() int { var t Tote[T]; _ = t; return 0 }).arr)]int8 }` all compile.
+By decl.var.type-acyclic and decl.const.acyclic each of these expressions needs, throughout it, each type written
+in it -- the instance among them, whose layout needs the length, which needs the variable or the constant: three
+cycles.  The fix of the entry before this one judges the types written in such an expression with typeBeingBuilt
+while the package's types are collected; it catches the package's own types, and these instance forms stay
+accepted whether or not the writes of instances are logged.  Not traced further: where the instance's build
+reads the variable or the constant, and why the generic's own check does not find Tote's length needing Tote.
+The generic head forms (`type Box[T any] struct { a [len(Box[T]{}.a)]int8 }`) are reported.  Fix: not known yet.
+Test: conformance spec/09 309_err_len_operand_writes_instance (`.xfail.all`), added with that fix (not yet
+landed).
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
