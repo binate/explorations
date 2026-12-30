@@ -90,25 +90,6 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view and check's TestFuncConstraintNotKeptInProvisionalBuild assume 64-bit sizes, so every arm32 lane is red — 🟡 IN PROGRESS (claimed 2026-12-29, work-3; user: "Fix now (Recommended)"); was 🔴 OPEN (major: red CI lanes on main since binate `17cc2169e` landed, 2026-12-27; found 2026-12-29, work-3, reading CI for the slow-lanes entry; the tests are work-3's)
-
-Each program sizes a pointer or an `int` and gives an impl for the 64-bit size only.  250: CF's constraint is
-`Hk[[sizeof(*Box[X])]uint8]`, and `impl *Wr[K] : Hk[[8]uint8]`.  251: H's constraint is `I[[sizeof(P)]uint8]` and f's
-`C[[sizeof(H[T, A])]uint8]`, over `type Y struct { v int }`, and A's impls are for `[8]` and `[16]`.  The unit test
-(check_constraint_reentry_test.bn): f's constraint is `Any2[[sizeof(J[A, *Box[int64]])]uint8]` (J holds a pointer),
-and `impl U1 : Any2[[8]uint8]`.  On arm32 those sizes are 4, so a plain constraint miss comes first
-(`*Wr[X] does not satisfy constraint Hk[[4]uint8]`, `A does not satisfy constraint I[[4]uint8]`,
-`U1 does not satisfy constraint Any2[[4]uint8]`) -- right for a 32-bit target -- and the expected error is missing or
-not first.  Conformance run 52417050981 (at binate `2a5c944e6`): each of the 11 arm32 jobs fails on these two tests
-alone; unit run 52417050915: builder-comp_arm32_linux and builder-comp_arm32_baremetal 2/2 fail on that test
-alone.  The arm32 jobs passed at binate `0cec1ece1` (run 52194528462) and have failed in every completed run since
-`4599d589a`, the first with `17cc2169e`.
-
-Fix: make each size the same on every target -- fixed-width fields in the sized types (`int64` for `int`), and a
-pointer's size written in the impl as in the constraint (`[sizeof(*int)]uint8`) -- then run the three on
-builder-comp_arm32_linux (in the binate-ci Docker image) and builder-comp_native_arm32_baremetal, beside a 64-bit
-mode.
-
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
@@ -903,6 +884,8 @@ again (user: "Rethink the lane"), then: check runs on the lane from a fixed allo
 tests that take under 15 s there today), and a new check test runs there only when added to it, so the lane's cost
 stops growing with check's suite -- 12 shards to about 7 (2 check, 2 irgen, 3 light; user: "Fixed check subset
 (Recommended)"); (3) open.
+Landed 2026-12-30: (2), binate `4653c00de`; its shards' times are to be read from CI's next completed
+conformance run.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
