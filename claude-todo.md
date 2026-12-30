@@ -4182,6 +4182,17 @@ fails without the fix.  Options: (a) a `.error` line form that must not match (`
 conformance/run.sh; (b) make the nesting bound a variable a unit test can lower; (c) wait on the stack entry's fix
 and test at 128 levels.
 
+Still open after the batch (a review of it, 2026-12-29): with the variable declared before the generic type
+(`var V Bx[int8]` above `type Bx[X any] ...`), `var W [len(V.A())]int8`, `var W = V.A()` and `_ = V.A()` in main
+each still report "undefined: A" beside the nesting errors; with V after the type, none does.  V's instance is
+built before Bx's methods are collected; once they are, Bx is of an infinite family, and the back-fill
+(backfillInstantiationMethods) reports the instance where it was first named and gives it none of its methods, so
+A's selection meets a struct with no member A (check_expr_access.bn's no-member tail, errNoMember).  Fix: a
+method the generic declares, selected on an instance with concrete arguments of a generic in an infinite family,
+is of the error type with nothing more reported -- the instance's own error reported at its NamedAt
+(errInfiniteInstantiation, unless reported there already, since the selection can come before the back-fill).
+Its test meets the same 128-level overflow, so it waits on the decision above.
+
 ### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, matching the `.bn` needs the `.bni` to check its generics' methods abstractly or a naming rule, see the last paragraph); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
 With `type Box[X any] struct { a [2]X }`, `var B Box[int]`, `func (b Box[X]) A() [len(B.C())]X { ... }`
