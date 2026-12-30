@@ -1,3 +1,30 @@
+### Three `fieldPath` callers read another package's generic's body in this package: readyMemberBase, instanceGetsMember, resolvingVarMethod — DONE (binate `d28fb0580`, 2026-12-29, temp-5; user: "Fix all three now", landed on "wait 8 minutes, then land")
+
+readyMemberBase (an instance in progress) and instanceGetsMember (check_member_read.bn), and resolvingVarMethod
+(check_var_resolving_head.bn), pass a generic's body straight to fieldPath (`fieldPath(c, gd.TypeRef, name, true,
+...)`), which reads its names in the package being checked: for another package's generic, an unqualified instance
+in the body names this package's generic of the name, not that package's.  The alias-receiver change routes the
+gate's and fieldPath's own instance reads through genericFieldPath (check_field_path.bn), which reads the body where
+the generic is declared, and leaves these three as they are: no program found shows the difference.  The review's
+probes compile alike with and without that change: `var bw lib.G[X]` with `const K = 16 + len(bw.Get2())` (lib's
+`type G[X any] Box[X]`), with no local Box, a local Box without the field, and one with a field Get2; `lib.SG[U]`
+over `SB[U] struct { a [sizeof(U)]uint8 }` with `const K = 16 + len(bw.H2())`, with the same three local decoys; and
+a member read on an instance still being built.  Fix: find a program each site misreads (a test that fails without
+the change), then route the site through genericFieldPath.
+
+Done (binate `d28fb0580`): the three sites read the generic's body where the generic is declared
+(genericFieldPath).  Hit counters on the three sites showed each reached for another package's generic.  One
+program shows resolvingVarMethod's: with lib's `type SB[U any] struct { a [sizeof(U)]uint8; f [3]int8 }`, `type
+SG[U any] SB[U]` and `func (g SG[U]) H(x int) [3]int`, `var bw lib.SG[X]`, `type X struct { b [K]uint8 }` and
+`const K = 16 + len(bw.H(K))` was "constant definition cycle involving `K`" in 12 of 24 orders, with no SB in
+the program's package (fieldPath found none and took SB to have every field, so a field H took precedence over
+the method); an SB without H hid it, one with H gave the cycle too.  Test: TestResolvingVarMethodHeadForeignBody
+(every order, the three SB cases).  The two member-read sites show nothing while a field read on an instance
+being built is a false cycle (claude-todo.md, "A field selected on a generic type's instance being built is a
+false cycle"; that entry now asks its fix to test them), and landed with no test (user: "Fix all three now").
+A review (read-only) found no regression, and noted a local generic's qualified body read in the scope of the
+file being checked, not of the file declaring it (a separate gap, being probed).
+
 ### IR-gen spells every type argument out in an instance's name — instances whose arguments share a type get exponentially long names — DONE (binate `ef9ca19ce`, 2026-12-29, work-1; user: "wait 4 minutes, then land"); was 🟡 IN PROGRESS (claimed 2026-12-28, work-1, with the instance-over-a-DAG entry; decided: back-references; user: "Back-references (Recommended)"); was 🔴 NEEDS DECISION (found 2026-10-26, work-7, testing the abstract-instance change's shared-argument walk; reproduced on main; pre-existing)
 
 - **Symptom:** `type Pair[A any, B any] struct { a *A; b *B }`, `type P0 = Pair[int, int]`, `type Pk = Pair[P(k-1), P(k-1)]` up to n, and `var x Pn`, with no type error, compiles in 2.6 s at n = 18, 31 s at 22, and more than 120 s at 24 (main at `3b3b6ef2d`); the time is in IR-gen, after the checker.

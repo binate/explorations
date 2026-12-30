@@ -498,20 +498,6 @@ another package's type (gateImportedMethod).  Test: none expected-fail (a unit t
 the probe is a check unit test driving the prompt (replCheckDecl, RetryPendingDecls), as
 TestLenVarGateIfaceInstanceReplClauseAsDeclared does for the form that resolves.
 
-### Three `fieldPath` callers read another package's generic's body in this package: readyMemberBase, instanceGetsMember, resolvingVarMethod — 🟡 IN PROGRESS (claimed 2026-12-28, temp-5, queued after the alias-receiver change; user: "file todo and add it to your queue (claim them)"); was 🔴 OPEN (found 2026-12-27, temp-5, review of the change reading another package's generic alias and body in that package; no program found that shows it)
-
-readyMemberBase (an instance in progress) and instanceGetsMember (check_member_read.bn), and resolvingVarMethod
-(check_var_resolving_head.bn), pass a generic's body straight to fieldPath (`fieldPath(c, gd.TypeRef, name, true,
-...)`), which reads its names in the package being checked: for another package's generic, an unqualified instance
-in the body names this package's generic of the name, not that package's.  The alias-receiver change routes the
-gate's and fieldPath's own instance reads through genericFieldPath (check_field_path.bn), which reads the body where
-the generic is declared, and leaves these three as they are: no program found shows the difference.  The review's
-probes compile alike with and without that change: `var bw lib.G[X]` with `const K = 16 + len(bw.Get2())` (lib's
-`type G[X any] Box[X]`), with no local Box, a local Box without the field, and one with a field Get2; `lib.SG[U]`
-over `SB[U] struct { a [sizeof(U)]uint8 }` with `const K = 16 + len(bw.H2())`, with the same three local decoys; and
-a member read on an instance still being built.  Fix: find a program each site misreads (a test that fails without
-the change), then route the site through genericFieldPath.
-
 ### A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a valid program rejected; found 2026-12-26, temp-5, review of the interface and instance receiver change; pre-existing, main the same)
 
 In every order (6 of 6) the program is "cyclic type definition involving `S`", in a `.bn` and a `.bni`, on main
@@ -529,6 +515,12 @@ the generic, with the instance's type arguments bound -- as unbuiltField reads a
 the batch and in a `.bni` (readyBniMemberBase).  Test: conformance
 spec/09-declarations-and-scope/276_len_var_instance_field_selected, expected to fail in every mode (binate
 `0d3307081`).
+
+The fix must also test readyMemberBase's and instanceGetsMember's reads of another package's generic's body
+(binate `d28fb0580` routed both through genericFieldPath, so an instance of lib's `type SG[U any] SB[U]` is read
+with lib's SB): no program shows them while this false cycle stands, so they landed with no test that fails
+without them (user: "Fix all three now").  Once a field of an instance being built is read alone, a program
+whose package declares an SB of its own without the field (or with it, where lib's has none) shows each site.
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
