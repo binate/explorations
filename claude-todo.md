@@ -474,17 +474,21 @@ indexed variable, as collectIndexElemReads reads an element's types for `len(V[i
 6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
 its own.
 
-### `len` of a field selected on an indexed variable's element is a false cycle when the element type's layout reads the length: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` — 🔴 OPEN (a false cycle on valid code; found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch; pre-existing, bnc-0.0.17 the same)
+### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
 
 The program is "cyclic type definition involving `T`" at K, with the batch's bnc and with bnc-0.0.17, as is `var V
-[len(W[0].f)]int8` with `const K = 16 + len(V)`.  With a variable of the element type -- `var G T`, `const K = 16 +
-len(G.f)` -- it compiles (K is 19).  `len(W[0].f)` is a constant needing only the type of T's field f, `[3]int8`
-(builtin.len: an array operand is not evaluated), not T's layout, which reads X's and so K (decl.const.acyclic).
-Not traced: a field selected on the variable itself is read from the field's declaration alone, and one selected on
-an index of the variable apparently is checked in full, building T.  The by-name walk has the same gap
-(selectedTypeExpr gives nil for an index; the entry above).  Fix: read such a selector's field from the declaration
-of the variable's element type, as one on the variable is.  Test: conformance spec/09
-280_len_const_elem_field_selected (`.xfail.all`), in the self-drive batch (not yet landed).
+[len(W[0].f)]int8` with `const K = 16 + len(V)`; with a variable of the element type -- `var G T`, `const K = 16 +
+len(G.f)` -- it compiles (K is 19).  Spec decl.var.type-acyclic, by which decl.const.acyclic reads `len(e)`, lets a
+field selected on a package variable, directly or on a field selected so (`W.b`, `W.s.b`), need of the variable's
+type only the declarations the field is found through and the field's own type.  `W[0].f` is selected on an index
+of the variable, which the rule does not name, so `len(W[0].f)` names W and needs its type, `[1]T`, whole: T's a,
+so X's layout, so K -- a cycle as the spec reads, and the error is right.  check_member_unbuilt.bn's header reads it
+so too (a field selected on an element "needs its whole type").  Options: (a) keep the rule -- nothing to fix but,
+perhaps, a conformance `.error` test pinning the cycle; (b) extend the rule to an element of an array the variable
+is, or a field selected so holds, at any index (`W[0].f`, `W[i].f`, `W.s[0].f`), the array needing only its element
+type's declaration, as a named type selected on the way does -- a spec change, then the checker's selector reads and
+the by-name walk's (selectedTypeExpr gives nil for an index) to follow it.  A conformance test written for (b) (K
+19) was taken out of the batch.
 
 ### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is typed by its initializer, or is an interface one of whose parents is named with type arguments: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`), another package's generic aliases DONE (binate `55d65b2c0`)
 
@@ -600,6 +604,19 @@ Still open after the batch (found 2026-12-30, probing it): a call of a field of 
 "cyclic type definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X among them), where the
 batch compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the
 instance itself, in every order; main is the cycle in every order of all three.  Not traced.
+
+### A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle when the alias comes before the instance: `type J = [len(V)]int8`, `type S[X any] struct { g [len(V)]int8; a [3]J }`, `var G S[int8]`, `var V [len(G.a)]int8` — 🔴 OPEN (a false cycle on valid code; found 2026-12-30, a review of work-7's self-drive batch; bnc-0.0.17 rejects every order)
+
+The spec's own example of decl.var.type-acyclic (`b [3]J`, `type J = [len(V)]int8`, `var V [len(W.b)]J`), its
+struct generic: V needs only a's array, `[3]J`, so V is a `[3]int8` in every order, as it is with S not generic.
+With the self-drive batch the orders declaring J before G are "invalid recursive type alias J" (J S G V, J G V S
+and S J G V of 8 probed) and the rest compile; bnc-0.0.17 is "cyclic type definition involving `S`" in every order.
+V's `len(G.a)` looks up G on demand, which instantiates S[int8] and builds it whole, and its field a reads J while J
+is being resolved (its length reads V).  A field of an instance being built is read alone from the generic's
+declaration (instanceField), but here the instance is not being built when the lookup starts it.  Fix: to trace --
+likely a field selected on a package variable whose type is an instance not built yet read from the generic's
+declaration, as one of a type not built yet is (unbuiltField), rather than the instance built first.  Test:
+conformance spec/09 281_len_var_instance_field_alias_elem (`.xfail.all`), in the self-drive batch (not yet landed).
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
@@ -2112,6 +2129,21 @@ The same declarations in a `.bni` report, in an importer's build, "array length 
 parameter and at D's length besides "len argument must be slice or array" (checked 2026-12-22 with a bnc built from
 binate main `a005e5606`).  Fix: to trace -- one error in both, either `len` of a function, as the `.bni` reports it
 alone without the cycle, or the cycle through F's signature; a unit test of each form against its twin.
+
+### `len` of a function whose signature reads the variable, in the variable's length, reports a second error: a "variable type cycle" with the variable first, and for a generic function's instance "array length must be a constant integer" too — 🔴 OPEN (minor: extra errors for an invalid program; found 2026-12-30, a review of work-7's self-drive batch; the cycle pre-existing, bnc-0.0.17 the same)
+
+A function is no operand of `len` (builtin.len), so `var V [len(F)]int8` is invalid, with the one error "array
+length must be a constant integer" at V's length when F's signature does not read V, or when F (`func F(x
+[len(V)]int8) int`) is declared first.  Declared after V, F adds "variable type cycle involving `V`" before it, but
+`len(e)` needs of e the types of the variables and the values of the constants it names and the result types of what
+it calls (decl.var.type-acyclic) -- none here -- so V depends on nothing through F.  A generic function's instance,
+`var V [len(F[int8])]int8` with `func F[T any](x [len(V)]T) int`, gives "len argument must be slice or array" alone
+when F's parameter does not read V; with F first, "array length must be a constant integer" besides it (read while
+F's signature resolves, lenOfFuncStatus, then again by the full check), and with V first the cycle besides it.  The
+constant's forms (`const N = len(F)`) give the one error.  Checked with a bnc built from the self-drive batch's tree;
+bnc-0.0.17 gives the cycle too, and for the generic form with F first "undefined: F".  Fix: to trace -- one error
+for each form in either order, the plain and the generic form alike.  Test: a check unit test of both forms in both
+orders.
 
 ### A constant taking `len` of a method value whose signature reads the constant reports "undefined: M": `const N = len(S{}.M)` with `func (s S) M(x [N]int8) int` — 🔴 OPEN (minor: a misleading error for an invalid program; found 2026-12-29, work-7/session ff6d76c5, a review of the fix to the entry above; pre-existing)
 
