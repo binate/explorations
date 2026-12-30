@@ -4139,6 +4139,20 @@ arguments and a substituted type -- as it rejects a declared one; trace first wh
 (check_type_depth.bn, check_layout_prepare.bn).  Then the Demangle entry's bound holds for every name the compiler
 writes.
 
+Traced (2026-12-30, work-1, main `5fabaf63c`): the bound is checked in two places only -- checkTypeDepths
+(check_type_depth.bn: each declared named type, interface and alias or blank declaration's type, a generic measured
+in the instances declared types hold) and prepareLayout (check_layout_prepare.bn: what a `sizeof` / `alignof` reads
+during collection).  Probed over `type A0 = *A1` ... `type A1022 = *int`: `type B = *A0` is rejected ("type B nests
+too deeply"), but `var x *A0` (global or local), `func f(p *A0)`, `F[*A0]()` and `var w W[A0]` for `type W[T any]
+struct { p *T }` all compile, 1,025 to 1,026 levels deep.  A type expression written over declared types forms at
+most about twice the bound; a chain of generics substituting a type parameter grows it by up to the bound at each of
+gen.mono.nesting's 128 levels.  Plan: one depth measure for any type -- depthWalk's rules (another package's named
+type one level, a cycle's chain ending where an indirect part comes back round), named and instance types memoized
+checker-wide, seeded by checkTypeDepths -- checked on every type expression resolved outside a type declaration once
+collection is done (variables, parameters, results, locals, literals, conversions, type arguments, in a generic body
+for each instance too) and on each instance's type arguments as it is formed, reported "nests too deeply" at the
+expression or the instantiation site.
+
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
