@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### A `.bn` variable typed by its initializer is never checked against its `.bni` declaration: an importer reads and writes its storage as the `.bni`'s type — 🔴 OPEN (MAJOR: silent memory corruption; found 2026-12-30 by work-5, from a review of the `len` gate's initializer-typed receivers; pre-existing: main at 5fabaf63c does the same)
+### A `.bn` variable typed by its initializer is never checked against its `.bni` declaration: an importer reads and writes its storage as the `.bni`'s type — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (MAJOR: silent memory corruption; found 2026-12-30 by work-5, from a review of the `len` gate's initializer-typed receivers; pre-existing: main at 5fabaf63c does the same)
 
 With `x/own.bni` declaring `type T struct { a int64; b int64 }`, `var W T` and `var After int64`, and its `.bn`
 defining `type U struct { a int8 }`, `var W = U{a: 7}` and `var After int64 = 1234`, the program compiles with no
