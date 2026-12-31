@@ -117,6 +117,20 @@ with `Identical`, which peels `readonly` at every depth (types_identical.bn).  F
 (`IdenticalStrict`, once its treatment of aliases is checked), with tests in both directions, through a pointer, and
 for a variable typed by its initializer.
 
+### Is `readonly RI` the type `RI` when `type RI readonly int8`?  A `.bni`'s `var W RI` against its `.bn`'s `var W readonly RI = 3` is now rejected — 🔴 NEEDS DECISION (found 2026-12-31, work-7, the second review of self-drive batch 2)
+
+Spec type.readonly.named makes a named type over a readonly type read-only at its own level, "as an alias of one is",
+and says nothing of identity; the checker keeps `readonly RI` and `RI` apart everywhere on main: `*readonly RI` does not
+assign to `*RI`, `Box[readonly RI]` and `Box[RI]` are two instances, and a `.bni`'s `func F() *readonly RI` does not
+match a `.bn`'s `func F() *RI`.  For an alias (`type RO = readonly int8`) `readonly RO` is RO, as MakeReadonlyType
+makes `readonly readonly int8` one readonly (IdenticalStrict, in the batch's change "compare a .bni variable's type
+with its .bn's, readonly too").  That change compares a `.bni` variable's type with its `.bn`'s by IdenticalStrict, as
+spec pkg.bni.consistency asks ("including any `readonly` modifier"), so `var W RI` against `var W readonly RI = 3`,
+and `var P *readonly RI` against `var P *RI = &x`, which main accepted (it compared with every readonly peeled), are
+rejected.  Decision: keep the two types apart (close this: the `.bni` writes what the `.bn` does), or make a readonly
+over a named type readonly at its level that named type, as for an alias -- in identity everywhere (assignability,
+instances, the `.bni` match), not in the `.bni` match alone.
+
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
@@ -612,8 +626,12 @@ S[int8]`, the orders where V1's head reads G1.a before W or G1 forms S[int8] rep
 S[int8], instantiated at x.bn:7:9; in S[int8], instantiated at x.bn:6:8)": the head reads the field from the generic's
 declaration and names the instance where G1 writes it (declaredInstanceFieldHead), and the instance's build, finding
 the error again, names it where it is formed.  Main names it once, since its head forms the instance.  Where the
-instance is formed before the head's read, the head names it where it was formed (NamedAt), and it is named once
-(TestFieldLenHeadNamesInstanceOnce).  Naming each read that finds an error is the rule for an instance followed at two
+instance is built before the head's read, the head reads the type built, and it is named once
+(TestFieldLenHeadNamesInstanceOnce).  Where its build is underway when the head reads the field -- `type S[X any]
+struct { a [sizeof(X) - 2]J }`, `type J = [len(V)]int8`, `type A[X any] = S[X]`, `var W S[int8]`, `var G A[int8]`,
+`var V [len(G.a)]int8`, in that order -- it is named twice, at W and at G via A[int8] (main: a false "invalid
+recursive type alias J"; found by the batch's second review).  Naming each read that finds an error is the
+rule for an instance followed at two
 heads (TestFollowErrorNamesEachRead: `GA[int8]` read at K1 and at K2, one error naming both), so the two namings may
 be what is wanted.  A tried fix recorded the head's site per batch and named the instance's build there: it covered a
 `.bn` whose instance is formed directly, not a `.bni` (whose build has no batch) nor an instance formed in another's
@@ -2215,6 +2233,18 @@ checked, but a method needs its receiver's type.  So the check belongs where the
 (check_expr_access.bn's tail): a method of the batch being defined, there `batchMethodDecl` found and
 MethodsDefining holding it, selected as a `len` operand.  check_expr_access.bn is at 478 lines, so its no-member
 tail moves to a file of its own first.
+
+### `len` of a call of a method expression whose method's signature reads the length is "undefined: M" or a cycle: `const N = len(A.M(S{}, Z))`, `type A = S`, `func (s S) M(x [N]int8) [4]int8` — 🔴 OPEN (found 2026-12-31, work-7, the second review of self-drive batch 2; pre-existing, main the same)
+
+With `type S struct { v int8 }`, `func (s S) M(x [N]int8) [4]int8 { var r [4]int8; return r }`, `const N =
+len(A.M(S{}, Z))`, `var Z [4]int8` and `type A = S`, N needs only M's result type (spec decl.const.acyclic): the
+program is valid and N is 4.  In a `.bn` it is "undefined: M" whenever M is declared before N and A after N (as
+`len(A.M)` was before the batch resolved a pending alias in a method expression); in a `.bni` it is "constant
+definition cycle involving `N`" in every order -- `len(S.M(S{}, Z))` and `len(S{}.M(Z))` too -- where `len(F(Z))`
+and `len(W.M(Z))`, W a package variable, are 4.  Cause: unknown -- a guess: a call of a method expression, or of a
+composite literal's method, does not take the callee's result alone, as a function's call or a variable's method
+call does, and the `.bn`'s alias form goes through the call's path, which resolves no pending alias.  Fix: unknown
+until traced.  Test: each form in every order, `.bn` and `.bni`, N = 4.
 
 ### The wording for a bare generic used as a value depends on where the generic is declared — 🔴 OPEN, NEEDS DECISION (minor: one mistake, two wordings; found 2026-12-07, work-7, review of the bare qualified generic fix)
 
