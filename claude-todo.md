@@ -571,7 +571,7 @@ likely a field selected on a package variable whose type is an instance not buil
 declaration, as one of a type not built yet is (unbuiltField), rather than the instance built first.  Test:
 conformance spec/09 281_len_var_instance_field_alias_elem (`.xfail.all`, binate `5fabaf63c`).
 
-### A field of a generic struct's instance selected in a `len` operand is still a false cycle through a generic alias of the instance or a named type over it: `type A[X any] = S[X]`, `var G A[int8]` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..." and probing its forms; pre-existing, main the same)
+### A field of a generic struct's instance selected in a `len` operand is still a false cycle through a generic alias of the instance or a named type over it: `type A[X any] = S[X]`, `var G A[int8]` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..." and probing its forms; pre-existing, main the same)
 
 With `type J = [len(V)]int8`, `type S[X any] struct { a [3]J }` and `var V [len(G.a)]int8`, the fix of that entry
 reads `G.a`'s type from the generic's declaration when G is declared `S[int8]` (through `readonly` and one pointer).
