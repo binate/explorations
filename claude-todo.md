@@ -4255,6 +4255,19 @@ Decided (2026-12-30, user: "Every formed type"; asked against bounding only inst
 type expression outside a type declaration -- deferred past collection when written during it -- and each instance's
 type arguments, explicit or inferred, as the plan above says; nothing past the bound is accepted anywhere.
 
+Decided again (2026-12-31, after a review of the first implementation; user: "Every type, parts too (Recommended)"
+and "Queue, measure late (Recommended)").  The earlier "outside a type declaration" rested on a false claim that
+checkTypeDepths covers a declaration's parts: a part's own chain ends at a cycle later than its declared type's, so
+`p **T0` in the last type of a chain T0 .. T1021 at the limit nests 1,026 levels as a type of its own, and reading
+`y.p` was rejected while the declaration was accepted.  Now every written type, a declaration's and an instance's
+parts included, is measured as a type of its own; a generic is measured in its instances, not at its declaration
+(its abstract instance is in none of the cycles its instances are in, so it can nest more deeply than any of them).
+Structure: no memo across views (seeing through an opaque type's definition can close a cycle, so an importer's
+verdict depended on the dependency's `.bn`, and rebuilding the memo on every type change made checking quadratic);
+every formed type -- those formed while an instance is built, and a function's name decayed to a function value,
+included -- is queued with its view and instance context and measured where types no longer change: after
+collection, and at the end of each package check or REPL entry, one memo per point.
+
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
