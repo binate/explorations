@@ -468,6 +468,17 @@ compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 
 (W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
 its initializer no type, so addFieldBaseReads reads no field.
 
+Further forms, found 2026-12-30 by a review of temp-5's fix for those above, each rejected in every order by main
+and with the fix, though valid (spec decl.var.type-acyclic: a call's head type is its one result; any other
+initializer's type is read throughout it): `var W = mkg[int8]()` (a generic function's instance), `Z.get()` (a
+method of a package variable), `lib.Mk()` (an imported function), `cast(T, Z).id()`, `Y.t` (a field of a variable)
+and `*P`.  A variable typed by a generic's composite literal and read in that generic's own field is a false cycle
+too: with `type G[X any] struct { a [len(W.b)]X; b [3]X }`, `var W = G[int8]{}` is "cyclic type definition
+involving `G`", where `var W G[int8] = G[int8]{}` compiles; and with `var W = G[int8]{b: Q}`, `var Q [len(V)]int8`
+and `var V [len(W.a)]int8` the checker accepts the program and IR-gen panics, "the checker kept no record of Q for
+IR-gen (compiler bug)", in all 24 orders (the declared form prints 3).  Probes: the session scratchpad's
+b14/rev344 (gap/, sS1, ss2 .. ss4; not durable).
+
 ### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — 🔴 OPEN (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change); the plain-interface form DONE (binate `55d65b2c0`)
 
 Typed at the prompt after `type Bx struct { v int8 }`, `func (b Bx) Get() [3]int8 { ... }` and `func pickB(n int) Bx
