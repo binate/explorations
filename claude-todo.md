@@ -667,6 +667,35 @@ finds V's length in error with nothing reported (headErrReported) and reads V wh
 resolved.  Fix: unknown -- leave V's length the error type, read as reported, so nothing more is reported.  Test:
 the two programs in every order, `.bn` and `.bni`, one error each.
 
+### A missing method called on a package variable of an interface type is followed by a false cycle through the interface's other methods: `var W *I`, `var V [len(W.zz())]int8`, `interface I { m() [3]int8; n(x [len(V)]int8) }` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-30, work-7, the review of self-drive batch 2; pre-existing, main the same)
+
+`W.zz()` is rightly "undefined: zz", but in 3 of 6 orders, in a `.bn` and a `.bni`, "variable type cycle involving
+`V`" is reported before it.  A field selection in its place (`W.zz`) is the one error in every order, and so is the
+missing call on a struct whose other method's parameter reads V.  A method call on a package variable needs only the
+declarations the method is found through, not the lengths written in the interface's other methods (spec
+decl.var.type-acyclic).  Cause: unknown -- a guess: looking zz up resolves I's method set, n's signature with it,
+which reads V.  Fix: unknown until traced.  Test: the program in every order, `.bn` and `.bni`, one error each.
+
+### A method called on a field held through two pointer levels reads the method's signature before the call is rejected: `type T struct { s **S }`, `var G T`, `var V [len(G.s.M())]int8`, `func (s S) M(x [len(V)]int8) [3]int8` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-30, work-7, the review of self-drive batch 2; pre-existing, main the same)
+
+Both compilers report "M: a method's receiver is looked through one pointer level only; dereference it first" and,
+in some orders, "variable type cycle involving `V`": for an element's field (`var G [1]T`, `G[0].s.M()`) in 21 of 48
+`.bn` orders and all 48 `.bni` orders, and for `G.s.M()` too.  The call is rejected by its receiver, so M's
+parameter lengths are not needed (spec decl.var.type-acyclic).  Cause: the selector's check looks M up -- defining
+it, its signature reading V -- before it rejects the receiver, and the by-name walk reads M ahead for that reason
+(recvNamedTypeExpr's doc).  Fix: reject a receiver past one pointer level before the method is looked up, and read
+nothing of M ahead for it (fieldRecvTypeExpr counting the last field's pointer levels too).  Test: both forms in
+every order, `.bn` and `.bni`, one error each.
+
+### An error in a generic struct's field names no instance when a `len` head reads the field while the instance's build is underway: `type S[X any] struct { a [sizeof(X) - 2]int8; g [len(V1)]int8 }`, `var W S[int8]`, `var V1 [len(G1.a)]int8`, `var G1 S[int8]` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-30, work-7, while fixing the review of self-drive batch 2; pre-existing, main the same)
+
+bnc reports `main.bn:4:15: array length is too large`, naming no instance, where `var W S[int8]` with a struct
+holding only a reports `array length is too large (in S[int8], instantiated at ...)`.  W's build of S[int8] resolves
+a, then g, whose length reads V1, whose head reads G1.a, S[int8] still being built.  Cause: unknown -- a guess: the
+read of a under V1's resolution, which names no instance, reports first, unnamed, and the build's named report merges
+into it (nameReportedError keeps the one naming none).  Fix: unknown until traced.  Test: the program, `.bn` and
+`.bni`, one error naming S[int8].
+
 ### A generic alias whose target reads m variables' methods, used by each of their m types, takes check time quadratic in m: `type GA[E any] = [3 + len(B0.G3()) - 1 + ...]E` — ⏸ BACK-BURNERED (2026-12-20, work-3, self-drive batch 9: an alias instantiation needs an instance's waiting state, see the last paragraph); was 🟡 IN PROGRESS (claimed 2026-12-20, work-3, self-drive batch 9; user: "do both, as a batch"); was 🔴 OPEN 🟢 LOW (compile time; found 2026-12-18, temp-5, self-drive batch 3, timing the fix of "Generic types each reading one instance whose length reads every type's variable still take check time quadratic in their number"; pre-existing; user: "File an entry")
 
 That entry's program (claude-todo-done.md) -- m generic types `type Box<j>[X any] struct { a [1 + len(GA[int]{})]X
