@@ -593,7 +593,7 @@ variable's declared type is its instance, whose type arguments are resolved; (b)
 its type arguments, as for a function's result -- nothing for `a [3]int8`, nor for `a [3]X`, whose length `len` reads
 without X.  Decide, and spell the answer in decl.var.type-acyclic.
 
-### A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic — 🔴 OPEN (minor: an error's wording; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..."; comes with that fix)
+### A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2: the fix goes in with the change that brings it); was 🔴 OPEN (minor: an error's wording; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..."; comes with that fix)
 
 With `type S[X any] struct { a [sizeof(X) - 2]int8 }`, `var V1 [len(G1.a)]int8`, `var W S[int8]` and `var G1 S[int8]`,
 half the orders report "array length is too large (in S[int8], instantiated at x.bn:8:9; in S[int8], instantiated at
