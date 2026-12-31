@@ -106,6 +106,17 @@ from the `.bn`'s initializer, the operand from the `.bni`'s symbol.  Fix: compar
 defines such a variable (rejected), the on-demand forms, and check unit tests for the panic.  Probes: the session
 scratchpad's b14/p346 and b14/p347 (not durable).
 
+### A `.bni` variable's type and its `.bn` definition's are compared without `readonly`: an importer writes a variable the `.bn` declares read-only — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (MAJOR: a read-only variable written; found 2026-12-30, the review of work-7's fix of the entry above; pre-existing, main the same)
+
+With `lib.bni` declaring `var W int` and `lib.bn` defining `var W readonly int = 3`, an importer's `lib.W = 5`
+compiles and prints 5; with `var P *int8` in the `.bni` and `var P *readonly int8 = &x` in the `.bn`, `*lib.P = 9`
+writes x; and a `.bn` variable typed by its initializer (`var x readonly int8 = 1`, `var P = &x`) is the same.  The
+other direction is accepted too (`.bni` `var W readonly int`, `.bn` `var W int = 3`).  Spec pkg.bni.consistency asks
+for an identical type "(including any `readonly` modifier)".  Cause: checkBniVarMatch (check_decl_pass2.bn) compares
+with `Identical`, which peels `readonly` at every depth (types_identical.bn).  Fix: compare as the spec says
+(`IdenticalStrict`, once its treatment of aliases is checked), with tests in both directions, through a pointer, and
+for a variable typed by its initializer.
+
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
@@ -559,6 +570,42 @@ declaration (instanceField), but here the instance is not being built when the l
 likely a field selected on a package variable whose type is an instance not built yet read from the generic's
 declaration, as one of a type not built yet is (unbuiltField), rather than the instance built first.  Test:
 conformance spec/09 281_len_var_instance_field_alias_elem (`.xfail.all`, binate `5fabaf63c`).
+
+### A field of a generic struct's instance selected in a `len` operand is still a false cycle through a generic alias of the instance or a named type over it: `type A[X any] = S[X]`, `var G A[int8]` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..." and probing its forms; pre-existing, main the same)
+
+With `type J = [len(V)]int8`, `type S[X any] struct { a [3]J }` and `var V [len(G.a)]int8`, the fix of that entry
+reads `G.a`'s type from the generic's declaration when G is declared `S[int8]` (through `readonly` and one pointer).
+Two other declarations of G still build the instance whole, and are "invalid recursive type alias J" in some orders,
+where V is a `[3]int8` in every order by spec decl.var.type-acyclic: through a generic alias, `type A[X any] = S[X]`
+and `var G A[int8]` (40 of 120 orders; declaredInstanceField returns nil for an alias, `gd.IsAlias`), and through a
+named type, `type N S[int8]` and `var G N` (40 of 120 orders).  Also, with `var G **S[int8]` the orders putting J
+before G report "invalid recursive type alias J" after the right "cannot access field on this type" (minor).  Fix:
+follow a generic alias to its target and a named type to the instance it is declared as, as the non-generic field read
+follows a named type (unbuiltFieldOrBuilt), and stop at a second pointer before reading anything.
+
+### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🔴 NEEDS DECISION (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..."; main the same)
+
+Every order is a cycle ("invalid recursive type alias J" or "variable type cycle involving `V`"), as is `var G
+S[[len(V)]int8]` with `type S[X any] struct { a [3]X }`: the fix of that entry resolves each type argument before it
+reads the field.  Spec decl.var.type-acyclic says that a generic function's instance needs "only the type arguments
+its result reads", and nothing of a field of a generic struct's instance.  Options: (a) a cycle, as now -- the
+variable's declared type is its instance, whose type arguments are resolved; (b) only what the field's type reads of
+its type arguments, as for a function's result -- nothing for `a [3]int8`, nor for `a [3]X`, whose length `len` reads
+without X.  Decide, and spell the answer in decl.var.type-acyclic.
+
+### A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic — 🔴 OPEN (minor: an error's wording; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..."; comes with that fix)
+
+With `type S[X any] struct { a [sizeof(X) - 2]int8 }`, `var V1 [len(G1.a)]int8`, `var W S[int8]` and `var G1 S[int8]`,
+half the orders report "array length is too large (in S[int8], instantiated at x.bn:8:9; in S[int8], instantiated at
+x.bn:7:8)", where main names S[int8] once: the head's read names the instance where G1 declares it
+(declaredInstanceFieldHead's newInstWork), and the instance's build names it where it is formed, at W; a `.bni` can
+name it three times.  And a genuine cycle through the field can be named after the generic: `type S[X any] struct { a
+X }`, `type T2 [len(G1.a)]int8`, `var G1 S[T2]` and `var V [len(G1.a)]int8` is "cyclic type definition involving `S`"
+in every order (main: `T2`), and `type S[X any] struct { a [len(V)]int8 }`, `var G S[int8]` and `var V [len(G.a)]int8`
+is so in the orders with V before G (main, and the non-generic twin, always "variable type cycle involving `V`"); the
+non-generic twin of the first names S in some orders on main too.  Fix: name the head's read at the site the
+instance's build is named at (a formed instance's NamedAt, and the head's site for one formed later), and find why the
+generic read reaches the field again where the non-generic one (resolveFieldAlone) reports V's cycle.
 
 ### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
