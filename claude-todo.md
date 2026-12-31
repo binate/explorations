@@ -421,6 +421,21 @@ indexed variable, as collectIndexElemReads reads an element's types for `len(V[i
 6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
 its own.
 
+### A field of a named array type selected on a variable is a false cycle when the variable's type is a named type over another one built already: `type T U`, `type U struct { b B }`, `type B [4]J`, `type J = [len(V)]int8`, `var W T`, `var V [len(W.b)]J` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, review of the self-drive fix of "`len` of a variable of a named array type is a false cycle ..."; pre-existing, main the same)
+
+Valid by spec decl.var.type-acyclic: W.b is found through T's and U's declarations, and b's type B needs only its
+array, `[4]J`.  With the named-array fix, 18 of 120 orders are still "cyclic type definition involving `B`" or
+"invalid recursive type alias J" (main 30 of 120): those declaring U before T.  So is a named pointer holder
+(`type PT *T`, `type T struct { b B }`, `var W PT`: 18 of 120, main 30) and a field whose type is an alias of B
+behind `type T U` (17 of 120); without the `type T U` link the alias form compiles in every order.  Cause (from
+reading the code): T is not built, and unbuiltField's walk (fieldDeclIn, unbuilt) stops at U, a declaration
+built already past the first, and gives nil; builtFieldHead gives nil too, as T, a placeholder, has no
+underlying type for builtFieldType to find the struct in; so the operand is checked at once and collects B in
+full.  Fix: where a not-built holder's path reaches a built declaration, read the field from that declaration's
+type -- builtFieldType for a selection on the path (fieldHeadBase), builtFieldHead (B's chain) for the head --
+keeping the path's readonly; fieldDeclIn could give the built declaration it stops at.  Test: the three forms in
+every order, in a `.bn` and a `.bni`, as check unit tests beside TestFieldLenHeadNamedArrayInEveryOrder.
+
 ### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
 
 The program is "cyclic type definition involving `T`" at K, with main's bnc (`5fabaf63c`) and bnc-0.0.17, as is `var V
