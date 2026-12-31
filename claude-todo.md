@@ -2132,7 +2132,7 @@ bnc-0.0.17 gives the cycle too, and for the generic form with F first "undefined
 for each form in either order, the plain and the generic form alike.  Test: a check unit test of both forms in both
 orders.
 
-### A constant taking `len` of a method value whose signature reads the constant reports "undefined: M": `const N = len(S{}.M)` with `func (s S) M(x [N]int8) int` — 🔴 OPEN (minor: a misleading error for an invalid program; found 2026-12-29, work-7/session ff6d76c5, a review of the fix to the entry above; pre-existing)
+### A constant taking `len` of a method value whose signature reads the constant reports "undefined: M": `const N = len(S{}.M)` with `func (s S) M(x [N]int8) int` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a misleading error for an invalid program; found 2026-12-29, work-7/session ff6d76c5, a review of the fix to the entry above; pre-existing)
 
 The `.bn` reports "undefined: M": the selection finds no method, since M is being defined (MethodsDefining;
 batchMethodDeclFor returns nil) and the selector's check reports errNoMember.  The `.bni` twin reports "constant
