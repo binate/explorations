@@ -90,7 +90,7 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
-### Is `readonly RI` the type `RI` when `type RI readonly int8`?  A `.bni`'s `var W RI` against its `.bn`'s `var W readonly RI = 3` is now rejected — 🔴 NEEDS DECISION (found 2026-12-31, work-7, the second review of self-drive batch 2)
+### Is `readonly RI` the type `RI` when `type RI readonly int8`?  A `.bni`'s `var W RI` against its `.bn`'s `var W readonly RI = 3` is now rejected — 🔴 OPEN, decided 2026-12-31: one type (found 2026-12-31, work-7, the second review of self-drive batch 2)
 
 Spec type.readonly.named makes a named type over a readonly type read-only at its own level, "as an alias of one
 is", and says nothing of identity; the checker keeps `readonly RI` and `RI` apart everywhere on main: `*readonly RI`
@@ -103,6 +103,11 @@ by IdenticalStrict, as spec pkg.bni.consistency asks ("including any `readonly` 
 (it compared with every readonly peeled), are rejected.  Decision: keep the two types apart (close this: the `.bni`
 writes what the `.bn` does), or make a readonly over a named type readonly at its level that named type, as for an
 alias -- in identity everywhere (assignability, instances, the `.bni` match), not in the `.bni` match alone.
+
+Decided 2026-12-31 (user: "1: (b)"): a readonly over a named type read-only at its own level is that named type, as
+for an alias, in identity everywhere: `*readonly RI` assigns to `*RI`, `Box[readonly RI]` is `Box[RI]`, and the
+entry's `.bni` forms match their `.bn`s.  To do: say so in type.readonly.named (regenerating rule-ids.txt), then the
+checker, with tests of each place.
 
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
@@ -402,7 +407,7 @@ elemTypeExpr), but reads a field's base ahead through the named type declaring t
 ahead the named type whose declaration holds the anonymous struct (B<i>), as a variable's own type is read.  Test:
 the form as another shape of TestDeepChainThroughElementSelection.
 
-### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
+### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🔴 OPEN, decided 2026-12-31: (b); its scope 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
 
 The program is "cyclic type definition involving `T`" at K, with main's bnc (`5fabaf63c`) and bnc-0.0.17, as is `var
 V [len(W[0].f)]int8` with `const K = 16 + len(V)`; with a variable of the element type -- `var G T`, `const K = 16 +
@@ -417,6 +422,14 @@ is, or a field selected so holds, at any index (`W[0].f`, `W[i].f`, `W.s[0].f`),
 type's declaration, as a named type selected on the way does -- a spec change, then the checker's selector reads to
 follow it (the by-name walk has read the fields selected on an element ahead since binate `4905d0b15`, and the
 program is still the cycle).  A conformance test written for (b) (K 19) was taken out of the batch.
+
+Decided 2026-12-31 (user: "2: (b)"): (b), a spec change to decl.var.type-acyclic, then the checker's selector reads.
+Its scope is still to decide (put to the user 2026-12-31): check's TestLenOfVarPartIsItsTypesCycle pins four forms as
+cycles, in each of which `len` reads only an outer array's length, so K is 3 if the rule reads that part of the
+variable alone: an element read alone (`len(P[1])` with `var P [2]A`, `type A [3][K]int`; and `len(V[1])` with `var
+V A2`, `type A2 [2]A3`, `type A3 [3][K]int`), a field of a struct written in the variable's own declaration
+(`len(S.a)`, the next paragraph), and a dereference (`len(*V)` with `var V *A`), which the rule names only as one
+pointer level on the way to a field.
 
 The same question stands for a field selected on a variable whose type is a struct written in its own declaration
 (found 2026-12-30, work-7, fixing the named-array-type entry above): with `var S struct { a A }`, `type A [3][K]int`
