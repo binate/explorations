@@ -505,7 +505,7 @@ and `var V [len(W.a)]int8` the checker accepts the program and IR-gen panics, "t
 IR-gen (compiler bug)", in all 24 orders (the declared form prints 3).  Probes: the session scratchpad's
 b14/rev344 (gap/, sS1, ss2 .. ss4; not durable).
 
-### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — 🔴 OPEN (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change); the plain-interface form DONE (binate `55d65b2c0`)
+### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change); the plain-interface form DONE (binate `55d65b2c0`)
 
 Typed at the prompt after `type Bx struct { v int8 }`, `func (b Bx) Get() [3]int8 { ... }` and `func pickB(n int) Bx
 { ... }`, the three declarations park on one another, and their retry fails with "invalid recursive type alias J"
