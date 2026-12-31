@@ -90,6 +90,22 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A `.bn` variable typed by its initializer is never checked against its `.bni` declaration: an importer reads and writes its storage as the `.bni`'s type — 🔴 OPEN (MAJOR: silent memory corruption; found 2026-12-30 by work-5, from a review of the `len` gate's initializer-typed receivers; pre-existing: main at 5fabaf63c does the same)
+
+With `x/own.bni` declaring `type T struct { a int64; b int64 }`, `var W T` and `var After int64`, and its `.bn`
+defining `type U struct { a int8 }`, `var W = U{a: 7}` and `var After int64 = 1234`, the program compiles with no
+error, and an importer's `own.W.b = 99` writes past W's storage: `own.After` then reads 99.  Written `var W U =
+U{a: 7}`, the `.bn` is rejected: "W: .bn defines var of type U but .bni declares T".  Cause: checkBniVarMatch
+(check_decl_pass2.bn) is called from one place, the declaration pass (check_decl.bn), for a variable with a
+declared type, and not when it is defined on demand (varDefinedOnDemand); one typed by its initializer is never
+compared.  With a length that calls a method on such a W (`var V [len(W.m())]int8`, T's m and U's m of different
+lengths) bnc panics instead: "internal error: a len operand's type differs from its head's" -- the head is typed
+from the `.bn`'s initializer, the operand from the `.bni`'s symbol.  Fix: compare each `.bn` definition of a
+`.bni` variable with the `.bni`'s type once its type is known -- typed by its initializer, and defined on demand
+-- and type a `len` head as the check types the variable.  Tests: a conformance test whose fixture package
+defines such a variable (rejected), the on-demand forms, and check unit tests for the panic.  Probes: the session
+scratchpad's b14/p346 and b14/p347 (not durable).
+
 ### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
 
     package "pkg/r"                          // r.bni
