@@ -1,3 +1,295 @@
+### `len` of a variable of a named array type is a false cycle when the type is resolved first and its element reads the variable back: `type B [3]J`, `type J = [len(V)]int8`, `var X B`, `var V [len(X)]J` — DONE (binate `9ea25eed5`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (a valid program rejected; found 2026-12-24, temp-5, probing the field-selection change; pre-existing, main rejects it the same way)
+
+In 12 of 24 orders -- those declaring B or X first -- the program is "invalid recursive type alias J", in a `.bn`
+and a `.bni`, on main (binate `2aab9f952`) and with the field-selection change alike; declaring J or V first, it
+compiles.  `len(X)` needs only the array B is over, `[3]J`, not J (spec decl.var.type-acyclic: "through a named
+type's underlying type ... not the types that array holds"), so V is a `[3]J`.  Resolving B first resolves J,
+whose `len(V)` reads V's length, `len(X)`, while B is being resolved; why that reads J again rather than B's
+array alone is not traced yet.  A field of a named array type selected on a variable meets the same cycle once
+the field's own type is read: with `type T struct { b B }`, `var W T` and `var V [len(W.b)]J`, the
+field-selection change takes the program from rejected in every order to rejected in 30 of 120, and its tests
+leave a named array type at a selection's end out for this.  Fix: unknown -- needs investigation.  Test:
+conformance spec/09-declarations-and-scope/275_len_var_named_array_resolved_first, expected to fail in every
+mode (it lands with the field-selection change).
+
+Done (binate `9ea25eed5`): four reads went past B's array.  The by-name gate passes a read of a named type
+(readHeadNamed) or of a variable with a declared type (readHeadVar) along its chain, the chain going on through the
+declaration; a variable bound already whose type is a named type not collected yet is read as that type along its
+chain (boundVarNamedChain); and `len(X)`'s length is read along B's declaration before X's type is readied
+(lenOnwardUncollected), which collected B in full.  A field of a named array type selected on a variable whose type
+is built before B has B's chain for its head (builtFieldHead).  Tests: check's
+TestLenVarChainNamedArray[Cycle]InEveryOrder, TestLenVarChainDeclaredArrayInEveryOrder and
+TestFieldLenHeadNamedArray[Cycle]InEveryOrder (every order, `.bn` and `.bni`); conformance spec/09
+275_len_var_named_array_resolved_first loses its `.xfail.all`, and 309_len_var_field_named_array_built_first is the
+field form.
+
+### A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle when the alias comes before the instance: `type J = [len(V)]int8`, `type S[X any] struct { g [len(V)]int8; a [3]J }`, `var G S[int8]`, `var V [len(G.a)]int8` — DONE (binate `1f6ef8b4c`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (a false cycle on valid code; found 2026-12-30, a review of work-7's self-drive batch; bnc-0.0.17 rejects every order)
+
+The spec's own example of decl.var.type-acyclic (`b [3]J`, `type J = [len(V)]int8`, `var V [len(W.b)]J`), its
+struct generic: V needs only a's array, `[3]J`, so V is a `[3]int8` in every order, as it is with S not generic.
+With main at `5fabaf63c` the orders declaring J before G are "invalid recursive type alias J" (J S G V, J G V S
+and S J G V of 8 probed) and the rest compile; bnc-0.0.17 is "cyclic type definition involving `S`" in every order.
+V's `len(G.a)` looks up G on demand, which instantiates S[int8] and builds it whole, and its field a reads J while J
+is being resolved (its length reads V).  A field of an instance being built is read alone from the generic's
+declaration (instanceField), but here the instance is not being built when the lookup starts it.  Fix: to trace --
+likely a field selected on a package variable whose type is an instance not built yet read from the generic's
+declaration, as one of a type not built yet is (unbuiltField), rather than the instance built first.  Test:
+conformance spec/09 281_len_var_instance_field_alias_elem (`.xfail.all`, binate `5fabaf63c`).
+
+Done (binate `1f6ef8b4c`): a `len` operand selecting a field on a package variable declared as an instance of one of
+the package's generic structs (through `readonly` and one pointer) reads the field's type along its chain from the
+generic's declaration, with the type arguments, resolved where the variable is declared, bound
+(declaredInstanceFieldHead, over genericFieldType), and no instance formed.  The by-name walk records for such an
+operand the type arguments alone (collectFieldHeadReads), and what the read reports in the generic's declaration
+names the instance, as its build does.  A field being read alone already is a cycle only for the same instance or
+the same type arguments (sameTypeArgs).  TestBniLenOfValueTypeCycle's third form is now V0's cycle, as its `.bn`
+twin reports.  Tests: check's TestFieldLenHeadInstanceInEveryOrder, TestFieldLenHeadInstanceCycleInEveryOrder,
+TestFieldLenHeadInstanceArgErrorOnce, TestFieldLenHeadInstanceArgsWhereDeclared and
+TestFieldLenHeadInstancesOverOtherArgs; conformance spec/09 281_len_var_instance_field_alias_elem loses its
+`.xfail.all`.  Whether a type argument the field does not use is read stays open (claude-todo.md, "Is a type
+argument of a generic struct's instance read when a `len` operand selects a field that does not use it?").
+
+### A `.bn` variable typed by its initializer is never checked against its `.bni` declaration: an importer reads and writes its storage as the `.bni`'s type — DONE (binate `7c645610b`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (MAJOR: silent memory corruption; found 2026-12-30 by work-5, from a review of the `len` gate's initializer-typed receivers; pre-existing: main at 5fabaf63c does the same)
+
+With `x/own.bni` declaring `type T struct { a int64; b int64 }`, `var W T` and `var After int64`, and its `.bn`
+defining `type U struct { a int8 }`, `var W = U{a: 7}` and `var After int64 = 1234`, the program compiles with no
+error, and an importer's `own.W.b = 99` writes past W's storage: `own.After` then reads 99.  Written `var W U =
+U{a: 7}`, the `.bn` is rejected: "W: .bn defines var of type U but .bni declares T".  Cause: checkBniVarMatch
+(check_decl_pass2.bn) is called from one place, the declaration pass (check_decl.bn), for a variable with a
+declared type, and not when it is defined on demand (varDefinedOnDemand); one typed by its initializer is never
+compared.  With a length that calls a method on such a W (`var V [len(W.m())]int8`, T's m and U's m of different
+lengths) bnc panics instead: "internal error: a len operand's type differs from its head's" -- the head is typed
+from the `.bn`'s initializer, the operand from the `.bni`'s symbol.  Fix: compare each `.bn` definition of a
+`.bni` variable with the `.bni`'s type once its type is known -- typed by its initializer, and defined on demand
+-- and type a `len` head as the check types the variable.  Tests: a conformance test whose fixture package
+defines such a variable (rejected), the on-demand forms, and check unit tests for the panic.  Probes: the session
+scratchpad's b14/p346 and b14/p347 (not durable).
+
+Done (binate `7c645610b`): a variable typed by its initializer is compared with its `.bni` declaration once its
+check has found the type (checkBatchVarDecl, pass 2).  A variable the `.bni` declares is never defined on demand --
+the `.bni`'s symbol binds its name from the start -- and pass 2 runs before the `len` operands typed at their heads
+are checked in full, so the method form reports the mismatch, not the internal error.  The `.bni`'s declaration is
+read from the `.bni`'s own scope (bniDeclaredVar).  Tests: check's TestCheckBniInferredVarMatch (a composite
+literal, a call's result and the panicking form in every order, and a matching form accepted); conformance spec/16
+136_err_bni_consistency_var_inferred.
+
+### A field of a named array type selected on a variable is a false cycle when the variable's type is a named type over another one built already: `type T U`, `type U struct { b B }`, `type B [4]J`, `type J = [len(V)]int8`, `var W T`, `var V [len(W.b)]J` — DONE (binate `fa2869bb2`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, review of the self-drive fix of "`len` of a variable of a named array type is a false cycle ..."; pre-existing, main the same)
+
+Valid by spec decl.var.type-acyclic: W.b is found through T's and U's declarations, and b's type B needs only its
+array, `[4]J`.  With the named-array fix, 18 of 120 orders are still "cyclic type definition involving `B`" or
+"invalid recursive type alias J" (main 30 of 120): those declaring U before T.  So is a named pointer holder
+(`type PT *T`, `type T struct { b B }`, `var W PT`: 18 of 120, main 30) and a field whose type is an alias of B
+behind `type T U` (17 of 120); without the `type T U` link the alias form compiles in every order.  Cause (from
+reading the code): T is not built, and unbuiltField's walk (fieldDeclIn, unbuilt) stops at U, a declaration
+built already past the first, and gives nil; builtFieldHead gives nil too, as T, a placeholder, has no
+underlying type for builtFieldType to find the struct in; so the operand is checked at once and collects B in
+full.  Fix: where a not-built holder's path reaches a built declaration, read the field from that declaration's
+type -- builtFieldType for a selection on the path (fieldHeadBase), builtFieldHead (B's chain) for the head --
+keeping the path's readonly; fieldDeclIn could give the built declaration it stops at.  Test: the three forms in
+every order, in a `.bn` and a `.bni`, as check unit tests beside TestFieldLenHeadNamedArrayInEveryOrder.
+
+Done (binate `fa2869bb2`): where the walk from a not-built holder's declaration to the field reaches a declaration
+built already, fieldDeclIn gives that declaration's type (builtPastType), and the field is read from it: B's chain
+for the head (builtFieldHead), the field's type for a selection on the way (builtFieldType).  Where that type leads
+to a type not built in turn (`type U *S`), the field's declaration is found on from there (unbuiltFieldOrBuilt).
+Tests: check's TestFieldLenHeadPastBuiltInEveryOrder (`type T U`, the alias field, the named pointer, `W.s.b` and
+`type U *S`) and TestFieldLenHeadPastBuiltTwoPointers, each in every order in a `.bn` and a `.bni`.
+
+### `len` of a function whose signature reads the variable, in the variable's length, reports a second error: a "variable type cycle" with the variable first, and for a generic function's instance "array length must be a constant integer" too — DONE (binate `0fb97b605`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (minor: extra errors for an invalid program; found 2026-12-30, a review of work-7's self-drive batch; the cycle pre-existing, bnc-0.0.17 the same)
+
+A function is no operand of `len` (builtin.len), so `var V [len(F)]int8` is invalid, with the one error "array
+length must be a constant integer" at V's length when F's signature does not read V, or when F (`func F(x
+[len(V)]int8) int`) is declared first.  Declared after V, F adds "variable type cycle involving `V`" before it, but
+`len(e)` needs of e the types of the variables and the values of the constants it names and the result types of what
+it calls (decl.var.type-acyclic) -- none here -- so V depends on nothing through F.  A generic function's instance,
+`var V [len(F[int8])]int8` with `func F[T any](x [len(V)]T) int`, gives "len argument must be slice or array" alone
+when F's parameter does not read V; with F first, "array length must be a constant integer" besides it (read while
+F's signature resolves, lenOfFuncStatus, then again by the full check), and with V first the cycle besides it.  The
+constant's forms (`const N = len(F)`) give the one error.  Checked with a bnc built from main at binate `5fabaf63c`;
+bnc-0.0.17 gives the cycle too, and for the generic form with F first "undefined: F".  Fix: to trace -- one error
+for each form in either order, the plain and the generic form alike.  Test: a check unit test of both forms in both
+orders.
+
+Done (binate `0fb97b605`): a `len` operand naming a function of the declarations being resolved (declaredFuncNamed:
+the batch's while it is collected, not in a view of an earlier REPL input where the name was bound, or the `.bni`'s
+being built), not shadowed by a local, or an instance of a generic one, is recognized by its name (lenNamesFunc) and
+reported as no operand of `len` with no lookup -- in a length's head (lenOfFunc), in a constant's value
+(lenOfFuncStatus) and in the by-name walk, which reads nothing for it -- so each form is the one error in either
+order.  Tests: check's TestVarLenOfFuncReadingIt, TestConstLenOfFuncsReadingIt and
+TestLenOfGenericFuncInstanceReadingBack (every order, `.bn` and `.bni`), TestLenOfLocalNamedLikeFunc and
+TestLenOfEarlierViewNameNotFunc.
+
+### A `.bni` variable's type and its `.bn` definition's are compared without `readonly`: an importer writes a variable the `.bn` declares read-only — DONE (binate `c422180f4`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (MAJOR: a read-only variable written; found 2026-12-30, the review of work-7's fix of the entry above; pre-existing, main the same)
+
+With `lib.bni` declaring `var W int` and `lib.bn` defining `var W readonly int = 3`, an importer's `lib.W = 5`
+compiles and prints 5; with `var P *int8` in the `.bni` and `var P *readonly int8 = &x` in the `.bn`, `*lib.P = 9`
+writes x; and a `.bn` variable typed by its initializer (`var x readonly int8 = 1`, `var P = &x`) is the same.  The
+other direction is accepted too (`.bni` `var W readonly int`, `.bn` `var W int = 3`).  Spec pkg.bni.consistency asks
+for an identical type "(including any `readonly` modifier)".  Cause: checkBniVarMatch (check_decl_pass2.bn) compares
+with `Identical`, which peels `readonly` at every depth (types_identical.bn).  Fix: compare as the spec says
+(`IdenticalStrict`, once its treatment of aliases is checked), with tests in both directions, through a pointer, and
+for a variable typed by its initializer.
+
+Done (binate `c422180f4`): checkBniVarMatch compares with IdenticalStrict, which keeps `readonly` and peels aliases
+alone.  IdenticalStrict now takes a `readonly` over a type read-only at its level through an alias (`readonly RO`,
+`type RO = readonly int8`) as one `readonly`, as MakeReadonlyType makes `readonly readonly int8` one, and the
+instance cache's hash (instTypeHash) mixes such a run in once, so `Box[readonly RO]` and `Box[readonly int8]` are
+one instance (before, two, each built and checked).  A named type over a readonly type (`type RI readonly int8`)
+stays apart from `readonly RI`, so `var W RI` against `var W readonly RI = 3`, accepted before, is rejected; whether
+the two should be one type is open (claude-todo.md, "Is `readonly RI` the type `RI` when `type RI readonly int8`?").
+Tests: check's TestCheckBniVarMatchReadonly, TestInstTypeHashReadonlyOverReadonlyAlias and
+TestTypeInstanceReadonlyOverReadonlyAliasOnce; types' TestIdenticalStrictReadonlyOverReadonlyAlias; conformance
+spec/16 137_err_bni_consistency_var_readonly.
+
+### A field of a generic struct's instance selected in a `len` operand is still a false cycle through a generic alias of the instance or a named type over it: `type A[X any] = S[X]`, `var G A[int8]` — DONE (binate `5c260ef50`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..." and probing its forms; pre-existing, main the same)
+
+With `type J = [len(V)]int8`, `type S[X any] struct { a [3]J }` and `var V [len(G.a)]int8`, the fix of that entry
+reads `G.a`'s type from the generic's declaration when G is declared `S[int8]` (through `readonly` and one pointer).
+Two other declarations of G still build the instance whole, and are "invalid recursive type alias J" in some orders,
+where V is a `[3]int8` in every order by spec decl.var.type-acyclic: through a generic alias, `type A[X any] = S[X]`
+and `var G A[int8]` (40 of 120 orders; declaredInstanceField returns nil for an alias, `gd.IsAlias`), and through a
+named type, `type N S[int8]` and `var G N` (40 of 120 orders).  Also, with `var G **S[int8]` the orders putting J
+before G report "invalid recursive type alias J" after the right "cannot access field on this type" (minor).  Fix:
+follow a generic alias to its target and a named type to the instance it is declared as, as the non-generic field read
+follows a named type (unbuiltFieldOrBuilt), and stop at a second pointer before reading anything.
+
+Done (binate `5c260ef50`): declaredInstanceField follows the variable's declared type through the package's named
+types and aliases, and through generic aliases to their targets, recording each instance written on the way
+(declaredInst), one pointer level in all.  The head resolves the first instance's type arguments where it is
+written, then each generic alias's target's as the alias's instantiation resolves its target, in a frame shared with
+that instantiation (enterAliasTargetFrame, leaveAliasTargetFrame).  `var G **S[int8]` is the one error its selection
+is.  Tests: check's TestFieldLenHeadInstanceThroughNamedType, TestFieldLenHeadInstanceAliasArgs,
+TestFieldLenHeadAliasOfItsParam, TestFieldLenHeadInstanceNotDeclared (two pointer levels among them) and
+TestFieldLenHeadAliasTargetMiss, each in every order in a `.bn` and a `.bni`; TestFieldLenHeadNamedTypeInItsFile.
+
+### At the prompt, a length calling a method on a parked variable is a false cycle when the receiver's type was declared in an earlier input: `type J = [len(V)]int8`, `var W Bx = pickB(len(V))`, `var V [len(W.Get())]J` — DONE (binate `720980734`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (a valid program rejected at the prompt; found 2026-12-28, temp-5, writing a REPL test for the alias-receiver change); the plain-interface form DONE (binate `55d65b2c0`)
+
+Typed at the prompt after `type Bx struct { v int8 }`, `func (b Bx) Get() [3]int8 { ... }` and `func pickB(n int) Bx
+{ ... }`, the three declarations park on one another, and their retry fails with "invalid recursive type alias J"
+(the retried group's RetriedDecl.Errs) and parks them again -- on main (binate `bd1d661c6`) and with the
+alias-receiver change alike.  In a file the program is valid (TestLenVarGateMethodHeadInLength).  So with a pointer
+receiver (`func (b *Bx) Get()`, `var W *Bx`), with the same error, and a generic struct's method (`func (b Box[X]) Get() [3]X`, `var W Box[int8]`, or through an
+alias `type BA[X any] = Box[X]`), which stays parked too (its error not printed); a generic interface's instance
+(`var W @GP[int8]`, GP extending a GI2[X] with the method) resolves, and so does a plain interface's value (`interface
+Ix { Get() [3]int8 }`, `var W @Ix`), read from its type since binate `55d65b2c0` (gateCompleteIface), and so do `var V [len(get())]J` (a function)
+and `var V [len(W)]J` (W an array).  Cause, from reading the gate (not traced): the gate finds a receiver's type and
+method only in the batch -- gateBatchMethod (batchTypeDeclNamed, MethodsByRecvName),
+and for a generic struct the batch's methods --, and a type declared in an earlier input is in
+no retry's batch, so the call is not followed and the chain reads W's initializer, `len(V)`; a generic interface's
+instance is found through the generic stash (lookupGenericHead), which holds every input's.  Fix: follow a call of a
+method of a type outside the batch -- the session's, resolved already -- by the method's resolved signature, as for
+another package's type (gateImportedMethod).  Test: none expected-fail (a unit test cannot be marked so on its own);
+the probe is a check unit test driving the prompt (replCheckDecl, RetryPendingDecls), as
+TestLenVarGateIfaceInstanceReplClauseAsDeclared does for the form that resolves.
+
+Done (binate `720980734`): a named type the batch does not declare -- at the prompt, an earlier input's -- is
+complete to the gate (gateCompleteType), its methods read from its type as another package's are
+(gateImportedMethod), and a method of a generic type an earlier input declared is found among the session's generic
+methods when the batch declares none of the name (earlierInputGeneric).  Tests: check's
+TestLenVarGateMethodReplEarlierInput (a struct, a pointer receiver, a generic struct's instance written and through
+a generic alias), TestLenVarGateMethodReplReboundName and TestLenVarGateMethodReplRedeclaredMethod, each driving the
+prompt and checking V's length.
+
+### A constant taking `len` of a method value whose signature reads the constant reports "undefined: M": `const N = len(S{}.M)` with `func (s S) M(x [N]int8) int` — DONE (binate `4f3925b69`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (minor: a misleading error for an invalid program; found 2026-12-29, work-7/session ff6d76c5, a review of the fix to the entry above; pre-existing)
+
+The `.bn` reports "undefined: M": the selection finds no method, since M is being defined (MethodsDefining;
+batchMethodDeclFor returns nil) and the selector's check reports errNoMember.  The `.bni` twin reports "constant
+definition cycle involving `N`" and "len argument must be slice or array".  A method value is never a `len` operand
+(builtin.len), so the one error should be "len argument must be slice or array", as for `len(F)` and `len(F[int8])`
+(the entry above; lenFuncBeingDefined, lenOfFuncStatus).  Those are recognized by name before the operand is
+checked, but a method needs its receiver's type.  So the check belongs where the selector finds no member
+(check_expr_access.bn's tail): a method of the batch being defined, there `batchMethodDecl` found and
+MethodsDefining holding it, selected as a `len` operand.  check_expr_access.bn is at 478 lines, so its no-member
+tail moves to a file of its own first.
+
+Done (binate `4f3925b69`): the operand of the `len` being checked is recorded (enterLenOperand, Checker.LenOperand),
+and a selector that is that operand and selects a method of the declarations being resolved not defined yet
+(methodNotDefined, bniMethodUndefined, bniMethodNotCopied) is reported as no operand of `len`, the method not looked
+up (lenOfMethodNotDefined).  So on a composite literal, a variable, a pointer, an element, a field and a generic
+type's instance, and as a method expression (`S.M`, `S[int8].M`, and `A.M` on an alias declared after the `len`,
+which is resolved first: resolvePendingAliasNamed).  Nothing more is reported where an error stands at the operand
+(errorReportedAt).  The selector's no-member tail moved to check_selector_missing.bn.  Tests: check's
+TestLenOfMethodValue, TestLenOfCallOfMethodValue and TestLenOfTypeParamMethodExprOnce.  A call of a method
+expression as the operand stays open (claude-todo.md, "`len` of a call of a method expression whose method's
+signature reads the length is \"undefined: M\" or a cycle").
+
+### A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic — DONE in part (binate `b63607773`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (minor: an error's wording; found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ..."; comes with that fix)
+
+With `type S[X any] struct { a [sizeof(X) - 2]int8 }`, `var V1 [len(G1.a)]int8`, `var W S[int8]` and `var G1 S[int8]`,
+half the orders report "array length is too large (in S[int8], instantiated at x.bn:8:9; in S[int8], instantiated at
+x.bn:7:8)", where main names S[int8] once: the head's read names the instance where G1 declares it
+(declaredInstanceFieldHead's newInstWork), and the instance's build names it where it is formed, at W; a `.bni` can
+name it three times.  And a genuine cycle through the field can be named after the generic: `type S[X any] struct { a
+X }`, `type T2 [len(G1.a)]int8`, `var G1 S[T2]` and `var V [len(G1.a)]int8` is "cyclic type definition involving `S`"
+in every order (main: `T2`), and `type S[X any] struct { a [len(V)]int8 }`, `var G S[int8]` and `var V [len(G.a)]int8`
+is so in the orders with V before G (main, and the non-generic twin, always "variable type cycle involving `V`"); the
+non-generic twin of the first names S in some orders on main too.  Fix: name the head's read at the site the
+instance's build is named at (a formed instance's NamedAt, and the head's site for one formed later), and find why the
+generic read reaches the field again where the non-generic one (resolveFieldAlone) reports V's cycle.
+
+Done in part (binate `b63607773`): the head's read keeps the namings of the generic aliases' instantiations on the
+way under the instance's, as the build has them (aliasTargetFrame.naming), so an error read through `type A[X any] =
+S[X]` names S[int8] via A[int8], once; and an instance built already is not read from the generic at all (the head
+is left to the type built), so what its build reported stands alone.  Tests: check's
+TestFieldLenHeadNamesInstanceOnce and TestFieldLenHeadAliasNamesInstanceOnce.  Still open: the instance named twice
+when the head reads the field before another declaration forms it (claude-todo.md, "A `len` operand's read of a
+declared instance's field names the instance twice in an error when it reads the field before the instance is
+formed: name it once?", a decision), and the genuine cycle named after the generic (claude-todo.md, "A genuine cycle
+through a declared instance's field that a `len` operand's head reads is named after the generic").
+
+### A chain of struct types whose field lengths each select a field on an element of the next link's variable crashes the checker (stack overflow): `type S<i> struct { b [len(G<i+1>[0].b)]int8 }`, `var G<i> [1]S<i>` — DONE (binate `4905d0b15`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-24 by a review of temp-5's field-selection change; pre-existing, main crashes the same way)
+
+At 6,000 links in that order (each S<i> and G<i> before the next link's, then `type S<n> struct { b [3]int8 }`, `var
+G<n> [1]S<n>` and `const KZ = len(G0[0].b)`), check's unit-test binary overflows its stack (SIGSEGV), on main
+(binate `2aab9f952`) and with the field-selection change alike.  The program is valid: each S<i>'s b is a `[3]int8`.
+The by-name walk reads a selected field's type ahead only on a variable or a field of one (selectedTypeExpr gives
+nil for an index), and the neighbouring forms are resolved with no recursion: a field selected on the variable
+itself (TestDeepChainThroughPlainFieldSelections, TestDeepChainThroughSelectionPath) and an element of an unnamed
+struct type (`var G<i> [2]struct { a [len(W<i>)]int8 }`, `var W<i> [len(G<i+1>[1].a)]int8`,
+TestDeepChainThroughVarPath).  Why the element of a named struct type overflows is not traced.  Fix: unknown --
+needs investigation; perhaps the walk reads the element type's declaration ahead where a field is selected on an
+indexed variable, as collectIndexElemReads reads an element's types for `len(V[i])`.  Test: a generated chain of
+6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
+its own.
+
+Done (binate `4905d0b15`): the by-name walk follows a field selected on an element: selectedTypeExpr takes an
+index's element type (elemTypeExpr: an array's or a slice's element, or a raw pointer's pointee, through
+parentheses, `readonly` and the package's type names), so the fields selected on an element are read ahead as a
+variable's are, and a method called on such a field has its receiver read (fieldRecvTypeExpr).  Tests: check's
+TestDeepChainThroughElementSelection (six shapes, each a long chain in a `.bn` and a `.bni`) and
+TestElementMethodPastTwoPointersOneError.  An element of a named array type of an anonymous struct still overflows
+(claude-todo.md, "A chain of named array types of an anonymous struct whose field lengths each select a field on an
+element of the next link's variable crashes the checker").
+
+### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — DONE (binate `39c8c3d2a`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
+
+PT has no methods (a named pointer type does not take T's), so `W.m()` is rightly rejected.  But over 30 sampled
+orders of `type T [len(V)]int8`, `func (t T) m() [3]int8`, `type PT *T`, `var W PT`, `type J = [len(V)]int8` and
+`var V [len(W.m())]J`, the message is "undefined: m" in some and "cannot access field on this type" in others
+(main 3 / 27, with the method-selection change 21 / 9), each followed by a second error, "variable type cycle
+involving `V`" or "invalid recursive type alias J".  Fix: unknown -- find which path gives each message in the
+selector check, make them one, and leave V's length the error type so nothing more is reported.  Test: the
+program in every order, one error, as a check unit test.
+
+A field selected through two pointer levels is the field form of it (found 2026-12-23, temp-5, testing the
+field-selection change; main the same): `type H *T`, `var W *H`, `var V [len(W.b)]int8`, `type T struct { a
+[len(V)]int8; b [3]int8 }`.  `W.b` is rightly "cannot access field on this type" (a selector goes through one
+pointer level), alone in the 12 of 24 orders with T before V, and followed by "variable type cycle involving
+`V`" in the 12 with V before T.  The walk finds no field through the declarations and falls back to
+fieldPath, which peels any number of pointers, so it reads T ahead (readFieldBase).
+
+Done (binate `39c8c3d2a`): a selection reads fields only where its type's declarations reach a struct through at
+most one pointer level in all (fieldBaseShape, fieldBaseDeclared).  Elsewhere -- an array, a slice, a function
+value, a struct past more than one pointer -- nothing is readied for it (readyMemberBase, readyBniMemberBase), a
+member is reported absent before the type is collected only where the selection reads fields, its method looked up
+where the selector's own check looks it up (methodRecvBase: PT's, not T's), and for a struct past two pointers the
+by-name walk reads only the named types before it (addShapeReads).  Tests: check's
+TestSelectionShapeOneErrorInEveryOrder (a method on a named pointer over an array and over a struct, a method
+missing on a named array type, a named pointer type and named function value types, and a field past two pointers:
+one error each, in every order, in a `.bn` and a `.bni`).  The second error where V's element reads V stays open
+(claude-todo.md, "A `len` operand whose call is rejected is followed by a cycle when the variable's element reads
+its length").
+
 ### spec/12-generics 250_err_func_constraint_lender_class and 251_err_satisfy_func_constraint_view and check's TestFuncConstraintNotKeptInProvisionalBuild assume 64-bit sizes, so every arm32 lane is red — DONE (binate `a5a2920e4`, 2026-12-30, work-3; user: "Fix now (Recommended)"); was 🔴 OPEN (major: red CI lanes on main since binate `17cc2169e` landed, 2026-12-27; found 2026-12-29, work-3, reading CI for the slow-lanes entry; the tests are work-3's)
 
 Each program sizes a pointer or an `int` and gives an impl for the 64-bit size only.  250: CF's constraint is
