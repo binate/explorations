@@ -2173,6 +2173,16 @@ quote numbers from this file (they go stale):**
   backends by static instruction/reload counting on a `--target` build, or on
   real hardware/CI.
 
+### A chain of variables each typed by the next's initializer (`var W1 = W0`) is checked in time quadratic in its length — 🔴 OPEN (found 2026-12-30 by a review of temp-5's `len` gate change; pre-existing: main at 5fabaf63c does the same)
+
+A program declaring `var W8000 = W7999`, `var W7999 = W7998`, ... `var W0 = T{}`, in that order, with nothing
+else reading them but `main`, takes 1.55 s of user time to compile, and 0.46 s with 4,000 links (gen1 of main at
+5fabaf63c, and of temp-5's change on 39c8c3d2a alike); the review measured about 14 s for 16,000.  The `len` gate
+change adds no more than a walk of the chain per batch.  Cause: not traced -- each link checked or read ahead
+over the links after it, on the by-name walk (pushInferredReadFrom) or the variables' check, is the likely place.
+Fix: find the step that walks the rest of the chain at each link, and make the check linear.  Generator: the
+session scratchpad's b14/c355/gen0.py (not durable): `python3 gen0.py 8000`.
+
 ### Inliner, two VM-only gaps: a stack check whose call moved to the next block is dropped, and an inlined dtor leaves its cleanup context — 🔴 OPEN (minor: reachable only with the VM's inlining on, `bni -finline`, and not at the default threshold; found 2026-12-07, work-3's review of the inliner's bare-name lookup; by reading; pre-existing)
 
 - `dropOrphanedStackChecks` / `stackCheckOrphaned` (`iropt/inline_calls.bn`) take a stack check as orphaned when
