@@ -417,7 +417,7 @@ leave a named array type at a selection's end out for this.  Fix: unknown -- nee
 conformance spec/09-declarations-and-scope/275_len_var_named_array_resolved_first, expected to fail in every
 mode (it lands with the field-selection change).
 
-### A chain of struct types whose field lengths each select a field on an element of the next link's variable crashes the checker (stack overflow): `type S<i> struct { b [len(G<i+1>[0].b)]int8 }`, `var G<i> [1]S<i>` — 🔴 OPEN (minor: a crash on a deep program; found 2026-12-24 by a review of temp-5's field-selection change; pre-existing, main crashes the same way)
+### A chain of struct types whose field lengths each select a field on an element of the next link's variable crashes the checker (stack overflow): `type S<i> struct { b [len(G<i+1>[0].b)]int8 }`, `var G<i> [1]S<i>` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-24 by a review of temp-5's field-selection change; pre-existing, main crashes the same way)
 
 At 6,000 links in that order (each S<i> and G<i> before the next link's, then `type S<n> struct { b [3]int8 }`, `var
 G<n> [1]S<n>` and `const KZ = len(G0[0].b)`), check's unit-test binary overflows its stack (SIGSEGV), on main
@@ -607,7 +607,7 @@ non-generic twin of the first names S in some orders on main too.  Fix: name the
 instance's build is named at (a formed instance's NamedAt, and the head's site for one formed later), and find why the
 generic read reaches the field again where the non-generic one (resolveFieldAlone) reports V's cycle.
 
-### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
+### A method selected on a variable of a named pointer type is "undefined: m" or "cannot access field on this type" by declaration order, and a cycle is reported after it: `type PT *T`, `var W PT`, `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-23, temp-5, review of the method-selection change; pre-existing, main the same)
 
 PT has no methods (a named pointer type does not take T's), so `W.m()` is rightly rejected.  But over 30 sampled
 orders of `type T [len(V)]int8`, `func (t T) m() [3]int8`, `type PT *T`, `var W PT`, `type J = [len(V)]int8` and
