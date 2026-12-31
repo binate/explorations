@@ -421,7 +421,7 @@ indexed variable, as collectIndexElemReads reads an element's types for `len(V[i
 6,000 links, as the other deep-chain tests; there is no expected-fail test, since a unit test cannot be marked so on
 its own.
 
-### A field of a named array type selected on a variable is a false cycle when the variable's type is a named type over another one built already: `type T U`, `type U struct { b B }`, `type B [4]J`, `type J = [len(V)]int8`, `var W T`, `var V [len(W.b)]J` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, review of the self-drive fix of "`len` of a variable of a named array type is a false cycle ..."; pre-existing, main the same)
+### A field of a named array type selected on a variable is a false cycle when the variable's type is a named type over another one built already: `type T U`, `type U struct { b B }`, `type B [4]J`, `type J = [len(V)]int8`, `var W T`, `var V [len(W.b)]J` — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, review of the self-drive fix of "`len` of a variable of a named array type is a false cycle ..."; pre-existing, main the same)
 
 Valid by spec decl.var.type-acyclic: W.b is found through T's and U's declarations, and b's type B needs only its
 array, `[4]J`.  With the named-array fix, 18 of 120 orders are still "cyclic type definition involving `B`" or
