@@ -2070,7 +2070,7 @@ Each against its `.bn` twin, which reports the first error alone:
 
 Fix: to trace, per form; a unit test per form against its `.bn` twin.
 
-### `len` of a function whose signature reads the variable, in the variable's length, reports a second error: a "variable type cycle" with the variable first, and for a generic function's instance "array length must be a constant integer" too — 🔴 OPEN (minor: extra errors for an invalid program; found 2026-12-30, a review of work-7's self-drive batch; the cycle pre-existing, bnc-0.0.17 the same)
+### `len` of a function whose signature reads the variable, in the variable's length, reports a second error: a "variable type cycle" with the variable first, and for a generic function's instance "array length must be a constant integer" too — 🟡 IN PROGRESS (claimed 2026-12-30, work-7/session ff6d76c5, self-drive batch 2); was 🔴 OPEN (minor: extra errors for an invalid program; found 2026-12-30, a review of work-7's self-drive batch; the cycle pre-existing, bnc-0.0.17 the same)
 
 A function is no operand of `len` (builtin.len), so `var V [len(F)]int8` is invalid, with the one error "array
 length must be a constant integer" at V's length when F's signature does not read V, or when F (`func F(x
