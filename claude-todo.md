@@ -895,6 +895,11 @@ stops growing with check's suite -- 12 shards to about 7 (2 check, 2 irgen, 3 li
 (Recommended)"); (3) open.
 Landed 2026-12-30: (2), binate `4653c00de`; its shards' times are to be read from CI's next completed
 conformance run.
+Decided 2026-12-30, on (1): a check part's load (15-23 min) does not shrink with the list -- bni loads all 356
+test files, ~8 min of it natively scaled (2.3 s with them, 1.3 s without), and they grew from 44,722 lines on
+Dec 1 to 73,460 -- and a list spread over every file needs 336 of them for its helpers.  So the list comes from a
+set of test files that uses no other file's helpers (51 files, 12,818 lines, ~800 tests under 15 s, ~20 min in
+all), bni loads only those, and a new test runs there only once listed (user: "Closed file set (Recommended)").
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
