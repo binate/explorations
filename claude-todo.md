@@ -473,16 +473,7 @@ and `var V [len(W.a)]int8` the checker accepts the program and IR-gen panics, "t
 IR-gen (compiler bug)", in all 24 orders (the declared form prints 3).  Probes: the session scratchpad's
 b14/rev344 (gap/, sS1, ss2 .. ss4; not durable).
 
-### The `len` gate's batch-method read of a type's body in its declaring file (gateBatchMethod) changes no program found — 🔴 NEEDS DECISION (split 2026-12-30, work-7, from the done entry "A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle", binate `ba443ee84`)
-
-Binate `ba443ee84` reads a type's body in the scope of the file declaring it at every place that asks whether a
-declared type has a field, the `len` gate's batch methods (gateBatchMethod) among them.  That site changes no
-program found -- the forms of TestTypeBodyReadInItsOwnFile and its siblings (check_field_path_test.bn) in every
-order, with b.bn's q unbound and bound to another package: its answer decides whether the gate follows the field or
-the method, and the chain comes out the same.  Options: (a) keep it, untested, the declaration read where the other
-readers read it, as landed; (b) go back to reading that site in the current file.
-
-### Two member-read sites of another package's generic's body have no test, and a call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🔴 NEEDS DECISION (the sites), 🔴 OPEN (the call; a valid program rejected) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
+### Two member-read sites of another package's generic's body have no test, and a call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🟡 IN PROGRESS (the sites: claimed 2026-12-31, work-7/session ff6d76c5, decided (b); user: "4: (b) seems like the correct thing, and you probably just need to think harder. That, or prove that it doesn't matter."), 🔴 OPEN (the call; a valid program rejected) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
 
 readyMemberBase's and instanceGetsMember's reads of another package's generic's body (binate `d28fb0580` routed both
 through genericFieldPath, so an instance of lib's `type SG[U any] SB[U]` is read with lib's SB) landed with no test
@@ -499,6 +490,10 @@ struct the declaration writes), and the field's read waits either way.  Options:
 they read the body where the other readers do; (b) keep looking for a program the answer changes (one where waiting
 for the build is itself a cycle).
 
+Decided 2026-12-31 (user: "4: (b) seems like the correct thing, and you probably just need to think harder.
+That, or prove that it doesn't matter."): (b) -- find a program each site's answer changes, and test it, or show
+that none can exist; claimed by work-7 (the sites only: the call below stays open).
+
 Still open (found 2026-12-30, probing the fix): a call of a field of the field read alone -- `const K = 16 +
 len(bw.s.g(1))` with `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { g *func(int) [3]int8 }`
 (S2 also has a method g), `type T SB[X]`, `type X struct { b [K]uint8 }` and `var bw T` -- is "cyclic type
@@ -506,7 +501,7 @@ definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X amon
 compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the instance
 itself, in every order; main before it was the cycle in every order of all three.  Not traced.
 
-### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🔴 NEEDS DECISION (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ...", binate `1f6ef8b4c`; main the same)
+### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🔴 OPEN, decided 2026-12-31: (b) (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ...", binate `1f6ef8b4c`; main the same)
 
 Every order is a cycle ("invalid recursive type alias J" or "variable type cycle involving `V`"), as is `var G
 S[[len(V)]int8]` with `type S[X any] struct { a [3]X }`: the fix of that entry resolves each type argument before it
@@ -516,25 +511,11 @@ variable's declared type is its instance, whose type arguments are resolved; (b)
 its type arguments, as for a function's result -- nothing for `a [3]int8`, nor for `a [3]X`, whose length `len` reads
 without X.  Decide, and spell the answer in decl.var.type-acyclic.
 
-### A `len` operand's read of a declared instance's field names the instance twice in an error when it reads the field before the instance is formed: name it once? — 🔴 NEEDS DECISION (2026-12-30, work-7, self-drive batch 2: what is left of "A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic"; the cycle's naming is filed apart, below)
-
-With `type S[X any] struct { a [sizeof(X) - 2]int8 }`, `var V1 [len(G1.a)]int8`, `var W S[int8]` and `var G1
-S[int8]`, the orders where V1's head reads G1.a before W or G1 forms S[int8] report "array length is too large (in
-S[int8], instantiated at x.bn:7:9; in S[int8], instantiated at x.bn:6:8)": the head reads the field from the
-generic's declaration and names the instance where G1 writes it (declaredInstanceFieldHead), and the instance's
-build, finding the error again, names it where it is formed.  Before binate `1f6ef8b4c` the head formed the
-instance, and it was named once.  Where the instance is built before the head's read, the head reads the type built,
-and it is named once (TestFieldLenHeadNamesInstanceOnce).  Where its build is underway when the head reads the field
--- `type S[X any] struct { a [sizeof(X) - 2]J }`, `type J = [len(V)]int8`, `type A[X any] = S[X]`, `var W S[int8]`,
-`var G A[int8]`, `var V [len(G.a)]int8`, in that order -- it is named twice, at W and at G via A[int8] (before
-binate `5c260ef50`, a false "invalid recursive type alias J"; found by the second review of self-drive batch 2).
-Naming each read that finds an error is the rule for an instance followed at two heads
-(TestFollowErrorNamesEachRead: `GA[int8]` read at K1 and at K2, one error naming both), so the two namings may be
-what is wanted.  A tried fix recorded the head's site per batch and named the instance's build there: it covered a
-`.bn` whose instance is formed directly, not a `.bni` (whose build has no batch) nor an instance formed in another's
-build (`var Z T[int8]`, `type T[Y any] struct { w S[Y] }`, named "via T[int8]"), and was dropped.  Decision: keep
-naming both reads (close this), or name the instance once -- which needs a head's read to name it where its build
-will, in every place an instance is formed.
+Decided 2026-12-31 (user: "5: (b)"): (b) -- a field selected on a generic struct's instance needs only what
+the field's type reads of the type arguments, as a generic function's instance needs only those its result reads.
+To do: spell it in decl.var.type-acyclic (regenerating rule-ids.txt), then the checker (binate `1f6ef8b4c`
+resolves each type argument before it reads the field), with the entry's forms valid in every order, in a `.bn`
+and a `.bni`.
 
 ### A genuine cycle through a declared instance's field that a `len` operand's head reads is named after the generic: `type S[X any] struct { a X }`, `type T2 [len(G1.a)]int8`, `var G1 S[T2]` — 🔴 OPEN (minor: an error's wording; split 2026-12-30, work-7, from "A `len` operand's read of a declared instance's field names the instance twice ...")
 
@@ -2115,7 +2096,7 @@ fix is small: the `member == nil` and marker branches of checkSelectorExpr (chec
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
 
-### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see the last paragraph) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 OPEN, decided 2026-12-31: (a), track what a type needs; was NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see the last paragraph) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 `type U [len(g(U{}).arr)]int8` (with `func g(x U) R`, `type R struct { arr [3]int }`) and `type T
 [len(f(func() int { var t T; _ = t; return 0 }).arr)]int8` (with `func f(fn @func() int) R`) compile, U and T
@@ -2151,6 +2132,9 @@ counted only within the expression's own text; (b) judge only a type whose own a
 with no instance or on-demand build between it and the operand -- meant for the entry's two forms; it would leave
 accepted the cycles through a constant, a variable or a by-value instance (not built nor probed); (c) leave the
 forms accepted.
+
+Decided 2026-12-31 (user: "7: (a)"): (a) -- track what a type being built needs, as the option above
+describes; the archived fix's three false cycles and the entry's two forms are its first tests.
 
 ### A variable or constant whose expression with no head writes an instance of a generic whose field length reads it back is accepted, as is a generic whose field length's `len` operand writes its own instance — 🔴 OPEN (found 2026-12-30, work-7, self-drive batch 2, fixing the entry before this one; pre-existing)
 
@@ -4255,7 +4239,7 @@ report four errors: "generic instantiation nested too deeply (polymorphic recurs
 on through 128 levels" at B1's M, "undefined: M" at two of the last links' calls, and "generic instantiation nested
 too deeply" at B128's declaration.
 
-### A generic type's method cut at the nesting bound has no test, and on a variable declared before the type still reports "undefined": `var V Bx[int8]` above `type Bx[X any] struct { x int }`, `_ = V.A()` — 🔴 NEEDS DECISION (the test), then 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program) (split 2026-12-30, work-7, from the done entry "A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X`", binate `b3302c342`)
+### A generic type's method cut at the nesting bound has no test, and on a variable declared before the type still reports "undefined": `var V Bx[int8]` above `type Bx[X any] struct { x int }`, `_ = V.A()` — 🔴 OPEN, decided 2026-12-31 (the test: (a), a `.error` line that must not match), then 🔴 OPEN (minor: an extra, wrong diagnostic for an invalid program) (split 2026-12-30, work-7, from the done entry "A method whose result type's length calls it through a growing instance of its generic type reports "undefined" beside the nesting errors: `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X`", binate `b3302c342`)
 
 With `type Bx[X any] struct { x int }`, `func (b Bx[X]) A() [len(Bx[*X]{}.A())]X` and `Bx[int8]{}.A()` in main,
 binate `b3302c342` cuts A's instance at the bound as a generic function's (resultsAloneCut), so the call has the
@@ -4266,6 +4250,10 @@ address, two methods reading each other so, a generic function's result) give no
 `.error` file can only require an error, not forbid one, so no test fails without the fix.  Options: (a) a `.error`
 line form that must not match (`!undefined`) in conformance/run.sh; (b) make the nesting bound a variable a unit
 test can lower; (c) wait on the stack entry's fix and test at 128 levels.
+
+Decided 2026-12-31 (user: "8: (a)"): (a) -- a `.error` line form that must not match (as `!undefined`) in
+conformance/run.sh's `.error` check, documented in its header and help, then conformance tests of the four forms, each
+requiring the nesting error and forbidding "undefined".
 
 Still open (a review of the fix, 2026-12-29): with the variable declared before the generic type (`var V Bx[int8]`
 above `type Bx[X any] ...`), `var W [len(V.A())]int8`, `var W = V.A()` and `_ = V.A()` in main each still report
@@ -5311,7 +5299,7 @@ satisfying `int`'s.  The `Self` arm (binate `2aaeb6013`) peels no `readonly` eit
 `5ba93bd`) says only a parameterized impl can match a type built from type parameters or `Self`, which reads as
 `readonly T` never satisfying: revise both with the decision.
 
-### REPL: an impl typed again with fewer interfaces replaces the parked one -- `impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer` — 🔴 NEEDS DECISION (split 2026-12-30, work-7, from the done entry "REPL: an impl listing several interfaces silently drops a parked impl that shares one of them", binate `3fca98e64`)
+### REPL: an impl typed again with fewer interfaces replaces the parked one -- `impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer` — 🔴 OPEN, decided 2026-12-31: (b) (split 2026-12-30, work-7, from the done entry "REPL: an impl listing several interfaces silently drops a parked impl that shares one of them", binate `3fca98e64`)
 
 With `interface Namer { Name() int }`, `interface S0 { A() int }`, a `Crate` with S0's method and not Name, and
 `impl *Crate : S0, Namer` parked on Crate.Name, typing `impl *Crate : Namer` drops the parked impl: binate
@@ -5321,6 +5309,11 @@ check_pending_regroup_test.bn).  An impl sharing only some of the interfaces kee
 bnc accepts both impls in one package, so the dropped impl is the done entry's symptom in this direction.  Options:
 (a) keep it (a subset typed again is an edit of the parked impl), as landed; (b) only an impl listing every
 interface of the parked one replaces it, and the regroup tests keep both.
+
+Decided 2026-12-31 (user: "9: (b) is fine."): (b) -- only an impl listing every interface of the parked one
+replaces it (replacesParked); one listing fewer parks beside it, and the regroup tests keep both.  bnc accepts both
+impls in one package (probed 2026-12-31 on main `39c8c3d2a`: `impl *Crate : S0, Namer` and `impl *Crate : Namer`,
+and the program runs).
 
 ### REPL — Tier-4 follow-ups + pretty-printer (all five tiers landed) — 🟡 OPEN (low priority)
 Residual (all five REPL tiers landed):

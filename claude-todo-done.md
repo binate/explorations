@@ -1,3 +1,38 @@
+### A `len` operand's read of a declared instance's field names the instance twice in an error when it reads the field before the instance is formed: name it once? — DECIDED 2026-12-31, NOTHING TO CHANGE: (a), each read names it (user: "6: (a) is fine."); was 🔴 NEEDS DECISION (2026-12-30, work-7, self-drive batch 2: what is left of "A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic"; the cycle's naming is filed apart, below)
+
+With `type S[X any] struct { a [sizeof(X) - 2]int8 }`, `var V1 [len(G1.a)]int8`, `var W S[int8]` and `var G1
+S[int8]`, the orders where V1's head reads G1.a before W or G1 forms S[int8] report "array length is too large (in
+S[int8], instantiated at x.bn:7:9; in S[int8], instantiated at x.bn:6:8)": the head reads the field from the
+generic's declaration and names the instance where G1 writes it (declaredInstanceFieldHead), and the instance's
+build, finding the error again, names it where it is formed.  Before binate `1f6ef8b4c` the head formed the
+instance, and it was named once.  Where the instance is built before the head's read, the head reads the type built,
+and it is named once (TestFieldLenHeadNamesInstanceOnce).  Where its build is underway when the head reads the field
+-- `type S[X any] struct { a [sizeof(X) - 2]J }`, `type J = [len(V)]int8`, `type A[X any] = S[X]`, `var W S[int8]`,
+`var G A[int8]`, `var V [len(G.a)]int8`, in that order -- it is named twice, at W and at G via A[int8] (before
+binate `5c260ef50`, a false "invalid recursive type alias J"; found by the second review of self-drive batch 2).
+Naming each read that finds an error is the rule for an instance followed at two heads
+(TestFollowErrorNamesEachRead: `GA[int8]` read at K1 and at K2, one error naming both), so the two namings may be
+what is wanted.  A tried fix recorded the head's site per batch and named the instance's build there: it covered a
+`.bn` whose instance is formed directly, not a `.bni` (whose build has no batch) nor an instance formed in another's
+build (`var Z T[int8]`, `type T[Y any] struct { w S[Y] }`, named "via T[int8]"), and was dropped.  Decision: keep
+naming both reads (close this), or name the instance once -- which needs a head's read to name it where its build
+will, in every place an instance is formed.
+
+Decided 2026-12-31 (user: "6: (a) is fine."): (a) -- each read that finds the instance's error names it, the
+rule TestFollowErrorNamesEachRead pins for an instance followed at two heads; nothing to change.
+
+### The `len` gate's batch-method read of a type's body in its declaring file (gateBatchMethod) changes no program found — DECIDED 2026-12-31, NOTHING TO CHANGE: (a), kept untested (user: "3: (a)"); was 🔴 NEEDS DECISION (split 2026-12-30, work-7, from the done entry "A type's body read from another file of its package uses that file's imports: `type G[U any] q.SB[U]` in a.bn, read for `const K = 16 + len(bw.H(K))` in b.bn, which does not import `q`, is a false constant cycle", binate `ba443ee84`)
+
+Binate `ba443ee84` reads a type's body in the scope of the file declaring it at every place that asks whether a
+declared type has a field, the `len` gate's batch methods (gateBatchMethod) among them.  That site changes no
+program found -- the forms of TestTypeBodyReadInItsOwnFile and its siblings (check_field_path_test.bn) in every
+order, with b.bn's q unbound and bound to another package: its answer decides whether the gate follows the field or
+the method, and the chain comes out the same.  Options: (a) keep it, untested, the declaration read where the other
+readers read it, as landed; (b) go back to reading that site in the current file.
+
+Decided 2026-12-31 (user: "3: (a)"): (a) -- the site stays as binate `ba443ee84` landed it, reading the
+declaration where the other readers do, untested.
+
 ### `len` of a variable of a named array type is a false cycle when the type is resolved first and its element reads the variable back: `type B [3]J`, `type J = [len(V)]int8`, `var X B`, `var V [len(X)]J` — DONE (binate `9ea25eed5`, 2026-12-31, work-7 self-drive batch 2; user: "yes, go ahead"); claimed 2026-12-30; was 🔴 OPEN (a valid program rejected; found 2026-12-24, temp-5, probing the field-selection change; pre-existing, main rejects it the same way)
 
 In 12 of 24 orders -- those declaring B or X first -- the program is "invalid recursive type alias J", in a `.bn`
