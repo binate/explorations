@@ -473,6 +473,18 @@ and `var V [len(W.a)]int8` the checker accepts the program and IR-gen panics, "t
 IR-gen (compiler bug)", in all 24 orders (the declared form prints 3).  Probes: the session scratchpad's
 b14/rev344 (gap/, sS1, ss2 .. ss4; not durable).
 
+Decided 2026-12-31 (user, after a third review round of temp-5's fix found a new corner: "Chain uses decls
+(Recommended)"): in a `len` chain, a method call the gate follows takes its result from the method the
+declarations give (the receiver's type from varTypeExprOf, the method's result resolved alone), never typing the
+receiver variable on demand.  The shared root: read along W's chain (`var V [len(W)]int8`), W is marked as being
+typed (enterVarChain) for the chain's whole run, and a call the gate follows inside it -- on W, or on a variable
+whose type the declarations take from W (`var Z = W`, `var Z = &W`) -- types its receiver on demand
+(calleeResult), which reads W and reports "variable type cycle involving `W`".  Main has the declared form
+already: `type U [len(W.m())]int8` (m's result `[3]int8`), `var W U` and `var V [len(W)]int8` give that error in
+8 of 24 orders (binate 5fabaf63c); the fix under review makes `var Z = W` with `type U [len(Z.m())]int8` give it
+in 60 of 120 orders (none on 5fabaf63c).  Probes: the session scratchpad's b14/rev370 (c12e, a1 .. a3; not
+durable).
+
 ### Two member-read sites of another package's generic's body have no test, and a call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🟡 IN PROGRESS (the sites: claimed 2026-12-31, work-7/session ff6d76c5, decided (b); user: "4: (b) seems like the correct thing, and you probably just need to think harder. That, or prove that it doesn't matter."), 🔴 OPEN (the call; a valid program rejected) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
 
 readyMemberBase's and instanceGetsMember's reads of another package's generic's body (binate `d28fb0580` routed both
