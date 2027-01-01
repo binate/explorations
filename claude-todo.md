@@ -485,28 +485,9 @@ already: `type U [len(W.m())]int8` (m's result `[3]int8`), `var W U` and `var V 
 in 60 of 120 orders (none on 5fabaf63c).  Probes: the session scratchpad's b14/rev370 (c12e, a1 .. a3; not
 durable).
 
-### Two member-read sites of another package's generic's body have no test, and a call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🟡 IN PROGRESS (the sites: claimed 2026-12-31, work-7/session ff6d76c5, decided (b); user: "4: (b) seems like the correct thing, and you probably just need to think harder. That, or prove that it doesn't matter."), 🔴 OPEN (the call; a valid program rejected) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
+### A call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, probing binate `a349b8527`, which reads a selected field of an instance being built alone; split from the done entry "Two member-read sites of another package's generic's body have no test")
 
-readyMemberBase's and instanceGetsMember's reads of another package's generic's body (binate `d28fb0580` routed both
-through genericFieldPath, so an instance of lib's `type SG[U any] SB[U]` is read with lib's SB) landed with no test
-that fails without them (user: "Fix all three now"), as no program showed them while a field selected on an instance
-being built was a false cycle; binate `a349b8527` reads such a field alone.  NEEDS DECISION -- the tests: a probe
-(lib's SB, `type SG[U any] SB[U]` and method H; this package's `var bw lib.SG[X]` and `type X struct { b
-[len(V)]uint8 }` or `[K]uint8`; every order; this package with no SB, an SB with a field H, one without, one with a
-field f) shows readyMemberBase's site reached by a method selected on the instance while it is built (`const K = 16
-+ len(bw.H(K))`, `var V = bw.H(len(bw.f))`), but its answer only decides whether the read waits for the build
-(memberNotBuilt), and every program comes out the same with the site reverted to fieldPath (no errors, all 96 orders
-of each); instanceGetsMember's site was not reached by any of the six forms.  A field read on such an instance never
-gets there: a body that is another generic's instance (`SG[U] SB[U]`) is not read alone (instanceField takes a
-struct the declaration writes), and the field's read waits either way.  Options: (a) keep the sites untested, since
-they read the body where the other readers do; (b) keep looking for a program the answer changes (one where waiting
-for the build is itself a cycle).
-
-Decided 2026-12-31 (user: "4: (b) seems like the correct thing, and you probably just need to think harder.
-That, or prove that it doesn't matter."): (b) -- find a program each site's answer changes, and test it, or show
-that none can exist; claimed by work-7 (the sites only: the call below stays open).
-
-Still open (found 2026-12-30, probing the fix): a call of a field of the field read alone -- `const K = 16 +
+A call of a field of a field read alone -- `const K = 16 +
 len(bw.s.g(1))` with `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { g *func(int) [3]int8 }`
 (S2 also has a method g), `type T SB[X]`, `type X struct { b [K]uint8 }` and `var bw T` -- is "cyclic type
 definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X among them), where binate `a349b8527`

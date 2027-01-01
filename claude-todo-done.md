@@ -1,3 +1,40 @@
+### Two member-read sites of another package's generic's body have no test — ✅ DONE 2027-01-01 (binate `c62cd4765`, TestMemberReadForeignBodyFieldHalfBuilt; decided (b), user: "4: (b) seems like the correct thing, and you probably just need to think harder. That, or prove that it doesn't matter."; was 🟡 IN PROGRESS, work-7/session ff6d76c5) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
+
+readyMemberBase's and instanceGetsMember's reads of another package's generic's body (binate `d28fb0580` routed both
+through genericFieldPath, so an instance of lib's `type SG[U any] SB[U]` is read with lib's SB) landed with no test
+that fails without them (user: "Fix all three now"), as no program showed them while a field selected on an instance
+being built was a false cycle; binate `a349b8527` reads such a field alone.  NEEDS DECISION -- the tests: a probe
+(lib's SB, `type SG[U any] SB[U]` and method H; this package's `var bw lib.SG[X]` and `type X struct { b
+[len(V)]uint8 }` or `[K]uint8`; every order; this package with no SB, an SB with a field H, one without, one with a
+field f) shows readyMemberBase's site reached by a method selected on the instance while it is built (`const K = 16
++ len(bw.H(K))`, `var V = bw.H(len(bw.f))`), but its answer only decides whether the read waits for the build
+(memberNotBuilt), and every program comes out the same with the site reverted to fieldPath (no errors, all 96 orders
+of each); instanceGetsMember's site was not reached by any of the six forms.  A field read on such an instance never
+gets there: a body that is another generic's instance (`SG[U] SB[U]`) is not read alone (instanceField takes a
+struct the declaration writes), and the field's read waits either way.  Options: (a) keep the sites untested, since
+they read the body where the other readers do; (b) keep looking for a program the answer changes (one where waiting
+for the build is itself a cycle).
+
+Decided 2026-12-31 (user: "4: (b) seems like the correct thing, and you probably just need to think harder.
+That, or prove that it doesn't matter."): (b) -- find a program each site's answer changes, and test it, or show
+that none can exist; claimed by work-7 (the sites only: the call below stays open).
+
+Done 2027-01-01 (binate `c62cd4765`): the two sites matter together, not alone.  With lib's `type SB[U any] struct {
+a [sizeof(U)]uint8; f [3]int8 }` and `type SG[U any] SB[U]`, a program's `type T struct { s lib.SG[X] }`, `type X
+struct { b [len(lib.SG[X]{}.f)]uint8 }` and its own `type SB[E any] struct { w E }` is a cycle through X in every
+order, and so is `len(mk().f)` for a function mk returning a lib.SG[X]: while T forms SG[X], SB[X]'s sizeof(X) reads
+X, whose length selects f on SG[X] before SG[X] has its underlying type, and both sites find f in lib's SB.  With
+both reading this package's SB (fieldPath), which has no f, the program is "undefined: f" in 3 of its 6 orders (16
+of 24 through mk); with either one alone reverted, the test and every program probed come out as on main.  Why:
+instanceGetsMember's field question is reached only through checkSelectorExpr, after readyMemberBase asked the same
+one of the same instance and answered no, so it is readyMemberBase's backstop; a readyMemberBase answering yes
+wrongly only makes the read wait, and every such wait resolved in the probes (24 forms, the instance formed by a
+type or a variable, a method, a missing member or a field read on a composite literal or a call's result, with and
+without a genuine cycle beside the read; a build logging both readings at each site showed them reached and
+disagreeing).  Not ruled out: a build of the same instance started between the two questions, or SG[X] built again
+under LayoutNoWait with no underlying type.  Two forms found probing went into the entries they belong to
+(explorations `3f8cb7191`).
+
 ### A `len` operand's read of a declared instance's field names the instance twice in an error when it reads the field before the instance is formed: name it once? — DECIDED 2026-12-31, NOTHING TO CHANGE: (a), each read names it (user: "6: (a) is fine."); was 🔴 NEEDS DECISION (2026-12-30, work-7, self-drive batch 2: what is left of "A `len` operand's read of a declared instance's field names the instance twice in an error, and names a genuine cycle after the generic"; the cycle's naming is filed apart, below)
 
 With `type S[X any] struct { a [sizeof(X) - 2]int8 }`, `var V1 [len(G1.a)]int8`, `var W S[int8]` and `var G1
