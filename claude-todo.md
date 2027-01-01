@@ -554,6 +554,15 @@ declarations the method is found through, not the lengths written in the interfa
 decl.var.type-acyclic).  Cause: unknown -- a guess: looking zz up resolves I's method set, n's signature with it,
 which reads V.  Fix: unknown until traced.  Test: the program in every order, `.bn` and `.bni`, one error each.
 
+A missing method called with the constant as its argument is followed by the constant's cycle too (found
+2026-12-31, work-7, probing entry "Two member-read sites of another package's generic's body"): with `var bw B`,
+`type B struct { a [3]int8 }` and `const K = 16 + len(bw.zz(K))`, main (binate `39c8c3d2a`) reports "constant
+definition cycle involving `K`" before "undefined: zz" in all 6 orders; with `len(bw.zz(1))` the one error is
+"undefined: zz".  With bw of another package's generic's instance (lib's `type SB[U any] struct { a
+[sizeof(U)]uint8; f [3]int8 }` and `type SG[U any] SB[U]`, `var bw lib.SG[X]`, `type X struct { b [K]uint8 }`), the
+cycle is the only error in 3 of 6 orders -- "undefined: zz" is not reported at all.  A call of a method of a
+package variable needs only the method's result (decl.var.type-acyclic), and a missing method has none to need.
+
 ### A method called on a field held through two pointer levels reads the method's signature before the call is rejected: `type T struct { s **S }`, `var G T`, `var V [len(G.s.M())]int8`, `func (s S) M(x [len(V)]int8) [3]int8` — 🔴 OPEN (minor: diagnostics for an invalid program; found 2026-12-30, work-7, the review of self-drive batch 2; pre-existing, main the same)
 
 Both compilers report "M: a method's receiver is looked through one pointer level only; dereference it first" and,
@@ -2135,6 +2144,16 @@ forms accepted.
 
 Decided 2026-12-31 (user: "7: (a)"): (a) -- track what a type being built needs, as the option above
 describes; the archived fix's three false cycles and the entry's two forms are its first tests.
+
+A form through another type, found 2026-12-31 (work-7, probing entry "Two member-read sites of another package's
+generic's body"), whose acceptance depends on the order: with `type S struct { a [sizeof(X)]uint8 }`, `func (s S)
+h(x int) [3]int` and `type X struct { b [len(S{}.h(1))]uint8 }` (a method of a composite literal, which spells no
+type at its head, so X's length needs S, written in it), main (binate `39c8c3d2a`) compiles the program in the 3
+orders with S before X, X.b a `[3]uint8`, and reports "cyclic type definition involving `X`" in the 3 with X before
+S.  As the first paragraph reads the spec, X's length needs S, whose a needs X's size: a cycle in every order.  With
+a generic's instance in S's place (`type G[U any] struct { a [sizeof(U)]uint8 }`, `len(G[X]{}.h(1))`) every order
+compiles.  A field read in the method call's place (`len(S{}.f)`, S with a field `f [3]int8`) is a cycle in both
+orders.  The fix decided above is to cover these forms too.
 
 ### A variable or constant whose expression with no head writes an instance of a generic whose field length reads it back is accepted, as is a generic whose field length's `len` operand writes its own instance — 🔴 OPEN (found 2026-12-30, work-7, self-drive batch 2, fixing the entry before this one; pre-existing)
 
