@@ -4133,6 +4133,23 @@ every formed type -- those formed while an instance is built, and a function's n
 included -- is queued with its view and instance context and measured where types no longer change: after
 collection, and at the end of each package check or REPL entry, one memo per point.
 
+### A type past the depth limit is reported at each layout read of it, and again where a later package reads the layout of a type an earlier package formed and reported — 🟡 IN PROGRESS (claimed 2027-01-01, work-1; user: "Next commit (Recommended)", after the formed-type depth change lands) (minor: duplicate reports; the per-read reports are on main)
+
+readyLayout (check_layout_prepare.bn) reports a type a layout read finds past the limit at every read, whether or
+not a report of the same type stands: on main, a program whose E and Y each read `sizeof(G)`, G nesting past the
+limit by value, reports G twice (TestDeepLayoutReadAfterReadInsideWalk's program, lines 4 and 6).  With the
+formed-type depth change, a type reported where an earlier package forms it (pkg l1's `var X [2]B0`, B0 nesting
+1024 levels by value) is reported again where a later package reads its layout (`type T [sizeof([2]l1.B0)]int`);
+the other order is reported once, as the formed measure consults the marks (depthCovered).  Found by the formed
+change's third review (probe p9).
+
+Fix: readyLayout skips the report when a report of t itself stands (`depthMarked(c, t)`), not when only the types
+t nests through are reported (depthCovered): TestDeepLayoutReadOfPreparedType pins that Z's read of Y is reported
+after X's read reported T0, which Y holds.  TestDeepLayoutReadAfterReadInsideWalk then sees only line 4's report,
+so it needs another way to see that Y's read walks G again (a read made inside another walk keeps no height).
+Tried and taken out of the formed change: the skip with depthCovered failed both tests; with depthMarked, the
+second.  Test: a two-package test (lib's .bn forms `[2]B0`, q reads `sizeof([2]lib.B0)`) expecting one report.
+
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
