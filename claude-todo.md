@@ -109,47 +109,6 @@ for an alias, in identity everywhere: `*readonly RI` assigns to `*RI`, `Box[read
 entry's `.bni` forms match their `.bn`s.  To do: say so in type.readonly.named (regenerating rule-ids.txt), then the
 checker, with tests of each place.
 
-### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — 🟡 IN PROGRESS (claimed 2026-12-25, work-6: the `.bni` half of "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature", the commit after it, user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing that entry (pre-existing, as that entry's forms are)
-
-    package "pkg/r"                          // r.bni
-    type A struct { x int }
-    func (a A) Items(k [K]int) [3]int
-    var Z [3]int
-    const K = len(A{}.Items(Z))
-
-is rejected, by an importer and by pkg/r's own check alike, with "constant definition cycle involving `K`"; K is 3
-(spec decl.var.type-acyclic: a `len` operand with no head needs the result type of each function or method it
-calls, not their parameters' types).  A `.bni` build takes no call's result alone: `notDefinedMethodResult` and
-`funcNotDefined` need a batch, and the `.bni`'s only result-alone resolver (`bniChainResult`,
-`resolveBniResultAlone`) resolves a result along its length chain (`lenChainType`: an array's length, its element
-`void`), not the whole result type a field selection or a method call on the result needs.  Fix: a `.bni`
-whole-result resolver for its functions, methods and generic instances (with its by-name walk and its re-entry
-check), used by the result-only calls (check_call_result.bn) while a `.bni` is built; a `.bni` `len` operand
-typed so is left to its package's own check, as one typed by its head is (`bniHeadTyped`).
-
-Until then TestDeepChainCutReportsOnce's "constraint, .bni" and "constraint, past the bound, .bni" cases report two
-errors, under a TODO naming this entry: the importer's read of the `.bni` closes or cuts the chain without counting
-each link's `zero[T]()`, whose result the package's own check resolves alone, one level more (gen.mono.nesting), so
-the two checks report at different links and the reports no longer match.  The fix makes them one error each again.
-
-### A generic instance's whole result read by a `len` operand with no head is resolved again at each read: a chain of generics whose results' lengths each call the next one's instance twice takes exponential time — 🟡 IN PROGRESS (claimed 2026-12-30, work-6, user: "Fix first (Recommended)": a commit under the `.bni` by-result change; MAJOR: compile time; found 2026-12-29, work-6, a review of the `.bni` by-result change, which extends it to a `.bni`)
-
-With `func G0[T any](x int) [2][len(G1[T](0)[0]) + len(G1[T](0)[0])]T { ... }`, each Gi reading G(i+1) so, the last
-`func Gn[T any](x int) [2][1]T`, and `const K = len(G0[int8](0)[0])`, a `.bn` takes 0.51 s of user CPU at n = 14 and
-1.49 s at n = 16 with a bnc built from main `a0ea32b78` (each level about doubles it); one call per level stays
-linear.  A `len` operand with no head takes each call's result alone (spec decl.var.type-acyclic), and a generic
-function's instance's whole result (definingInstanceResult with chain false, check_len_chain_generic.bn) is resolved
-again at each read: nothing keeps it, where the chain form is kept per type arguments (keepInstanceChain, whose
-comment records the same exponential for it unkept).  A generic type's method read through its instance takes the
-same path (instanceEntryResult): `type Bx[T any] struct { t T }` with `func (b Bx[T]) M0() [2][len(Bx[T]{}.M1()[0]) +
-len(Bx[T]{}.M1()[0])]T` and so on takes 0.47 s at 12 levels and 1.50 s at 14 in a `.bn`, 0.32 s and 0.76 s in a
-`.bni`, on main.  The `.bni` by-result change (bniWholeInstanceResult: bniResultBound with chain false) gives a
-`.bni` the generic functions' form, which main's `.bni` compiles at n = 16 in 0.18 s, 1.56 s with the change.  Fix:
-keep a whole instance result per generic and type arguments as keepInstanceChain keeps the chain form, a whole one
-serving a chain read (as resultKept / bniResultKept do for functions), in the batch and in the `.bni` build, for
-generic functions and generic types' methods alike; tests: each doubling chain at a depth that takes seconds unkept,
-in a `.bn` and a `.bni`.  Probes: the session scratchpad's review/specs gx14, gx16, mx12, mx14 (not durable).
-
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
 `const tx float32 = 0.1 * 3.0` is kept as a constant expression (CONST_EXPR) and lowered again at each read
@@ -3793,7 +3752,7 @@ section-relative reloc in a KEPT section.
 
 ## bnfmt (self-hosted formatter)
 
-### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — 🟡 IN PROGRESS (claimed 2026-12-31, work-6, user: "Fold in now": conformance spec/09 279 passes on main, its stale `.xfail.all` goes beside the `.bni` by-result change, the other forms checked on main first); was ⏸ BACK-BURNERED (2026-12-08, work-1 self-drive batch: forming the instance is the cycle, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
+### A generic interface's instance at a `len` head has all its methods resolved: what its other methods read is a false cycle — ⏸ BACK-BURNERED (again 2027-01-01, work-6: the forms below still fail on main; 279's form compiles since binate `d153066f6`, its `.xfail.all` removed in `fc3b7a8e1`, user: "Fold in now"); was ⏸ BACK-BURNERED (2026-12-08, work-1 self-drive batch: forming the instance is the cycle, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected; found 2026-12-07, work-1, review of the interface-method `len` head change; pre-existing)
 
 `const K = len(gv.M(K))`, `var gv *G[int]`, `interface G[T any] { M(x int) [3]T; N() Box[T] }`, `type Box[T any]
 struct { a [K]T }` is "constant definition cycle involving `K`" (checked 2026-12-07 with a bnc built from the batch
@@ -3829,8 +3788,13 @@ when GI's other method reads V (`interface GI[X any] { m() [3]X; n() [len(V)]X }
 result names a type whose length reads V (`m() [3]L` with `type L = [len(V)]int8`), and when m's parameter reads V
 (`m(a *([len(V)]int8)) [3]X`, called `W.m(nil)`).  The non-generic interface's forms compile
 (TestLenVarGateIfaceRecvInEveryOrder).  Reading W, the chain forms GI[int8], resolving every method's signature.
-Test: conformance spec/09-declarations-and-scope 279_len_var_generic_iface_other_method (`.xfail.all`, the other
-method's form; binate `3427107cc`).
+Checked 2026-12-31 (work-6) on main at binate `4653c00de`, each form in its written order and reversed: the
+first paragraph's `gv.M(K)` form gives K = 3 in both (already on main at `2a5c944e6`), and the last paragraph's form
+with m declared first prints 3 3 in both, since binate `d153066f6` (a variable's `len` chain read while an instance
+is built); `var bw` declared after K, n declared before m (either declaration order), `m() [3]L` ("invalid recursive
+type alias L" or "cyclic type definition involving `GI`") and the parameter form still fail.  Tests: conformance
+spec/09-declarations-and-scope 279_len_var_generic_iface_other_method (m first; passes, its `.xfail.all` removed in
+binate `fc3b7a8e1`) and 310_len_var_generic_iface_other_method_first (n first, `.xfail.all`).
 
 ### A local constant of a type being built, in a function literal in that type's own array length, is rejected as a constant cycle — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, the fix defers a headless operand's literal bodies or lets a local constant wait, see the last paragraph); was 🔴 OPEN (minor: a valid program rejected, an unlikely form; found 2026-12-11, work-6, a review of self-drive batch 3)
 
@@ -5030,6 +4994,33 @@ page is remapped read-only).  This is a new object-writer feature
 urgency (no current miscompile; the writable placement is safe, just unhardened).
 
 ## Testing: harness, runners & conformance coverage
+
+### Sites of the `len` operand's result keeps that no test reaches -- main's and the whole-result keep's -- are to be tested or removed together — 🔴 OPEN (filed 2027-01-01, work-6, user: "Keep, file family (Recommended)": the two changes land with the sites as they are, their messages naming them)
+
+Revert checks of binate `25a017f43` (the whole-result keep) and `d9945fe21` (the `.bni` by-result change), each
+site reverted alone against check's full suite, found these sites no test fails without, and the same check of
+their counterparts on main (at binate `4653c00de` with the two changes) found more:
+
+- The whole-result keep: keepInstanceWhole's refusal of a result that read a placeholder (placeholderSince) and of
+  any made while a generic's type parameters stand for themselves (AsThemselvesFrom), and closeWholeScope's cut of
+  the build scope (check_instance_whole.bn).
+- The `.bni` change: bniResultKept serving a chain read with a kept whole result, at its six reads (bniChainResult's
+  two, pushBniResultFrom and startBniResult in bni_len_chain.bn; the gates' in check_len_var_gate.bn and
+  check_len_var_gate_recv.bn); bniWholeInstanceResult's return for a type argument in error; bniWholeResult's
+  skipDemand return (bni_call_result.bn); the step resolving a whole read's callee whole (resolveBniResultAlone with
+  `!k.whole`, bni_len_chain.bn).
+- Main's: keepInstanceChain's placeholder refusal and the batch instance result's return for a type argument in error
+  (check_len_chain_generic.bn); the entry chain keep's placeholder refusal (check_entry_result_order.bn); the `.bni`
+  chain resolution's skipDemand return and the `.bni` chain keep's placeholder refusal (bni_len_chain.bn); the head
+  scope's cut (check_var_head.bn); a batch's kept whole result serving a chain read (resultKept,
+  check_by_name_results.bn) -- without it the suite passes but takes 1592 s against about 270 s, so it is reached,
+  for time alone.
+
+For each: find a program that needs it (a missed error, a wrong constant, a false cycle, a time) and add its test, or
+show it does nothing and remove it -- probing the forms its own doc names, and types whose inner parts read back.  A
+refusal of a placeholder's result or a scope's cut kept by mistake is a wrong constant or a missed error once a
+program reaches it, so these are not to be removed on probes alone.  Revert scripts: the session scratchpad's rv3.py,
+rv4.py, rv5.py (not durable).
 
 ### Conformance harness: `pkg0.testing` `--test`-only rules are not conformance-testable
 

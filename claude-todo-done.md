@@ -1,3 +1,71 @@
+### A `.bni` constant whose `len` operand with no head calls the `.bni`'s method reading the constant is a false constant cycle — DONE (binate `d9945fe21`, 2027-01-01, work-6; user: "wait 4 minutes, then land"); claimed 2026-12-25 (user: "Next commit (Recommended)"); was found 2026-12-23, work-6, while fixing the entry "A method a `len` operand with no head calls, defined on demand while a constant is resolved, reads its whole signature" (pre-existing, as that entry's forms are)
+
+
+    package "pkg/r"                          // r.bni
+    type A struct { x int }
+    func (a A) Items(k [K]int) [3]int
+    var Z [3]int
+    const K = len(A{}.Items(Z))
+
+is rejected, by an importer and by pkg/r's own check alike, with "constant definition cycle involving `K`"; K is 3
+(spec decl.var.type-acyclic: a `len` operand with no head needs the result type of each function or method it
+calls, not their parameters' types).  A `.bni` build takes no call's result alone: `notDefinedMethodResult` and
+`funcNotDefined` need a batch, and the `.bni`'s only result-alone resolver (`bniChainResult`,
+`resolveBniResultAlone`) resolves a result along its length chain (`lenChainType`: an array's length, its element
+`void`), not the whole result type a field selection or a method call on the result needs.  Fix: a `.bni`
+whole-result resolver for its functions, methods and generic instances (with its by-name walk and its re-entry
+check), used by the result-only calls (check_call_result.bn) while a `.bni` is built; a `.bni` `len` operand
+typed so is left to its package's own check, as one typed by its head is (`bniHeadTyped`).
+
+Until then TestDeepChainCutReportsOnce's "constraint, .bni" and "constraint, past the bound, .bni" cases report two
+errors, under a TODO naming this entry: the importer's read of the `.bni` closes or cuts the chain without counting
+each link's `zero[T]()`, whose result the package's own check resolves alone, one level more (gen.mono.nesting), so
+the two checks report at different links and the reports no longer match.  The fix makes them one error each again.
+
+Done (binate `d9945fe21`): in a `.bni` build such a call takes its result alone, in full (bniWholeResult,
+bniWholeInstanceResult, bniNotDefinedMethodResult), kept in BniBuild.Results beside the chain results, a kept whole
+result serving the chain reads (bniResultKept); the by-name walk reads a method called alone by its result.  The
+operand is checked in full at the end of the build (bniLenOperandType, queueBniLenCheck), so a rejected argument is
+reported once as an importer reads the `.bni` and once by the package's own check -- this replaces "left to its
+package's own check" in the fix above.  TestDeepChainCutReportsOnce's two `.bni` cases at the bound stay two errors
+each, pinned as allowed (user: "Pin as allowed (Recommended)": spec gen.mono.nesting leaves the order of a cut to
+the implementation).  Tests: check's bni_call_result_test.bn (TestBniWholeResultsReadTwiceAtEachLevel,
+TestBniWholeResultCycleReportedAtEachRead among them); conformance 1819_bni_len_operand_calls_result_alone and
+1820_err_xpkg_bni_len_operand_call_argument.  Its sites no test reaches are in the entry "Sites of the `len` operand's
+result keeps that no test reaches".
+
+### A generic instance's whole result read by a `len` operand with no head is resolved again at each read: a chain of generics whose results' lengths each call the next one's instance twice takes exponential time — DONE (binate `25a017f43`, 2027-01-01, work-6; user: "wait 4 minutes, then land"); claimed 2026-12-30 (user: "Fix first (Recommended)": a commit under the `.bni` by-result change); was 🔴 OPEN (MAJOR: compile time; found 2026-12-29, work-6, a review of the `.bni` by-result change, which extends it to a `.bni`)
+
+
+With `func G0[T any](x int) [2][len(G1[T](0)[0]) + len(G1[T](0)[0])]T { ... }`, each Gi reading G(i+1) so, the last
+`func Gn[T any](x int) [2][1]T`, and `const K = len(G0[int8](0)[0])`, a `.bn` takes 0.51 s of user CPU at n = 14 and
+1.49 s at n = 16 with a bnc built from main `a0ea32b78` (each level about doubles it); one call per level stays
+linear.  A `len` operand with no head takes each call's result alone (spec decl.var.type-acyclic), and a generic
+function's instance's whole result (definingInstanceResult with chain false, check_len_chain_generic.bn) is resolved
+again at each read: nothing keeps it, where the chain form is kept per type arguments (keepInstanceChain, whose
+comment records the same exponential for it unkept).  A generic type's method read through its instance takes the
+same path (instanceEntryResult): `type Bx[T any] struct { t T }` with `func (b Bx[T]) M0() [2][len(Bx[T]{}.M1()[0]) +
+len(Bx[T]{}.M1()[0])]T` and so on takes 0.47 s at 12 levels and 1.50 s at 14 in a `.bn`, 0.32 s and 0.76 s in a
+`.bni`, on main.  The `.bni` by-result change (bniWholeInstanceResult: bniResultBound with chain false) gives a
+`.bni` the generic functions' form, which main's `.bni` compiles at n = 16 in 0.18 s, 1.56 s with the change.  Fix:
+keep a whole instance result per generic and type arguments as keepInstanceChain keeps the chain form, a whole one
+serving a chain read (as resultKept / bniResultKept do for functions), in the batch and in the `.bni` build, for
+generic functions and generic types' methods alike; tests: each doubling chain at a depth that takes seconds unkept,
+in a `.bn` and a `.bni`.  Probes: the session scratchpad's review/specs gx14, gx16, mx12, mx14 (not durable).
+
+Done (binate `25a017f43`, landed under the `.bni` change): a whole result is kept for its type arguments or
+its instance (keepInstanceWhole, check_instance_whole.bn) -- the batch's in LenHeads.Whole, a `.bni` build's in
+BniBuild.Whole -- not one that read a placeholder, nor any made while a generic's type parameters stand for
+themselves; while an instance is built, only in the scope of the outermost whole read in progress (openWholeScope).
+One whose resolution waited for a layout (user: "Keep waited in scope (Recommended)") is kept in that scope too, read
+again only while the same layout frames are open (frameTag): the frame that waited stays blocked while it is open,
+so the decision's "a kept one re-blocks the frames a fresh resolution would block" needs no replay -- under the
+same-frames condition the frames are blocked already.  On main a chain of 18 generic functions took 6.00 s of user
+time, a generic type's 20 methods 41.98 s, and methods read in a generic struct's field length 27.45 s at 18; with
+the change each takes 0.15-0.16 s.  Tests: check's TestGenericWholeResultsReadTwiceAtEachLevel (functions, methods,
+and both read in a generic struct's field length, 30 links, `.bn` and `.bni`) and
+TestWaitedWholeResultReadInItsFrames.
+
 ### Two member-read sites of another package's generic's body have no test — ✅ DONE 2027-01-01 (binate `c62cd4765`, TestMemberReadForeignBodyFieldHalfBuilt; decided (b), user: "4: (b) seems like the correct thing, and you probably just need to think harder. That, or prove that it doesn't matter."; was 🟡 IN PROGRESS, work-7/session ff6d76c5) (split 2026-12-30, work-7, from the done entry "A field selected on a generic type's instance being built is a false cycle when another of its fields reads the variable: `type S[X any] struct { a [3]X; g [len(V)]int8 }`, `var G S[int8]`, `var V [len(G.a)]int8`", binate `a349b8527`)
 
 readyMemberBase's and instanceGetsMember's reads of another package's generic's body (binate `d28fb0580` routed both
