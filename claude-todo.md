@@ -1985,6 +1985,14 @@ miss (bodies drained before the declaration decides whether it parks, or a decla
 drain), then let the argument walk answer "may bring" for such a type without waiting; make (3) wait the same
 way.  Tests: REPL check tests of each form, beside TestPendingByValueUseOfForwardTypeWaits.
 
+Another symptom of (2), found 2027-01-01 (work-7, self-drive batch 3, a regroup change's validation): with `impl
+*Crate : G[[4]uint8]` bound, `func h[T any](b *Crate) int` converting b to `*G[[sizeof(T)]uint8]` bound, and `impl
+*Crate : Sizer, G[[8]uint8], Namer` parked on Crate.Name, typing `func (b *Crate) Size() int { return h[int64](b) }`
+reports "impl *Crate : Sizer, G[[8]uint8], Namer is unresolved (pending: Crate.Name) (in h[int64], instantiated at
+...)" rather than parking on `*Crate:G[[8]uint8]`, and the impl still resolves once Crate.Name is declared
+(probed with main `c62cd4765`'s checker).  With h parked as well, Size parks on h and all three resolve together
+(TestSplitPatternKeyKeepsItsEdge).  A test: that session in check's REPL tests, Size expected to park.
+
 ### REPL: a "source" mode, and a prompt declaration taking a loaded file's import name — 🔴 NEEDS DECISION (found 2026-11-27, work-7, the REPL's per-file import scopes, binate `ead38816c`)
 
 Since binate `ead38816c` each file `bni -repl` loads has an import scope of its own, and so does the prompt, which sees
