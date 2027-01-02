@@ -90,6 +90,17 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A named-array local initialized by its composite literal is boxed as the unnamed array type: `var n N1 = N1{3, 4}`, then `&n` in a `*any` fails `.(*N1)` — 🔴 OPEN (MAJOR: wrong code, an assertion that must succeed fails; found 2027-01-01, work-7, a review of the self-drive batch's readonly change; pre-existing, bnc-0.0.17 too)
+
+With `type N1 [2]int`, `var n N1 = N1{3, 4}` and `var x *any = &n`, `_, ok := x.(*N1)` gives ok false, on LLVM and
+native aa64 (a bnc of binate main `c62cd4765` with the self-drive batch, which touches nothing here, and bnc-0.0.17
+alike), as does `var k = N1{5, 6}` boxed as `&k`; a review saw the IR box them with the unnamed `[2]int`'s interface
+table (`___nameless_a2_N0_3_int` in its name).  A zero-initialized `var n N1`, a local assigned later (`m = N1{3,
+4}`), a `*N1` local holding `&n`, and a named struct initialized by its literal (`var p Pt = Pt{x: 1}`) all give
+true.  Not traced: the boxed local's type seems to come from its initializer's literal, typed as the array rather
+than N1.  Test, with the fix: that program as a conformance test, every mode, the named array initialized by its
+literal and by an inferred `var k = N1{...}`.
+
 ### The compiler crashes on a variable declared as a generic struct's instance whose type argument reads the variable's own field: `type S[X any] struct { a X }`, `var G S[[len(G.a)]int8]` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; found designing the fix of "Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? ...", whose code it is), MAJOR (a compiler crash; a regression from binate `1f6ef8b4c`: bnc-0.0.17 reports "variable type cycle involving `G`")
 
 A bnc built from main (`c62cd4765`), with changes on top that do not touch this code, dies of SIGSEGV on the
@@ -144,6 +155,35 @@ Decided 2026-12-31 (user: "1: (b)"): a readonly over a named type read-only at i
 for an alias, in identity everywhere: `*readonly RI` assigns to `*RI`, `Box[readonly RI]` is `Box[RI]`, and the
 entry's `.bni` forms match their `.bn`s.  To do: say so in type.readonly.named (regenerating rule-ids.txt), then the
 checker, with tests of each place.
+
+### A raw-slice composite literal of a named type read-only at its level is rejected: `*[]RI{3, 4}` with `type RI readonly int8` — 🔴 OPEN (a valid program rejected; found 2027-01-01, work-7, a review of the self-drive batch's readonly change; pre-existing)
+
+With `type RI readonly int8`, `var a *[]RI = *[]RI{3, 4}` reports "raw-slice composite literal requires const
+elements; use *[]readonly T{...} or @[]T{...}" (a bnc of binate main `c62cd4765` with the self-drive batch), where
+the alias form `*[]RO{5, 6}` (`type RO = readonly int8`) and `*[]readonly RI{1, 2}` compile: RI's elements are
+read-only as RO's are (type.readonly.named).  checkCompositeLit (check_expr_composite.bn) asks ElemHasConst
+(type_helpers.bn) of the element type, which peels aliases and readonly wrappers and stops at a named type.  Fix:
+ask whether the element type is read-only at its level (`IsReadonly()`) -- ElemHasConst has seven other callers, so
+change it only after checking each; test `*[]RI{...}` valid, compiled and run.
+
+### An opaque export's hidden `readonly` decides its importers' type identity: `*readonly q.RI` is `*q.RI` only when q's `.bn` defines `type RI readonly int8` — 🔴 NEEDS DECISION (found 2027-01-01, work-7, a review of the self-drive batch's change making a readonly over a type read-only at its level that type)
+
+With q's `.bni` forward-declaring `type RI` (opaque to importers) and `func Ptr() *readonly RI`, and q's `.bn`
+defining `type RI readonly int8`, an importer's `var p *q.RI = q.Ptr()` and `var by q.Box[*q.RI] = bx` (bx a
+`q.Box[*readonly q.RI]`) compile and run with a bnc of the batch; with q's `.bn` defining `type RI int8` instead,
+the `.bni` unchanged, both are "cannot assign".  So the importer's check depends on q's hidden `.bn`, not only on
+its `.bni` (separate compilation).  An opaque export is one type object, filled from the `.bn`, its importers kept
+from its fields and by-value uses through OpaqueExportPkg (types.bni), and IsReadonly looks through its underlying
+type from any package, so FoldReadonly folds it there too -- in identity, instances and mangled names.  bnc-0.0.17
+rejects both forms (it kept `readonly RI` and RI apart everywhere).
+
+Options: (a) a readonly over an opaque export never folds, in its own package too: identity depends on the `.bni`
+alone and is the same in every package, while inside q `readonly RI` and RI are two types though RI's locations stay
+read-only; (b) fold inside q, not in importers: each check depends only on what it sees, but `Box[*readonly RI]` is
+then one instance in q and two in an importer, whose mangled names and type identities differ across the package
+boundary; (c) reject a `.bn` definition that makes a forward-declared type read-only at its level (a read-only type
+is declared in full in the `.bni`); (d) fold everywhere, as now.  Recommendation: (a) -- (c) also settles it, at the
+cost of read-only opaque types.
 
 ### A typed float32 constant expression is read at float64: `const tx float32 = 0.1 * 3.0` makes `tx == 0.3` false — 🟡 IN PROGRESS (claimed 2026-12-10, work-6: the float constant change folds a typed float32 constant at float32, and its CONST_EXPR re-lowering goes); was 🔴 OPEN MAJOR (silent wrong code; found 2026-12-10, work-3, a review of the float32 switch case fix; pre-existing: IR-gen's constant-expression reads, which that fix does not touch)
 
