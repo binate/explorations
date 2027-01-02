@@ -469,7 +469,7 @@ G[X]) m() X`) keeps the cycle.  To do: spell it in decl.var.type-acyclic (regene
 (declRecvType resolves the receiver's whole type, type arguments included), with those tests changed to the forms
 compiling in every order, in a `.bn` and a `.bni`.
 
-### A call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, probing binate `a349b8527`, which reads a selected field of an instance being built alone; split from the done entry "Two member-read sites of another package's generic's body have no test")
+### A call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive") (a valid program rejected; found 2026-12-30, work-7, probing binate `a349b8527`, which reads a selected field of an instance being built alone; split from the done entry "Two member-read sites of another package's generic's body have no test")
 
 A call of a field of a field read alone -- `const K = 16 +
 len(bw.s.g(1))` with `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { g *func(int) [3]int8 }`
