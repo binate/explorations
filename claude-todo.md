@@ -3252,8 +3252,10 @@ parse nor the release recurses without bound.  Test: each input above, rejected,
 Written (2026-12-30, work-1; "mangle: bound the depth of a TypeArg Demangle reads", validated, not landed): Demangle
 reads no TypeArg deeper than 1,024 levels (parser.MaxTypeNesting), checked on the text's nesting and on the graph's
 depth.  Its review found the premise -- no name the compiler writes is deeper -- false: the checker does not bound
-the types it forms (the entry "The checker bounds the nesting depth only of declared types and types as written"), so
-it lands after that entry's fix (user: "Checker first (Recommended)").
+the types it forms (the done entry "The checker bounds the nesting depth only of declared types and types as
+written"), so it lands after that entry's fix (user: "Checker first (Recommended)"), which landed as binate
+`ef52e03eb`, and after the fix of the entry "A type past the depth limit is reported at each layout read" (user:
+"Next commit (Recommended)").
 
 ## VM runtime faults & the rt.Exit/abort/panic paradigm
 
@@ -4055,52 +4057,6 @@ and 280 at 18, but the time is still (1)'s, which `Pair[P(k-1), P(k-1)]` chains 
 too (a `Pair` chain 2.15 s at 18 levels as a review measured, an interface chain 1.65 s at 16): (1) wants a memo per
 naming.  Test: a conformance test compiling and running an instance over a DAG-shaped type around 30 levels deep, on
 every backend.
-
-### The checker bounds the nesting depth only of declared types and types as written, not of types it forms: `F[*A0]()` over a 1,024-level alias chain compiles a 1,025-level type argument — 🟡 IN PROGRESS (claimed 2026-12-30, work-1; user: "Checker first (Recommended)"); was 🔴 OPEN (minor: a type past the implementation's limit accepted, the compiler's walks over it unbounded; found 2026-12-29, a review of work-1's Demangle depth bound; pre-existing)
-
-The checker holds declared types and type expressions as written to type.named.depth's bound (1,024,
-parser.MaxTypeNesting; spec 21.4: "the current implementation allows 1024"), but not the types it forms from them.
-With `type A0 = *A1`, ..., `type A1022 = *int` (1,024 levels, accepted), `F[*A0]()` for `func F[T any]() int`
-compiles, its instance's type argument 1,025 levels deep (1,024 pointers over int in its name); and a type parameter
-substituted through a chain of generics, each adding 400 pointers (G0[T] calls G1[400 pointers over T], G1 calls G2
-the same way, main calls G0[300 pointers over int]), forms a 1,101-level type argument with no type expression
-written deeper than 401 levels (the review's probes, rev4/alias.bn and subst2.bn in work-1's scratchpad).  The
-compiler's own walks over such a type -- IR-gen's mapping, the TypeArg encoder -- recurse once per level, unbounded
-(not measured).  Fix: reject a type the checker forms that nests past the bound -- at least an instance's type
-arguments and a substituted type -- as it rejects a declared one; trace first where formed types escape the check
-(check_type_depth.bn, check_layout_prepare.bn).  Then the Demangle entry's bound holds for every name the compiler
-writes.
-
-Traced (2026-12-30, work-1, main `5fabaf63c`): the bound is checked in two places only -- checkTypeDepths
-(check_type_depth.bn: each declared named type, interface and alias or blank declaration's type, a generic measured
-in the instances declared types hold) and prepareLayout (check_layout_prepare.bn: what a `sizeof` / `alignof` reads
-during collection).  Probed over `type A0 = *A1` ... `type A1022 = *int`: `type B = *A0` is rejected ("type B nests
-too deeply"), but `var x *A0` (global or local), `func f(p *A0)`, `F[*A0]()` and `var w W[A0]` for `type W[T any]
-struct { p *T }` all compile, 1,025 to 1,026 levels deep.  A type expression written over declared types forms at
-most about twice the bound; a chain of generics substituting a type parameter grows it by up to the bound at each of
-gen.mono.nesting's 128 levels.  Plan: one depth measure for any type -- depthWalk's rules (another package's named
-type one level, a cycle's chain ending where an indirect part comes back round), named and instance types memoized
-checker-wide, seeded by checkTypeDepths -- checked on every type expression resolved outside a type declaration once
-collection is done (variables, parameters, results, locals, literals, conversions, type arguments, in a generic body
-for each instance too) and on each instance's type arguments as it is formed, reported "nests too deeply" at the
-expression or the instantiation site.
-
-Decided (2026-12-30, user: "Every formed type"; asked against bounding only instance type arguments): measure every
-type expression outside a type declaration -- deferred past collection when written during it -- and each instance's
-type arguments, explicit or inferred, as the plan above says; nothing past the bound is accepted anywhere.
-
-Decided again (2026-12-31, after a review of the first implementation; user: "Every type, parts too (Recommended)"
-and "Queue, measure late (Recommended)").  The earlier "outside a type declaration" rested on a false claim that
-checkTypeDepths covers a declaration's parts: a part's own chain ends at a cycle later than its declared type's, so
-`p **T0` in the last type of a chain T0 .. T1021 at the limit nests 1,026 levels as a type of its own, and reading
-`y.p` was rejected while the declaration was accepted.  Now every written type, a declaration's and an instance's
-parts included, is measured as a type of its own; a generic is measured in its instances, not at its declaration
-(its abstract instance is in none of the cycles its instances are in, so it can nest more deeply than any of them).
-Structure: no memo across views (seeing through an opaque type's definition can close a cycle, so an importer's
-verdict depended on the dependency's `.bn`, and rebuilding the memo on every type change made checking quadratic);
-every formed type -- those formed while an instance is built, and a function's name decayed to a function value,
-included -- is queued with its view and instance context and measured where types no longer change: after
-collection, and at the end of each package check or REPL entry, one memo per point.
 
 ### A type past the depth limit is reported at each layout read of it, and again where a later package reads the layout of a type an earlier package formed and reported — 🟡 IN PROGRESS (claimed 2027-01-01, work-1; user: "Next commit (Recommended)", after the formed-type depth change lands) (minor: duplicate reports; the per-read reports are on main)
 
