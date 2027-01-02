@@ -2339,6 +2339,13 @@ the same through `*Ptr2[int]` (`type Ptr2[X any] struct { b Box[X] }`) in 360 of
 Written through a plain type instead (`*S` with `type S struct { b Box[int] }`) it is a cycle in all 720: the
 instance written is what goes unjudged, as above.
 
+A plain type written in a generic's declaration goes unjudged too, read through an instance (found the same
+day): `type T struct { x [len(Crate[int]{}.m())]int8 }` with `type Crate[X any] struct { z int }` and `func (c
+Crate[X]) m() [len(fv(func() int { var t T; _ = t; return 0 }))]int8` is accepted in all 24 orders, while the
+same with a plain `type C struct { z int }` and `func (c C) m() ...` is a cycle in every order, in a `.bn` and in a
+`.bni`.  Not traced: whether, as the guess goes, a generic's declaration is checked once (abstractly, or per
+instance with its lengths stamped), so what its expressions write is never judged where an instance's use needs it.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
