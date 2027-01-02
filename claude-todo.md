@@ -4097,6 +4097,22 @@ so it needs another way to see that Y's read walks G again (a read made inside a
 Tried and taken out of the formed change: the skip with depthCovered failed both tests; with depthMarked, the
 second.  Test: a two-package test (lib's .bn forms `[2]B0`, q reads `sizeof([2]lib.B0)`) expecting one report.
 
+### TestDeepLayoutReadAfterReadInsideWalk no longer makes a layout read inside another read's walk, the case its doc describes — 🔴 OPEN (minor: a test of a path it no longer reaches; found 2027-01-01, work-1, reworking the test for the layout-read dedupe; pre-existing since binate `b6ad6b5b3`)
+
+The test's doc says E's read of G is made while X's read walks D, which reaches E through its field `s @[]E`, and
+finds D as no height, so G is left unprepared and a later read walks it again.  Since binate `b6ad6b5b3` a layout
+read stops at a slice, and a read reaching a declaration another read is walking is a layout cycle, reported (inside
+an instance build, it waits): the program makes no read inside another walk.  Without D's slice field it reports the
+same errors (a bnc at binate `ef52e03eb`: D at line 2, G at lines 4 and 6, C77), and preparing a walk that met
+another read's declaration with its incomplete height (finishBatchFrame: `b.TypesPrepared.Put(f.d, h)` in place of
+`noteIncompleteWalk`) fails neither main's version of the test nor the one reworked for the dedupe (Y reads H, which
+holds G).  So the test checks only that a read through a prepared declaration finds its height, as
+TestDeepLayoutReadOfPreparedType does.  Not run yet: whether any test in the package fails with that revert.
+
+Fix: give the test a program that makes a read inside another read's walk -- inside an instance build that waits
+(waitForLayoutHere), the one place it is not a cycle -- and check that the declaration its walk met is walked again
+by a later read; or, if another test covers that branch (its full-suite revert run says), drop this one.
+
 ### A chain of a generic type's methods whose result lengths each call the next through a variable crashes the checker (stack overflow) — ⏸ BACK-BURNERED (2026-12-17, work-3, self-drive batch 7: a second attempt moves cycles' reports and drops one, see the last two paragraphs); was 🔴 OPEN (minor: a crash on a deep program; found 2026-12-08, work-6, a review of batch 2's `.bni` instance-method head change; pre-existing, bnc-0.0.17 alike)
 
 In one `.bn`, `type Box[X any] struct { x X }`, `func (b Box[X]) M0() [len(RV.M1())]uint8`, ..., `func (b Box[X])
