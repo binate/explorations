@@ -442,7 +442,7 @@ elemTypeExpr), but reads a field's base ahead through the named type declaring t
 ahead the named type whose declaration holds the anonymous struct (B<i>), as a variable's own type is read.  Test:
 the form as another shape of TestDeepChainThroughElementSelection.
 
-### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🔴 OPEN, decided 2026-12-31: (b); its scope 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
+### `len` of a field selected on an indexed variable's element needs the variable's whole type, as the spec reads: `type T struct { a [sizeof(X)]uint8; f [3]int8 }`, `type X struct { b [K]uint8 }`, `var W [1]T`, `const K = 16 + len(W[0].f)` is a cycle — 🟡 IN PROGRESS (claimed 2027-01-02, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"; the decided core: `W[0].f`, `W[i].f`, `W.s[0].f`), decided 2026-12-31: (b); its scope 🔴 NEEDS DECISION (found 2026-12-29, work-7/session ff6d76c5, probing the self-drive batch, and filed as a false cycle; a review of the batch, 2026-12-30, read the spec against it)
 
 The program is "cyclic type definition involving `T`" at K, with main's bnc (`5fabaf63c`) and bnc-0.0.17, as is `var
 V [len(W[0].f)]int8` with `const K = 16 + len(V)`; with a variable of the element type -- `var G T`, `const K = 16 +
