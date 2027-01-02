@@ -467,7 +467,7 @@ definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X amon
 compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the instance
 itself, in every order; main before it was the cycle in every order of all three.  Not traced.
 
-### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🔴 OPEN, decided 2026-12-31: (b) (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ...", binate `1f6ef8b4c`; main the same)
+### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: (b) (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ...", binate `1f6ef8b4c`; main the same)
 
 Every order is a cycle ("invalid recursive type alias J" or "variable type cycle involving `V`"), as is `var G
 S[[len(V)]int8]` with `type S[X any] struct { a [3]X }`: the fix of that entry resolves each type argument before it
