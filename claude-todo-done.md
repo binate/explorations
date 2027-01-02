@@ -1,3 +1,38 @@
+### A `.bni`'s `len` operand with no head calling a function or method not defined yet, or being defined, is rejected: `func g(x *([K]int8)) R` with `const K = len(g(nil).arr)` is "undefined: g" — DONE (binate `d9945fe21`, another session's fix, on main the day before this entry was filed) (a valid program rejected; found 2027-01-02, work-7, validating the type-writes fix; bnc-0.0.17 the same)
+
+In a `.bni`, with `func g(x *([K]int8)) R`, `const K = len(g(nil).arr)` and `type R struct { arr [3]int }`, every
+order is "undefined: g" at K's `g`, with bnc-0.0.17 and with the batch's compiler before the type-writes fix; the same
+three in a `.bn` compile (K is 3) in every order.  K's operand has no head (a field selected on a call), so it needs
+g's result type alone (spec decl.var.type-acyclic), and g's signature is being defined -- its parameter type reads K
+-- when the operand is checked.  The batch types such a call by its callee's result alone and queues the operand's
+full check until the signature is defined (beginByResult, funcCallByResult; binate `af393318d`); a `.bni`'s own
+declarations check it in full at once (lenOperandType, outside lenChecksQueue), where the `.bni`'s FuncsDefining
+leaves g undefined.  Fix: as the batch does -- a call of the `.bni`'s function whose signature is being defined typed
+by its result alone, the operand's full check queued to the build's end (queueBniLenCheck, drainBniLenChecks).  Tests:
+the form in every order in a `.bni`, as a check unit test, and with a method.
+
+A function not defined yet, or a method, is defined in full, its parameter types reading the declaration being
+resolved: `var V [len(g(nil).arr)]int8` with `func g(x *([len(V)]int8)) R` is "undefined: g" in 3 of 6 orders and
+"variable type cycle involving `V`" in the other 3, and `const K = len(R{}.m(nil).arr)` with `func (r R) m(x
+*([K]int8)) R` is "constant definition cycle involving `K`" in all 6 (a compiler built before the type-writes fix the
+same); the `.bn` forms compile in every order.  The fix covers them as the batch's does (funcCallByResult,
+methodCallByResult): a function or method of the `.bni` not defined yet or being defined (bniFuncNotDefined,
+bniMethodNotDefined).
+
+The type-writes fix reaches it in another way: with `type U [len(g(nil).arr)]int8` and `const K = len(h(cast(*U,
+nil)).arr)` in a `.bni`, K's operand writes U, which K needs, and collecting U while g's signature is being defined
+checks U's length, calling g -- "undefined: g" in 60 of its 120 orders, where the compiler before that fix compiles
+all 120.
+
+Resolution: binate `d9945fe21` ("check: a .bni len operand's calls take their results alone", another session's,
+landed 2027-01-01) takes a `.bni`'s calls in such an operand by their results alone and queues the operand's full
+check to the build's end; the entry was filed, and a fix written for it, on a worktree behind main.  That fix was
+dropped.  Its every-order forms go in as check tests against main's fix with self-drive batch 3
+(TestBniLenOperandCallsInEveryOrder: the constant, the variable and the method forms and `type U
+[len(g(nil).arr)]int8` with `func g(x *U) R`; TestBniLenOperandArgumentsCheckedInEveryOrder: the call's argument
+checked in every order), both passing with it.  The last paragraph's path went with the type-writes fix, archived
+(see its entry, back to a decision).
+
 ### A method called in a length on a variable's `len` chain is a false cycle when its receiver is typed by its initializer: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — DONE (binate `0dde2ea23`, 2027-01-01, temp-5; user: "wait 4 minutes, then land"); the interface-parent form, further initializer forms and a generic instance's method stay open in claude-todo.md
 
 With `func (t T) m() [3]int8`, `type J = [len(V)]int8` and `var V [len(W.m())]J`, V was "invalid recursive type alias

@@ -2175,6 +2175,14 @@ takes A0's length is a false "invalid recursive type alias A1" in 30 of 120 orde
 after the fix alike).  Test: conformance regressions/generic-alias-length-reads-instance-method-box-first, expected
 to fail since binate `d79c59918`.
 
+A form through a pointer and a `len` operand with no head, in a `.bni` only (found 2027-01-02, work-7, a review of
+self-drive batch 3's type-writes fix; on main at binate `6d3cece06`): `type T struct { p AP }`, `type AP =
+*Box[int]`, `type Box[X any] struct { a [K]int8 }`, `const K = len(g(T{}).arr)`, `func g(x T) R` and `type R struct {
+arr [3]int }` is "invalid recursive type alias AP" as an importer reads the `.bni`, in the 60 of 120 orders with AP
+before T, and 3 in the rest; the `.bn` twin is 3 in every order.  AP reaches itself through Box[int]'s field, the
+constant K (whose operand writes T) and T, never through aliases alone.  Test: conformance
+regressions/bni-alias-pointer-reached-through-len-operand, expected to fail (`.xfail.all`), with self-drive batch 3.
+
 ### A `.bni` still reports more errors than its `.bn` twin: a constraint head in a generic's result, two constant cycles as the package's own check reads them, a failed interface alias, a selector on no package and `len` of a string constant — 🔴 OPEN (minor: extra errors after the right one; what is left of "A `.bni` constant reading a variable whose type names the constant is reported otherwise than in a `.bn`" (claude-todo-done.md); rechecked 2026-12-18, temp-5, with a bnc built from main `daed5e5e4`; the struct read by its own constant done 2026-12-21, binate `a5f32f8ea`; a name that is no value read as a constant's value done 2026-12-22, binate `fcb53e48f`, `5086c9538`, `a005e5606`, see claude-todo-done.md)
 
 Each against its `.bn` twin, which reports the first error alone:
@@ -2238,32 +2246,6 @@ conformance 1053_expose_generic_value_reject) are "generic type used without typ
 fix is small: the `member == nil` and marker branches of checkSelectorExpr (check/check_expr_access.bn), or
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
-
-### A `.bni`'s `len` operand with no head calling a function or method not defined yet, or being defined, is rejected: `func g(x *([K]int8)) R` with `const K = len(g(nil).arr)` is "undefined: g" — 🟡 IN PROGRESS (claimed 2027-01-02, work-7/session ff6d76c5, self-drive batch 3: the type-writes entry below needs it) (a valid program rejected; found 2027-01-02, work-7, validating the type-writes fix; bnc-0.0.17 the same)
-
-In a `.bni`, with `func g(x *([K]int8)) R`, `const K = len(g(nil).arr)` and `type R struct { arr [3]int }`, every
-order is "undefined: g" at K's `g`, with bnc-0.0.17 and with the batch's compiler before the type-writes fix; the same
-three in a `.bn` compile (K is 3) in every order.  K's operand has no head (a field selected on a call), so it needs
-g's result type alone (spec decl.var.type-acyclic), and g's signature is being defined -- its parameter type reads K
--- when the operand is checked.  The batch types such a call by its callee's result alone and queues the operand's
-full check until the signature is defined (beginByResult, funcCallByResult; binate `af393318d`); a `.bni`'s own
-declarations check it in full at once (lenOperandType, outside lenChecksQueue), where the `.bni`'s FuncsDefining
-leaves g undefined.  Fix: as the batch does -- a call of the `.bni`'s function whose signature is being defined typed
-by its result alone, the operand's full check queued to the build's end (queueBniLenCheck, drainBniLenChecks).  Tests:
-the form in every order in a `.bni`, as a check unit test, and with a method.
-
-A function not defined yet, or a method, is defined in full, its parameter types reading the declaration being
-resolved: `var V [len(g(nil).arr)]int8` with `func g(x *([len(V)]int8)) R` is "undefined: g" in 3 of 6 orders and
-"variable type cycle involving `V`" in the other 3, and `const K = len(R{}.m(nil).arr)` with `func (r R) m(x
-*([K]int8)) R` is "constant definition cycle involving `K`" in all 6 (a compiler built before the type-writes fix the
-same); the `.bn` forms compile in every order.  The fix covers them as the batch's does (funcCallByResult,
-methodCallByResult): a function or method of the `.bni` not defined yet or being defined (bniFuncNotDefined,
-bniMethodNotDefined).
-
-The type-writes fix reaches it in another way: with `type U [len(g(nil).arr)]int8` and `const K = len(h(cast(*U,
-nil)).arr)` in a `.bni`, K's operand writes U, which K needs, and collecting U while g's signature is being defined
-checks U's length, calling g -- "undefined: g" in 60 of its 120 orders, where the compiler before that fix compiles
-all 120.
 
 ### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 NEEDS DECISION (2027-01-02, work-7 self-drive batch 3: (a) built, reviewed and archived -- it rejects valid programs, and its review rounds share one root, see the last paragraph), decided 2026-12-31: (a), track what a type needs; was NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see "A fix was tried" below) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
