@@ -115,7 +115,7 @@ frame's, and W is kept as checked.  Fix: find where the check is lost, and check
 check was undone.  Tests: the forms above in every declaration order, as check unit tests, and a conformance test of
 the ill-typed form expecting its error.  Probes: the session scratchpad's b14/p407 (e1 .. e16; not durable).
 
-### Is `readonly RI` the type `RI` when `type RI readonly int8`?  A `.bni`'s `var W RI` against its `.bn`'s `var W readonly RI = 3` is now rejected — 🔴 OPEN, decided 2026-12-31: one type (found 2026-12-31, work-7, the second review of self-drive batch 2)
+### Is `readonly RI` the type `RI` when `type RI readonly int8`?  A `.bni`'s `var W RI` against its `.bn`'s `var W readonly RI = 3` is now rejected — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: one type (found 2026-12-31, work-7, the second review of self-drive batch 2)
 
 Spec type.readonly.named makes a named type over a readonly type read-only at its own level, "as an alias of one
 is", and says nothing of identity; the checker keeps `readonly RI` and `RI` apart everywhere on main: `*readonly RI`
