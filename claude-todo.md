@@ -2265,7 +2265,7 @@ nil)).arr)` in a `.bni`, K's operand writes U, which K needs, and collecting U w
 checks U's length, calling g -- "undefined: g" in 60 of its 120 orders, where the compiler before that fix compiles
 all 120.
 
-### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: (a), track what a type needs; was NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see the last paragraph) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
+### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🔴 NEEDS DECISION (2027-01-02, work-7 self-drive batch 3: (a) built, reviewed and archived -- it rejects valid programs, and its review rounds share one root, see the last paragraph), decided 2026-12-31: (a), track what a type needs; was NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see "A fix was tried" below) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 `type U [len(g(U{}).arr)]int8` (with `func g(x U) R`, `type R struct { arr [3]int }`) and `type T
 [len(f(func() int { var t T; _ = t; return 0 }).arr)]int8` (with `func f(fn @func() int) R`) compile, U and T
@@ -2315,6 +2315,51 @@ a generic's instance in S's place (`type G[U any] struct { a [sizeof(U)]uint8 }`
 compiles.  A field read in the method call's place (`len(S{}.f)`, S with a field `f [3]int8`) is a cycle in both
 orders.  The fix decided above is to cover these forms too.
 
+(a) was built in self-drive batch 3 and archived, not landed (local branch
+archive/20270102-type-writes-judged-by-need, its top commit "check: a type an expression with no head writes, judged
+by what's needed", with check and repl tests and conformance for the next entry's forms): each named type written in
+such an expression logged (noteTypeWritten), one of the batch not collected yet collected on the spot, and a written
+type still being built judged needed when its build began after the innermost mark of work the types being built do
+not need -- a generic's declaration resolved with its type parameters abstract, and an instance built behind a
+pointer, slice, function value or type argument (a count of the indirections around the type being resolved) --, a
+mark's work waiting when it writes a type built before it.  It caught the first paragraph's two forms, the forms
+through a constant or a variable, and the S / X form above, in every order.  A review (2027-01-02) found three false
+cycles of valid programs its parent compiles in every order in a `.bn` (and, the review reports, at the prompt), from
+work no mark covered (fv is `var fv @func(@func() int) [3]int8`, V `var V = fv(func() int { var t T; _ = t; return 0
+})`, Box `type Box[X any] struct { a [len(V)]int8 }`): (1) `type T struct { p *Wrap[int] }` with `type Wrap[X any]
+struct { b Box[X] }` is "variable type cycle involving `V`" in all 120 orders, in a `.bni` too -- as the review reads
+it (not traced), Box[int], held by value in the side work of building Wrap[int], waits on T's write and, built again
+after the wait, is no longer marked; (2) `type T struct { p *AB }` with `type AB = Box[int]` is rejected in all 120
+(a variable type cycle with T first, "needed while the package's types are collected" with AB first) -- as the review
+reads it, T's read ahead of its names resolves AB outside the `*`, and an alias's target cannot tell how the alias is
+held; (3) the collection on the spot itself: `type T struct { p AP }` with `type AP = *Box[int]` and Box's length a
+constant K whose operand writes T is "invalid recursive type alias AP" in the 60 of 120 orders with AP first.  And an
+instance is built once, in the context that first reaches it, so the marks decide by order: with `type T struct { b
+Box[int] }` beside `type S struct { p *Box[int] }` the cycle is found only in the 60 of 120 orders with T first, and
+`type T struct { p *Box[int]; b Box[int] }` is accepted in all 24 orders (with the fields swapped, a cycle in all
+24).  Still accepted too: a type held by value through a type argument (`w Wrap[Box[int]]` or `w Wrap[B]`, with `type
+Wrap[X any] struct { x X }` and `type B [len(V)]int8`, all 120) or a plain one (`b B`, `[2]B`, all 24); an interface
+written (`interface T { m() [len(V)]int8 }`, V's literal holding `var p *T`, all 6: only named types were logged);
+and a type named in a method expression (`_ = T.m` in the operand of T's own length, all 6), not resolved through
+typeNamed.
+
+The shared root of this review's findings and batch 2's: being built is not being needed, and no set of marks makes
+it so.  The checker builds more than a type needs, each path of that work needing a mark of its own (each round found
+more), and it builds each type once, in whatever context reaches it first, so the first build decides for every later
+reader.  Options: (a) keep the marks and cover the three paths (a build keeps its mark across its wait, an alias's
+target is resolved in the indirection its holder holds it in, the collection on the spot goes or is marked) -- the
+order dependence stays, and further paths are likely; (b) judge from the declarations, not from the build state: once
+the expression is checked, walk each type it wrote -- the array lengths written in its own declaration, at any depth,
+then each type it holds by value (type.named.value-acyclic's walk: fields, array elements, an alias's or `readonly`'s
+target, a distinct type's underlying type, an instance's with its type arguments substituted), the same way -- and
+report a cycle where the walk reaches a length whose value is being evaluated now (on the stack of lengths in
+evaluation).  No marks, no indirection count, no waits, no collection on the spot; the walk reads declarations, so
+the order would not matter, and it would take in the type-argument, plain-type and interface forms, the
+method-expression form once its T is logged, and the next entry's instance forms.  It reads "a type depends on each
+variable ... an array length written within it needs" (decl.var.type-acyclic) as also the lengths of the types it
+holds by value, which "track what a type needs" chose; the spec's sentence would say so.  (c) leave the forms
+accepted.  Recommended: (b).
+
 ### A variable or constant whose expression with no head writes an instance of a generic whose field length reads it back is accepted, as is a generic whose field length's `len` operand writes its own instance — 🔴 OPEN (found 2026-12-30, work-7, self-drive batch 2, fixing the entry before this one; pre-existing)
 
 `type Box[T any] struct { a [len(V)]int8 }` with `var V = h(Box[int]{}).arr` (`func h(x Box[int]) R`), `type Crate[T
@@ -2329,18 +2374,20 @@ the instance's build reads the variable or the constant, and why the generic's o
 needing Tote.  The generic head forms (`type Box[T any] struct { a [len(Box[T]{}.a)]int8 }`) are reported.  Fix: not
 known yet; it waits on the entry before this one's decision.  Test: conformance spec/09
 309_err_len_operand_writes_instance (`.xfail.all`) is in that archived fix; add it with whichever fix lands, under
-another number (309 is 309_len_var_field_named_array_built_first on main since binate `9ea25eed5`).
+another number (309 is 309_len_var_field_named_array_built_first on main since binate `9ea25eed5`); the
+batch-3 fix's archive holds it as 310_err_len_operand_writes_instance, and 310 is
+310_len_var_generic_iface_other_method_first on main since binate `fc3b7a8e1`.
 
-Also missed, in some orders only (found 2027-01-02, work-7, self-drive batch 3, probing that batch's fix for a type
-an expression with no head writes): `const K = len(h2(cast(*T, nil)).arr)`, `type T struct { a [len(h(cast(*Box[int],
+Also missed, in some orders only, with the batch-3 fix of the entry before this one (archived since; found
+2027-01-02, work-7, probing it): `const K = len(h2(cast(*T, nil)).arr)`, `type T struct { a [len(h(cast(*Box[int],
 nil)).arr)]int8 }` and `type Box[X any] struct { a [K]int8 }`, with `h(p *Box[int]) R` and `h2(p *T) R` (`R` a
 `struct { arr [3]int }`), is a cycle in 60 of its 120 orders and accepted in the rest (Box, K, h / h2, T, R is one);
 the same through `*Ptr2[int]` (`type Ptr2[X any] struct { b Box[X] }`) in 360 of 720, in a `.bn` and in a `.bni`.
 Written through a plain type instead (`*S` with `type S struct { b Box[int] }`) it is a cycle in all 720: the
 instance written is what goes unjudged, as above.
 
-A plain type written in a generic's declaration goes unjudged too, read through an instance (found the same
-day): `type T struct { x [len(Crate[int]{}.m())]int8 }` with `type Crate[X any] struct { z int }` and `func (c
+A plain type written in a generic's declaration goes unjudged too, read through an instance, with that fix (found
+the same day): `type T struct { x [len(Crate[int]{}.m())]int8 }` with `type Crate[X any] struct { z int }` and `func (c
 Crate[X]) m() [len(fv(func() int { var t T; _ = t; return 0 }))]int8` is accepted in all 24 orders, while the
 same with a plain `type C struct { z int }` and `func (c C) m() ...` is a cycle in every order, in a `.bn` and in a
 `.bni`.  Not traced: whether, as the guess goes, a generic's declaration is checked once (abstractly, or per
