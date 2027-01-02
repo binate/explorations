@@ -4258,6 +4258,20 @@ reported -- the instance's own error reported at its NamedAt (errInfiniteInstant
 already, since the selection can come before the back-fill).  Its test meets the same 128-level overflow, so it
 waits on the decision above.
 
+### An infinite family's error is reported once for each of the 128 instances the nesting cut formed when a length reads a method of an instance formed before the generic: `var V Bx[int8]`, `var W [len(V.A())]int8` above `type Bx` — 🔴 OPEN (minor: an error flood; found 2027-01-01, work-7, self-drive batch 3, probing the entry above)
+
+With `var V Bx[int8]` and `var W [len(V.A())]int8` above `type Bx[X any] struct { x int }` and `func (b Bx[X]) A()
+[len(Bx[*X]{}.A())]X` (its body `var r [len(Bx[*X]{}.A())]X; return r`), main (binate `39c8c3d2a`) reports 132
+errors: the nesting bound's "Bx[int8].A names Bx[*int8].A, and so on through 128 levels" at A, "undefined: A" at
+the length (the entry above, being fixed in the same batch), Bx[int8]'s "names infinitely many instantiations" at V,
+the type's "nested too deeply" -- and "generic instantiation Bx[*int8] names infinitely many instantiations", and so
+on through Bx with 128 `*`s, each at the `Bx[*X]{}` in A's result.  W's length resolves A's result for Bx[int8]
+concretely, one level inside another to the cut, forming each instance before Bx's methods are collected; the
+back-fill (backfillInstantiationMethods) then reports every concrete instance of the infinite family at its NamedAt.
+With `var U = V.A()` or `_ = V.A()` in place of W, or with the type declared first, the family is reported at most
+twice.  Expected: one report for the mistake -- the instances formed inside the generic's own signatures, which
+no program line names, are covered by the family's error at the instance the program names (V's).
+
 ### A `.bni`'s generic type's two methods whose result types read each other name the first in their cycle, whatever reads them — ⏸ BACK-BURNERED (2026-12-15, work-3, self-drive batch 5: traced, matching the `.bn` needs the `.bni` to check its generics' methods abstractly or a naming rule, see the last paragraph); was 🔴 OPEN (minor: which member a reported cycle names; found 2026-12-11, work-6, validating self-drive batch 3, which has not landed)
 
 With `type Box[X any] struct { a [2]X }`, `var B Box[int]`, `func (b Box[X]) A() [len(B.C())]X { ... }`
