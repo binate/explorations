@@ -518,7 +518,7 @@ definition involving `SB`" in 2,520 of its 5,040 orders (T declared after X amon
 compiles `len(bw.s.h)` through an array field h of S2, and `len(bw.g(1))` through a function field of the instance
 itself, in every order; main before it was the cycle in every order of all three.  Not traced.
 
-### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: (b) (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ...", binate `1f6ef8b4c`; main the same)
+### Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? `type S[X any] struct { a [3]int8; b X }`, `var G S[J]`, `type J = [len(V)]int8`, `var V [len(G.a)]int8` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: (b); the fix's design 🔴 NEEDS DECISION (2027-01-02, after its second review round) (found 2026-12-30, work-7, the review of the fix of "A field of a generic's instance whose type is an alias reading the selecting variable is a false cycle ...", binate `1f6ef8b4c`; main the same)
 
 Every order is a cycle ("invalid recursive type alias J" or "variable type cycle involving `V`"), as is `var G
 S[[len(V)]int8]` with `type S[X any] struct { a [3]X }`: the fix of that entry resolves each type argument before it
@@ -533,6 +533,33 @@ the field's type reads of the type arguments, as a generic function's instance n
 To do: spell it in decl.var.type-acyclic (regenerating rule-ids.txt), then the checker (binate `1f6ef8b4c`
 resolves each type argument before it reads the field), with the entry's forms valid in every order, in a `.bn`
 and a `.bni`.
+
+Status 2027-01-02: the fix (self-drive batch 3, not landed) reads a declared instance's field with the type arguments
+its type reads bound and the others standing for themselves (TpStandIn), and where a read needs a stand-in's
+constraint (`a [len(BoxA[X]{}.m2())]int8`, m2's result calling a method on E) it reads again with that argument bound.
+Two review rounds found bugs, both rooted in one thing: the stand-ins of one generic and place are identical, and an
+instance formed over one is cached holding the error type of the read that needed its constraint -- against
+check_as_themselves.bn's own rule that what such a read found is neither used nor kept.  Round 1: a second read of the
+field found the cached error, noted no need, and IR-gen panicked.  Round 2's fix added machinery that guesses after
+the fact which stand-in was at fault, and the second review found (probes in the session scratchpad's sd/b3/rev3, not
+durable): (1) a read giving the error type binds every need kept for the generic, from any field or variable: `var V
+[len(G.c) + len(G.c)]int8` with `var G S[JB[[len(V)]int8], A]`, c needing only Z, is a false cycle in 8 of 24 orders,
+and in a `.bni`; (2) the same re-read after a genuine error adds a spurious cycle to `undefined: nope`; (3) a read
+nested in another (`a [len(H.b) + len(BoxA[X]{}.m2())]int8`, H another instance of S) passes its needs to the outer
+read, a false cycle in 16 of 24 orders; (4) each level of a chain of such reads reads the next twice, so checking time
+doubles per level (7.2 s at 18 levels, where bnc-0.0.17 takes 0.15 s) -- a regression.
+
+Options: (a) rework the tracking at that root, in three parts -- an instance formed over a stand-in keeps the needs
+its method copies and layout made, and a read given it notes them again (in place of the needs kept per generic), so a
+later read notes what the first did; notes belong to the innermost read that listens; and the needs a `len` operand's
+read found are kept for the batch by operand, so a later read of it binds them at once instead of reading twice
+(keepChainNeed's approach, per operand), which should make the chain's time quadratic, not exponential (not built
+yet); (b) (a) with, in place of its first part, stand-ins of each read's own, so nothing formed over them is shared --
+each read then forms and interns new instances; (c) (a) with a coarser re-read, every argument the field's type
+mentions bound once any need is found, as the fix's first version did -- simpler, and a mentioned argument the field
+does not need (`a [len(Box[U]{}.q) + len(Box[W]{}.x.Items())]int8`, U reading V) stays a false cycle; (d) leave this
+entry and the call entry ("A call of a field of a field read alone", whose fix reads through the same code) out of the
+batch and decide later.  Recommended: (a).  The batch's other fixes do not depend on either.
 
 ### A field chain of two hops or more on a variable declared directly as a generic struct's instance is a false cycle when a type argument reads it: `var bw SB[[K]uint8]`, `const K = 16 + len(bw.s.h)` — 🔴 OPEN (minor: a valid program rejected; found 2027-01-01, work-7, a review of self-drive batch 3's declared-instance field reads; bnc-0.0.17 the same)
 
