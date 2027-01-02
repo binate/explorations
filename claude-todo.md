@@ -112,7 +112,7 @@ arguments in place of the variable once, and stops when it comes back to them, l
 resolution, which reports it; the head (declaredInstanceFieldHead) guards the same return.  Test: the program in
 a `.bn` and a `.bni`, the cycle reported once; with `a [3]int8; b X` in S's place, valid (the entry above, (b)).
 
-### The checker never checks a package variable's initializer -- an ill-typed program compiles -- when the variable is typed by a generic's composite literal whose own field reads it, and another variable's length reads that field: `var W = G[int8]{b: true}` — 🔴 OPEN (MAJOR: an ill-typed program is accepted, and a valid one panics IR-gen; found 2027-01-01, temp-5, re-probing its claimed len-chain receiver entry's forms on binate `0dde2ea23`; pre-existing: binate `73fa54aa3` the same)
+### The checker never checks a package variable's initializer -- an ill-typed program compiles -- when the variable is typed by a generic's composite literal whose own field reads it, and another variable's length reads that field: `var W = G[int8]{b: true}` — 🟡 IN PROGRESS (claimed 2027-01-02, temp-5; user: "Fix it first (Recommended)"); was 🔴 OPEN (MAJOR: an ill-typed program is accepted, and a valid one panics IR-gen; found 2027-01-01, temp-5, re-probing its claimed len-chain receiver entry's forms on binate `0dde2ea23`; pre-existing: binate `73fa54aa3` the same)
 
     type G[X any] struct {
         a [len(W.b)]X
