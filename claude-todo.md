@@ -534,6 +534,36 @@ To do: spell it in decl.var.type-acyclic (regenerating rule-ids.txt), then the c
 resolves each type argument before it reads the field), with the entry's forms valid in every order, in a `.bn`
 and a `.bni`.
 
+### A field chain of two hops or more on a variable declared directly as a generic struct's instance is a false cycle when a type argument reads it: `var bw SB[[K]uint8]`, `const K = 16 + len(bw.s.h)` — 🔴 OPEN (minor: a valid program rejected; found 2027-01-01, work-7, a review of self-drive batch 3's declared-instance field reads; bnc-0.0.17 the same)
+
+With `type SB[U any] struct { a [sizeof(U)]uint8; s S2 }`, `type S2 struct { h [3]int8 }`, `var bw SB[[K]uint8]`
+and `const K = 16 + len(bw.s.h)`, the program is "variable type cycle involving `bw`", with bnc-0.0.17 and with
+self-drive batch 3's fixes, as are `len(*bw.s)` (`s *([3]int8)`), `len(bw.w[1])` (`w [2][3]int8`) and a method
+called on the field (`len(bw.s.g(1))`, g's result `[5]int8`); the argument through an alias (`type J = [K]uint8`,
+`var bw SB[J]`) is "invalid recursive type alias J".  One hop compiles (`len(bw.b)`, `b [3]int8`: K is 19), as
+does each chain with a named type between (`type T SB[[K]uint8]`, `var bw T`), which batch 3 reads from SB's
+declaration (declaredInstanceFieldHead, declaredInstanceFieldType).  Spec decl.var.type-acyclic, with the decision
+of 2026-12-31 (a field of a generic struct's instance needs only what its type reads of the type arguments), makes
+each valid: K is 19, or 21 through g.  Not traced; a likely cause: declaredInstanceField takes only a field
+selected on the variable itself, so a longer chain checks its base (`bw.s`) as an expression, which resolves bw's
+declared type -- the instance, whose argument reads K --, where with T between bw's type is T, not built, and the
+selection reads s alone.  Test: each form in every order, in a `.bn` and a `.bni`.
+
+### A field or function result whose length depends on a type argument standing for itself is read again with every type argument its type mentions: `a [len(Box[U]{}.q) + len(S4[W]{}.m())]int8`, m's result `[sizeof(E)]int8` — 🔴 OPEN (minor: a valid program rejected; found 2027-01-01, work-7, probing a review of self-drive batch 3; bnc-0.0.17 the same)
+
+With `type Box[E any] struct { x E; q [3]int }`, `type S4[E any] struct { y int }`, `func (s S4[E]) m()
+[sizeof(E)]int8`, `type S[U any, W any] struct { a [len(Box[U]{}.q) + len(S4[W]{}.m())]int8 }`, `var G S[J,
+int32]`, `type J = [len(V)]int8` and `var V [len(G.a)]int8`, the program is "invalid recursive type alias J" with
+self-drive batch 3's fixes ("variable type cycle involving `G`" with bnc-0.0.17), as is a function's result of the
+same length, `func P3[U any, W any]() [len(Box[U]{}.q) + len(S4[W]{}.m())]int8` with `var V [len(P3[J,
+int32]())]int8` (the same with bnc-0.0.17).  The length needs W alone -- V's length is 3 + 4 --, but a read with W
+standing for itself leaves a length depending on it (standInDependent; dependentArrayResult for a function's
+result), and the read is made again with every type argument the type mentions (mentionedReads), U's J among them,
+which reads V.  Batch 3 reads a field again with only the type arguments whose constraints a read needed
+(readFieldNeeding), but a dependent length names none.  Fix: have the read that leaves a dependent length name the
+type parameters it depends on, and read again with those alone, for a field and for a function's result alike.
+Test: both programs in every order, in a `.bn` and a `.bni`, V's length 7.
+
 ### A genuine cycle through a declared instance's field that a `len` operand's head reads is named after the generic: `type S[X any] struct { a X }`, `type T2 [len(G1.a)]int8`, `var G1 S[T2]` — 🔴 OPEN (minor: an error's wording; split 2026-12-30, work-7, from "A `len` operand's read of a declared instance's field names the instance twice ...")
 
 With `type S[X any] struct { a X }`, `type T2 [len(G1.a)]int8`, `var G1 S[T2]` and `var V [len(G1.a)]int8`, every
