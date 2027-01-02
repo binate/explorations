@@ -925,6 +925,14 @@ lane from pkg-binate-check.only.builder-comp-int-int (50 test files, 797 tests),
 the lane's check skip file (the 2026-11-03 one above) is gone, and the lane runs in 7 shards, not 12.  Hygiene's
 unittest-only-lists check holds the list to the rules above.  Open: the 7 shards' times, from CI's next completed
 unit run; and (3).
+Read 2027-01-01 (work-3), unit run 53175448232 at `73fa54aa3`: every job passed; the int-int shards took 27-58
+min.  Check's parts load in 12 min (15-23 before) and run their 797 tests in 13; irgen's load in 17-20 and run in
+10-12.  The light shards load for 17-37 min, and passed only by their runners' speed: gen1 built in 4.5-7.2 min
+across the shards, and at a typical runner's speed shard 6 (cmd/bnld, link) would take ~72 min, past its 60.
+Their loads overlap: natively, bni loads all 44 light packages in 9.8 s, and the three shards' sets in 26.5 s
+between them (CI takes ~4.2 min per native second).  In progress: light packages that share most of their
+imports run on one shard as a group -- bni's, native's and link's, 5.9, 6.0 and 2.4 s natively, jobs of
+~40-43 min.
 
 ### CI red on main (unit run at binate `8d796d5f6`, 2026-11-09): slow format tests time lanes out, check dies on native aa64 (the NEON test fixed, binate `0d72b73e2`) — 🔴 OPEN (found 2026-11-08, work-3, reading CI; all three still apply at binate `9d84c4643`; not work-3's areas, unclaimed)
 
