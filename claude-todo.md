@@ -90,6 +90,17 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### The compiler crashes on a variable declared as a generic struct's instance whose type argument reads the variable's own field: `type S[X any] struct { a X }`, `var G S[[len(G.a)]int8]` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; found designing the fix of "Is a type argument of a generic struct's instance read when a `len` operand selects a field that does not use it? ...", whose code it is), MAJOR (a compiler crash; a regression from binate `1f6ef8b4c`: bnc-0.0.17 reports "variable type cycle involving `G`")
+
+A bnc built from main (`c62cd4765`), with changes on top that do not touch this code, dies of SIGSEGV on the
+program (`func main` printing `len(G.a)`).  lldb shows 131 levels of collectFieldHeadReads, collectTypeExprReads
+and collectExprReads, then the stack overflow: the by-name walk reads, for the `len` operand `G.a`, the type
+arguments of the instance G is declared as in G's place (collectFieldHeadReads, check_by_name_index_reads.bn), and
+`[len(G.a)]int8` there selects G's field again, with nothing to stop it.  Fix: the walk reads a declaration's type
+arguments in place of the variable once, and stops when it comes back to them, leaving the cycle to the
+resolution, which reports it; the head (declaredInstanceFieldHead) guards the same return.  Test: the program in
+a `.bn` and a `.bni`, the cycle reported once; with `a [3]int8; b X` in S's place, valid (the entry above, (b)).
+
 ### The checker never checks a package variable's initializer -- an ill-typed program compiles -- when the variable is typed by a generic's composite literal whose own field reads it, and another variable's length reads that field: `var W = G[int8]{b: true}` — 🔴 OPEN (MAJOR: an ill-typed program is accepted, and a valid one panics IR-gen; found 2027-01-01, temp-5, re-probing its claimed len-chain receiver entry's forms on binate `0dde2ea23`; pre-existing: binate `73fa54aa3` the same)
 
     type G[X any] struct {
