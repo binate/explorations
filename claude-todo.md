@@ -90,6 +90,40 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### A package imported at the REPL after another failed on a generic instance both name is loaded without that error, or aborts the session: `import "pkg/ua"` (failing on `libg.G[lib2.T1022]`'s body), then `import "pkg/ub"`, which names it too — 🔴 OPEN (MAJOR: the REPL session aborts, or a package whose own instance is in error is loaded; found 2027-01-02, work-1, a review of the per-package depth marks; pre-existing: the released bnc-0.0.17's bni aborts the same)
+
+Reproduce with `bni --repl` on an empty main file, `-I` / `-L` also naming a directory that holds:
+- pkg/lib2.bni: `type T1022 struct { v int64 }` (and, for the depth form below, the chain `type T0 struct { n T1 }`
+  ... `type T1021 struct { n T1022 }`, so T0 nests 1024 levels); its `.bn` only the package clause.
+- pkg/libg.bni: `import "pkg/lib2"` and `func G[T any]() int { var a [sizeof(T) - 20]uint8; return len(a) }`.
+- pkg/ua: `func A() int { return libg.G[lib2.T1022]() }`; pkg/ub: `func B() int { return libg.G[lib2.T1022]() }`
+  (each importing lib2 and libg, each `.bni` declaring its function).
+
+At the prompt, `import "pkg/ua"` reports `libg.bni:3:40: array length is too large (in G[T1022], instantiated at
+ua.bn:4:29)` and does not import ua, as it should; then `import "pkg/ub"` aborts the session with `panic: internal
+error: no checked copy of generic instance pkg/libg.G__bn_inst__1_N2_3_pkg4_lib25_T1022` (irgen/gen_generic_copy.bn).
+`import "pkg/ub"` alone reports the error at ub's site and does not import ub; bnc, compiling a program that
+imports both, reports one error naming both sites (`(in G[T1022], instantiated at ua.bn:4:29; in G[T1022],
+instantiated at ub.bn:4:29)`) and fails, as it should.  The depth form -- G's body `var a [1]T`, instantiated at
+lib2.T0 -- does not abort: `import "pkg/ua"` reports `type nests too deeply` in G[T0] at ua's site, and `import
+"pkg/ub"` then prints `package pkg/ub loaded`.  bnc reports that error at ua's site only, and fails.
+
+Cause (from reading the code, not traced through): the mid-session import fails a package only when its own check
+adds errors (mid_session_import.bn: `len(CheckerErrors()) > pkgErrsBefore || importsFailedPkg(s, pkg)`), and ub's
+check of the failed instance adds none -- contextualizeInstanceErrors names ub's site in the error ua's check
+reported -- so ub is lowered, and IR-gen finds no checked copy of the failed instance.  In the depth form the
+instance's own check passed (the report is made after it, when endFormedDepths measures the types formed), so the
+instance's state is OK, needsInstanceCheck (check_instance_state.bn) does not check it again for ub, and ub's check
+forms nothing; were it checked, formedDepthError would name ub's site in ua's error the same way.  The per-package
+depth rule (user, 2027-01-02, "Per package (Recommended)": each package reports its own types nesting too deeply,
+and the REPL fails libb) covers a package's own forms and reads, not an instance another package checked first.
+
+Fix (to decide): the import gate fails a package that names an instance in error (the checker records the failed
+instances each package names, or an error the sites it names), and a depth report among an instance's formed types
+marks the instance failed, as an error in its check does, so a later package's check names it too.  Tests: an
+expected-fail REPL case of both forms (pkg/binate/repl or an e2e script), and a check test that a second package's
+check names the depth form's instance.
+
 ### A named-array local initialized by its composite literal is boxed as the unnamed array type: `var n N1 = N1{3, 4}`, then `&n` in a `*any` fails `.(*N1)` — 🔴 OPEN (MAJOR: wrong code, an assertion that must succeed fails; found 2027-01-01, work-7, a review of the self-drive batch's readonly change; pre-existing, bnc-0.0.17 too)
 
 With `type N1 [2]int`, `var n N1 = N1{3, 4}` and `var x *any = &n`, `_, ok := x.(*N1)` gives ok false, on LLVM and
