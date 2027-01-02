@@ -4231,6 +4231,18 @@ so it needs another way to see that Y's read walks G again (a read made inside a
 Tried and taken out of the formed change: the skip with depthCovered failed both tests; with depthMarked, the
 second.  Test: a two-package test (lib's .bn forms `[2]B0`, q reads `sizeof([2]lib.B0)`) expecting one report.
 
+Decided (2027-01-02, after the dedupe's review; user: "Per package (Recommended)"): a depth report counts only in
+the check of the package that made it.  The review found that the marks (depthMarked, depthCovered) count every
+standing report since DedupFrom, which only the REPL's entry points move, so a report made in one package stands for
+the same type in every package checked after it, importer or not -- so for formed types since binate `ef52e03eb`:
+with liba's `var X [1]lib2.T0` (1025 levels) checked first, libb's `var Y [1]lib2.T0` gets no error of its own (libb
+imports lib2, not liba).  bnc fails on liba's error, but the REPL's mid-session import, which fails a package by the
+errors its own check adds (mid_session_import.bn), loads libb; and a failed REPL entry's report covers the next
+import's types too.  The dedupe as first written extended this to layout reads, the one place that still reported
+libb.  So a mark keeps the package its report was made in and stands only while that package is checked; the
+two-package test expects a report in each package, and the second report this entry's first paragraph describes is
+correct, not a duplicate.
+
 ### TestDeepLayoutReadAfterReadInsideWalk no longer makes a layout read inside another read's walk, the case its doc describes — 🔴 OPEN (minor: a test of a path it no longer reaches; found 2027-01-01, work-1, reworking the test for the layout-read dedupe; pre-existing since binate `b6ad6b5b3`)
 
 The test's doc says E's read of G is made while X's read walks D, which reaches E through its field `s @[]E`, and
