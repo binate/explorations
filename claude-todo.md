@@ -399,50 +399,39 @@ TestLenOfVarPartIsItsTypesCycle pins it, reading a field, like an element or a d
 variable's whole type.  So is `var W struct { b B }`, `type B [3]J`, `type J = [len(V)]int8`, `var V [len(W.b)]J`
 rejected in all 24 orders.
 
-### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is typed by its initializer, or is an interface one of whose parents is named with type arguments: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`), another package's generic aliases DONE (binate `55d65b2c0`)
+### A method called in a length on a variable's `len` chain is still a false cycle when its receiver is an interface one of whose parents is named with type arguments, or is typed by some other initializers, or is a generic type's instance whose type argument reads the variable: `interface I : P[int8]`, `var W = mkg[int8]()`, `var W G[[len(W.m())]int8]` — 🟡 IN PROGRESS (claimed 2026-12-18, temp-5; user, offered landing the plain-receiver fix and fixing these next: "wait 8 minutes, then land, then fix next"); was 🔴 OPEN (false rejection of valid programs; found 2026-12-18, temp-5, fixing the plain-receiver forms; pre-existing, main rejects them the same way); interface values and instances DONE (binate `f88ca97ec`), aliases DONE (binate `8f76bcdbe`), another package's generic aliases DONE (binate `55d65b2c0`); initializer-typed receivers DONE (binate `0dde2ea23`)
 
-With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "variable type cycle involving
-`V`" or "invalid recursive type alias J" when W is:
-- typed by its initializer, `var Z T` and `var W = &Z`, `var W = Z` or `var W = mk()` (120 of 120 orders each), or
-  `var W = T{}` (24 of 24), all probed 2026-12-27 on binate `0d3307081`.
-The gate (gateMethodOf, check_len_var_gate_method.bn) follows a call only where W has a declared type, followed
-through pointers and aliases (gateRecvType).  It also follows no call through an interface one of whose parents
-is named with type arguments (`interface I : P[int8]`, 120 of 120, in a `.bn` and a `.bni`, probed 2026-12-27 on
-binate `0d3307081`; gateParentIfaces still reads plain clauses alone), nor in the batch outside collection (gateIfaceMethod returns at once when the batch is not collecting;
-not probed).  Fix: find W's type as the chain reads it from an initializer, and follow the call as for the type
-found; follow the call through those interfaces as the chain reads it.  Tests:
-each form compiling in every order, as check unit tests, in a `.bn` and, where the form can be written there, a
-`.bni`.
+With `type J = [len(V)]int8` and `var V [len(W.m())]J`, m's result `[3]int8`, V is "variable type cycle involving `V`"
+or "invalid recursive type alias J" when W is, or points to, an interface one of whose parents is named with type
+arguments (`interface I : P[int8]`, 120 of 120, in a `.bn` and a `.bni`, probed 2026-12-27 on binate `0d3307081`):
+gateParentIfaces (check_len_var_gate_method.bn) still reads plain clauses alone.  The gate also follows no call
+through an interface in the batch outside collection (gateIfaceMethod returns at once when the batch is not
+collecting; not probed).  Fix: follow the call through those interfaces as the chain reads it.  Tests: each form
+compiling in every order, as check unit tests, in a `.bn` and, where the form can be written there, a `.bni`.
 
-A field selected on a variable typed by its initializer is the same receiver (found 2026-12-23, temp-5, testing
-the field-selection change): `var W = T{}`, `type T struct { a [len(V)]int8; b [3]int8 }`, `type J =
-[len(V)]int8` and `var V [len(W.b)]J`.  Main rejects it in every order; with the field-selection change it
-compiles in 16 of 24 orders and is "variable type cycle involving `V`" in the 8 with J first or with W then J
-(W, J, T, V and W, J, V, T).  The walk reads none of T ahead for it: selectedTypeExpr gives a variable typed by
-its initializer no type, so addFieldBaseReads reads no field.
+Further forms, found 2026-12-30 by a review of an earlier version of binate `0dde2ea23`, each rejected in every order
+by main and by that version (not yet probed on `0dde2ea23`), though valid (spec decl.var.type-acyclic: a call's head
+type is its one result; any other initializer's type is read throughout it): `var W = mkg[int8]()` (a generic
+function's instance), `Z.get()` (a method of a package variable), `lib.Mk()` (an imported function), `cast(T,
+Z).id()`, `Y.t` (a field of a variable) and `*P`.  A variable typed by a generic's composite literal and read in that
+generic's own field is a false cycle too: with `type G[X any] struct { a [len(W.b)]X; b [3]X }`, `var W = G[int8]{}`
+is "cyclic type definition involving `G`", where `var W G[int8] = G[int8]{}` compiles; and with `var W = G[int8]{b:
+Q}`, `var Q [len(V)]int8` and `var V [len(W.a)]int8` the checker accepts the program and IR-gen panics, "the checker
+kept no record of Q for IR-gen (compiler bug)", in all 24 orders (the declared form prints 3).  Probes: the session
+scratchpad's b14/rev344 (gap/, sS1, ss2 .. ss4; not durable).
 
-Further forms, found 2026-12-30 by a review of temp-5's fix for those above, each rejected in every order by main
-and with the fix, though valid (spec decl.var.type-acyclic: a call's head type is its one result; any other
-initializer's type is read throughout it): `var W = mkg[int8]()` (a generic function's instance), `Z.get()` (a
-method of a package variable), `lib.Mk()` (an imported function), `cast(T, Z).id()`, `Y.t` (a field of a variable)
-and `*P`.  A variable typed by a generic's composite literal and read in that generic's own field is a false cycle
-too: with `type G[X any] struct { a [len(W.b)]X; b [3]X }`, `var W = G[int8]{}` is "cyclic type definition
-involving `G`", where `var W G[int8] = G[int8]{}` compiles; and with `var W = G[int8]{b: Q}`, `var Q [len(V)]int8`
-and `var V [len(W.a)]int8` the checker accepts the program and IR-gen panics, "the checker kept no record of Q for
-IR-gen (compiler bug)", in all 24 orders (the declared form prints 3).  Probes: the session scratchpad's
-b14/rev344 (gap/, sS1, ss2 .. ss4; not durable).
-
-Decided 2026-12-31 (user, after a third review round of temp-5's fix found a new corner: "Chain uses decls
-(Recommended)"): in a `len` chain, a method call the gate follows takes its result from the method the
-declarations give (the receiver's type from varTypeExprOf, the method's result resolved alone), never typing the
-receiver variable on demand.  The shared root: read along W's chain (`var V [len(W)]int8`), W is marked as being
-typed (enterVarChain) for the chain's whole run, and a call the gate follows inside it -- on W, or on a variable
-whose type the declarations take from W (`var Z = W`, `var Z = &W`) -- types its receiver on demand
-(calleeResult), which reads W and reports "variable type cycle involving `W`".  Main has the declared form
-already: `type U [len(W.m())]int8` (m's result `[3]int8`), `var W U` and `var V [len(W)]int8` give that error in
-8 of 24 orders (binate 5fabaf63c); the fix under review makes `var Z = W` with `type U [len(Z.m())]int8` give it
-in 60 of 120 orders (none on 5fabaf63c).  Probes: the session scratchpad's b14/rev370 (c12e, a1 .. a3; not
-durable).
+Decided 2027-01-01 (user, asked whether `var W G[[len(W.m())]int8]` is valid with `type G[X any] struct { x X }` and
+`func (g G[X]) m() [3]int8`: "Valid, like fields (Recommended)"): a method called on a generic type's instance needs
+only what its result reads of the type arguments, as a field selected on one does (decided 2026-12-31, "5: (b)") and
+as a generic function's instance does.  So `var W G[[len(W.m())]int8]`, `var W = G[[len(Z.m())]int8]{}` with `var Z =
+W`, `var W = mk()` with `func mk() G[[len(W.m())]int8]`, `var W = Z` with `var Z G[[len(W.m())]int8]`, and `type BA[X
+any] = Box[[len(V)]X]` with `var W BA[int8]` and `var V [len(W.Get())]int8` (Get's result `[3]X`) are valid.  Binate
+`0dde2ea23` reports one cycle error for each, in every order: the first four are forms 7 to 10 of
+TestDeclRecvTypeReenteredIsCycle (check_var_head_test.bn), the last the alias-argument form of
+TestLenVarGateAliasRecvCycleInEveryOrder (check_len_var_gate_alias_test.bn); a method whose result reads X (`func (g
+G[X]) m() X`) keeps the cycle.  To do: spell it in decl.var.type-acyclic (regenerating rule-ids.txt), then the checker
+(declRecvType resolves the receiver's whole type, type arguments included), with those tests changed to the forms
+compiling in every order, in a `.bn` and a `.bni`.
 
 ### A call of a field of a field read alone is a false cycle in half its orders: `const K = 16 + len(bw.s.g(1))` — 🔴 OPEN (a valid program rejected; found 2026-12-30, work-7, probing binate `a349b8527`, which reads a selected field of an instance being built alone; split from the done entry "Two member-read sites of another package's generic's body have no test")
 

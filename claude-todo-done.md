@@ -1,3 +1,33 @@
+### A method called in a length on a variable's `len` chain is a false cycle when its receiver is typed by its initializer: `var Z T`, `var W = &Z` with `var V [len(W.m())]J` — DONE (binate `0dde2ea23`, 2027-01-01, temp-5; user: "wait 4 minutes, then land"); the interface-parent form, further initializer forms and a generic instance's method stay open in claude-todo.md
+
+With `func (t T) m() [3]int8`, `type J = [len(V)]int8` and `var V [len(W.m())]J`, V was "invalid recursive type alias
+J" in every order when W was typed by its initializer (`var W = &Z` with `var Z T`, `var W = Z`, `var W = mk()`, `var
+W = T{}`), though 3 with `var W T`; and with T's own layout reading V and `var W = T{}`, a method called on W or a
+field selected on it (`var V [len(W.b)]J`) was "variable type cycle involving `V`" in 8 of 24 orders.  With `var W =
+mk()`, `func mk() U`, `type U [len(W.m())]int8` and `var V [len(W)]int8`, typing W on demand for the call inside W's
+own chain was "variable type cycle involving `W`" in some orders.
+
+Resolution (binate `0dde2ea23`): the `len` variable gate finds the type the declarations give a variable typed by its
+initializer (varTypeExprOf: a composite literal's, a cast's or a bit_cast's written type, `@T` for `make(T)`, a
+pointer to what `&` takes, another variable's of the batch, or the one result of a function of the batch, as written
+in its declaration); the by-name walk reads a literal's, a cast's or a call's head type alone (stepInferredAhead,
+headSpellsType); and, as decided 2026-12-31 ("Chain uses decls (Recommended)"), a method call in a `len` chain takes
+its result from the method the declarations give -- the receiver's type from varTypeExprOf, the method's result
+resolved alone (declRecvType) -- never typing the receiver variable on demand.  declRecvType keeps the wait protocol
+of a definition on demand, and is not entered again for a variable whose type it is resolving (VarsRecvTyping): asked
+again, it reports the variable's type cycle, and an error receiver type is the call's head, so such a cycle (`var V
+[len(V.m())]int8`, two variables reading each other's method) is one error in every order.  Some rejected programs
+name another member of their cycle than main did (the other variable, an alias, a constant); the alias-argument form
+(`type BA[X any] = Box[[len(V)]X]`, `var W BA[int8]`, `var V [len(W.Get())]int8`) reports BA's recursion in 12 of its
+24 orders, and TestLenVarGateAliasRecvCycleInEveryOrder accepts either error, one per order.  The
+`!layoutFrameBlocked` condition on the re-entry report copies batchVarOnDemand's guard, and no test or probe reaches
+it; nor does any reach a wait inside declRecvType's resolution (instrumented 2027-01-01: the check suite and 72 probe
+specs), so it clears no annotations there, unlike resolveResultAlone.  Tests: check_var_type_expr_test.bn,
+TestInferredAheadReadsHeadTypeAlone, TestInferredAheadReadsCallResultAlone, TestInferredAheadLeavesCallResultType,
+TestVarTypeExprChainLinksKept, TestDeclRecvTypeInChain, TestDeclRecvTypeFlushesReadWaits,
+TestDeclRecvTypeReenteredIsCycle and TestBoxesReadingOneInstanceInferred, each site revert-checked against the whole
+check package.
+
 ### The checker bounds the nesting depth only of declared types and types as written, not of types it forms: `F[*A0]()` over a 1,024-level alias chain compiles a 1,025-level type argument — DONE (binate `ef52e03eb`, 2027-01-01, work-1; user: "yes, go ahead"); claimed 2026-12-30 (user: "Checker first (Recommended)"); was found 2026-12-29, a review of work-1's Demangle depth bound (minor: a type past the implementation's limit accepted, the compiler's walks over it unbounded; pre-existing)
 
 The checker holds declared types and type expressions as written to type.named.depth's bound (1,024,
