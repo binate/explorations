@@ -90,6 +90,31 @@ helper that returns on a match), and its change goes ahead; under clang -O2 the 
 
 ## MAJOR
 
+### The checker never checks a package variable's initializer -- an ill-typed program compiles -- when the variable is typed by a generic's composite literal whose own field reads it, and another variable's length reads that field: `var W = G[int8]{b: true}` — 🔴 OPEN (MAJOR: an ill-typed program is accepted, and a valid one panics IR-gen; found 2027-01-01, temp-5, re-probing its claimed len-chain receiver entry's forms on binate `0dde2ea23`; pre-existing: binate `73fa54aa3` the same)
+
+    type G[X any] struct {
+        a [len(W.b)]X
+        b [3]X
+    }
+
+    var W = G[int8]{b: true}
+    var V [len(W.a)]int8
+
+    func main() { testing.Println(len(V)) }
+
+compiles and prints 3, though `true` cannot be assigned to `[3]int8`: the declared `var W G[int8] = G[int8]{b: true}`,
+and a non-generic G, report "cannot assign untyped bool to [3]int8".  With `{b: Undef}`, or any variable as the
+operand (`{b: Q}` with `var Q [3]int8`, or the valid `var Q [len(V)]int8`), the checker accepts the program and
+IR-gen panics: "internal error: the checker kept no record of Undef for IR-gen (compiler bug)".  Without V the
+program is "cyclic type definition involving `G`" (a false cycle, listed in temp-5's claimed entry "A method called
+in a length on a variable's `len` chain is still a false cycle ...", whose `var W = G[int8]{b: Q}` panic is this
+bug).  W's initializer is never checked, or its check's reports and records are dropped.  Root cause not traced; a
+guess to check first: W is defined on demand from its head type (G[int8]) while G[int8]'s layout is being built, its
+initializer is checked in a layout frame that waits, so its reports are dropped and its records undone with the
+frame's, and W is kept as checked.  Fix: find where the check is lost, and check again a variable whose initializer's
+check was undone.  Tests: the forms above in every declaration order, as check unit tests, and a conformance test of
+the ill-typed form expecting its error.  Probes: the session scratchpad's b14/p407 (e1 .. e16; not durable).
+
 ### Is `readonly RI` the type `RI` when `type RI readonly int8`?  A `.bni`'s `var W RI` against its `.bn`'s `var W readonly RI = 3` is now rejected — 🔴 OPEN, decided 2026-12-31: one type (found 2026-12-31, work-7, the second review of self-drive batch 2)
 
 Spec type.readonly.named makes a named type over a readonly type read-only at its own level, "as an alias of one
