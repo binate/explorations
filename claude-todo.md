@@ -2200,6 +2200,24 @@ fix is small: the `member == nil` and marker branches of checkSelectorExpr (chec
 notAValue for a generic's placeholder; the chosen wording's tests (1053, TestCheckBareQualifiedGenericBniRejected,
 TestCheckBareExposedGenericIfaceKind, or the notAValue ones) then cover all four.
 
+### A `.bni`'s `len` operand with no head calling a function whose signature is being defined is "undefined": `func g(x *([K]int8)) R` with `const K = len(g(nil).arr)` — 🟡 IN PROGRESS (claimed 2027-01-02, work-7/session ff6d76c5, self-drive batch 3: the type-writes entry below needs it) (a valid program rejected; found 2027-01-02, work-7, validating the type-writes fix; bnc-0.0.17 the same)
+
+In a `.bni`, with `func g(x *([K]int8)) R`, `const K = len(g(nil).arr)` and `type R struct { arr [3]int }`, every
+order is "undefined: g" at K's `g`, with bnc-0.0.17 and with the batch's compiler before the type-writes fix; the same
+three in a `.bn` compile (K is 3) in every order.  K's operand has no head (a field selected on a call), so it needs
+g's result type alone (spec decl.var.type-acyclic), and g's signature is being defined -- its parameter type reads K
+-- when the operand is checked.  The batch types such a call by its callee's result alone and queues the operand's
+full check until the signature is defined (beginByResult, funcCallByResult; binate `af393318d`); a `.bni`'s own
+declarations check it in full at once (lenOperandType, outside lenChecksQueue), where the `.bni`'s FuncsDefining
+leaves g undefined.  Fix: as the batch does -- a call of the `.bni`'s function whose signature is being defined typed
+by its result alone, the operand's full check queued to the build's end (queueBniLenCheck, drainBniLenChecks).  Tests:
+the form in every order in a `.bni`, as a check unit test, and with a method.
+
+The type-writes fix reaches it in another way: with `type U [len(g(nil).arr)]int8` and `const K = len(h(cast(*U,
+nil)).arr)` in a `.bni`, K's operand writes U, which K needs, and collecting U while g's signature is being defined
+checks U's length, calling g -- "undefined: g" in 60 of its 120 orders, where the compiler before that fix compiles
+all 120.
+
 ### A type whose `len` operand with no head writes the type itself is accepted: `type U [len(g(U{}).arr)]int8` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: (a), track what a type needs; was NEEDS DECISION, back-burnered 2026-12-30 (work-7 self-drive batch 2: a fix judging a type written while it is being built as one the operand needs rejected valid programs, see the last paragraph) (found 2026-12-28, work-6, review of finding 3's by-result arguments)
 
 `type U [len(g(U{}).arr)]int8` (with `func g(x U) R`, `type R struct { arr [3]int }`) and `type T
