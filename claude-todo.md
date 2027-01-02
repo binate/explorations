@@ -202,7 +202,7 @@ conformance regressions/const-expr/float32-typed (binate `f775d7d3a`): those thr
 declared in an imported package's `.bni`.  It is expected to fail in every mode (`.xfail.all`), which normal
 runs skip, so the fix must drop the marker.
 
-### A typed floating-point constant expression written inline is lowered as operations at run time: its NaNs differ from the same expression's as a named constant — 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
+### A typed floating-point constant expression written inline is lowered as operations at run time: its NaNs differ from the same expression's as a named constant — 🟡 IN PROGRESS (claimed 2027-01-02, work-6, in the float constant change); DECIDED 2027-01-02 (user: "NaN bits unspecified (Recommended)": option (b), the spec leaves the sign and payload of a NaN an operator or a float32 / float64 cast makes unspecified, for a constant as at run time; bnc keeps the canonical NaN for a named constant; re-measured that day with the change on main: the three inline results below on LLVM, native aa64, native x64 and the VM); was 🔴 NEEDS DECISION (found 2026-12-11, work-6, a review of the float constant change, which has not landed)
 
 The float constant change (decided 2026-12-10, "(a)") gives a typed floating-point constant the canonical NaN where an
 operator or a `float32` / `float64` cast makes a NaN (spec const.float.typed, as drafted for it).  IR-gen reads the
