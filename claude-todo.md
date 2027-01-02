@@ -2331,6 +2331,14 @@ known yet; it waits on the entry before this one's decision.  Test: conformance 
 309_err_len_operand_writes_instance (`.xfail.all`) is in that archived fix; add it with whichever fix lands, under
 another number (309 is 309_len_var_field_named_array_built_first on main since binate `9ea25eed5`).
 
+Also missed, in some orders only (found 2027-01-02, work-7, self-drive batch 3, probing that batch's fix for a type
+an expression with no head writes): `const K = len(h2(cast(*T, nil)).arr)`, `type T struct { a [len(h(cast(*Box[int],
+nil)).arr)]int8 }` and `type Box[X any] struct { a [K]int8 }`, with `h(p *Box[int]) R` and `h2(p *T) R` (`R` a
+`struct { arr [3]int }`), is a cycle in 60 of its 120 orders and accepted in the rest (Box, K, h / h2, T, R is one);
+the same through `*Ptr2[int]` (`type Ptr2[X any] struct { b Box[X] }`) in 360 of 720, in a `.bn` and in a `.bni`.
+Written through a plain type instead (`*S` with `type S struct { b Box[int] }`) it is a cycle in all 720: the
+instance written is what goes unjudged, as above.
+
 ## Performance
 
 One umbrella for all perf work. **How to measure — run the benchmarks; never
