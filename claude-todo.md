@@ -5280,7 +5280,7 @@ satisfying `int`'s.  The `Self` arm (binate `2aaeb6013`) peels no `readonly` eit
 `5ba93bd`) says only a parameterized impl can match a type built from type parameters or `Self`, which reads as
 `readonly T` never satisfying: revise both with the decision.
 
-### REPL: an impl typed again with fewer interfaces replaces the parked one -- `impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer` — 🔴 OPEN, decided 2026-12-31: (b) (split 2026-12-30, work-7, from the done entry "REPL: an impl listing several interfaces silently drops a parked impl that shares one of them", binate `3fca98e64`)
+### REPL: an impl typed again with fewer interfaces replaces the parked one -- `impl *Crate : Namer` drops a parked `impl *Crate : S0, Namer` — 🟡 IN PROGRESS (claimed 2027-01-01, work-7/session ff6d76c5, self-drive batch 3; user: "yes, take them as a self-drive"), decided 2026-12-31: (b) (split 2026-12-30, work-7, from the done entry "REPL: an impl listing several interfaces silently drops a parked impl that shares one of them", binate `3fca98e64`)
 
 With `interface Namer { Name() int }`, `interface S0 { A() int }`, a `Crate` with S0's method and not Name, and
 `impl *Crate : S0, Namer` parked on Crate.Name, typing `impl *Crate : Namer` drops the parked impl: binate
